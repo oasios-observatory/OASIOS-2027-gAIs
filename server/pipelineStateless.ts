@@ -1,0 +1,915 @@
+import crypto from "node:crypto";
+import { buildAnalysisSuite } from "./analysisEngine.ts";
+import {
+  fetchFeedItems,
+  type FeedSourceRecord,
+} from "./feedConnectors.ts";
+import {
+  generateEvidenceParameters,
+  generateSpeculativeParameters,
+} from "./parameterEngine.ts";
+import { generateNarrativeWithOptionalOllama } from "./scenarioEngine.ts";
+import { processRawSignal } from "./signalEngine.ts";
+import type {
+  ExperimentRecord,
+  GenerationMethod,
+  ParameterSetRecord,
+  ParameterSetSignalLink,
+  ScenarioRecord,
+  ScenarioSignalLink,
+  SignalRecord,
+  ValidationRecord,
+} from "./types.ts";
+import { validateScenarioWithRepair } from "./validationEngine.ts";
+
+export interface LinkedSignalPreview {
+  signal_id: string;
+  title: string;
+  classification: string;
+  relevance_score: number;
+  relationship_description: string;
+  influence_weight: number;
+}
+
+export interface StatelessScenarioRecord extends ScenarioRecord {
+  linked_signals: LinkedSignalPreview[];
+}
+
+export async function executeExperimentStateless(input: {
+  experiment_id?: string;
+  name?: string;
+  description?: string | null;
+  generation_method: GenerationMethod;
+  random_seed?: number | null;
+  created_at?: string;
+  count: number;
+  existing_parameter_count?: number;
+  signals: SignalRecord[];
+  use_ollama?: boolean;
+  model?: string;
+  classification?: string | null;
+  min_relevance?: number | null;
+  max_signals?: number | null;
+  evidence_weight?: number | null;
+}): Promise<{
+  experiment: ExperimentRecord;
+  parameterSets: ParameterSetRecord[];
+  scenarios: StatelessScenarioRecord[];
+  validationRecords: ValidationRecord[];
+  validated: number;
+  rejected: number;
+}> {
+  if (input.generation_method === "genetic") {
+    throw new Error("Not yet migrated: Genetic algorithm execution is planned.");
+  }
+
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const defaultName = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
+    now.getDate()
+  )} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+  const startedAt = now.toISOString();
+  const experimentId = input.experiment_id || crypto.randomUUID();
+  const baseSeed =
+    typeof input.random_seed === "number" ? Math.trunc(input.random_seed) : 200;
+  const existingCount = Math.max(0, Math.trunc(input.existing_parameter_count ?? 0));
+  const count = Math.max(1, Math.min(20, Math.trunc(input.count)));
+  const isEvidence = input.generation_method === "evidence_based";
+
+  const parameterSets: ParameterSetRecord[] = [];
+  const scenarios: StatelessScenarioRecord[] = [];
+  const validationRecords: ValidationRecord[] = [];
+  let validated = 0;
+  let rejected = 0;
+
+  for (let i = 0; i < count; i += 1) {
+    const index = existingCount + i;
+    const seed = baseSeed + index;
+
+    const { parameters, selectedSignals } = isEvidence
+      ? generateEvidenceParameters(input.signals, seed, {
+          classification: input.classification ?? null,
+          min_relevance: input.min_relevance ?? null,
+          max_signals: input.max_signals ?? null,
+          evidence_weight: input.evidence_weight ?? null,
+        })
+      : {
+          parameters: generateSpeculativeParameters(seed),
+          selectedSignals: [] as SignalRecord[],
+        };
+
+    const paramSetId = crypto.randomUUID();
+    const psNow = new Date().toISOString();
+    const paramSet: ParameterSetRecord = {
+      id: paramSetId,
+      experiment_id: experimentId,
+      generation_method: input.generation_method,
+      parameters,
+      generation_metadata: {
+        generator_class: isEvidence
+          ? "EvidenceParameterGenerator"
+          : "SpeculativeParameterGenerator",
+        generator_version: "0.1.0",
+        random_seed: seed,
+        index,
+        influencing_signal_ids: selectedSignals.map((s) => s.id),
+        signal_count: selectedSignals.length,
+      },
+      random_seed: seed,
+      created_at: psNow,
+    };
+    parameterSets.push(paramSet);
+
+    const { payload, modelUsed } = await generateNarrativeWithOptionalOllama(
+      parameters,
+      paramSetId,
+      input.generation_method,
+      seed,
+      Boolean(input.use_ollama),
+      input.model || "qwen2.5:3b"
+    );
+
+    const validation = validateScenarioWithRepair(payload, parameters);
+    const finalScenario = validation.finalPayload;
+    const scNow = new Date().toISOString();
+    const scenarioId = crypto.randomUUID();
+
+    const narrativeText = [
+      `CATALYST: ${finalScenario.narrative_arcs.catalyst}`,
+      `ACCELERATION: ${finalScenario.narrative_arcs.acceleration}`,
+      `INFLECTION_POINT: ${finalScenario.narrative_arcs.inflection_point}`,
+      `STABILIZATION: ${finalScenario.narrative_arcs.stabilization}`,
+    ].join("\n\n");
+
+    const linkedSignals: LinkedSignalPreview[] = isEvidence
+      ? selectedSignals.slice(0, 20).map((sig) => {
+          const weight =
+            Math.round(
+              Math.max(
+                0.05,
+                Math.min(
+                  1,
+                  sig.relevance_score * Math.max(0.1, sig.confidence_score)
+                )
+              ) * 10000
+            ) / 10000;
+          return {
+            signal_id: sig.id,
+            title: sig.title,
+            classification: sig.classification,
+            relevance_score: sig.relevance_score,
+            relationship_description: `Evidence signal (${sig.classification}) propagated from parameter set ${paramSetId} (weight=${weight})`,
+            influence_weight: weight,
+          };
+        })
+      : [];
+
+    const scenario: StatelessScenarioRecord = {
+      id: scenarioId,
+      experiment_id: experimentId,
+      parameter_set_id: paramSetId,
+      title: finalScenario.title,
+      summary: finalScenario.executive_summary,
+      narrative: narrativeText,
+      structured_data: parameters,
+      assembled_data: {
+        scenario: finalScenario,
+        provenance: {
+          generator_class: "ScenarioGenerator",
+          generator_version: "0.1.0",
+          random_seed: seed,
+        },
+        correction_attempts: 0,
+        validation: {
+          passed: validation.passed,
+          termination_reason: validation.terminationReason,
+          iterations: validation.reports.length,
+          repairs_applied: validation.repairsApplied,
+        },
+      },
+      generation_method: input.generation_method,
+      model_name: modelUsed,
+      model_version: "latest",
+      prompt_version: "v1.1",
+      schema_version: "0.1.0",
+      random_seed: seed,
+      parent_scenario_ids: [],
+      status: validation.passed ? "validated" : "rejected",
+      created_at: scNow,
+      updated_at: scNow,
+      validated_at: validation.passed ? scNow : null,
+      linked_signals: linkedSignals,
+    };
+    scenarios.push(scenario);
+
+    if (scenario.status === "validated") validated += 1;
+    else rejected += 1;
+
+    for (const report of validation.reports) {
+      for (const vr of report.results) {
+        validationRecords.push({
+          id: crypto.randomUUID(),
+          scenario_id: scenarioId,
+          validation_stage: vr.stage,
+          validator_name: vr.validator_name,
+          passed: vr.passed,
+          errors: vr.errors.slice(0, 20),
+          warnings: vr.warnings.slice(0, 20),
+          correction_iteration: report.iteration,
+          execution_metadata: {
+            duration_seconds: vr.duration_seconds,
+          },
+          created_at: scNow,
+        });
+      }
+    }
+  }
+
+  const completedAt = new Date().toISOString();
+  const experiment: ExperimentRecord = {
+    id: experimentId,
+    name: input.name?.trim() || defaultName,
+    description: input.description ?? null,
+    generation_method: input.generation_method,
+    status: "completed",
+    configuration: {},
+    random_seed: baseSeed,
+    created_at: input.created_at || startedAt,
+    updated_at: completedAt,
+    started_at: startedAt,
+    completed_at: completedAt,
+  };
+
+  return {
+    experiment,
+    parameterSets,
+    scenarios,
+    validationRecords,
+    validated,
+    rejected,
+  };
+}
+
+export async function syncFeedsStateless(input: {
+  feeds: FeedSourceRecord[];
+  limit?: number;
+  arxiv_query?: string;
+}): Promise<{
+  results: Array<{
+    feed_id: string;
+    name: string;
+    status: "ok" | "error";
+    fetched: number;
+    error: string | null;
+  }>;
+  fetched_signals: SignalRecord[];
+  updated_feeds: FeedSourceRecord[];
+}> {
+  const limit = Math.max(1, Math.min(20, Math.trunc(input.limit ?? 6)));
+  const arxivQuery = input.arxiv_query?.trim() || undefined;
+  const fetchedSignals: SignalRecord[] = [];
+  const seenHashes = new Set<string>();
+
+  const settled = await Promise.all(
+    input.feeds.map(async (feed) => {
+      try {
+        const items = await fetchFeedItems(feed, { limit, arxivQuery });
+        const uniqueItemsForFeed: SignalRecord[] = [];
+        for (const raw of items) {
+          const sig = processRawSignal(raw);
+          if (!seenHashes.has(sig.content_hash)) {
+            seenHashes.add(sig.content_hash);
+            fetchedSignals.push(sig);
+            uniqueItemsForFeed.push(sig);
+          }
+        }
+        const updatedFeed: FeedSourceRecord = {
+          ...feed,
+          last_synced_at: new Date().toISOString(),
+          last_status: "ok",
+          last_error: null,
+          last_fetched_count: items.length,
+          last_ingested_count: uniqueItemsForFeed.length,
+          last_duplicate_count: items.length - uniqueItemsForFeed.length,
+        };
+        return {
+          result: {
+            feed_id: feed.id,
+            name: feed.name,
+            status: "ok" as const,
+            fetched: items.length,
+            error: null,
+          },
+          feed: updatedFeed,
+        };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Sync failed.";
+        const updatedFeed: FeedSourceRecord = {
+          ...feed,
+          last_synced_at: new Date().toISOString(),
+          last_status: "error",
+          last_error: msg,
+        };
+        return {
+          result: {
+            feed_id: feed.id,
+            name: feed.name,
+            status: "error" as const,
+            fetched: 0,
+            error: msg,
+          },
+          feed: updatedFeed,
+        };
+      }
+    })
+  );
+
+  return {
+    results: settled.map((s) => s.result),
+    fetched_signals: fetchedSignals,
+    updated_feeds: settled.map((s) => s.feed),
+  };
+}
+
+export interface ExemplarSignalRecord extends SignalRecord {
+  linked_scenarios: number;
+  mean_influence_weight: number;
+  exemplar_role: string;
+  exemplar_rationale: string;
+}
+
+export interface EnrichedReportScenario extends ScenarioRecord {
+  experiment_name: string;
+  linked_signals: Array<{
+    signal_id: string;
+    title: string;
+    classification: string;
+    relevance_score: number;
+    relationship_description: string;
+  }>;
+  validation_checks_count: number;
+  validation_warnings_count: number;
+}
+
+export interface ExemplarScenarioRecord extends EnrichedReportScenario {
+  exemplar_role: string;
+  exemplar_rationale: string;
+}
+
+function selectExemplarSignals(
+  signals: Array<
+    SignalRecord & { linked_scenarios: number; mean_influence_weight: number }
+  >,
+  meanRel: number,
+  meanConf: number
+): ExemplarSignalRecord[] {
+  if (signals.length === 0) return [];
+  const chosen: ExemplarSignalRecord[] = [];
+  const usedIds = new Set<string>();
+
+  const pick = (
+    candidate:
+      | (SignalRecord & {
+          linked_scenarios: number;
+          mean_influence_weight: number;
+        })
+      | undefined,
+    role: string,
+    rationale: string
+  ) => {
+    if (!candidate || usedIds.has(candidate.id)) return;
+    usedIds.add(candidate.id);
+    chosen.push({
+      ...candidate,
+      exemplar_role: role,
+      exemplar_rationale: rationale,
+    });
+  };
+
+  // 1. Strongest Composite (Relevance + Confidence + Provenance)
+  const byComposite = [...signals].sort((a, b) => {
+    const scoreA =
+      a.relevance_score * 0.65 +
+      a.confidence_score * 0.35 +
+      (a.linked_scenarios > 0 ? 0.05 : 0);
+    const scoreB =
+      b.relevance_score * 0.65 +
+      b.confidence_score * 0.35 +
+      (b.linked_scenarios > 0 ? 0.05 : 0);
+    return scoreB - scoreA;
+  });
+  const strongest = byComposite[0];
+  if (strongest) {
+    pick(
+      strongest,
+      "Strongest Composite",
+      `Top combined score (rel=${strongest.relevance_score.toFixed(3)}, conf=${strongest.confidence_score.toFixed(2)}) across ${signals.length} signals.`
+    );
+  }
+
+  // 2. Peak Relevance Extreme (distinct from strongest)
+  const peakRel = [...signals]
+    .filter((s) => !usedIds.has(s.id))
+    .sort(
+      (a, b) =>
+        b.relevance_score - a.relevance_score ||
+        b.confidence_score - a.confidence_score
+    )[0];
+  if (peakRel) {
+    pick(
+      peakRel,
+      "Peak Relevance Extreme",
+      `Upper-tail domain relevance (rel=${peakRel.relevance_score.toFixed(3)}, conf=${peakRel.confidence_score.toFixed(2)}) in ${peakRel.classification}.`
+    );
+  }
+
+  // 3. Top Provenance Anchor (if any linked signals)
+  const topLinked = [...signals]
+    .filter((s) => !usedIds.has(s.id) && s.linked_scenarios > 0)
+    .sort(
+      (a, b) =>
+        b.linked_scenarios - a.linked_scenarios ||
+        b.mean_influence_weight - a.mean_influence_weight
+    )[0];
+  if (topLinked) {
+    pick(
+      topLinked,
+      "Provenance Anchor",
+      `Linked to ${topLinked.linked_scenarios} scenario(s) with avg influence weight ${topLinked.mean_influence_weight.toFixed(3)}.`
+    );
+  }
+
+  // 4. Corpus Average Exemplar (closest to mean relevance & confidence)
+  const closestAvg = [...signals]
+    .filter((s) => !usedIds.has(s.id))
+    .sort((a, b) => {
+      const da = Math.hypot(
+        a.relevance_score - meanRel,
+        a.confidence_score - meanConf
+      );
+      const db = Math.hypot(
+        b.relevance_score - meanRel,
+        b.confidence_score - meanConf
+      );
+      return da - db;
+    })[0];
+  if (closestAvg) {
+    pick(
+      closestAvg,
+      "Corpus Average",
+      `Closest to corpus mean (rel=${closestAvg.relevance_score.toFixed(3)} vs ${meanRel.toFixed(3)}, conf=${closestAvg.confidence_score.toFixed(2)} vs ${meanConf.toFixed(2)}).`
+    );
+  }
+
+  // 5. Low-Relevance Boundary Extreme
+  const lowestRel = [...signals]
+    .filter((s) => !usedIds.has(s.id))
+    .sort(
+      (a, b) =>
+        a.relevance_score - b.relevance_score ||
+        a.confidence_score - b.confidence_score
+    )[0];
+  if (lowestRel) {
+    pick(
+      lowestRel,
+      "Low-Relevance Boundary",
+      `Lower-tail baseline extreme (rel=${lowestRel.relevance_score.toFixed(3)}, conf=${lowestRel.confidence_score.toFixed(2)}).`
+    );
+  }
+
+  // 6. Secondary Domain Diversity Peak
+  const coveredClasses = new Set(chosen.map((c) => c.classification));
+  const diversePeak = [...signals]
+    .filter((s) => !usedIds.has(s.id) && !coveredClasses.has(s.classification))
+    .sort((a, b) => b.relevance_score - a.relevance_score)[0];
+  if (diversePeak) {
+    pick(
+      diversePeak,
+      "Secondary Domain Peak",
+      `Strongest representative of ${diversePeak.classification} (rel=${diversePeak.relevance_score.toFixed(3)}).`
+    );
+  }
+
+  return chosen;
+}
+
+export function selectExemplarScenarios(
+  scenarios: EnrichedReportScenario[],
+  targetCount = 6
+): ExemplarScenarioRecord[] {
+  if (scenarios.length === 0) return [];
+  const cap = Math.max(1, Math.min(targetCount, scenarios.length));
+  const chosen: ExemplarScenarioRecord[] = [];
+  const usedIds = new Set<string>();
+
+  const vec = (s: EnrichedReportScenario) => [
+    s.structured_data.asi_emergence.strategic_decisiveness,
+    s.structured_data.ai_capability_progression.recursive_self_improvement_rate,
+    s.structured_data.ai_architecture.agentic_autonomy,
+    s.structured_data.alignment_and_control.alignment_maturity,
+    s.structured_data.alignment_and_control.deception_risk,
+    s.structured_data.geopolitical_competition.race_intensity,
+    s.structured_data.governance_regime.enforcement_capacity,
+    s.structured_data.human_ai_relationship.human_agency_preservation,
+    Math.min(1, s.structured_data.ai_capability_progression.horizon_years / 35),
+    Math.min(1, s.structured_data.economic_transformation.productivity_multiplier / 12),
+  ];
+
+  const centroid = new Array(10).fill(0);
+  for (const sc of scenarios) {
+    const v = vec(sc);
+    for (let i = 0; i < 10; i += 1) centroid[i] += v[i];
+  }
+  for (let i = 0; i < 10; i += 1) centroid[i] /= scenarios.length;
+
+  const distToCentroid = (sc: EnrichedReportScenario) => {
+    const v = vec(sc);
+    let sq = 0;
+    for (let i = 0; i < 10; i += 1) sq += (v[i] - centroid[i]) ** 2;
+    return Math.sqrt(sq / 10);
+  };
+
+  const pick = (
+    sc: EnrichedReportScenario | undefined,
+    role: string,
+    rationale: string
+  ) => {
+    if (!sc || usedIds.has(sc.id) || chosen.length >= cap) return;
+    usedIds.add(sc.id);
+    chosen.push({
+      ...sc,
+      exemplar_role: role,
+      exemplar_rationale: rationale,
+    });
+  };
+
+  // 1. Strongest Alignment & Governance Trajectory
+  const strongest = [...scenarios].sort((a, b) => {
+    const sa =
+      a.structured_data.alignment_and_control.alignment_maturity +
+      a.structured_data.governance_regime.enforcement_capacity +
+      a.structured_data.human_ai_relationship.human_agency_preservation -
+      a.structured_data.alignment_and_control.deception_risk +
+      (a.status === "validated" ? 0.25 : 0) +
+      Math.min(0.2, a.linked_signals.length * 0.04);
+    const sb =
+      b.structured_data.alignment_and_control.alignment_maturity +
+      b.structured_data.governance_regime.enforcement_capacity +
+      b.structured_data.human_ai_relationship.human_agency_preservation -
+      b.structured_data.alignment_and_control.deception_risk +
+      (b.status === "validated" ? 0.25 : 0) +
+      Math.min(0.2, b.linked_signals.length * 0.04);
+    return sb - sa;
+  })[0];
+  if (strongest) {
+    pick(
+      strongest,
+      "Strongest Governance",
+      `Peak alignment (${strongest.structured_data.alignment_and_control.alignment_maturity.toFixed(2)}) & enforcement (${strongest.structured_data.governance_regime.enforcement_capacity.toFixed(2)}) balance.`
+    );
+  }
+
+  // 2. Extreme: Earliest / Fast Takeoff
+  const fastest = [...scenarios]
+    .filter((s) => !usedIds.has(s.id))
+    .sort(
+      (a, b) =>
+        a.structured_data.ai_capability_progression.horizon_years -
+          b.structured_data.ai_capability_progression.horizon_years ||
+        b.structured_data.asi_emergence.strategic_decisiveness -
+          a.structured_data.asi_emergence.strategic_decisiveness
+    )[0];
+  if (fastest) {
+    pick(
+      fastest,
+      "Extreme: Earliest Horizon",
+      `Shortest target horizon (${fastest.assembled_data.scenario.target_horizon_years}y, takeoff=${fastest.assembled_data.scenario.emergence_profile.takeoff_speed}, decisiveness=${fastest.structured_data.asi_emergence.strategic_decisiveness.toFixed(2)}).`
+    );
+  }
+
+  // 3. Extreme: Peak Risk / Race
+  const highestRisk = [...scenarios]
+    .filter((s) => !usedIds.has(s.id))
+    .sort((a, b) => {
+      const ra =
+        a.structured_data.alignment_and_control.deception_risk +
+        a.structured_data.geopolitical_competition.race_intensity -
+        a.structured_data.alignment_and_control.alignment_maturity;
+      const rb =
+        b.structured_data.alignment_and_control.deception_risk +
+        b.structured_data.geopolitical_competition.race_intensity -
+        b.structured_data.alignment_and_control.alignment_maturity;
+      return rb - ra;
+    })[0];
+  if (highestRisk) {
+    pick(
+      highestRisk,
+      "Extreme: Peak Risk",
+      `Highest risk differential (deception=${highestRisk.structured_data.alignment_and_control.deception_risk.toFixed(2)}, race=${highestRisk.structured_data.geopolitical_competition.race_intensity.toFixed(2)}, align=${highestRisk.structured_data.alignment_and_control.alignment_maturity.toFixed(2)}).`
+    );
+  }
+
+  // 4. Corpus Average (Centroid)
+  const centroidScenario = [...scenarios]
+    .filter((s) => !usedIds.has(s.id))
+    .sort((a, b) => distToCentroid(a) - distToCentroid(b))[0];
+  if (centroidScenario) {
+    pick(
+      centroidScenario,
+      "Corpus Average (Centroid)",
+      `Closest to 10-dimension corpus mean (dist=${distToCentroid(centroidScenario).toFixed(3)}, horizon=${centroidScenario.assembled_data.scenario.target_horizon_years}y, align=${centroidScenario.structured_data.alignment_and_control.alignment_maturity.toFixed(2)}).`
+    );
+  }
+
+  // 5. Extreme: Longest Horizon
+  const longest = [...scenarios]
+    .filter((s) => !usedIds.has(s.id))
+    .sort(
+      (a, b) =>
+        b.structured_data.ai_capability_progression.horizon_years -
+          a.structured_data.ai_capability_progression.horizon_years ||
+        a.structured_data.ai_capability_progression.recursive_self_improvement_rate -
+          b.structured_data.ai_capability_progression.recursive_self_improvement_rate
+    )[0];
+  if (longest) {
+    pick(
+      longest,
+      "Extreme: Longest Horizon",
+      `Slowest emergence extreme (${longest.assembled_data.scenario.target_horizon_years}y horizon, RSI=${longest.structured_data.ai_capability_progression.recursive_self_improvement_rate.toFixed(2)}).`
+    );
+  }
+
+  // 6. Extreme: Peak Economic Productivity
+  const peakProd = [...scenarios]
+    .filter((s) => !usedIds.has(s.id))
+    .sort(
+      (a, b) =>
+        b.structured_data.economic_transformation.productivity_multiplier -
+        a.structured_data.economic_transformation.productivity_multiplier
+    )[0];
+  if (peakProd) {
+    pick(
+      peakProd,
+      "Extreme: Peak Productivity",
+      `Maximum productivity extreme (${peakProd.structured_data.economic_transformation.productivity_multiplier.toFixed(2)}x multiplier).`
+    );
+  }
+
+  // 7. Ensure genetic / evidence_based / speculative representation if room remains
+  for (const method of ["genetic", "evidence_based", "speculative"] as const) {
+    if (chosen.length >= cap) break;
+    if (!chosen.some((c) => c.generation_method === method)) {
+      const rep = scenarios.find(
+        (s) => s.generation_method === method && !usedIds.has(s.id)
+      );
+      if (rep) {
+        pick(
+          rep,
+          `Method Representative (${method})`,
+          `Representative ${method} trajectory (horizon=${rep.assembled_data.scenario.target_horizon_years}y, align=${rep.structured_data.alignment_and_control.alignment_maturity.toFixed(2)}).`
+        );
+      }
+    }
+  }
+
+  // 8. Fill any remaining slots up to targetCount with diverse trajectories near centroid
+  while (chosen.length < cap) {
+    const next = [...scenarios]
+      .filter((s) => !usedIds.has(s.id))
+      .sort((a, b) => distToCentroid(a) - distToCentroid(b))[0];
+    if (!next) break;
+    pick(
+      next,
+      "Secondary Median Reference",
+      `Additional representative profile (horizon=${next.assembled_data.scenario.target_horizon_years}y, method=${next.generation_method}).`
+    );
+  }
+
+  return chosen;
+}
+
+export function buildReportDataPayload(input: {
+  experiments: ExperimentRecord[];
+  parameterSetsCount: number;
+  scenarios: Array<
+    ScenarioRecord & { linked_signals?: LinkedSignalPreview[] }
+  >;
+  signals: SignalRecord[];
+  validationResults: ValidationRecord[];
+  scenarioSignals: ScenarioSignalLink[];
+  parameterSetSignals: ParameterSetSignalLink[];
+  calibrationReports: Array<Record<string, unknown> & { filename: string }>;
+}) {
+  const experiments = input.experiments;
+  const scenarios = [...input.scenarios].sort((a, b) =>
+    b.created_at.localeCompare(a.created_at)
+  );
+  const signals = [...input.signals].sort(
+    (a, b) => b.relevance_score - a.relevance_score
+  );
+  const calibrationReports = input.calibrationReports;
+
+  const suite = buildAnalysisSuite({
+    experiments,
+    scenarios,
+    signals,
+    parameterSetSignals: input.parameterSetSignals,
+    scenarioSignals: input.scenarioSignals,
+    validationResults: input.validationResults,
+    calibrationReports,
+  });
+
+  const validatedCount = scenarios.filter((s) => s.status === "validated").length;
+  const rejectedCount = scenarios.filter((s) => s.status === "rejected").length;
+  const distinctRegimes = new Set(
+    scenarios.map((s) => s.assembled_data.scenario.regime_tags.join("|"))
+  ).size;
+
+  const sigProvenanceMap = new Map<
+    string,
+    { linked_scenarios: number; weights: number[] }
+  >();
+  for (const link of input.parameterSetSignals) {
+    const cur = sigProvenanceMap.get(link.signal_id) ?? {
+      linked_scenarios: 0,
+      weights: [],
+    };
+    cur.weights.push(link.influence_weight);
+    sigProvenanceMap.set(link.signal_id, cur);
+  }
+  for (const link of input.scenarioSignals) {
+    const cur = sigProvenanceMap.get(link.signal_id) ?? {
+      linked_scenarios: 0,
+      weights: [],
+    };
+    cur.linked_scenarios += 1;
+    sigProvenanceMap.set(link.signal_id, cur);
+  }
+  const existingScenarioLinkIds = new Set(
+    input.scenarioSignals.map((l) => l.scenario_id)
+  );
+  for (const sc of scenarios) {
+    if (!existingScenarioLinkIds.has(sc.id)) {
+      for (const ls of sc.linked_signals ?? []) {
+        const cur = sigProvenanceMap.get(ls.signal_id) ?? {
+          linked_scenarios: 0,
+          weights: [],
+        };
+        cur.linked_scenarios += 1;
+        if (typeof ls.influence_weight === "number") {
+          cur.weights.push(ls.influence_weight);
+        }
+        sigProvenanceMap.set(ls.signal_id, cur);
+      }
+    }
+  }
+
+  const enrichedSignals = signals.map((sig) => {
+    const prov = sigProvenanceMap.get(sig.id);
+    const avgWeight =
+      prov && prov.weights.length > 0
+        ? Math.round(
+            (prov.weights.reduce((a, b) => a + b, 0) / prov.weights.length) *
+              1000
+          ) / 1000
+        : 0;
+    return {
+      ...sig,
+      linked_scenarios: prov?.linked_scenarios ?? 0,
+      mean_influence_weight: avgWeight,
+    };
+  });
+
+  const exemplarSignals = selectExemplarSignals(
+    enrichedSignals,
+    suite.signal_analysis.summary.mean_relevance,
+    suite.signal_analysis.summary.mean_confidence
+  );
+
+  // Ordered with Target Horizon first for comparative readability
+  const horizonProfile = suite.scenario_analysis.parameter_profiles.find(
+    (p) => p.key === "horizon_years"
+  );
+  const otherProfiles = suite.scenario_analysis.parameter_profiles.filter(
+    (p) => p.key !== "horizon_years"
+  );
+  const orderedProfiles = horizonProfile
+    ? [horizonProfile, ...otherProfiles]
+    : suite.scenario_analysis.parameter_profiles;
+
+  const parameterComparison = orderedProfiles.map((p) => ({
+    key: p.key,
+    label: p.label,
+    short_label: p.short_label,
+    unit: p.unit,
+    normalized: p.normalized,
+    all: p.all,
+    speculative: p.speculative,
+    evidence_based: p.evidence_based,
+    genetic: p.genetic,
+  }));
+
+  const regimeTags = suite.scenario_analysis.regime_tags.map((t) => ({
+    tag: t.tag,
+    count: t.total,
+    share: t.share,
+    speculative_count: t.speculative,
+    evidence_count: t.evidence_based,
+    genetic_count: t.genetic,
+  }));
+
+  const totalRepairsApplied = scenarios.reduce((acc, s) => {
+    const r = Number(
+      (s.assembled_data.validation as { repairs_applied?: number } | undefined)
+        ?.repairs_applied ?? 0
+    );
+    return acc + (Number.isFinite(r) ? r : 0);
+  }, 0);
+
+  const expNameById = new Map(experiments.map((e) => [e.id, e.name]));
+  const signalById = new Map(signals.map((s) => [s.id, s]));
+
+  const enrichedScenarios: EnrichedReportScenario[] = scenarios.map((sc) => {
+    const embeddedLinks = sc.linked_signals ?? [];
+    const fallbackLinks = input.scenarioSignals
+      .filter((l) => l.scenario_id === sc.id)
+      .map((l) => {
+        const sig = signalById.get(l.signal_id);
+        return {
+          signal_id: l.signal_id,
+          title: sig?.title ?? l.signal_id,
+          classification: sig?.classification ?? "unknown",
+          relevance_score: sig?.relevance_score ?? 0,
+          relationship_description: l.relationship_description,
+        };
+      });
+    const links = embeddedLinks.length > 0 ? embeddedLinks : fallbackLinks;
+    const valRecords = input.validationResults.filter(
+      (v) => v.scenario_id === sc.id
+    );
+    return {
+      ...sc,
+      experiment_name: expNameById.get(sc.experiment_id) ?? "Experiment",
+      linked_signals: links,
+      validation_checks_count: valRecords.length,
+      validation_warnings_count: valRecords.reduce(
+        (acc, v) => acc + v.warnings.length,
+        0
+      ),
+    };
+  });
+
+  const exemplarScenarios = selectExemplarScenarios(enrichedScenarios, 6);
+
+  return {
+    generated_at: new Date().toISOString(),
+    summary: {
+      experiments: experiments.length,
+      parameter_sets: input.parameterSetsCount,
+      scenarios: scenarios.length,
+      validated_scenarios: validatedCount,
+      rejected_scenarios: rejectedCount,
+      validation_pass_rate:
+        scenarios.length > 0
+          ? Math.round((validatedCount / scenarios.length) * 1000) / 10
+          : 0,
+      signals: signals.length,
+      active_sources: suite.signal_analysis.summary.active_sources,
+      high_impact_signals: suite.signal_analysis.summary.high_impact_count,
+      provenance_links: suite.totals.provenance_links,
+      distinct_regimes: distinctRegimes,
+      validated_trends: suite.totals.validated_trends,
+      total_repairs_applied: totalRepairsApplied,
+      calibration_runs: calibrationReports.length,
+    },
+    signal_analysis: {
+      summary: suite.signal_analysis.summary,
+      classifications: suite.signal_analysis.classifications,
+      scatter_points: suite.signal_analysis.scatter_points,
+      source_breakdown: suite.signal_analysis.source_breakdown,
+      timeline: suite.signal_analysis.timeline,
+      trends: suite.signal_analysis.trends,
+      trend_validation: suite.signal_analysis.trend_validation,
+      exemplar_signals: exemplarSignals,
+    },
+    scenario_analysis: {
+      speculative_count: suite.scenario_analysis.method_summary.speculative.count,
+      evidence_count: suite.scenario_analysis.method_summary.evidence_based.count,
+      genetic_count: suite.scenario_analysis.method_summary.genetic.count,
+      method_summary: suite.scenario_analysis.method_summary,
+      parameter_comparison: parameterComparison,
+      correlation_matrix: suite.scenario_analysis.correlation_matrix,
+      phase_space_points: suite.scenario_analysis.phase_space_points,
+      emergence_modes: suite.scenario_analysis.emergence_modes,
+      takeoff_speeds: suite.scenario_analysis.takeoff_speeds,
+      regime_tags: regimeTags,
+      provenance_impact: suite.scenario_analysis.provenance_impact,
+      validation_stages: suite.scenario_analysis.validation_stages,
+      calibration_reports: calibrationReports,
+      calibration_series: suite.scenario_analysis.calibration_series,
+    },
+    exemplar_scenarios: exemplarScenarios,
+    scenarios: enrichedScenarios,
+  };
+}

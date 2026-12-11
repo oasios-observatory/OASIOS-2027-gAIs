@@ -1,0 +1,543 @@
+{
+  "entities": {
+    "UserBootstrap": {
+      "title": "UserBootstrap",
+      "description": "Sentinel record marking that a user workspace has completed initial baseline seeding.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "initialized": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "initialized", "createdAt"]
+    },
+    "Experiment": {
+      "title": "Experiment",
+      "description": "Scenario generation experiment configuration and execution metadata owned by a researcher.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "generation_method": {
+          "type": "string",
+          "enum": ["speculative", "evidence_based", "genetic"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "running", "completed", "failed"]
+        },
+        "random_seed": {
+          "type": "number"
+        },
+        "created_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "completed_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "description",
+        "generation_method",
+        "status",
+        "random_seed",
+        "created_at",
+        "completed_at",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ParameterSet": {
+      "title": "ParameterSet",
+      "description": "10-dimension ASI parameter vector linked to an experiment.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "experiment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "generation_method": {
+          "type": "string",
+          "enum": ["speculative", "evidence_based", "genetic"]
+        },
+        "random_seed": {
+          "type": "number"
+        },
+        "parameters": {
+          "type": "object"
+        },
+        "generation_metadata": {
+          "type": "object"
+        },
+        "created_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "experiment_id",
+        "generation_method",
+        "random_seed",
+        "parameters",
+        "generation_metadata",
+        "created_at",
+        "createdAt"
+      ]
+    },
+    "Scenario": {
+      "title": "Scenario",
+      "description": "Generated and validated ASI trajectory scenario owned by a researcher.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "experiment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "parameter_set_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "narrative": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "generation_method": {
+          "type": "string",
+          "enum": ["speculative", "evidence_based", "genetic"]
+        },
+        "model_name": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "prompt_version": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "random_seed": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["validated", "rejected"]
+        },
+        "structured_data": {
+          "type": "object"
+        },
+        "assembled_data": {
+          "type": "object"
+        },
+        "linked_signals": {
+          "type": "array"
+        },
+        "created_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "experiment_id",
+        "parameter_set_id",
+        "title",
+        "summary",
+        "narrative",
+        "generation_method",
+        "model_name",
+        "prompt_version",
+        "random_seed",
+        "status",
+        "structured_data",
+        "assembled_data",
+        "linked_signals",
+        "created_at",
+        "createdAt"
+      ]
+    },
+    "ValidationRecord": {
+      "title": "ValidationRecord",
+      "description": "Stage-level validation output for a generated scenario.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "experiment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scenario_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "validation_stage": {
+          "type": "string",
+          "enum": ["structural", "semantic", "consistency"]
+        },
+        "validator_name": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "errors": {
+          "type": "array"
+        },
+        "warnings": {
+          "type": "array"
+        },
+        "correction_iteration": {
+          "type": "number"
+        },
+        "created_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "experiment_id",
+        "scenario_id",
+        "validation_stage",
+        "validator_name",
+        "passed",
+        "errors",
+        "warnings",
+        "correction_iteration",
+        "created_at",
+        "createdAt"
+      ]
+    },
+    "Signal": {
+      "title": "Signal",
+      "description": "Processed and scored weak signal ingested into the researcher corpus.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "source_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "source_url": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "publication_date": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "signal_type": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "classification": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "relevance_score": {
+          "type": "number"
+        },
+        "confidence_score": {
+          "type": "number"
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "content_hash": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64
+        },
+        "metadata": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "description",
+        "source_name",
+        "source_url",
+        "publication_date",
+        "signal_type",
+        "classification",
+        "relevance_score",
+        "confidence_score",
+        "content",
+        "content_hash",
+        "metadata",
+        "createdAt"
+      ]
+    },
+    "FeedConfig": {
+      "title": "FeedConfig",
+      "description": "Signal feed source configuration and last sync status.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Tech Company Blogs",
+            "Research Labs",
+            "Tech & AI News",
+            "Academic & Preprints",
+            "Custom Feeds"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "arxiv",
+            "huggingface",
+            "github",
+            "alignment_forum",
+            "hackernews",
+            "rss_atom"
+          ]
+        },
+        "url": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 1000
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "builtin": {
+          "type": "boolean"
+        },
+        "last_synced_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "last_status": {
+          "type": "string",
+          "enum": ["idle", "ok", "error"]
+        },
+        "last_error": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "last_fetched_count": {
+          "type": "number"
+        },
+        "last_ingested_count": {
+          "type": "number"
+        },
+        "last_duplicate_count": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "category",
+        "kind",
+        "url",
+        "description",
+        "enabled",
+        "builtin",
+        "last_synced_at",
+        "last_status",
+        "last_error",
+        "last_fetched_count",
+        "last_ingested_count",
+        "last_duplicate_count",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/meta/{metaId}": {
+      "schema": { "$ref": "#/entities/UserBootstrap" },
+      "description": "Per-user workspace bootstrap sentinel document."
+    },
+    "/users/{userId}/experiments/{experimentId}": {
+      "schema": { "$ref": "#/entities/Experiment" },
+      "description": "Experiments owned by the authenticated user."
+    },
+    "/users/{userId}/parameterSets/{parameterSetId}": {
+      "schema": { "$ref": "#/entities/ParameterSet" },
+      "description": "Generated 10-dimension parameter sets linked to user experiments."
+    },
+    "/users/{userId}/scenarios/{scenarioId}": {
+      "schema": { "$ref": "#/entities/Scenario" },
+      "description": "Validated and rejected scenarios linked to user experiments."
+    },
+    "/users/{userId}/validationRecords/{validationId}": {
+      "schema": { "$ref": "#/entities/ValidationRecord" },
+      "description": "Per-stage validation records linked to user scenarios."
+    },
+    "/users/{userId}/signals/{signalId}": {
+      "schema": { "$ref": "#/entities/Signal" },
+      "description": "Weak signals ingested by the user."
+    },
+    "/users/{userId}/feeds/{feedId}": {
+      "schema": { "$ref": "#/entities/FeedConfig" },
+      "description": "Signal feed preferences, sync states, and custom RSS/Atom feeds."
+    }
+  }
+}

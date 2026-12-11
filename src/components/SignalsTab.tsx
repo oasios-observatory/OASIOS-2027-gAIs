@@ -1,0 +1,1040 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import type { User } from "firebase/auth";
+import {
+  BarChart3,
+  ExternalLink,
+  Plus,
+  Radio,
+  RefreshCw,
+  Rss,
+  Search,
+  ShieldCheck,
+  Trash2,
+  TrendingUp,
+} from "lucide-react";
+import {
+  deleteCustomFeedDoc,
+  saveNewSignals,
+  updateFeedEnabledDoc,
+  upsertSyncedFeeds,
+} from "../services/firestoreOasios";
+import type {
+  AnalysisSuiteData,
+  FeedSourceItem,
+  SignalItem,
+  SignalTrend,
+  TrendValidationSummary,
+} from "../types";
+import {
+  SignalClassificationChart,
+  SignalQuadrantScatter,
+  SignalSourceTimelineChart,
+  SignalTrendsChart,
+} from "./charts/SignalVisualizations";
+
+function isSafeExternalUrl(url: string | null): url is string {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export function SignalsTab({
+  user,
+  signals,
+  initialFeeds,
+  trends,
+  trendValidation,
+  signalAnalysis,
+  onRefresh,
+}: {
+  user: User | null;
+  signals: SignalItem[];
+  initialFeeds?: FeedSourceItem[];
+  trends: SignalTrend[];
+  trendValidation: TrendValidationSummary | null;
+  signalAnalysis?: AnalysisSuiteData["signal_analysis"] | null;
+  onRefresh: () => Promise<void>;
+}) {
+  const [filter, setFilter] = useState("all");
+  const [sourceFilter, setSourceFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [vizTab, setVizTab] = useState<
+    "classifications" | "quadrant" | "trends" | "sources"
+  >("classifications");
+
+  // Live feeds state
+  const [feeds, setFeeds] = useState<FeedSourceItem[]>(initialFeeds ?? []);
+  const [feedCategoryFilter, setFeedCategoryFilter] = useState<string>("all");
+  const [syncingAll, setSyncingAll] = useState(false);
+  const [syncingFeedId, setSyncingFeedId] = useState<string | null>(null);
+  const [arxivQuery, setArxivQuery] = useState("");
+  const [feedLimit, setFeedLimit] = useState("6");
+  const [feedMessage, setFeedMessage] = useState<string | null>(null);
+  const [feedError, setFeedError] = useState<string | null>(null);
+
+  // Add custom RSS/Atom feed state
+  const [showAddFeed, setShowAddFeed] = useState(false);
+  const [customFeedName, setCustomFeedName] = useState("");
+  const [customFeedUrl, setCustomFeedUrl] = useState("");
+  const [addingFeed, setAddingFeed] = useState(false);
+
+  // Manual ingest state
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+  const [sourceName, setSourceName] = useState("arxiv");
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [ingesting, setIngesting] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialFeeds && initialFeeds.length > 0) {
+      setFeeds(initialFeeds);
+    }
+  }, [initialFeeds]);
+
+  const loadFeeds = useCallback(async () => {
+    if (user && initialFeeds && initialFeeds.length > 0) {
+      setFeeds(initialFeeds);
+      return;
+    }
+    try {
+      const res = await fetch("/api/signals/feeds");
+      if (!res.ok) return;
+      const json = (await res.json()) as { feeds?: FeedSourceItem[] };
+      setFeeds(json.feeds ?? []);
+    } catch {
+      // Ignore transient network errors during poll
+    }
+  }, [user, initialFeeds]);
+
+  useEffect(() => {
+    void loadFeeds();
+  }, [loadFeeds]);
+
+  const distinctSources = useMemo(() => {
+    const set = new Set(signals.map((s) => s.source_name));
+    return [...set].sort();
+  }, [signals]);
+
+  const feedCategories = useMemo(() => {
+    const order = [
+      "Tech Company Blogs",
+      "Research Labs",
+      "Tech & AI News",
+      "Academic & Preprints",
+      "Custom Feeds",
+    ];
+    return order.filter((cat) => feeds.some((f) => f.category === cat));
+  }, [feeds]);
+
+  const visibleFeeds = useMemo(() => {
+    if (feedCategoryFilter === "all") return feeds;
+    return feeds.filter((f) => f.category === feedCategoryFilter);
+  }, [feeds, feedCategoryFilter]);
+
+  const visibleSignals = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return signals.filter((s) => {
+      if (filter !== "all" && s.classification !== filter) return false;
+      if (sourceFilter !== "all" && s.source_name !== sourceFilter) return false;
+      if (
+        q &&
+        !s.title.toLowerCase().includes(q) &&
+        !s.content.toLowerCase().includes(q) &&
+        !s.source_name.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [signals, filter, sourceFilter, searchQuery]);
+
+  async function handleSyncAll() {
+    setSyncingAll(true);
+    setFeedMessage(null);
+    setFeedError(null);
+    try {
+      if (user) {
+        const enabledFeeds = feeds.filter((f) => f.enabled);
+        if (enabledFeeds.length === 0) {
+          throw new Error("Enable at least one feed before syncing.");
+        }
+        const res = await fetch("/api/pipeline/sync-feeds", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            feeds: enabledFeeds,
+            limit: Number(feedLimit) || 6,
+            arxiv_query: arxivQuery.trim() || undefined,
+          }),
+        });
+        const json = (await res.json()) as {
+          error?: string;
+          fetched_signals?: SignalItem[];
+          updated_feeds?: FeedSourceItem[];
+        };
+        if (!res.ok) throw new Error(json.error || "Feed sync failed");
+
+        const { ingested, duplicates } = await saveNewSignals(
+          user.uid,
+          json.fetched_signals ?? [],
+          signals
+        );
+        const existingFeedIds = new Set(feeds.map((f) => f.id));
+        await upsertSyncedFeeds(user.uid, json.updated_feeds ?? [], existingFeedIds);
+
+        setFeedMessage(
+          `Synced active feeds to cloud database: ${ingested.length} new signals saved, ${duplicates} duplicates skipped.`
+        );
+        await onRefresh();
+        return;
+      }
+
+      const res = await fetch("/api/signals/feeds/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          limit: Number(feedLimit) || 6,
+          arxiv_query: arxivQuery.trim() || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Feed sync failed");
+      if (Array.isArray(json.feeds)) setFeeds(json.feeds);
+      setFeedMessage(
+        `Synced active feeds: ${json.total_ingested} new signals ingested, ${json.total_duplicates} duplicates skipped.`
+      );
+      await onRefresh();
+    } catch (err) {
+      setFeedError(err instanceof Error ? err.message : "Feed sync error");
+    } finally {
+      setSyncingAll(false);
+    }
+  }
+
+  async function handleSyncSingle(feedId: string) {
+    setSyncingFeedId(feedId);
+    setFeedMessage(null);
+    setFeedError(null);
+    try {
+      if (user) {
+        const target = feeds.find((f) => f.id === feedId);
+        if (!target) throw new Error("Feed not found.");
+        const res = await fetch("/api/pipeline/sync-feeds", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            feeds: [target],
+            limit: Number(feedLimit) || 6,
+            arxiv_query: arxivQuery.trim() || undefined,
+          }),
+        });
+        const json = (await res.json()) as {
+          error?: string;
+          results?: Array<{ name: string; status: string; error: string | null }>;
+          fetched_signals?: SignalItem[];
+          updated_feeds?: FeedSourceItem[];
+        };
+        if (!res.ok) throw new Error(json.error || "Feed sync failed");
+
+        const { ingested, duplicates } = await saveNewSignals(
+          user.uid,
+          json.fetched_signals ?? [],
+          signals
+        );
+        const existingFeedIds = new Set(feeds.map((f) => f.id));
+        await upsertSyncedFeeds(user.uid, json.updated_feeds ?? [], existingFeedIds);
+
+        const first = json.results?.[0];
+        if (first?.status === "error") {
+          setFeedError(first.error || "Feed sync failed");
+        } else {
+          setFeedMessage(
+            `Synced '${first?.name ?? feedId}': ${ingested.length} saved to cloud, ${duplicates} duplicates.`
+          );
+        }
+        await onRefresh();
+        return;
+      }
+
+      const res = await fetch("/api/signals/feeds/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          feed_id: feedId,
+          limit: Number(feedLimit) || 6,
+          arxiv_query: arxivQuery.trim() || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (Array.isArray(json.feeds)) setFeeds(json.feeds);
+      if (!res.ok) throw new Error(json.error || "Feed sync failed");
+      const first = json.results?.[0];
+      setFeedMessage(
+        `Synced '${first?.name ?? feedId}': ${json.total_ingested} ingested, ${json.total_duplicates} duplicates.`
+      );
+      await onRefresh();
+    } catch (err) {
+      setFeedError(err instanceof Error ? err.message : "Feed sync error");
+    } finally {
+      setSyncingFeedId(null);
+    }
+  }
+
+  async function handleToggleFeed(feed: FeedSourceItem) {
+    try {
+      if (user) {
+        const nextEnabled = !feed.enabled;
+        await updateFeedEnabledDoc(user.uid, feed.id, nextEnabled);
+        setFeeds((prev) =>
+          prev.map((f) => (f.id === feed.id ? { ...f, enabled: nextEnabled } : f))
+        );
+        return;
+      }
+
+      const res = await fetch(`/api/signals/feeds/${feed.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: !feed.enabled }),
+      });
+      if (!res.ok) return;
+      const json = (await res.json()) as { feed: FeedSourceItem };
+      setFeeds((prev) => prev.map((f) => (f.id === feed.id ? json.feed : f)));
+    } catch {
+      // Ignore toggle error
+    }
+  }
+
+  async function handleAddCustomFeed(e: FormEvent) {
+    e.preventDefault();
+    if (!customFeedName.trim() || !customFeedUrl.trim()) return;
+    setAddingFeed(true);
+    setFeedMessage(null);
+    setFeedError(null);
+    try {
+      if (user) {
+        const res = await fetch("/api/pipeline/register-feed", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: customFeedName.trim(),
+            url: customFeedUrl.trim(),
+            sync_now: true,
+            limit: Number(feedLimit) || 6,
+          }),
+        });
+        const json = (await res.json()) as {
+          error?: string;
+          feed: FeedSourceItem;
+          fetched_signals?: SignalItem[];
+        };
+        if (!res.ok) throw new Error(json.error || "Failed to add feed");
+
+        const existingFeedIds = new Set(feeds.map((f) => f.id));
+        await upsertSyncedFeeds(user.uid, [json.feed], existingFeedIds);
+        const { ingested } = await saveNewSignals(
+          user.uid,
+          json.fetched_signals ?? [],
+          signals
+        );
+
+        setCustomFeedName("");
+        setCustomFeedUrl("");
+        setShowAddFeed(false);
+        setFeedMessage(
+          `Added & synced '${json.feed.name}' to cloud database: ${ingested.length} new signals saved.`
+        );
+        await onRefresh();
+        return;
+      }
+
+      const res = await fetch("/api/signals/feeds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: customFeedName.trim(),
+          url: customFeedUrl.trim(),
+          sync_now: true,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to add feed");
+      setCustomFeedName("");
+      setCustomFeedUrl("");
+      setShowAddFeed(false);
+      setFeedMessage(
+        `Added and synced '${json.feed.name}': ${json.sync?.ingested ?? 0} signals ingested.`
+      );
+      await Promise.all([loadFeeds(), onRefresh()]);
+    } catch (err) {
+      setFeedError(err instanceof Error ? err.message : "Failed to add custom feed");
+    } finally {
+      setAddingFeed(false);
+    }
+  }
+
+  async function handleDeleteFeed(feedId: string) {
+    try {
+      if (user) {
+        await deleteCustomFeedDoc(user.uid, feedId);
+        setFeeds((prev) => prev.filter((f) => f.id !== feedId));
+        return;
+      }
+
+      const res = await fetch(`/api/signals/feeds/${feedId}`, { method: "DELETE" });
+      if (!res.ok) return;
+      setFeeds((prev) => prev.filter((f) => f.id !== feedId));
+    } catch {
+      // Ignore delete error
+    }
+  }
+
+  async function handleIngest(e: FormEvent) {
+    e.preventDefault();
+    if (!title.trim() || !content.trim()) return;
+    setIngesting(true);
+    setStatusMsg(null);
+    try {
+      if (user) {
+        const res = await fetch("/api/pipeline/process-signal", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: title.trim(),
+            content: content.trim(),
+            source_name: sourceName,
+            source_url: sourceUrl.trim() || null,
+          }),
+        });
+        const json = (await res.json()) as { error?: string; signal: SignalItem };
+        if (!res.ok) throw new Error(json.error || "Signal processing failed");
+
+        const { ingested } = await saveNewSignals(user.uid, [json.signal], signals);
+        setStatusMsg(
+          ingested.length === 0
+            ? "Duplicate signal detected via content hash; existing cloud record retained."
+            : `Saved signal to cloud under '${json.signal.classification}' (relevance=${json.signal.relevance_score}).`
+        );
+        setTitle("");
+        setContent("");
+        setSourceUrl("");
+        await onRefresh();
+        return;
+      }
+
+      const res = await fetch("/api/signals/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim(),
+          content: content.trim(),
+          source_name: sourceName,
+          source_url: sourceUrl.trim() || null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Ingest failed");
+      setStatusMsg(
+        json.duplicate
+          ? "Duplicate signal detected via content hash; existing record retained."
+          : `Ingested signal under '${json.signal.classification}' (relevance=${json.signal.relevance_score}).`
+      );
+      setTitle("");
+      setContent("");
+      setSourceUrl("");
+      await onRefresh();
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : "Ingest error");
+    } finally {
+      setIngesting(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Live Real Feeds Panel */}
+      <div className="rounded-lg border border-slate-200 bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <Rss className="h-4 w-4 text-indigo-600" />
+              Live External Signal Feeds ({feeds.length})
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Synchronizes live research preprints, alignment essays, frontier repositories, and RSS/Atom streams directly into the signal corpus.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAddFeed((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {showAddFeed ? "Close Feed Form" : "Add RSS/Atom Feed"}
+            </button>
+            <button
+              type="button"
+              onClick={handleSyncAll}
+              disabled={syncingAll}
+              className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${syncingAll ? "animate-spin" : ""}`} />
+              {syncingAll ? "Syncing Feeds..." : "Sync All Active Feeds"}
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4">
+          <div className="sm:col-span-3">
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Optional arXiv Topic Filter (used when syncing arXiv)
+            </label>
+            <input
+              type="text"
+              value={arxivQuery}
+              onChange={(e) => setArxivQuery(e.target.value)}
+              placeholder="e.g., mechanistic interpretability OR compute governance (leave blank for cs.AI/cs.LG/cs.CY latest)"
+              className="w-full rounded border border-slate-300 px-3 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Items per Feed
+            </label>
+            <select
+              value={feedLimit}
+              onChange={(e) => setFeedLimit(e.target.value)}
+              className="w-full rounded border border-slate-300 px-3 py-1.5 font-mono text-xs"
+            >
+              <option value="4">4 items</option>
+              <option value="6">6 items</option>
+              <option value="10">10 items</option>
+              <option value="15">15 items</option>
+            </select>
+          </div>
+        </div>
+
+        {showAddFeed && (
+          <form
+            onSubmit={handleAddCustomFeed}
+            className="mt-4 grid grid-cols-1 gap-3 rounded-md border border-slate-200 bg-slate-50 p-4 md:grid-cols-12"
+          >
+            <div className="md:col-span-4">
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                Feed Name
+              </label>
+              <input
+                type="text"
+                required
+                value={customFeedName}
+                onChange={(e) => setCustomFeedName(e.target.value)}
+                placeholder="e.g., MIT Tech Review AI"
+                className="w-full rounded border border-slate-300 bg-white px-3 py-1.5 text-xs"
+              />
+            </div>
+            <div className="md:col-span-6">
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                Public RSS / Atom Feed URL
+              </label>
+              <input
+                type="url"
+                required
+                value={customFeedUrl}
+                onChange={(e) => setCustomFeedUrl(e.target.value)}
+                placeholder="https://example.org/feed.xml"
+                className="w-full rounded border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs"
+              />
+            </div>
+            <div className="flex items-end md:col-span-2">
+              <button
+                type="submit"
+                disabled={addingFeed}
+                className="w-full rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              >
+                {addingFeed ? "Adding..." : "Add & Sync"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {feedMessage && (
+          <div className="mt-3 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+            {feedMessage}
+          </div>
+        )}
+        {feedError && (
+          <div className="mt-3 rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+            {feedError}
+          </div>
+        )}
+
+        <div className="mt-4 flex flex-wrap items-center gap-1 rounded-md bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => setFeedCategoryFilter("all")}
+            className={`rounded px-2.5 py-1 text-xs font-medium whitespace-nowrap transition ${
+              feedCategoryFilter === "all"
+                ? "bg-white text-slate-900 shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            All ({feeds.length})
+          </button>
+          {feedCategories.map((cat) => {
+            const count = feeds.filter((f) => f.category === cat).length;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setFeedCategoryFilter(cat)}
+                className={`rounded px-2.5 py-1 text-xs font-medium whitespace-nowrap transition ${
+                  feedCategoryFilter === cat
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {cat} ({count})
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-3 max-h-[420px] overflow-auto rounded border border-slate-200">
+          <table className="w-full text-left text-xs">
+            <thead className="sticky top-0 border-b border-slate-200 bg-slate-50 text-slate-600">
+              <tr>
+                <th className="px-3 py-2 font-medium">Active</th>
+                <th className="px-3 py-2 font-medium">Feed Source</th>
+                <th className="px-3 py-2 font-medium">Category</th>
+                <th className="px-3 py-2 font-medium">Last Sync</th>
+                <th className="px-3 py-2 text-right font-medium">Fetched / New</th>
+                <th className="px-3 py-2 text-right font-medium">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {visibleFeeds.map((feed) => (
+                <tr key={feed.id} className="hover:bg-slate-50">
+                  <td className="px-3 py-2.5">
+                    <input
+                      type="checkbox"
+                      checked={feed.enabled}
+                      onChange={() => void handleToggleFeed(feed)}
+                      aria-label={`Toggle ${feed.name}`}
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600"
+                    />
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <div className="font-medium text-slate-900">{feed.name}</div>
+                    <div className="text-[11px] text-slate-500">{feed.description}</div>
+                  </td>
+                  <td className="px-3 py-2.5 text-[11px] text-slate-600 whitespace-nowrap">
+                    {feed.category}
+                  </td>
+                  <td className="px-3 py-2.5 font-mono text-[11px]">
+                    {feed.last_status === "idle" && (
+                      <span className="text-slate-500">pending initial sync</span>
+                    )}
+                    {feed.last_status === "ok" && (
+                      <span className="text-emerald-700">
+                        ok ·{" "}
+                        {feed.last_synced_at
+                          ? new Date(feed.last_synced_at).toLocaleTimeString()
+                          : ""}
+                      </span>
+                    )}
+                    {feed.last_status === "error" && (
+                      <span className="text-rose-700">
+                        error: {feed.last_error ?? "sync failed"}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-700">
+                    {feed.last_fetched_count} / {feed.last_ingested_count}
+                  </td>
+                  <td className="px-3 py-2.5 text-right">
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={syncingFeedId === feed.id || syncingAll}
+                        onClick={() => void handleSyncSingle(feed.id)}
+                        className="rounded border border-slate-300 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 whitespace-nowrap"
+                      >
+                        {syncingFeedId === feed.id ? "Syncing..." : "Sync"}
+                      </button>
+                      {!feed.builtin && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteFeed(feed.id)}
+                          className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          title="Remove custom feed"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Manual Ingest Form */}
+      <form
+        onSubmit={handleIngest}
+        className="rounded-lg border border-slate-200 bg-white p-5"
+      >
+        <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-900">
+          <Plus className="h-4 w-4 text-indigo-600" />
+          Manual Weak Signal Entry
+        </h2>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="md:col-span-2">
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Signal Title
+            </label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g., Recursive Interpretability Audits for Autonomous Agents"
+              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Source
+            </label>
+            <select
+              value={sourceName}
+              onChange={(e) => setSourceName(e.target.value)}
+              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm"
+            >
+              <option value="arxiv">arxiv</option>
+              <option value="github">github</option>
+              <option value="huggingface">huggingface</option>
+              <option value="alignment_forum">alignment_forum</option>
+              <option value="hackernews">hackernews</option>
+              <option value="manual_feed">manual_feed</option>
+            </select>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="md:col-span-2">
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Signal Abstract / Observation Content
+            </label>
+            <textarea
+              rows={2}
+              required
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="Describe the technological, alignment, compute, governance, or geopolitical development..."
+              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Source URL (optional)
+            </label>
+            <input
+              type="url"
+              value={sourceUrl}
+              onChange={(e) => setSourceUrl(e.target.value)}
+              placeholder="https://arxiv.org/abs/..."
+              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm"
+            />
+          </div>
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-4">
+          <span className="text-xs text-slate-500">
+            Runs extraction, normalization, SHA-256 deduplication, classification, and relevance scoring.
+          </span>
+          <button
+            type="submit"
+            disabled={ingesting}
+            className="rounded-md bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+          >
+            {ingesting ? "Processing..." : "Process & Persist Signal"}
+          </button>
+        </div>
+        {statusMsg && (
+          <div className="mt-3 rounded border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-800">
+            {statusMsg}
+          </div>
+        )}
+      </form>
+
+      {/* Signal Analytics & Visualizations */}
+      {signalAnalysis && (
+        <div className="rounded-lg border border-slate-200 bg-white p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <BarChart3 className="h-4 w-4 text-indigo-600" />
+                Signal Intelligence Visualizations
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Inspect corpus classification quality, relevance × confidence quadrant, validated trend convergence, and source velocity.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1 rounded-md bg-slate-100 p-1">
+              {(
+                [
+                  ["classifications", "Classification Quality"],
+                  ["quadrant", "Relevance × Confidence"],
+                  ["trends", "Validated Trends"],
+                  ["sources", "Sources & Timeline"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setVizTab(key)}
+                  className={`rounded px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+                    vizTab === key
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {vizTab === "classifications" && (
+            <SignalClassificationChart
+              classifications={signalAnalysis.classifications}
+            />
+          )}
+          {vizTab === "quadrant" && (
+            <SignalQuadrantScatter points={signalAnalysis.scatter_points} />
+          )}
+          {vizTab === "trends" && <SignalTrendsChart trends={trends} />}
+          {vizTab === "sources" && (
+            <SignalSourceTimelineChart
+              sources={signalAnalysis.source_breakdown}
+              timeline={signalAnalysis.timeline}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Signal Corpus & Trends */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-8">
+          <div className="rounded-lg border border-slate-200 bg-white p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <Radio className="h-4 w-4 text-indigo-600" />
+                Signal Corpus ({visibleSignals.length} of {signals.length})
+              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-slate-400" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Filter signals..."
+                    className="w-40 rounded border border-slate-300 py-1 pr-2.5 pl-7 text-xs focus:border-indigo-500 focus:outline-none"
+                  />
+                </div>
+                <select
+                  value={sourceFilter}
+                  onChange={(e) => setSourceFilter(e.target.value)}
+                  className="rounded border border-slate-300 px-2.5 py-1 text-xs"
+                >
+                  <option value="all">All sources</option>
+                  {distinctSources.map((src) => (
+                    <option key={src} value={src}>
+                      {src}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                  className="rounded border border-slate-300 px-2.5 py-1 text-xs"
+                >
+                  <option value="all">All classifications</option>
+                  <option value="alignment_and_safety">alignment_and_safety</option>
+                  <option value="compute_and_hardware">compute_and_hardware</option>
+                  <option value="governance_and_policy">governance_and_policy</option>
+                  <option value="geopolitics_and_security">geopolitics_and_security</option>
+                  <option value="economic_and_labor">economic_and_labor</option>
+                  <option value="ai_capability">ai_capability</option>
+                  <option value="general_weak_signal">general_weak_signal</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {visibleSignals.length === 0 ? (
+                <div className="rounded border border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
+                  No signals match the active search or filters.
+                </div>
+              ) : (
+                visibleSignals.map((sig) => (
+                  <div
+                    key={sig.id}
+                    className="rounded-md border border-slate-200 p-4 text-xs"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="text-sm font-semibold text-slate-900">
+                        {isSafeExternalUrl(sig.source_url) ? (
+                          <a
+                            href={sig.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-slate-900 hover:text-indigo-700 hover:underline"
+                          >
+                            <span>{sig.title}</span>
+                            <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                          </a>
+                        ) : (
+                          sig.title
+                        )}
+                      </div>
+                      <span className="font-mono text-[11px] font-semibold tabular-nums text-indigo-700">
+                        rel={sig.relevance_score.toFixed(3)}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 leading-relaxed text-slate-600">
+                      {sig.content}
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-slate-500">
+                      <span>{sig.classification}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">conf={sig.confidence_score}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>source={sig.source_name}</span>
+                      {sig.publication_date && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">{sig.publication_date}</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="lg:col-span-4">
+          <div className="rounded-lg border border-slate-200 bg-white p-5">
+            <div className="mb-3">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <TrendingUp className="h-4 w-4 text-indigo-600" />
+                Detected Thematic Trends
+              </h2>
+              <p className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <span>
+                  Validated against AI / AGI / ASI concept ontology
+                  {trendValidation && (
+                    <span className="font-mono tabular-nums">
+                      {" "}
+                      ({trendValidation.validated_count} passed ·{" "}
+                      {trendValidation.filtered_noise_terms_count} non-domain terms
+                      filtered)
+                    </span>
+                  )}
+                </span>
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              {trends.length === 0 ? (
+                <div className="text-xs text-slate-500">
+                  Ingest additional AI/AGI/ASI signals to validate recurring thematic concepts.
+                </div>
+              ) : (
+                trends.map((t) => (
+                  <div
+                    key={t.concept_id ?? t.topic}
+                    className="rounded border border-slate-200 px-3 py-2.5 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-900">{t.topic}</div>
+                        <div className="mt-0.5 font-mono text-[11px] text-slate-500">
+                          {t.domain_dimension ?? t.classifications[0] ?? "ai_capability"}
+                          {typeof t.source_count === "number" && (
+                            <>
+                              {" · "}
+                              <span className="tabular-nums">
+                                {t.source_count}{" "}
+                                {t.source_count === 1 ? "source" : "sources"}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right font-mono text-[11px] tabular-nums">
+                        <div className="font-semibold text-indigo-700">
+                          {t.signal_count} signals
+                        </div>
+                        <div className="text-slate-500">
+                          val={typeof t.validation_score === "number" ? t.validation_score.toFixed(2) : "—"}
+                          {" · "}rel={t.mean_relevance.toFixed(2)}
+                        </div>
+                      </div>
+                    </div>
+                    {t.matched_aliases && t.matched_aliases.length > 0 && (
+                      <div className="mt-1.5 border-t border-slate-100 pt-1 text-[11px] text-slate-500">
+                        Matched terms:{" "}
+                        <span className="font-mono text-slate-600">
+                          {t.matched_aliases.join(", ")}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            {trendValidation &&
+              (trendValidation.rejected_noise_sample.length > 0 ||
+                trendValidation.rejected_concepts.length > 0) && (
+                <div className="mt-4 border-t border-slate-200 pt-3 text-[11px] text-slate-500">
+                  <div className="font-medium text-slate-700">
+                    ThematicTrendValidator Audit
+                  </div>
+                  {trendValidation.rejected_noise_sample.length > 0 && (
+                    <div className="mt-1">
+                      Filtered generic / non-AI tokens:{" "}
+                      <span className="font-mono text-slate-600">
+                        {trendValidation.rejected_noise_sample.join(", ")}
+                      </span>
+                    </div>
+                  )}
+                  {trendValidation.rejected_concepts.length > 0 && (
+                    <div className="mt-1.5 space-y-0.5">
+                      {trendValidation.rejected_concepts.slice(0, 3).map((rc) => (
+                        <div key={rc.topic} className="text-slate-500">
+                          Excluded <span className="font-medium text-slate-700">{rc.topic}</span>:{" "}
+                          {rc.reason}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

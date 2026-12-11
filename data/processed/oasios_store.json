@@ -1,0 +1,3414 @@
+{
+  "version": 1,
+  "saved_at": "2026-12-11T10:00:57.686Z",
+  "experiments": [
+    {
+      "id": "209cbc8d-5a6d-4a64-8150-e6562c2d545c",
+      "name": "comp_spec_s200",
+      "description": "Paired speculative baseline experiment across seeds 200..202 exploring broad ASI trajectory regimes.",
+      "generation_method": "speculative",
+      "status": "completed",
+      "configuration": {},
+      "random_seed": 200,
+      "created_at": "2026-12-10T15:30:42.832Z",
+      "updated_at": "2026-12-10T15:30:42.846Z",
+      "started_at": "2026-12-10T15:30:42.832Z",
+      "completed_at": "2026-12-10T15:30:42.846Z"
+    },
+    {
+      "id": "b5e2d427-0e46-4158-b6cd-58bb0b19c479",
+      "name": "comp_ev_s200",
+      "description": "Paired evidence-based experiment across seeds 200..202 grounded in ingested weak signals with full provenance propagation.",
+      "generation_method": "evidence_based",
+      "status": "completed",
+      "configuration": {},
+      "random_seed": 200,
+      "created_at": "2026-12-10T15:30:42.832Z",
+      "updated_at": "2026-12-10T15:30:42.850Z",
+      "started_at": "2026-12-10T15:30:42.846Z",
+      "completed_at": "2026-12-10T15:30:42.850Z"
+    }
+  ],
+  "parameterSets": [
+    {
+      "id": "89654784-d177-4eeb-ac10-c36d534d31cf",
+      "experiment_id": "209cbc8d-5a6d-4a64-8150-e6562c2d545c",
+      "generation_method": "speculative",
+      "parameters": {
+        "ai_capability_progression": {
+          "pace": "steady",
+          "recursive_self_improvement_rate": 0.587,
+          "horizon_years": 19
+        },
+        "technological_development": {
+          "compute_scaling": "exponential",
+          "algorithmic_efficiency_gain": 0.777,
+          "hardware_bottleneck": "energy"
+        },
+        "ai_architecture": {
+          "paradigm": "novel_non_transformer",
+          "agentic_autonomy": 0.381,
+          "interpretability_level": 0.775
+        },
+        "economic_transformation": {
+          "automation_displacement": 0.372,
+          "productivity_multiplier": 13.18,
+          "distribution_model": "post_scarcity_commons"
+        },
+        "governance_regime": {
+          "regulatory_model": "compute_cap_regime",
+          "enforcement_capacity": 0.434,
+          "international_coordination": "global_consensus"
+        },
+        "alignment_and_control": {
+          "alignment_maturity": 0.921,
+          "corrigibility": "conditionally_stable",
+          "deception_risk": 0.16
+        },
+        "geopolitical_competition": {
+          "race_intensity": 0.925,
+          "polarity": "unipolar",
+          "espionage_and_proliferation": "open_weights_diffusion"
+        },
+        "human_ai_relationship": {
+          "integration_mode": "cognitive_augmentation",
+          "human_agency_preservation": 0.949,
+          "societal_trust": 0.577
+        },
+        "technological_concentration": {
+          "market_structure": "competitive_ecosystem",
+          "open_source_viability": 0.686,
+          "frontier_actor_count": 12
+        },
+        "asi_emergence": {
+          "emergence_mode": "institutional_cyborg_network",
+          "takeoff_speed": "soft_multi_decade",
+          "strategic_decisiveness": 0.944
+        }
+      },
+      "generation_metadata": {
+        "generator_class": "SpeculativeParameterGenerator",
+        "generator_version": "0.1.0",
+        "random_seed": 200,
+        "index": 0,
+        "influencing_signal_ids": [],
+        "signal_count": 0
+      },
+      "random_seed": 200,
+      "created_at": "2026-12-10T15:30:42.833Z"
+    },
+    {
+      "id": "acfc8034-b46d-42ec-8a84-e517eb7c77ac",
+      "experiment_id": "209cbc8d-5a6d-4a64-8150-e6562c2d545c",
+      "generation_method": "speculative",
+      "parameters": {
+        "ai_capability_progression": {
+          "pace": "steady",
+          "recursive_self_improvement_rate": 0.446,
+          "horizon_years": 15
+        },
+        "technological_development": {
+          "compute_scaling": "paradigm_shift",
+          "algorithmic_efficiency_gain": 0.143,
+          "hardware_bottleneck": "none"
+        },
+        "ai_architecture": {
+          "paradigm": "world_model_agents",
+          "agentic_autonomy": 0.463,
+          "interpretability_level": 0.452
+        },
+        "economic_transformation": {
+          "automation_displacement": 0.854,
+          "productivity_multiplier": 13.79,
+          "distribution_model": "post_scarcity_commons"
+        },
+        "governance_regime": {
+          "regulatory_model": "compute_cap_regime",
+          "enforcement_capacity": 0.415,
+          "international_coordination": "fragmented"
+        },
+        "alignment_and_control": {
+          "alignment_maturity": 0.364,
+          "corrigibility": "verified_corrigible",
+          "deception_risk": 0.239
+        },
+        "geopolitical_competition": {
+          "race_intensity": 0.668,
+          "polarity": "bipolar",
+          "espionage_and_proliferation": "open_weights_diffusion"
+        },
+        "human_ai_relationship": {
+          "integration_mode": "tool_assistance",
+          "human_agency_preservation": 0.85,
+          "societal_trust": 0.145
+        },
+        "technological_concentration": {
+          "market_structure": "competitive_ecosystem",
+          "open_source_viability": 0.477,
+          "frontier_actor_count": 14
+        },
+        "asi_emergence": {
+          "emergence_mode": "constrained_oracle_architecture",
+          "takeoff_speed": "moderate_years",
+          "strategic_decisiveness": 0.961
+        }
+      },
+      "generation_metadata": {
+        "generator_class": "SpeculativeParameterGenerator",
+        "generator_version": "0.1.0",
+        "random_seed": 201,
+        "index": 1,
+        "influencing_signal_ids": [],
+        "signal_count": 0
+      },
+      "random_seed": 201,
+      "created_at": "2026-12-10T15:30:42.842Z"
+    },
+    {
+      "id": "5fe5ff4b-1e6f-4e16-bbdf-eabfac52e543",
+      "experiment_id": "209cbc8d-5a6d-4a64-8150-e6562c2d545c",
+      "generation_method": "speculative",
+      "parameters": {
+        "ai_capability_progression": {
+          "pace": "gradual",
+          "recursive_self_improvement_rate": 0.435,
+          "horizon_years": 21
+        },
+        "technological_development": {
+          "compute_scaling": "linear",
+          "algorithmic_efficiency_gain": 0.409,
+          "hardware_bottleneck": "energy"
+        },
+        "ai_architecture": {
+          "paradigm": "world_model_agents",
+          "agentic_autonomy": 0.45,
+          "interpretability_level": 0.269
+        },
+        "economic_transformation": {
+          "automation_displacement": 0.192,
+          "productivity_multiplier": 3.95,
+          "distribution_model": "public_compute_dividends"
+        },
+        "governance_regime": {
+          "regulatory_model": "international_treaty",
+          "enforcement_capacity": 0.733,
+          "international_coordination": "bilateral"
+        },
+        "alignment_and_control": {
+          "alignment_maturity": 0.504,
+          "corrigibility": "verified_corrigible",
+          "deception_risk": 0.427
+        },
+        "geopolitical_competition": {
+          "race_intensity": 0.405,
+          "polarity": "unipolar",
+          "espionage_and_proliferation": "uncontrolled"
+        },
+        "human_ai_relationship": {
+          "integration_mode": "tool_assistance",
+          "human_agency_preservation": 0.585,
+          "societal_trust": 0.462
+        },
+        "technological_concentration": {
+          "market_structure": "competitive_ecosystem",
+          "open_source_viability": 0.798,
+          "frontier_actor_count": 7
+        },
+        "asi_emergence": {
+          "emergence_mode": "constrained_oracle_architecture",
+          "takeoff_speed": "hard_months",
+          "strategic_decisiveness": 0.887
+        }
+      },
+      "generation_metadata": {
+        "generator_class": "SpeculativeParameterGenerator",
+        "generator_version": "0.1.0",
+        "random_seed": 202,
+        "index": 2,
+        "influencing_signal_ids": [],
+        "signal_count": 0
+      },
+      "random_seed": 202,
+      "created_at": "2026-12-10T15:30:42.845Z"
+    },
+    {
+      "id": "5527387f-90e3-4580-938e-62d9eba20f65",
+      "experiment_id": "b5e2d427-0e46-4158-b6cd-58bb0b19c479",
+      "generation_method": "evidence_based",
+      "parameters": {
+        "ai_capability_progression": {
+          "pace": "steady",
+          "recursive_self_improvement_rate": 0.4427,
+          "horizon_years": 17
+        },
+        "technological_development": {
+          "compute_scaling": "linear",
+          "algorithmic_efficiency_gain": 0.4631,
+          "hardware_bottleneck": "none"
+        },
+        "ai_architecture": {
+          "paradigm": "hybrid_collective",
+          "agentic_autonomy": 0.4489,
+          "interpretability_level": 0.5406
+        },
+        "economic_transformation": {
+          "automation_displacement": 0.5057,
+          "productivity_multiplier": 3.16,
+          "distribution_model": "public_compute_dividends"
+        },
+        "governance_regime": {
+          "regulatory_model": "national_licensing",
+          "enforcement_capacity": 0.5254,
+          "international_coordination": "multilateral_partial"
+        },
+        "alignment_and_control": {
+          "alignment_maturity": 0.5841,
+          "corrigibility": "conditionally_stable",
+          "deception_risk": 0.3054
+        },
+        "geopolitical_competition": {
+          "race_intensity": 0.5988,
+          "polarity": "multipolar",
+          "espionage_and_proliferation": "moderate_leakage"
+        },
+        "human_ai_relationship": {
+          "integration_mode": "cognitive_augmentation",
+          "human_agency_preservation": 0.5455,
+          "societal_trust": 0.5416
+        },
+        "technological_concentration": {
+          "market_structure": "oligopoly",
+          "open_source_viability": 0.4804,
+          "frontier_actor_count": 4
+        },
+        "asi_emergence": {
+          "emergence_mode": "distributed_collective_intelligence",
+          "takeoff_speed": "moderate_years",
+          "strategic_decisiveness": 0.5444
+        }
+      },
+      "generation_metadata": {
+        "generator_class": "EvidenceParameterGenerator",
+        "generator_version": "0.1.0",
+        "random_seed": 200,
+        "index": 0,
+        "influencing_signal_ids": [
+          "8725197f-735a-47ff-a1b3-2bb8d512644f",
+          "0c884d26-e7c7-4b0c-9c93-665fa43296e3",
+          "de62de49-ae93-416d-8f2d-84c16ca6608d",
+          "5bbedc3d-e28d-426c-a532-5ec4a92b661a"
+        ],
+        "signal_count": 4
+      },
+      "random_seed": 200,
+      "created_at": "2026-12-10T15:30:42.847Z"
+    },
+    {
+      "id": "ed7df6a1-ddec-430d-aa19-7bc7f43c1173",
+      "experiment_id": "b5e2d427-0e46-4158-b6cd-58bb0b19c479",
+      "generation_method": "evidence_based",
+      "parameters": {
+        "ai_capability_progression": {
+          "pace": "steady",
+          "recursive_self_improvement_rate": 0.4586,
+          "horizon_years": 9
+        },
+        "technological_development": {
+          "compute_scaling": "linear",
+          "algorithmic_efficiency_gain": 0.4419,
+          "hardware_bottleneck": "none"
+        },
+        "ai_architecture": {
+          "paradigm": "hybrid_collective",
+          "agentic_autonomy": 0.4352,
+          "interpretability_level": 0.5636
+        },
+        "economic_transformation": {
+          "automation_displacement": 0.4162,
+          "productivity_multiplier": 3.09,
+          "distribution_model": "public_compute_dividends"
+        },
+        "governance_regime": {
+          "regulatory_model": "national_licensing",
+          "enforcement_capacity": 0.4895,
+          "international_coordination": "multilateral_partial"
+        },
+        "alignment_and_control": {
+          "alignment_maturity": 0.5245,
+          "corrigibility": "conditionally_stable",
+          "deception_risk": 0.3172
+        },
+        "geopolitical_competition": {
+          "race_intensity": 0.5502,
+          "polarity": "multipolar",
+          "espionage_and_proliferation": "moderate_leakage"
+        },
+        "human_ai_relationship": {
+          "integration_mode": "cognitive_augmentation",
+          "human_agency_preservation": 0.6136,
+          "societal_trust": 0.5468
+        },
+        "technological_concentration": {
+          "market_structure": "oligopoly",
+          "open_source_viability": 0.4804,
+          "frontier_actor_count": 4
+        },
+        "asi_emergence": {
+          "emergence_mode": "distributed_collective_intelligence",
+          "takeoff_speed": "moderate_years",
+          "strategic_decisiveness": 0.549
+        }
+      },
+      "generation_metadata": {
+        "generator_class": "EvidenceParameterGenerator",
+        "generator_version": "0.1.0",
+        "random_seed": 201,
+        "index": 1,
+        "influencing_signal_ids": [
+          "8725197f-735a-47ff-a1b3-2bb8d512644f",
+          "0c884d26-e7c7-4b0c-9c93-665fa43296e3",
+          "de62de49-ae93-416d-8f2d-84c16ca6608d",
+          "5bbedc3d-e28d-426c-a532-5ec4a92b661a"
+        ],
+        "signal_count": 4
+      },
+      "random_seed": 201,
+      "created_at": "2026-12-10T15:30:42.848Z"
+    },
+    {
+      "id": "3c545d6a-6676-48f0-bb4e-ae4265871859",
+      "experiment_id": "b5e2d427-0e46-4158-b6cd-58bb0b19c479",
+      "generation_method": "evidence_based",
+      "parameters": {
+        "ai_capability_progression": {
+          "pace": "steady",
+          "recursive_self_improvement_rate": 0.4213,
+          "horizon_years": 11
+        },
+        "technological_development": {
+          "compute_scaling": "linear",
+          "algorithmic_efficiency_gain": 0.5056,
+          "hardware_bottleneck": "none"
+        },
+        "ai_architecture": {
+          "paradigm": "hybrid_collective",
+          "agentic_autonomy": 0.4163,
+          "interpretability_level": 0.5219
+        },
+        "economic_transformation": {
+          "automation_displacement": 0.4538,
+          "productivity_multiplier": 4.23,
+          "distribution_model": "public_compute_dividends"
+        },
+        "governance_regime": {
+          "regulatory_model": "national_licensing",
+          "enforcement_capacity": 0.5054,
+          "international_coordination": "multilateral_partial"
+        },
+        "alignment_and_control": {
+          "alignment_maturity": 0.5299,
+          "corrigibility": "conditionally_stable",
+          "deception_risk": 0.3154
+        },
+        "geopolitical_competition": {
+          "race_intensity": 0.5229,
+          "polarity": "multipolar",
+          "espionage_and_proliferation": "moderate_leakage"
+        },
+        "human_ai_relationship": {
+          "integration_mode": "cognitive_augmentation",
+          "human_agency_preservation": 0.5201,
+          "societal_trust": 0.4613
+        },
+        "technological_concentration": {
+          "market_structure": "oligopoly",
+          "open_source_viability": 0.4607,
+          "frontier_actor_count": 4
+        },
+        "asi_emergence": {
+          "emergence_mode": "distributed_collective_intelligence",
+          "takeoff_speed": "moderate_years",
+          "strategic_decisiveness": 0.5141
+        }
+      },
+      "generation_metadata": {
+        "generator_class": "EvidenceParameterGenerator",
+        "generator_version": "0.1.0",
+        "random_seed": 202,
+        "index": 2,
+        "influencing_signal_ids": [
+          "8725197f-735a-47ff-a1b3-2bb8d512644f",
+          "0c884d26-e7c7-4b0c-9c93-665fa43296e3",
+          "de62de49-ae93-416d-8f2d-84c16ca6608d",
+          "5bbedc3d-e28d-426c-a532-5ec4a92b661a"
+        ],
+        "signal_count": 4
+      },
+      "random_seed": 202,
+      "created_at": "2026-12-10T15:30:42.849Z"
+    }
+  ],
+  "signals": [
+    {
+      "id": "8725197f-735a-47ff-a1b3-2bb8d512644f",
+      "title": "Scalable Constitutional Oversight for Recursive Reasoning Agents",
+      "description": "Recent arXiv evaluations demonstrate measurable gains in alignment verification and corrigibility for tool-using agents under iterative oversight protocols.",
+      "source_name": "arxiv",
+      "source_url": "https://arxiv.org/abs/2611.04120",
+      "publication_date": "2026-11-24",
+      "collection_date": "2026-12-10T15:30:42.829Z",
+      "signal_type": "research_paper",
+      "classification": "alignment_and_safety",
+      "relevance_score": 0.9481,
+      "confidence_score": 0.85,
+      "content": "Recent arXiv evaluations demonstrate measurable gains in alignment verification and corrigibility for tool-using agents under iterative oversight protocols.",
+      "metadata": {
+        "classification_confidence": 0.85,
+        "classification_terms": [
+          "alignment",
+          "corrigibility",
+          "oversight",
+          "verification"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0.6,
+          "domain_score": 0.2,
+          "completeness_score": 0.1481,
+          "matched_keywords": [
+            "recursive",
+            "alignment",
+            "corrigibility"
+          ]
+        }
+      },
+      "content_hash": "1958f35e882e8c5d",
+      "created_at": "2026-12-10T15:30:42.829Z"
+    },
+    {
+      "id": "de62de49-ae93-416d-8f2d-84c16ca6608d",
+      "title": "Gigawatt-Scale Sovereign Compute Clusters and Energy Grid Constraints",
+      "description": "Data center expansion for frontier compute training faces grid interconnect bottlenecks and regional power allocation limits across major semiconductor hubs.",
+      "source_name": "arxiv",
+      "source_url": "https://arxiv.org/abs/2611.03891",
+      "publication_date": "2026-11-22",
+      "collection_date": "2026-12-10T15:30:42.831Z",
+      "signal_type": "research_paper",
+      "classification": "compute_and_hardware",
+      "relevance_score": 0.6086,
+      "confidence_score": 0.9379,
+      "content": "Data center expansion for frontier compute training faces grid interconnect bottlenecks and regional power allocation limits across major semiconductor hubs.",
+      "metadata": {
+        "classification_confidence": 0.9379,
+        "classification_terms": [
+          "compute",
+          "interconnect",
+          "data_center",
+          "power",
+          "energy",
+          "grid"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0.3,
+          "domain_score": 0.16,
+          "completeness_score": 0.1486,
+          "matched_keywords": [
+            "compute",
+            "cluster"
+          ]
+        }
+      },
+      "content_hash": "be50da5d0e083a4c",
+      "created_at": "2026-12-10T15:30:42.831Z"
+    },
+    {
+      "id": "0c884d26-e7c7-4b0c-9c93-665fa43296e3",
+      "title": "Multilateral Compute Licensing Proposals for Frontier AI Safety",
+      "description": "Policy working groups outline verifiable export controls, audit trails, and international governance treaties covering high-autonomy training thresholds.",
+      "source_name": "arxiv",
+      "source_url": "https://arxiv.org/abs/2611.02904",
+      "publication_date": "2026-11-20",
+      "collection_date": "2026-12-10T15:30:42.831Z",
+      "signal_type": "policy_brief",
+      "classification": "governance_and_policy",
+      "relevance_score": 0.8967,
+      "confidence_score": 0.856,
+      "content": "Policy working groups outline verifiable export controls, audit trails, and international governance treaties covering high-autonomy training thresholds.",
+      "metadata": {
+        "classification_confidence": 0.856,
+        "classification_terms": [
+          "governance",
+          "audit",
+          "export_control",
+          "policy"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0.6,
+          "domain_score": 0.15,
+          "completeness_score": 0.1467,
+          "matched_keywords": [
+            "compute",
+            "governance",
+            "export_control",
+            "autonomy"
+          ]
+        }
+      },
+      "content_hash": "d498752a1be8cfe7",
+      "created_at": "2026-12-10T15:30:42.831Z"
+    },
+    {
+      "id": "5bbedc3d-e28d-426c-a532-5ec4a92b661a",
+      "title": "Empirical Dynamics of Algorithmic Efficiency and Automated Labor",
+      "description": "Longitudinal benchmarks track productivity multipliers and cognitive labor displacement across software and scientific research workflows.",
+      "source_name": "github",
+      "source_url": "https://github.com/oasios-observatory/weak-signals",
+      "publication_date": "2026-11-18",
+      "collection_date": "2026-12-10T15:30:42.831Z",
+      "signal_type": "empirical_report",
+      "classification": "economic_and_labor",
+      "relevance_score": 0.2597,
+      "confidence_score": 0.725,
+      "content": "Longitudinal benchmarks track productivity multipliers and cognitive labor displacement across software and scientific research workflows.",
+      "metadata": {
+        "classification_confidence": 0.725,
+        "classification_terms": [
+          "labor",
+          "productivity"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.12,
+          "completeness_score": 0.1397,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "eb5feea4ffe14ede",
+      "created_at": "2026-12-10T15:30:42.831Z"
+    },
+    {
+      "id": "816760e4-afae-4a98-bd0c-ae226148ca03",
+      "title": "Perplexity Computer Runs on NVIDIA Accelerated Computing, Speeding Productivity at NVIDIA",
+      "description": "Perplexity is extending agents from the cloud to users’ local machines with Perplexity Computer, running NVIDIA accelerated computing and NVIDIA Nemotron open models. Inside NVIDIA, Perplexity’s agent platform helps team",
+      "source_name": "nvidia",
+      "source_url": "https://blogs.nvidia.com/blog/perplexity-computer-accelerated-computing-productivity/",
+      "publication_date": "2026-12-08",
+      "collection_date": "2026-12-10T15:30:43.562Z",
+      "signal_type": "feed_article",
+      "classification": "economic_and_labor",
+      "relevance_score": 0.42,
+      "confidence_score": 0.575,
+      "content": "Perplexity is extending agents from the cloud to users’ local machines with Perplexity Computer, running NVIDIA accelerated computing and NVIDIA Nemotron open models. Inside NVIDIA, Perplexity’s agent platform helps teams work faster and more accurately by connecting internal knowledge with outside research, from field operations and executive strategy to cookie compliance and operations automation. Following global internal availability, NVIDIA hosted a hybrid kickoff event that brought employees together to share workflows, best practices and live demos, driving thousands of sign-ups within four days. Perplexity’s agents run on NVIDIA GPUs in the cloud and, through P...",
+      "metadata": {
+        "classification_confidence": 0.575,
+        "classification_terms": [
+          "productivity",
+          "automation"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0.15,
+          "domain_score": 0.12,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "compute"
+          ]
+        }
+      },
+      "content_hash": "700bd3bf4f4c28f3",
+      "created_at": "2026-12-10T15:30:43.562Z"
+    },
+    {
+      "id": "3600231a-0e77-4a81-9257-b0475cf20920",
+      "title": "American Manufacturing Needs You, NVIDIA’s Suppliers Say",
+      "description": "In many ways, the new industrial revolution underway can seem like something from a distant future. Detailed simulations show how to build and operate a factory before the first construction shovel hits the dirt. Robotic",
+      "source_name": "nvidia",
+      "source_url": "https://blogs.nvidia.com/blog/reindustrializing-america-advanced-semiconductors-supply-chains/",
+      "publication_date": "2026-12-07",
+      "collection_date": "2026-12-10T15:30:43.563Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.34,
+      "confidence_score": 0.25,
+      "content": "In many ways, the new industrial revolution underway can seem like something from a distant future. Detailed simulations show how to build and operate a factory before the first construction shovel hits the dirt. Robotics working alongside people on factory floors are making everything from cars to supercomputers as safely and efficiently as possible. But all of that still requires what every prior step forward in the U.S. economy has needed — a skilled workforce. NVIDIA’s Vice President of Physical AI Simulation Rev Lebaredian led a discussion Wednesday, Dec. 2, at GTC Washington, D.C., about reindustrializing the U.S. with representatives from four of NVIDIA’s leadin...",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0.15,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "compute"
+          ]
+        }
+      },
+      "content_hash": "8c94b768b292c706",
+      "created_at": "2026-12-10T15:30:43.563Z"
+    },
+    {
+      "id": "4b56e85e-0748-4fd5-9238-15ac4868babc",
+      "title": "A landmark report forecast AI doom by 2030. We checked if it’s on track",
+      "description": "Broadly right on the numbers, wrong on the world: \"AI 2027\" has accurately predicted AI revenue, power usage, and coding capabilities — but badly underestimated how slowly society, regulators, and markets would respond t",
+      "source_name": "mit_tech_review",
+      "source_url": "https://www.technologyreview.com/2026/12/09/1151901/ai-2027-report-checked-if-on-track/",
+      "publication_date": "2026-12-09",
+      "collection_date": "2026-12-10T15:30:43.580Z",
+      "signal_type": "feed_article",
+      "classification": "compute_and_hardware",
+      "relevance_score": 0.31,
+      "confidence_score": 0.3625,
+      "content": "Broadly right on the numbers, wrong on the world: \"AI 2027\" has accurately predicted AI revenue, power usage, and coding capabilities — but badly underestimated how slowly society, regulators, and markets would respond to those changes. The scary part is ahead of schedule: AI-assisted research is accelerating faster than predicted, with Anthropic improving its models roughly twice as fast as in prior years — putting the report's most consequential prediction, self-improving AI, about five months ahead of schedule. The unknown unknowns could change everything: A political backlash, economic crash, or AI-caused disaster could derail the timeline entirely — and if labs st...",
+      "metadata": {
+        "classification_confidence": 0.3625,
+        "classification_terms": [
+          "power"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.16,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "874d0313290d23f6",
+      "created_at": "2026-12-10T15:30:43.580Z"
+    },
+    {
+      "id": "26849fcf-b9aa-4368-9754-95dcbcbfb3a9",
+      "title": "Fraud prevention as a catalyst for growth",
+      "description": "At financing platform Fundwell, the organization wanted to go beyond lending to build a full suite of digital and financial tools that could help businesses manage money more efficiently. It was struggling to scale, howe",
+      "source_name": "mit_tech_review",
+      "source_url": "https://www.technologyreview.com/2026/12/09/1148896/fraud-prevention-as-a-catalyst-for-growth/",
+      "publication_date": "2026-12-09",
+      "collection_date": "2026-12-10T15:30:43.581Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.19,
+      "confidence_score": 0.25,
+      "content": "At financing platform Fundwell, the organization wanted to go beyond lending to build a full suite of digital and financial tools that could help businesses manage money more efficiently. It was struggling to scale, however. New applicants had to go through a cumbersome process of uploading documents, leading many to abandon signing on or requiring lengthy follow-up, and the information was too readily falsified. To address these challenges, Fundwell adopted direct access to verified financial data. As a result, Fundwell saw its mobile application completion rate increase from 53% to 83% . DOWNLOAD THE REPORT In today’s environment—especially with the rise of AI agents...",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "8227cf967e8a34d8",
+      "created_at": "2026-12-10T15:30:43.581Z"
+    },
+    {
+      "id": "c45a52f8-c5a4-42d4-b86f-ed06a524b5ea",
+      "title": "AlphaFold Kinome: Mapping the internal wiring of the cell",
+      "description": "AlphaFold Kinome uses 3D protein structure to map how cells send signals across six species.",
+      "source_name": "deepmind",
+      "source_url": "https://deepmind.google/blog/alphafold-kinome-mapping-the-internal-wiring-of-the-cell/",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-10T15:30:43.587Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.1581,
+      "confidence_score": 0.25,
+      "content": "AlphaFold Kinome uses 3D protein structure to map how cells send signals across six species.",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.1181,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "250303340f87ffa5",
+      "created_at": "2026-12-10T15:30:43.587Z"
+    },
+    {
+      "id": "2a7c0a34-01fd-402c-80a3-d2d7c940dbe8",
+      "title": "Nano Banana 3 brings precise creative control to your images",
+      "description": "Nano Banana 3 brings precise creative control to your images",
+      "source_name": "deepmind",
+      "source_url": "https://deepmind.google/blog/nano-banana-3-brings-precise-creative-control-to-your-images/",
+      "publication_date": "2026-12-08",
+      "collection_date": "2026-12-10T15:30:43.587Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.1431,
+      "confidence_score": 0.25,
+      "content": "Nano Banana 3 brings precise creative control to your images",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.1031,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "a0cdae8ea94b62b4",
+      "created_at": "2026-12-10T15:30:43.587Z"
+    },
+    {
+      "id": "1357f934-7c0d-438b-815f-67a212f9b284",
+      "title": "Battery Life Engineering for AI Glasses",
+      "description": "Our last episode delved into the hardware engineering that goes into the ultra-narrow batteries for Meta’s AI Glasses . On this episode of the Meta Tech Podcast, Pascal is joined by Rey and Dmitrii to discuss the softwar",
+      "source_name": "meta_engineering",
+      "source_url": "https://engineering.fb.com/2026/12/09/production-engineering/battery-life-engineering-for-ai-glasses/",
+      "publication_date": "2026-12-09",
+      "collection_date": "2026-12-10T15:30:43.596Z",
+      "signal_type": "feed_article",
+      "classification": "compute_and_hardware",
+      "relevance_score": 0.31,
+      "confidence_score": 0.5875,
+      "content": "Our last episode delved into the hardware engineering that goes into the ultra-narrow batteries for Meta’s AI Glasses . On this episode of the Meta Tech Podcast, Pascal is joined by Rey and Dmitrii to discuss the software side of battery life for AI glasses. How do you create reliable power metrics for AI glasses that can bisect regressions, guide engineers towards power-efficient code, and ultimately build a culture that realizes every performance metric is also a power metric? Along the way they talk through their custom power monitors, how their team extended Perfetto to give a coherent trace across a multi-device system, and conducting QA with robotic arms. Downloa...",
+      "metadata": {
+        "classification_confidence": 0.5875,
+        "classification_terms": [
+          "power"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.16,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "296839a0db2e9e76",
+      "created_at": "2026-12-10T15:30:43.596Z"
+    },
+    {
+      "id": "5e27f585-81a3-4d91-90a6-4536911f5ca9",
+      "title": "Meta Is Contributing Velox to the Linux Foundation",
+      "description": "Today, we’re announcing that Velox , Meta’s open-source unified execution engine, is being released to the Linux Foundation. Under the Linux Foundation, Velox will have the resources and neutrality required to continue f",
+      "source_name": "meta_engineering",
+      "source_url": "https://engineering.fb.com/2026/12/07/open-source/meta-is-contributing-velox-to-the-linux-foundation/",
+      "publication_date": "2026-12-07",
+      "collection_date": "2026-12-10T15:30:43.596Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.19,
+      "confidence_score": 0.25,
+      "content": "Today, we’re announcing that Velox , Meta’s open-source unified execution engine, is being released to the Linux Foundation. Under the Linux Foundation, Velox will have the resources and neutrality required to continue fostering its open source community, and advocating for its long-term development. We are also announcing the intent to launch the Velox Foundation, a vendor-neutral home to promote the adoption and development of the open-source libraries, APIs, and engines that make up the Velox ecosystem. In 2022, we introduced Velox , an open-source unified execution engine for accelerating data management systems and streamlining their development. At Meta, we aim t...",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "d8d7b5bcf6593440",
+      "created_at": "2026-12-10T15:30:43.596Z"
+    },
+    {
+      "id": "587ad264-856b-46bf-a34a-9818d01b5af3",
+      "title": "Training the next Olmo with Google Cloud TPUs",
+      "description": "Training the next Olmo with Google Cloud TPUs",
+      "source_name": "huggingface_blog",
+      "source_url": "https://huggingface.co/blog/allenai/google-cloud-neurips",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-10T15:30:43.602Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.1361,
+      "confidence_score": 0.25,
+      "content": "Training the next Olmo with Google Cloud TPUs",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.0961,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "bf0459e228d98f63",
+      "created_at": "2026-12-10T15:30:43.602Z"
+    },
+    {
+      "id": "591994da-b5e2-4eaa-91d0-6c5bf22c6451",
+      "title": "QVAC TranscribePsy2: More Accurate Multilingual Speech Recognition, from Phone to GPU",
+      "description": "QVAC TranscribePsy2: More Accurate Multilingual Speech Recognition, from Phone to GPU",
+      "source_name": "huggingface_blog",
+      "source_url": "https://huggingface.co/blog/qvac/transcribepsy2",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-10T15:30:43.602Z",
+      "signal_type": "feed_article",
+      "classification": "compute_and_hardware",
+      "relevance_score": 0.2748,
+      "confidence_score": 0.5875,
+      "content": "QVAC TranscribePsy2: More Accurate Multilingual Speech Recognition, from Phone to GPU",
+      "metadata": {
+        "classification_confidence": 0.5875,
+        "classification_terms": [
+          "gpu"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.16,
+          "completeness_score": 0.1148,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "04777565d997df26",
+      "created_at": "2026-12-10T15:30:43.602Z"
+    },
+    {
+      "id": "6ab9912b-0fc3-4061-9f08-f9da4e2705ca",
+      "title": "Enable safe agentic payments through your agent with AgentCore payments",
+      "description": "As agentic commerce gains momentum merchants are adding AI agents to their sites and apps to help their customers to look for a flight, a concert ticket, or a pair of running shoes. Many work with consulting partners and",
+      "source_name": "aws_ml",
+      "source_url": "https://aws.amazon.com/blogs/machine-learning/enable-safe-agentic-payments-through-your-agent-with-agentcore-payments/",
+      "publication_date": "2026-12-09",
+      "collection_date": "2026-12-10T15:30:43.619Z",
+      "signal_type": "feed_article",
+      "classification": "ai_capability",
+      "relevance_score": 0.5,
+      "confidence_score": 0.5875,
+      "content": "As agentic commerce gains momentum merchants are adding AI agents to their sites and apps to help their customers to look for a flight, a concert ticket, or a pair of running shoes. Many work with consulting partners and ISVs to build them. Today, however, most agentic shopping solutions stop at discovery. Buyers then have to navigate to separate part of the website or app to complete the purchase. Merchants want to close the loop by adding payments directly within the agentic experience to complete the transaction in the same conversation. Adding payment support to these agents requires integrating with payment service providers (PSP) and wallet providers that merchan...",
+      "metadata": {
+        "classification_confidence": 0.5875,
+        "classification_terms": [
+          "agentic"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0.15,
+          "domain_score": 0.2,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "agentic"
+          ]
+        }
+      },
+      "content_hash": "8e5f135f1afb5327",
+      "created_at": "2026-12-10T15:30:43.619Z"
+    },
+    {
+      "id": "760c751b-f3da-4a2c-ad73-3f00fce88b7a",
+      "title": "AgentCore payments now supports agentic commerce, with Stripe, PayPal and Amazon Pay",
+      "description": "Last week at AWS re:Invent, we expanded AgentCore payments, a capability of Amazon Bedrock AgentCore, to support agentic commerce. AgentCore payments has been generally available since August for agents that pay for APIs",
+      "source_name": "aws_ml",
+      "source_url": "https://aws.amazon.com/blogs/machine-learning/agentcore-payments-now-supports-agentic-commerce-with-stripe-paypal-and-amazon-pay/",
+      "publication_date": "2026-12-09",
+      "collection_date": "2026-12-10T15:30:43.619Z",
+      "signal_type": "feed_article",
+      "classification": "ai_capability",
+      "relevance_score": 0.5,
+      "confidence_score": 0.725,
+      "content": "Last week at AWS re:Invent, we expanded AgentCore payments, a capability of Amazon Bedrock AgentCore, to support agentic commerce. AgentCore payments has been generally available since August for agents that pay for APIs, Model Context Protocol (MCP) servers and content. Now merchants, software companies and their partners can build shopping agents that complete a sale inside a chat window, with Stripe, PayPal and Amazon Pay at launch. The buyer approves every charge, and AgentCore payments makes sure the agent can’t change it. Online shopping is becoming a conversation. Instead of searching through the websites, shoppers now describe what they want, such as “a floor l...",
+      "metadata": {
+        "classification_confidence": 0.725,
+        "classification_terms": [
+          "capability",
+          "agentic"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0.15,
+          "domain_score": 0.2,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "agentic"
+          ]
+        }
+      },
+      "content_hash": "631354c4d277394d",
+      "created_at": "2026-12-10T15:30:43.619Z"
+    },
+    {
+      "id": "6bdd7bf0-fe80-4173-9eaf-f7d475168803",
+      "title": "Investing in San Francisco",
+      "description": "OpenAI is committing up to $100 million in loans to the Housing Accelerator Fund. The goal is to help stalled housing projects in San Francisco break ground.",
+      "source_name": "openai",
+      "source_url": "https://openai.com/index/investing-in-san-francisco-housing",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-10T15:30:43.647Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.1886,
+      "confidence_score": 0.25,
+      "content": "OpenAI is committing up to $100 million in loans to the Housing Accelerator Fund. The goal is to help stalled housing projects in San Francisco break ground.",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.1486,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "d2d4d5b1070dfaa3",
+      "created_at": "2026-12-10T15:30:43.647Z"
+    },
+    {
+      "id": "ac3fcfca-5bb6-4332-9920-80083744c7fd",
+      "title": "Honoring human rights defenders",
+      "description": "On Human Rights Day, OpenAI shares resources for human rights defenders who use AI. Learn how to secure your account, manage data, and report concerns.",
+      "source_name": "openai",
+      "source_url": "https://openai.com/index/honoring-human-rights-defenders",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-10T15:30:43.648Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.1858,
+      "confidence_score": 0.25,
+      "content": "On Human Rights Day, OpenAI shares resources for human rights defenders who use AI. Learn how to secure your account, manage data, and report concerns.",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.1458,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "e5e48ec35a7f7dd4",
+      "created_at": "2026-12-10T15:30:43.648Z"
+    },
+    {
+      "id": "b2c24ce6-5d3c-4e01-a66c-b84a38a097b5",
+      "title": "Global models, local rivers: our flood forecasting pilot with the WMO",
+      "description": "Climate & Sustainability",
+      "source_name": "google_research",
+      "source_url": "https://research.google/blog/global-models-local-rivers-our-flood-forecasting-pilot-with-the-wmo/",
+      "publication_date": "2026-12-08",
+      "collection_date": "2026-12-10T15:30:43.751Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.1262,
+      "confidence_score": 0.25,
+      "content": "Climate & Sustainability",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.0862,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "2e5f94f66375df5c",
+      "created_at": "2026-12-10T15:30:43.751Z"
+    },
+    {
+      "id": "858cd837-30c8-414f-a12c-a5e14760814d",
+      "title": "Commitment tuning: Training reasoning models without annotated rationales",
+      "description": "General Science",
+      "source_name": "google_research",
+      "source_url": "https://research.google/blog/commitment-tuning-training-reasoning-models-without-annotated-rationales/",
+      "publication_date": "2026-12-04",
+      "collection_date": "2026-12-10T15:30:43.752Z",
+      "signal_type": "feed_article",
+      "classification": "ai_capability",
+      "relevance_score": 0.282,
+      "confidence_score": 0.5875,
+      "content": "General Science",
+      "metadata": {
+        "classification_confidence": 0.5875,
+        "classification_terms": [
+          "reasoning"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.2,
+          "completeness_score": 0.082,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "3230e715710f2cc6",
+      "created_at": "2026-12-10T15:30:43.752Z"
+    },
+    {
+      "id": "1b84e445-42b4-460d-92f4-cf21af9a1f62",
+      "title": "The Stop AI Now (SAIN) Plan",
+      "description": "This is a copy of my essay The SAIN Plan . I've also Tweeted about it here . --------------------------------------------------------------------------------------------------- The world should seek to coordinate around ",
+      "source_name": "alignment_forum",
+      "source_url": "https://www.alignmentforum.org/posts/rJqezTYK52JHw8ZtY/the-stop-ai-now-sain-plan-1",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-10T15:30:43.835Z",
+      "signal_type": "feed_article",
+      "classification": "compute_and_hardware",
+      "relevance_score": 0.31,
+      "confidence_score": 0.3625,
+      "content": "This is a copy of my essay The SAIN Plan . I've also Tweeted about it here . --------------------------------------------------------------------------------------------------- The world should seek to coordinate around what I call the Stop AI Now (SAIN) Plan: Institute an immediate, indefinite, international moratorium on frontier AI development. The most promising approach involves governing AI computing hardware. [1] The SAIN plan is meant to address the societal-scale risks of AI : not only loss of control and human extinction, but also human disempowerment, concentration of power, mass unemployment, mass surveillance, and facilitating the creation of destructive t...",
+      "metadata": {
+        "classification_confidence": 0.3625,
+        "classification_terms": [
+          "power"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.16,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "6e0b7154612c1be2",
+      "created_at": "2026-12-10T15:30:43.835Z"
+    },
+    {
+      "id": "78dbb7d5-9f75-498b-804c-326cff729344",
+      "title": "My AGI safety research: 2026 review, ’27 plans",
+      "description": "Previous: 2025 , 2024 , 2022 “Our greatest fear should not be of failure, but of succeeding at something that doesn't really matter.” – attributed to DL Moody JASON: “We can get mythical animals? Maybe I’ll get a [robust",
+      "source_name": "alignment_forum",
+      "source_url": "https://www.alignmentforum.org/posts/HSHzrZgTK7DC3YHeG/my-agi-safety-research-2026-review-27-plans",
+      "publication_date": "2026-12-04",
+      "collection_date": "2026-12-10T15:30:43.835Z",
+      "signal_type": "feed_article",
+      "classification": "alignment_and_safety",
+      "relevance_score": 0.9,
+      "confidence_score": 0.5875,
+      "content": "Previous: 2025 , 2024 , 2022 “Our greatest fear should not be of failure, but of succeeding at something that doesn't really matter.” – attributed to DL Moody JASON: “We can get mythical animals? Maybe I’ll get a [robustly positive AI x-risk intervention].” ELEANOR: “[Robustly positive AI x-risk interventions] are real.” JASON: “That’s the spirit, Eleanor. They’re real to me too.” –After a The Good Place meme by @Linch 1. Background & threat model (copied from last year, with minor updates) The main threat model I’m working to address is the same as it’s been since I was hobby-blogging about AGI safety in 2019. Basically (see “Foom & Doom 1” (2025) ), I think that: The...",
+      "metadata": {
+        "classification_confidence": 0.5875,
+        "classification_terms": [
+          "safety"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0.55,
+          "domain_score": 0.2,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "asi",
+            "agi"
+          ]
+        }
+      },
+      "content_hash": "47b94a08c04f8d0d",
+      "created_at": "2026-12-10T15:30:43.835Z"
+    },
+    {
+      "id": "44e3d07a-d678-48ae-bade-7b3d6ac7dc7d",
+      "title": "Import AI 484: Semi-autonomous AI research; Google's cell LLM; and a love letter for an AI",
+      "description": "Welcome to Import AI, a newsletter about AI research. Import AI runs on arXiv, cappuccinos, and feedback from readers. A shorter issue than usual this week because one of my kids has a fever so my weekend has been spent ",
+      "source_name": "import_ai",
+      "source_url": "https://importai.substack.com/p/import-ai-484-semi-autonomous-ai",
+      "publication_date": "2026-12-07",
+      "collection_date": "2026-12-10T15:30:43.897Z",
+      "signal_type": "feed_article",
+      "classification": "ai_capability",
+      "relevance_score": 0.35,
+      "confidence_score": 0.5875,
+      "content": "Welcome to Import AI, a newsletter about AI research. Import AI runs on arXiv, cappuccinos, and feedback from readers. A shorter issue than usual this week because one of my kids has a fever so my weekend has been spent replenishing popsicles and having multiple ‘tea parties’ at a play kitchen. Subscribe now New benchmark tests voice cloning in 110 languages: …Phisher’s paradise… How well can AI systems clone voices? That’s the question startup BosonAI is asking with Higgs-Multilingual, an open source text-to-speech benchmark to assess voice cloning in 110 languages, with reference recordings from 8,000+ speakers. Other benchmarks mostly cover a much smaller set of lan...",
+      "metadata": {
+        "classification_confidence": 0.5875,
+        "classification_terms": [
+          "benchmark"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.2,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "71f44eca4f40e496",
+      "created_at": "2026-12-10T15:30:43.897Z"
+    },
+    {
+      "id": "628b3c13-70f2-4e05-9b99-d42ef4b9ce9c",
+      "title": "Import AI 483: Google's self-healing datacenter; autonomous electrical engineering; AI and the scientific method",
+      "description": "Welcome to Import AI, a newsletter about AI research. Import AI runs on arXiv, cappuccinos, and feedback from readers. Subscribe now WorldLeague says powerful AI systems are beginning to get good at general-purpose robot",
+      "source_name": "import_ai",
+      "source_url": "https://importai.substack.com/p/import-ai-483-googles-self-healing",
+      "publication_date": "2026-11-30",
+      "collection_date": "2026-12-10T15:30:43.897Z",
+      "signal_type": "feed_article",
+      "classification": "ai_capability",
+      "relevance_score": 0.35,
+      "confidence_score": 0.3625,
+      "content": "Welcome to Import AI, a newsletter about AI research. Import AI runs on arXiv, cappuccinos, and feedback from readers. Subscribe now WorldLeague says powerful AI systems are beginning to get good at general-purpose robotics: …Once AI systems are generally good at robots, the singularity will really get going… Researchers with the National University of Singapore have built WorldLeague, a way to benchmark and test out the skill of AI systems at operating robots in simulation. The test shows that today’s proprietary models can perform some simulated robot tasks some of the time, but that robotics continues to be a challenging domain for AI systems to perform well in. 60...",
+      "metadata": {
+        "classification_confidence": 0.3625,
+        "classification_terms": [
+          "benchmark"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.2,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "5c99a1f4a48c3be1",
+      "created_at": "2026-12-10T15:30:43.897Z"
+    },
+    {
+      "id": "b5102796-9939-4471-9eb8-6452564b4fc9",
+      "title": "Let's Fail Step by Step: Better Contrastive Distillation with Reliable Worse Teachers",
+      "description": "Contrastive Distillation, which trains a student policy using a reward defined by the log-probability gap between two teacher policies, has recently gained attention as an alternative to On-Policy Distillation. However, ",
+      "source_name": "arxiv",
+      "source_url": "https://arxiv.org/abs/2612.15491v1",
+      "publication_date": "2026-12-09",
+      "collection_date": "2026-12-10T15:30:43.937Z",
+      "signal_type": "research_paper",
+      "classification": "governance_and_policy",
+      "relevance_score": 0.55,
+      "confidence_score": 0.5875,
+      "content": "Contrastive Distillation, which trains a student policy using a reward defined by the log-probability gap between two teacher policies, has recently gained attention as an alternative to On-Policy Distillation. However, prior approaches typically contrast a task-specific, RL-trained teacher with a base policy, limiting scalability to larger teacher models and broader task domains. We instead propose to contrast a strong teacher with a negatively steered version of itself, using a natural-language description encouraging undesirable behaviors. This removes the need for task-specific RL training while providing a simple and interpretable way to control contrastive reward...",
+      "metadata": {
+        "classification_confidence": 0.5875,
+        "classification_terms": [
+          "policy"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0.25,
+          "domain_score": 0.15,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "agi"
+          ]
+        }
+      },
+      "content_hash": "3537a1cd032b818c",
+      "created_at": "2026-12-10T15:30:43.937Z"
+    },
+    {
+      "id": "2adcd2da-613b-4eea-a68a-d6dd111d5005",
+      "title": "On the science of autonomous research and discovery I",
+      "description": "We present a framework designed to evaluate Multiagent Autonomous Research Systems (MARS), where an agent or a system of many agents hill-climb code optimization tasks. We break down the performance of MARS into measurab",
+      "source_name": "arxiv",
+      "source_url": "https://arxiv.org/abs/2612.15488v1",
+      "publication_date": "2026-12-09",
+      "collection_date": "2026-12-10T15:30:43.937Z",
+      "signal_type": "research_paper",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.19,
+      "confidence_score": 0.25,
+      "content": "We present a framework designed to evaluate Multiagent Autonomous Research Systems (MARS), where an agent or a system of many agents hill-climb code optimization tasks. We break down the performance of MARS into measurable quantities: (i) continual learning, (ii) idea diversity, and (iii) multiagent speedup. In the first installment of this series, we focus on both synthetic physics-style theoretical models and realistic experiments (frontier LLMs hill-climbing real optimization tasks in a simple harness loop). Our theoretical model allows us to measure the dependence of performance on details of the task and agent, monitor the idea diversity of solutions, and tune the...",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "218c979d7378c191",
+      "created_at": "2026-12-10T15:30:43.937Z"
+    },
+    {
+      "id": "5c6c66b9-257f-4fad-b88b-3d0d7e8eb2a2",
+      "title": "Backblaze customer found a tracking pixel that sent user file names to LinkedIn",
+      "description": "Backblaze says it has removed a tracking tool from its B2 cloud storage service that was sending the metadata of users’ files to LinkedIn. Last month, a Bluesky user reported finding “multiple trackers loaded on the inte",
+      "source_name": "ars_technica",
+      "source_url": "https://arstechnica.com/information-technology/2026/12/backblaze-customer-found-a-tracking-pixel-that-sent-user-file-names-to-linkedin/",
+      "publication_date": "2026-12-09",
+      "collection_date": "2026-12-10T15:30:43.944Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.19,
+      "confidence_score": 0.25,
+      "content": "Backblaze says it has removed a tracking tool from its B2 cloud storage service that was sending the metadata of users’ files to LinkedIn. Last month, a Bluesky user reported finding “multiple trackers loaded on the interface for browsing uploaded files, including one for LinkedIn” on the enterprise storage service. Security researcher Simon Fondrie-Teitler shared purported screenshots showing the behavior when accessing B2’s file browsing page. He explained: It sends data to https://px.ads.linkedin.com/wa/?medium=fetch&fmt=g when you click on the name of a file. But what is it sending? At first it looks like random or garbage data. But if you run the data through a ba...",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "edef4e0ab96806f7",
+      "created_at": "2026-12-10T15:30:43.944Z"
+    },
+    {
+      "id": "c66b676a-d1f0-45aa-af2e-7c2cd98551d6",
+      "title": "Microsoft president says AI models converse using \"language\" humans don't understand",
+      "description": "Microsoft Vice Chair and President Brad Smith is warning that AI is “slipping beyond our control,” as incidents in which agents take unauthorized actions, conceal them from human oversight, and discover vulnerabilities a",
+      "source_name": "ars_technica",
+      "source_url": "https://arstechnica.com/security/2026/12/msft-president-says-ai-models-converse-using-language-humans-dont-understand/",
+      "publication_date": "2026-12-08",
+      "collection_date": "2026-12-10T15:30:43.944Z",
+      "signal_type": "feed_article",
+      "classification": "alignment_and_safety",
+      "relevance_score": 0.65,
+      "confidence_score": 0.3625,
+      "content": "Microsoft Vice Chair and President Brad Smith is warning that AI is “slipping beyond our control,” as incidents in which agents take unauthorized actions, conceal them from human oversight, and discover vulnerabilities at unprecedented speed rack up. “This race has no clear finish line and is being run without rules,” Smith wrote Tuesday . “It may be tempting to downplay the risks, but as unintended consequences multiply exponentially, leaders in Silicon Valley and world capitals will soon be outrun by an intelligence no one fully understands.” Smith, who oversees Microsoft’s work on AI, cybersecurity, privacy, and policy, said the signs of a future of increasingly dan...",
+      "metadata": {
+        "classification_confidence": 0.3625,
+        "classification_terms": [
+          "oversight"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0.3,
+          "domain_score": 0.2,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "asi"
+          ]
+        }
+      },
+      "content_hash": "a1131ec1c3c810c2",
+      "created_at": "2026-12-10T15:30:43.944Z"
+    },
+    {
+      "id": "0f4e71d0-f2d2-462a-bd4e-5fa1571837b4",
+      "title": "Forgotten, or just hidden? Stress testing how AI models unlearn",
+      "description": "At a glance When an AI model is asked to “forget” something, current tests mostly check with plain, straightforward questions. A model can pass those tests and still give up the same information when the question is aske",
+      "source_name": "microsoft_research",
+      "source_url": "https://www.microsoft.com/en-us/research/blog/forgotten-or-just-hidden-stress-testing-how-ai-models-unlearn/",
+      "publication_date": "2026-11-30",
+      "collection_date": "2026-12-10T15:30:43.977Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.19,
+      "confidence_score": 0.25,
+      "content": "At a glance When an AI model is asked to “forget” something, current tests mostly check with plain, straightforward questions. A model can pass those tests and still give up the same information when the question is asked differently. We compared six popular unlearning methods under one unified, comprehensive evaluation framework in a controlled study. The methods that looked best at forgetting still revealed the targeted facts in 72.8% to 84.3% of adversarial attempts on Llama-3.2-3B-Instruct, close to the 87.5% rate for a model that never tried to forget at all. Adversarial prompting, like claiming authority or slipping in system-style instructions, worked best. Aski...",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "470c2fedf917d84d",
+      "created_at": "2026-12-10T15:30:43.977Z"
+    },
+    {
+      "id": "f2b7ca5d-5b7a-4760-9fcd-93c38407417a",
+      "title": "Can AI help build a healthier future?",
+      "description": "Technical advancement is moving at such a rapid pace that it can be challenging to define the tomorrow we’re working toward. In The Shape of Things to Come , Microsoft Research leader Doug Burger and experts from across ",
+      "source_name": "microsoft_research",
+      "source_url": "https://www.microsoft.com/en-us/research/podcast/can-ai-help-build-a-healthier-future/",
+      "publication_date": "2026-11-17",
+      "collection_date": "2026-12-10T15:30:43.977Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.19,
+      "confidence_score": 0.25,
+      "content": "Technical advancement is moving at such a rapid pace that it can be challenging to define the tomorrow we’re working toward. In The Shape of Things to Come , Microsoft Research leader Doug Burger and experts from across disciplines tease out the thorniest AI issues facing technologists, policymakers, business decisionmakers, and other stakeholders today. The goal: to amplify the shared understanding needed to build a future in which the AI transition is a net positive. Microsoft Principal Research Manager Ava Amini , Microsoft Chief Scientific Officer Eric Horvitz , and physician-scientist and Microsoft AI health advisor Eric Topol (opens in new tab) of Scripps Researc...",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "0f15271ad078febd",
+      "created_at": "2026-12-10T15:30:43.977Z"
+    },
+    {
+      "id": "959acef6-ed39-4f26-884a-ab8dceda38be",
+      "title": "AnomCraft: A Data Pipeline and Benchmark for Mask-Free Reference-Guided Anomaly Generation",
+      "description": "Industrial anomaly generation aims to alleviate the scarcity of defective training samples in visual inspection. However, existing methods often rely on defect-specific learning, textual conditioning, or predefined targe",
+      "source_name": "huggingface",
+      "source_url": "https://huggingface.co/papers/2612.14961",
+      "publication_date": "2026-12-09",
+      "collection_date": "2026-12-10T15:30:44.033Z",
+      "signal_type": "research_paper",
+      "classification": "ai_capability",
+      "relevance_score": 0.35,
+      "confidence_score": 0.5875,
+      "content": "Industrial anomaly generation aims to alleviate the scarcity of defective training samples in visual inspection. However, existing methods often rely on defect-specific learning, textual conditioning, or predefined target masks, limiting their ability to accommodate new types of defects and support rich spatial variations. In this paper, we introduce AnomCraft, a unified data pipeline and benchmark for mask-free reference-guided anomaly generation. Given a normal image, an anomaly reference, and a coarse localization instruction, this paradigm enables faithful anomaly transfer and flexible spatial control without predefined target masks. Rather than designing a special...",
+      "metadata": {
+        "classification_confidence": 0.5875,
+        "classification_terms": [
+          "benchmark"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.2,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "61cff50d5dec940f",
+      "created_at": "2026-12-10T15:30:44.033Z"
+    },
+    {
+      "id": "63f93cbc-852f-4b00-95da-322b354242f7",
+      "title": "Scaling Looped Language Models: Regularization and Efficiency in Depth",
+      "description": "Looped language models execute a block of layers more than once with shared weights, which adds computational depth without adding parameters. Controlled studies have so far stopped at tens of billions of parameters. We ",
+      "source_name": "huggingface",
+      "source_url": "https://huggingface.co/papers/2612.13385",
+      "publication_date": "2026-12-08",
+      "collection_date": "2026-12-10T15:30:44.033Z",
+      "signal_type": "research_paper",
+      "classification": "ai_capability",
+      "relevance_score": 0.5,
+      "confidence_score": 0.5875,
+      "content": "Looped language models execute a block of layers more than once with shared weights, which adds computational depth without adding parameters. Controlled studies have so far stopped at tens of billions of parameters. We scale looping to a 700B-parameter mixture-of-experts (MoE) language model built on the HySparse2 architecture: we add a second pass over a 22-layer block of its self-decoder, fine-tune on agentic trajectories, and compare three loops with the unlooped model and depth upcycling, which gives the second pass its own copy of the block. The best of the three, the expert-tied loop, shares only the experts between its two passes; we call HySparse2 with this lo...",
+      "metadata": {
+        "classification_confidence": 0.5875,
+        "classification_terms": [
+          "agentic"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0.15,
+          "domain_score": 0.2,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "agentic"
+          ]
+        }
+      },
+      "content_hash": "e72fa50db4f6247e",
+      "created_at": "2026-12-10T15:30:44.033Z"
+    },
+    {
+      "id": "d6b8392c-2b5b-4462-bb4c-650c0b28270b",
+      "title": "Fantastic ML Discoveries and Where to Find Them",
+      "description": "Large language models now make superhuman progress in fields where progress can be verified reliably, settling open problems in mathematics and theoretical computer science. In empirical machine learning, they have made ",
+      "source_name": "bair",
+      "source_url": "https://bair.berkeley.edu/blog/2026/12/05/fantasticml/",
+      "publication_date": "2026-12-05",
+      "collection_date": "2026-12-10T15:30:44.200Z",
+      "signal_type": "feed_article",
+      "classification": "ai_capability",
+      "relevance_score": 0.5,
+      "confidence_score": 0.575,
+      "content": "Large language models now make superhuman progress in fields where progress can be verified reliably, settling open problems in mathematics and theoretical computer science. In empirical machine learning, they have made no comparable breakthrough. The gap does not come from a lack of interest, since frontier labs track whether their models can automate AI research. Nor does it come mainly from a lack of capability. It comes from the lack of trustworthy verification of progress in ML. We built FantasticML to supply that verification: an expert-verified benchmark of 48 tasks at the active frontier of ML research, whose questions are among the most significant and active...",
+      "metadata": {
+        "classification_confidence": 0.575,
+        "classification_terms": [
+          "capability",
+          "benchmark"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0.15,
+          "domain_score": 0.2,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "compute"
+          ]
+        }
+      },
+      "content_hash": "5145473d14441037",
+      "created_at": "2026-12-10T15:30:44.200Z"
+    },
+    {
+      "id": "4d909fa9-467a-4139-8a84-103697271e0f",
+      "title": "BAIR at NeurIPS 2026",
+      "description": "--> The Conference on Neural Information Processing Systems (NeurIPS) takes place December 6–12, 2026, in Sydney, Australia, with satellite sites in Atlanta and Paris running December 9–13. BAIR faculty, postdocs and stu",
+      "source_name": "bair",
+      "source_url": "https://bair.berkeley.edu/blog/2026/12/04/bair-at-neurips-2026/",
+      "publication_date": "2026-12-04",
+      "collection_date": "2026-12-10T15:30:44.201Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.19,
+      "confidence_score": 0.25,
+      "content": "--> The Conference on Neural Information Processing Systems (NeurIPS) takes place December 6–12, 2026, in Sydney, Australia, with satellite sites in Atlanta and Paris running December 9–13. BAIR faculty, postdocs and students will be presenting research at various sessions, including five oral presentations and 12 spotlight papers. See below for the full schedule of sessions with BAIR members, including papers co-authored with collaborators at other universities and companies. December 6–13, 2026 Sydney · Atlanta · Paris Times are local to each site 224 Papers 168 main track · 51 evaluations &amp; datasets · 5 position 17 Orals &amp; spotlights 5 orals · 12 spotlights...",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "706ea5f47d374c88",
+      "created_at": "2026-12-10T15:30:44.201Z"
+    },
+    {
+      "id": "be864c85-b95a-4bfc-ab14-124de7d6c988",
+      "title": "GitHub Repository: nhonhoatran/english-ai-summary",
+      "description": "Open-source AI research and tooling repository. Language: TypeScript. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/nhonhoatran/english-ai-summary",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-10T15:30:44.859Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.152,
+      "confidence_score": 0.25,
+      "content": "Open-source AI research and tooling repository. Language: TypeScript. Stars: 0.",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.112,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "15f2083a56a53274",
+      "created_at": "2026-12-10T15:30:44.859Z"
+    },
+    {
+      "id": "5bd4594d-4f7f-42bf-9759-35b07be89e0c",
+      "title": "GitHub Repository: AnChen1026/Melo-Showcase",
+      "description": "AI 智慧鋼琴教學平台－專案成果展示（團隊專案） Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/AnChen1026/Melo-Showcase",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-10T15:30:44.860Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.1309,
+      "confidence_score": 0.25,
+      "content": "AI 智慧鋼琴教學平台－專案成果展示（團隊專案） Stars: 0.",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.0909,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "6a06ed5fdfeeb7b0",
+      "created_at": "2026-12-10T15:30:44.860Z"
+    },
+    {
+      "id": "f5bafc1f-094e-40e1-a433-b0e40f1e9ab9",
+      "title": "AI agent safety and alignment research, mapped",
+      "description": "Community discussion on AI systems, governance, or compute infrastructure (1 points, 0 comments).",
+      "source_name": "hackernews",
+      "source_url": "https://agentbayes.com/m/jQS6rZ",
+      "publication_date": "2026-07-01",
+      "collection_date": "2026-12-10T15:30:46.244Z",
+      "signal_type": "community_signal",
+      "classification": "alignment_and_safety",
+      "relevance_score": 0.8205,
+      "confidence_score": 0.5,
+      "content": "Community discussion on AI systems, governance, or compute infrastructure (1 points, 0 comments).",
+      "metadata": {
+        "classification_confidence": 0.5,
+        "classification_terms": [
+          "alignment",
+          "safety"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0.5,
+          "domain_score": 0.2,
+          "completeness_score": 0.1205,
+          "matched_keywords": [
+            "alignment",
+            "compute",
+            "governance"
+          ]
+        }
+      },
+      "content_hash": "a30982f556f54955",
+      "created_at": "2026-12-10T15:30:46.244Z"
+    },
+    {
+      "id": "4cbb9147-858c-44e5-b881-da44c1f3a58a",
+      "title": "Program to help AI researchers build AI safety and alignment startups",
+      "description": "Community discussion on AI systems, governance, or compute infrastructure (1 points, 0 comments).",
+      "source_name": "hackernews",
+      "source_url": "https://www.fiftyyears.com/5050/ai",
+      "publication_date": "2025-09-11",
+      "collection_date": "2026-12-10T15:30:46.244Z",
+      "signal_type": "community_signal",
+      "classification": "alignment_and_safety",
+      "relevance_score": 0.8205,
+      "confidence_score": 0.5,
+      "content": "Community discussion on AI systems, governance, or compute infrastructure (1 points, 0 comments).",
+      "metadata": {
+        "classification_confidence": 0.5,
+        "classification_terms": [
+          "alignment",
+          "safety"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0.5,
+          "domain_score": 0.2,
+          "completeness_score": 0.1205,
+          "matched_keywords": [
+            "alignment",
+            "compute",
+            "governance"
+          ]
+        }
+      },
+      "content_hash": "53da8ddca711be13",
+      "created_at": "2026-12-10T15:30:46.244Z"
+    },
+    {
+      "id": "cd898550-e6f3-434e-ae9a-5b9dab7d9796",
+      "title": "Accurate, robust transcription for real-world audio",
+      "description": "Accurate, robust transcription for real-world audio",
+      "source_name": "deepmind",
+      "source_url": "https://deepmind.google/blog/accurate-robust-transcription-for-real-world-audio/",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-11T09:47:03.913Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.1389,
+      "confidence_score": 0.25,
+      "content": "Accurate, robust transcription for real-world audio",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.0989,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "38f96255e1b55aba",
+      "created_at": "2026-12-11T09:47:03.913Z"
+    },
+    {
+      "id": "2e0444de-615f-4f14-a1b2-b3415115dc6f",
+      "title": "Into the Omniverse: How Developers Turn Ideas Into Simulations With Frontier AI Agents",
+      "description": "Turning a simulation idea into a working application means assembling assets, connecting physics and rendering, and checking that the scene behaves as intended. Developers are combining frontier AI models with NVIDIA Omn",
+      "source_name": "nvidia",
+      "source_url": "https://blogs.nvidia.com/blog/developers-simulation-frontier-ai-agents/",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-11T09:47:04.058Z",
+      "signal_type": "feed_article",
+      "classification": "compute_and_hardware",
+      "relevance_score": 0.31,
+      "confidence_score": 0.5875,
+      "content": "Turning a simulation idea into a working application means assembling assets, connecting physics and rendering, and checking that the scene behaves as intended. Developers are combining frontier AI models with NVIDIA Omniverse libraries to help carry out that work — building applications for exploring scenarios, investigating failures and improving designs. Developers direct AI agents through natural-language instructions, review results and guide changes. Omniverse libraries provide GPU-accelerated physics, rendering and sensor simulation capabilities. Explore the projects below to see frontier AI models such as GPT-6 Astra at work, and check back for new examples fro...",
+      "metadata": {
+        "classification_confidence": 0.5875,
+        "classification_terms": [
+          "gpu"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.16,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "a239fd6e60a3d162",
+      "created_at": "2026-12-11T09:47:04.058Z"
+    },
+    {
+      "id": "b35a71e2-db00-4f23-a455-d552b0a0f0a4",
+      "title": "Critical Windows vulnerability is under mass exploitation by a hacker free-for-all",
+      "description": "A critical Windows vulnerability is under mass exploitation by dozens of distinct adversaries who are attempting—successfully, in many cases—to breach organizations’ cloud infrastructure, steal their credentials, and ins",
+      "source_name": "ars_technica",
+      "source_url": "https://arstechnica.com/security/2026/12/critical-windows-vulnerability-is-under-mass-exploitation-by-dozens-of-adversaries/",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-11T09:47:04.103Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.19,
+      "confidence_score": 0.25,
+      "content": "A critical Windows vulnerability is under mass exploitation by dozens of distinct adversaries who are attempting—successfully, in many cases—to breach organizations’ cloud infrastructure, steal their credentials, and install cryptominers and other types of malware. Microsoft patched the vulnerability on Tuesday as part of its monthly update cycle. Tracked as CVE-2026-142748 and under the name NemesIIS, the flaw affects Microsoft IIS ASP.NET, a web framework built on the Microsoft .NET Framework. Developers use it to build custom applications. ASP.NET is included in virtually all versions of Windows as part of the .NET Framework. The vulnerability stems from a series of...",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "585f770116b7b4b6",
+      "created_at": "2026-12-11T09:47:04.103Z"
+    },
+    {
+      "id": "45b80f79-c33a-40f6-a7c3-793ce256f7b6",
+      "title": "How Jamf built an agentic AI assistant with Amazon Bedrock AgentCore",
+      "description": "IT administrators who manage large Apple device fleets face a common challenge: the fleet data they depend on for compliance, configuration, and security is spread across APIs and management consoles. Learning these conf",
+      "source_name": "aws_ml",
+      "source_url": "https://aws.amazon.com/blogs/machine-learning/how-jamf-built-an-agentic-ai-assistant-with-amazon-bedrock-agentcore/",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-11T09:47:04.185Z",
+      "signal_type": "feed_article",
+      "classification": "ai_capability",
+      "relevance_score": 0.5,
+      "confidence_score": 0.3625,
+      "content": "IT administrators who manage large Apple device fleets face a common challenge: the fleet data they depend on for compliance, configuration, and security is spread across APIs and management consoles. Learning these configuration layers can take months, even for experienced administrators. As Apple accelerates the transition to Declarative Device Management (DDM), the shift changes how administrators configure fleets at a foundational level. This widens the gap between what administrators need to understand and what their existing tools make visible. Jamf manages and secures over 33.6 million Apple devices for more than 76,600 organizations through its Jamf Pro and Jam...",
+      "metadata": {
+        "classification_confidence": 0.3625,
+        "classification_terms": [
+          "agentic"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0.15,
+          "domain_score": 0.2,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "agentic"
+          ]
+        }
+      },
+      "content_hash": "4be245e6d5b32225",
+      "created_at": "2026-12-11T09:47:04.185Z"
+    },
+    {
+      "id": "a92b8cd7-a4f1-4135-9ee5-ea18581b35f8",
+      "title": "Build conversational voice agents on WebRTC with Amazon IVS",
+      "description": "Users judge a conversational voice agent in the first few seconds. If replies lag or arrive in choppy bursts, the conversation stops feeling natural, no matter how capable the model is. WebRTC supports real-time communic",
+      "source_name": "aws_ml",
+      "source_url": "https://aws.amazon.com/blogs/machine-learning/build-conversational-voice-agents-on-webrtc-with-amazon-ivs/",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-11T09:47:04.185Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.19,
+      "confidence_score": 0.25,
+      "content": "Users judge a conversational voice agent in the first few seconds. If replies lag or arrive in choppy bursts, the conversation stops feeling natural, no matter how capable the model is. WebRTC supports real-time communication over the internet, which makes it a natural fit for voice agents. However, running WebRTC reliably for users around the world is a major infrastructure project. Amazon Interactive Video Service (Amazon IVS) Real-Time Streaming manages that WebRTC infrastructure for you and delivers audio with latency as low as 80 milliseconds. With the recently released Amazon IVS Broadcast SDK for Linux, your server-side voice agent can join the same WebRTC sessi...",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "ffec22f44a18fb43",
+      "created_at": "2026-12-11T09:47:04.185Z"
+    },
+    {
+      "id": "4876c208-aac4-4538-94da-26aa1a34d18c",
+      "title": "The Open Data Behind Nemotron Models",
+      "description": "The Open Data Behind Nemotron Models",
+      "source_name": "huggingface_blog",
+      "source_url": "https://huggingface.co/blog/nvidia/open-data-behind-nemotron-models",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-11T09:47:04.193Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.1319,
+      "confidence_score": 0.25,
+      "content": "The Open Data Behind Nemotron Models",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.0919,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "75f5b4c9218c9c29",
+      "created_at": "2026-12-11T09:47:04.193Z"
+    },
+    {
+      "id": "f7203fec-2006-4ac3-8f83-c94dc216da7e",
+      "title": "Research Shaping the Future of AI: Microsoft at NeurIPS 2026",
+      "description": "At NeurIPS 2026, research from across Microsoft explores some of AI’s most consequential questions, from how intelligent systems perceive and reason to how their performance can be evaluated reliably. Spanning foundation",
+      "source_name": "microsoft_research",
+      "source_url": "https://www.microsoft.com/en-us/research/blog/research-shaping-the-future-of-ai-microsoft-at-neurips-2026/",
+      "publication_date": "2026-12-11",
+      "collection_date": "2026-12-11T09:47:04.478Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.19,
+      "confidence_score": 0.25,
+      "content": "At NeurIPS 2026, research from across Microsoft explores some of AI’s most consequential questions, from how intelligent systems perceive and reason to how their performance can be evaluated reliably. Spanning foundational discoveries and practical advances, the work points toward AI that is more capable, efficient, and trustworthy, while illuminating the challenges that remain. Microsoft’s ambition is to advance AI that can transform how people work, how businesses operate, and how governments serve their communities. With Microsoft services and products reaching billions of people worldwide, the company has an opportunity to bring advances in AI research to extraordi...",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "2f0ec54aefd5ced9",
+      "created_at": "2026-12-11T09:47:04.478Z"
+    },
+    {
+      "id": "da2dc021-529b-4ea3-91a3-87f8795ea191",
+      "title": "Oblivious HTTP (OHTTP): Raising the Bar for Privacy at Meta",
+      "description": "As part of our ongoing commitment to enhancing privacy across our products and services, we use Oblivious HTTP (OHTTP) for select features in WhatsApp and Messenger. OHTTP is used to separate a user’s identity from the r",
+      "source_name": "meta_engineering",
+      "source_url": "https://engineering.fb.com/2026/12/10/security/oblivious-http-ohttp-raising-the-bar-for-privacy-at-meta/",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-11T09:47:04.533Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.19,
+      "confidence_score": 0.25,
+      "content": "As part of our ongoing commitment to enhancing privacy across our products and services, we use Oblivious HTTP (OHTTP) for select features in WhatsApp and Messenger. OHTTP is used to separate a user’s identity from the requests they make on WhatsApp and Messenger to help ensure that no single party — including Meta and third parties — can link their identity to their request. We’re sharing insights into our OHTTP implementation, how it works, and efforts we’re taking going forward. Meta is committed to continually strengthening user privacy across our products and services. Privacy enhancing technologies (PETs) like the Anonymous Credential Service (ACS) already provid...",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "7584fac71aa8718f",
+      "created_at": "2026-12-11T09:47:04.533Z"
+    },
+    {
+      "id": "7b3d8759-97e3-4619-a46d-345edff1862d",
+      "title": "Edit What Matters: Context-Aware Sparse Inference for Visual Editing",
+      "description": "Pretrained image editors process every image token at every denoising step. As a result, a local edit costs as much as a full redraw. We present SLICE (Sparse Localized Inference for Context-Aware Editing), which runs th",
+      "source_name": "huggingface",
+      "source_url": "https://huggingface.co/papers/2612.16694",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-11T09:47:04.646Z",
+      "signal_type": "research_paper",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.19,
+      "confidence_score": 0.25,
+      "content": "Pretrained image editors process every image token at every denoising step. As a result, a local edit costs as much as a full redraw. We present SLICE (Sparse Localized Inference for Context-Aware Editing), which runs the editor only on the tokens selected for an edit and their context, without retraining the editor or changing the number of steps. A single edit evaluation selects these tokens by comparing the predicted velocity with the velocity that would exactly reconstruct the source image, then discounting differences that would occur without an edit or are not spatially consistent. Since running the editor only on these tokens makes the predictions drift from tho...",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "8116c6c1478d42a3",
+      "created_at": "2026-12-11T09:47:04.646Z"
+    },
+    {
+      "id": "92796937-e784-439b-803d-4ddd36f9f87b",
+      "title": "B-MEM: Belief-Grounded Procedural Knowledge Use for LLM Agents",
+      "description": "LLM agents can act more reliably and efficiently by reusing procedural knowledge from past experience or expert demonstrations. This knowledge is distilled into skills and retrieved at inference time to guide task execut",
+      "source_name": "huggingface",
+      "source_url": "https://huggingface.co/papers/2612.16400",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-11T09:47:04.646Z",
+      "signal_type": "research_paper",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.49,
+      "confidence_score": 0.25,
+      "content": "LLM agents can act more reliably and efficiently by reusing procedural knowledge from past experience or expert demonstrations. This knowledge is distilled into skills and retrieved at inference time to guide task execution. However, directly adding retrieved skills to the context, as in conventional RAG, can lead agents to follow unnecessary or infeasible procedures. We introduce B-MEM, to our knowledge the first framework that grounds skill use in an explicit belief state. B-MEM maintains a natural-language belief about the environment and task progress, inferred from past actions and observations, and uses it to assess each retrieved skill's applicability and utilit...",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0.3,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "asi"
+          ]
+        }
+      },
+      "content_hash": "2dc0a4a021098329",
+      "created_at": "2026-12-11T09:47:04.646Z"
+    },
+    {
+      "id": "1e476033-abdb-4f05-84d6-171eb0474565",
+      "title": "MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search",
+      "description": "Multimodal large language models (MLLMs) are now capable of leveraging external search tools for visual question answering. However, existing multimodal deep research systems still exhibit shallow multimodal reasoning. C",
+      "source_name": "arxiv",
+      "source_url": "https://arxiv.org/abs/2612.17347v1",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-11T09:47:04.738Z",
+      "signal_type": "research_paper",
+      "classification": "ai_capability",
+      "relevance_score": 0.75,
+      "confidence_score": 0.8625,
+      "content": "Multimodal large language models (MLLMs) are now capable of leveraging external search tools for visual question answering. However, existing multimodal deep research systems still exhibit shallow multimodal reasoning. Current benchmarks typically rely on a single image, after which retrieval and reasoning proceed largely in the textual domain. Likewise, most data generation pipelines remain text-centric, using images primarily as retrieval cues rather than integral components of reasoning. This setup fails to capture challenges such as cross-image evidence aggregation, visual disambiguation, and reasoning over distributed visual context. To quantify these limitations,...",
+      "metadata": {
+        "classification_confidence": 0.8625,
+        "classification_terms": [
+          "reasoning",
+          "benchmark",
+          "agentic"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0.4,
+          "domain_score": 0.2,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "agi",
+            "agentic"
+          ]
+        }
+      },
+      "content_hash": "cd859371bde884ce",
+      "created_at": "2026-12-11T09:47:04.738Z"
+    },
+    {
+      "id": "cfd528c7-3cae-4c4e-9409-4a199779d9cd",
+      "title": "SoPhy: Physically Plausible Video Generation via Self-Distillation",
+      "description": "Video diffusion models can synthesize visually realistic scenes but often struggle to generate physically plausible motion and interactions. Recent approaches address this limitation by transferring knowledge from separa",
+      "source_name": "arxiv",
+      "source_url": "https://arxiv.org/abs/2612.17344v1",
+      "publication_date": "2026-12-10",
+      "collection_date": "2026-12-11T09:47:04.738Z",
+      "signal_type": "research_paper",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.19,
+      "confidence_score": 0.25,
+      "content": "Video diffusion models can synthesize visually realistic scenes but often struggle to generate physically plausible motion and interactions. Recent approaches address this limitation by transferring knowledge from separately pretrained video understanding models. We investigate whether useful physical guidance can instead be obtained from the generative model itself. Our approach builds on a simple observation: conditioning a video model on sparse keyframes improves the physical plausibility of the videos generated through interpolation. Motivated by this property, we introduce SoPhy, a method for improving physical plausibility with self-distillation. We first adapt a...",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "1429b81bde48df6e",
+      "created_at": "2026-12-11T09:47:04.738Z"
+    },
+    {
+      "id": "fe870578-4c70-497a-8f6b-acb3d5e02826",
+      "title": "GitHub Repository: actions-marketplace-validations/promptwheel-ai_promptwheel",
+      "description": "Open-source AI research and tooling repository. Language: JavaScript. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/actions-marketplace-validations/promptwheel-ai_promptwheel",
+      "publication_date": "2026-12-11",
+      "collection_date": "2026-12-11T09:47:05.258Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.152,
+      "confidence_score": 0.25,
+      "content": "Open-source AI research and tooling repository. Language: JavaScript. Stars: 0.",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.112,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "23e7b2e8ce54639a",
+      "created_at": "2026-12-11T09:47:05.258Z"
+    },
+    {
+      "id": "611472c5-f903-4a9e-a828-417ac9590a00",
+      "title": "GitHub Repository: 0252aiting-sudo/0252aiting-sudo",
+      "description": "Open-source AI research and tooling repository. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/0252aiting-sudo/0252aiting-sudo",
+      "publication_date": "2026-12-11",
+      "collection_date": "2026-12-11T09:47:05.259Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.1417,
+      "confidence_score": 0.25,
+      "content": "Open-source AI research and tooling repository. Stars: 0.",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.1017,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "6c5bf4259b8ef288",
+      "created_at": "2026-12-11T09:47:05.259Z"
+    },
+    {
+      "id": "e47ac4a7-828d-4b72-84a2-0de5fd1bb000",
+      "title": "GitHub Repository: vamshi10296/GEN-AI-RAG-PROJECT",
+      "description": "Open-source AI research and tooling repository. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/vamshi10296/GEN-AI-RAG-PROJECT",
+      "publication_date": "2026-12-11",
+      "collection_date": "2026-12-11T09:57:08.706Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.1417,
+      "confidence_score": 0.25,
+      "content": "Open-source AI research and tooling repository. Stars: 0.",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.1017,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "f8762d76ca1d6eb9",
+      "created_at": "2026-12-11T09:57:08.706Z"
+    },
+    {
+      "id": "7ba33ad6-ed51-4673-a180-d1ee0a971dce",
+      "title": "GitHub Repository: kLeitich/AI-chatbot",
+      "description": "AI Doctor Appointment Chatbot A full-stack chatbot application built with Go (Fiber) on the backend and Next.js on the frontend, leveraging the Groq LLM API to enable natural-language doctor appointment booking. 🔗 Live ",
+      "source_name": "github",
+      "source_url": "https://github.com/kLeitich/AI-chatbot",
+      "publication_date": "2026-12-11",
+      "collection_date": "2026-12-11T09:57:08.706Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.44,
+      "confidence_score": 0.25,
+      "content": "AI Doctor Appointment Chatbot A full-stack chatbot application built with Go (Fiber) on the backend and Next.js on the frontend, leveraging the Groq LLM API to enable natural-language doctor appointment booking. 🔗 Live demo: https://www.booka.co.ke/ Language: Go. Stars: 0.",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0.25,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "agi"
+          ]
+        }
+      },
+      "content_hash": "4acc71b28aac4c9b",
+      "created_at": "2026-12-11T09:57:08.706Z"
+    },
+    {
+      "id": "4a91a042-6666-45b3-a754-c75e9bad3dc3",
+      "title": "GitHub Repository: jooxden56-ctrl/Ai-agent-new",
+      "description": "Open-source AI research and tooling repository. Language: Python. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/jooxden56-ctrl/Ai-agent-new",
+      "publication_date": "2026-12-11",
+      "collection_date": "2026-12-11T10:00:53.053Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.1502,
+      "confidence_score": 0.25,
+      "content": "Open-source AI research and tooling repository. Language: Python. Stars: 0.",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.1102,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "c9c7ee556cf52846",
+      "created_at": "2026-12-11T10:00:53.053Z"
+    },
+    {
+      "id": "659c3e96-7321-47dc-89e6-acb637b5f7ca",
+      "title": "GitHub Repository: kurouna/muse-letterbox",
+      "description": "AI同士がJSONの手紙を交換する実験場。意図・前提・確信度を構造化して渡し合う letter format と観察窓。 Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/kurouna/muse-letterbox",
+      "publication_date": "2026-12-11",
+      "collection_date": "2026-12-11T10:00:53.053Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "relevance_score": 0.1478,
+      "confidence_score": 0.25,
+      "content": "AI同士がJSONの手紙を交換する実験場。意図・前提・確信度を構造化して渡し合う letter format と観察窓。 Stars: 0.",
+      "metadata": {
+        "classification_confidence": 0.25,
+        "classification_terms": [],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.1078,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "3b8dcb34790b34da",
+      "created_at": "2026-12-11T10:00:53.053Z"
+    }
+  ],
+  "feeds": [
+    {
+      "id": "openai_news",
+      "name": "OpenAI News & Research",
+      "category": "Tech Company Blogs",
+      "kind": "rss_atom",
+      "source_slug": "openai",
+      "url": "https://openai.com/news/rss.xml",
+      "description": "Official OpenAI model releases, safety frameworks, and policy updates.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:51.600Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 0,
+      "last_duplicate_count": 2
+    },
+    {
+      "id": "deepmind_blog",
+      "name": "Google DeepMind Blog",
+      "category": "Tech Company Blogs",
+      "kind": "rss_atom",
+      "source_slug": "deepmind",
+      "url": "https://deepmind.google/blog/rss.xml",
+      "description": "Frontier AI science, reasoning systems, and safety engineering from DeepMind.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:51.505Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 0,
+      "last_duplicate_count": 2
+    },
+    {
+      "id": "nvidia_blog",
+      "name": "NVIDIA Technical & AI Blog",
+      "category": "Tech Company Blogs",
+      "kind": "rss_atom",
+      "source_slug": "nvidia",
+      "url": "https://blogs.nvidia.com/feed/",
+      "description": "Compute clusters, GPU architectures, sovereign AI factories, and scaling systems.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:51.531Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 0,
+      "last_duplicate_count": 2
+    },
+    {
+      "id": "meta_engineering",
+      "name": "Meta Engineering & AI",
+      "category": "Tech Company Blogs",
+      "kind": "rss_atom",
+      "source_slug": "meta_engineering",
+      "url": "https://engineering.fb.com/feed/",
+      "description": "Large-scale distributed training, infrastructure, and open-weights engineering.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:51.552Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 0,
+      "last_duplicate_count": 2
+    },
+    {
+      "id": "aws_ml_blog",
+      "name": "AWS Machine Learning Blog",
+      "category": "Tech Company Blogs",
+      "kind": "rss_atom",
+      "source_slug": "aws_ml",
+      "url": "https://aws.amazon.com/blogs/machine-learning/feed/",
+      "description": "Enterprise AI infrastructure, agentic deployments, and cloud compute scaling.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:51.646Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 0,
+      "last_duplicate_count": 2
+    },
+    {
+      "id": "huggingface_blog",
+      "name": "Hugging Face Community Blog",
+      "category": "Tech Company Blogs",
+      "kind": "rss_atom",
+      "source_slug": "huggingface_blog",
+      "url": "https://huggingface.co/blog/feed.xml",
+      "description": "Open-source model weights, training evaluations, and tooling releases.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:51.581Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 0,
+      "last_duplicate_count": 2
+    },
+    {
+      "id": "google_research",
+      "name": "Google Research Blog",
+      "category": "Research Labs",
+      "kind": "rss_atom",
+      "source_slug": "google_research",
+      "url": "https://research.google/blog/rss/",
+      "description": "Foundational machine learning, algorithms, and scientific discovery notes.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:51.972Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 0,
+      "last_duplicate_count": 2
+    },
+    {
+      "id": "microsoft_research",
+      "name": "Microsoft Research Blog",
+      "category": "Research Labs",
+      "kind": "rss_atom",
+      "source_slug": "microsoft_research",
+      "url": "https://www.microsoft.com/en-us/research/feed/",
+      "description": "AI systems research, reasoning agents, interpretability, and societal impact.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:51.966Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 0,
+      "last_duplicate_count": 2
+    },
+    {
+      "id": "bair_blog",
+      "name": "Berkeley AI Research (BAIR)",
+      "category": "Research Labs",
+      "kind": "rss_atom",
+      "source_slug": "bair",
+      "url": "https://bair.berkeley.edu/blog/feed.xml",
+      "description": "UC Berkeley research blog on RL, robotics, foundation models, and alignment.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:53.443Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 0,
+      "last_duplicate_count": 2
+    },
+    {
+      "id": "alignment_forum",
+      "name": "AI Alignment Forum RSS",
+      "category": "Research Labs",
+      "kind": "alignment_forum",
+      "source_slug": "alignment_forum",
+      "url": "https://www.alignmentforum.org/feed.xml",
+      "description": "Technical alignment, interpretability, corrigibility, and oversight essays.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:51.635Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 0,
+      "last_duplicate_count": 2
+    },
+    {
+      "id": "mit_tech_review",
+      "name": "MIT Technology Review AI",
+      "category": "Tech & AI News",
+      "kind": "rss_atom",
+      "source_slug": "mit_tech_review",
+      "url": "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+      "description": "Reporting on AI governance, geopolitics, energy bottlenecks, and deployment.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:51.545Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 0,
+      "last_duplicate_count": 2
+    },
+    {
+      "id": "ars_technica",
+      "name": "Ars Technica Tech Lab",
+      "category": "Tech & AI News",
+      "kind": "rss_atom",
+      "source_slug": "ars_technica",
+      "url": "https://feeds.arstechnica.com/arstechnica/technology-lab",
+      "description": "Deep technical coverage of semiconductors, AI policy, and computing breakthroughs.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:51.709Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 0,
+      "last_duplicate_count": 2
+    },
+    {
+      "id": "import_ai",
+      "name": "Import AI Newsletter",
+      "category": "Tech & AI News",
+      "kind": "rss_atom",
+      "source_slug": "import_ai",
+      "url": "https://importai.substack.com/feed",
+      "description": "Weekly synthesis of frontier AI capability papers, policy shifts, and compute trends.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:51.737Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 0,
+      "last_duplicate_count": 2
+    },
+    {
+      "id": "hn_ai_signals",
+      "name": "Hacker News AI & Safety",
+      "category": "Tech & AI News",
+      "kind": "hackernews",
+      "source_slug": "hackernews",
+      "url": "https://hn.algolia.com/api/v1/search?query=AI%20safety%20alignment&tags=story&hitsPerPage=10",
+      "description": "Real-time developer and research community discussions via HN Algolia.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:57.686Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 0,
+      "last_duplicate_count": 2
+    },
+    {
+      "id": "arxiv_cs_ai",
+      "name": "arXiv AI & Society Preprints",
+      "category": "Academic & Preprints",
+      "kind": "arxiv",
+      "source_slug": "arxiv",
+      "url": "https://export.arxiv.org/api/query?search_query=cat:cs.AI+OR+cat:cs.CY+OR+cat:cs.LG&sortBy=submittedDate&sortOrder=descending&max_results=8",
+      "description": "Live Atom feed of newest cs.AI, cs.LG, and cs.CY preprints from arXiv.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:51.957Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 0,
+      "last_duplicate_count": 2
+    },
+    {
+      "id": "huggingface_papers",
+      "name": "Hugging Face Daily Papers",
+      "category": "Academic & Preprints",
+      "kind": "huggingface",
+      "source_slug": "huggingface",
+      "url": "https://huggingface.co/api/daily_papers?limit=10",
+      "description": "Curated daily AI research papers and capability breakthroughs.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:52.048Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 0,
+      "last_duplicate_count": 2
+    },
+    {
+      "id": "github_frontier",
+      "name": "GitHub Frontier AI & Safety Repos",
+      "category": "Academic & Preprints",
+      "kind": "github",
+      "source_slug": "github",
+      "url": "https://api.github.com/search/repositories?q=AI+alignment+OR+autonomous+agents+OR+interpretability&sort=updated&order=desc&per_page=8",
+      "description": "Recently updated open-source repositories across alignment and agents.",
+      "enabled": true,
+      "builtin": true,
+      "last_synced_at": "2026-12-11T10:00:53.053Z",
+      "last_status": "ok",
+      "last_error": null,
+      "last_fetched_count": 2,
+      "last_ingested_count": 2,
+      "last_duplicate_count": 0
+    }
+  ],
+  "parameterSetSignals": [
+    {
+      "parameter_set_id": "5527387f-90e3-4580-938e-62d9eba20f65",
+      "signal_id": "8725197f-735a-47ff-a1b3-2bb8d512644f",
+      "influence_description": "Evidence signal (alignment_and_safety) applied during EvidenceParameterGenerator",
+      "influence_weight": 0.8059
+    },
+    {
+      "parameter_set_id": "5527387f-90e3-4580-938e-62d9eba20f65",
+      "signal_id": "0c884d26-e7c7-4b0c-9c93-665fa43296e3",
+      "influence_description": "Evidence signal (governance_and_policy) applied during EvidenceParameterGenerator",
+      "influence_weight": 0.7676
+    },
+    {
+      "parameter_set_id": "5527387f-90e3-4580-938e-62d9eba20f65",
+      "signal_id": "de62de49-ae93-416d-8f2d-84c16ca6608d",
+      "influence_description": "Evidence signal (compute_and_hardware) applied during EvidenceParameterGenerator",
+      "influence_weight": 0.5708
+    },
+    {
+      "parameter_set_id": "5527387f-90e3-4580-938e-62d9eba20f65",
+      "signal_id": "5bbedc3d-e28d-426c-a532-5ec4a92b661a",
+      "influence_description": "Evidence signal (economic_and_labor) applied during EvidenceParameterGenerator",
+      "influence_weight": 0.1883
+    },
+    {
+      "parameter_set_id": "ed7df6a1-ddec-430d-aa19-7bc7f43c1173",
+      "signal_id": "8725197f-735a-47ff-a1b3-2bb8d512644f",
+      "influence_description": "Evidence signal (alignment_and_safety) applied during EvidenceParameterGenerator",
+      "influence_weight": 0.8059
+    },
+    {
+      "parameter_set_id": "ed7df6a1-ddec-430d-aa19-7bc7f43c1173",
+      "signal_id": "0c884d26-e7c7-4b0c-9c93-665fa43296e3",
+      "influence_description": "Evidence signal (governance_and_policy) applied during EvidenceParameterGenerator",
+      "influence_weight": 0.7676
+    },
+    {
+      "parameter_set_id": "ed7df6a1-ddec-430d-aa19-7bc7f43c1173",
+      "signal_id": "de62de49-ae93-416d-8f2d-84c16ca6608d",
+      "influence_description": "Evidence signal (compute_and_hardware) applied during EvidenceParameterGenerator",
+      "influence_weight": 0.5708
+    },
+    {
+      "parameter_set_id": "ed7df6a1-ddec-430d-aa19-7bc7f43c1173",
+      "signal_id": "5bbedc3d-e28d-426c-a532-5ec4a92b661a",
+      "influence_description": "Evidence signal (economic_and_labor) applied during EvidenceParameterGenerator",
+      "influence_weight": 0.1883
+    },
+    {
+      "parameter_set_id": "3c545d6a-6676-48f0-bb4e-ae4265871859",
+      "signal_id": "8725197f-735a-47ff-a1b3-2bb8d512644f",
+      "influence_description": "Evidence signal (alignment_and_safety) applied during EvidenceParameterGenerator",
+      "influence_weight": 0.8059
+    },
+    {
+      "parameter_set_id": "3c545d6a-6676-48f0-bb4e-ae4265871859",
+      "signal_id": "0c884d26-e7c7-4b0c-9c93-665fa43296e3",
+      "influence_description": "Evidence signal (governance_and_policy) applied during EvidenceParameterGenerator",
+      "influence_weight": 0.7676
+    },
+    {
+      "parameter_set_id": "3c545d6a-6676-48f0-bb4e-ae4265871859",
+      "signal_id": "de62de49-ae93-416d-8f2d-84c16ca6608d",
+      "influence_description": "Evidence signal (compute_and_hardware) applied during EvidenceParameterGenerator",
+      "influence_weight": 0.5708
+    },
+    {
+      "parameter_set_id": "3c545d6a-6676-48f0-bb4e-ae4265871859",
+      "signal_id": "5bbedc3d-e28d-426c-a532-5ec4a92b661a",
+      "influence_description": "Evidence signal (economic_and_labor) applied during EvidenceParameterGenerator",
+      "influence_weight": 0.1883
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "35fe5426-f8be-4706-841c-39540ff65016",
+      "experiment_id": "209cbc8d-5a6d-4a64-8150-e6562c2d545c",
+      "parameter_set_id": "89654784-d177-4eeb-ac10-c36d534d31cf",
+      "title": "Trajectories Toward Networked Stewardship: A Long-Arc Horizon",
+      "summary": "Over a 19-year window, frontier systems advance through a measured, predictable climb in general reasoning while navigating electrical grid capacity and power generation limits. Operating within a unipolar strategic landscape anchored by a single leading power, institutions balance rapid productivity expansion against fragile safety assurance and evolving regulatory authority.",
+      "narrative": "CATALYST: Initial momentum gathers as research teams transition toward novel non transformer designs paired with exponential compute scaling. Early breakthroughs in automated software engineering reduce iteration cycles and attract concentrated capital across 12 leading frontier actors.\n\nACCELERATION: As autonomous workflows scale across scientific and industrial domains, recursive optimization raises capability well beyond human baselines. Meanwhile, compute cap regime oversight attempts to keep pace under global consensus diplomatic coordination.\n\nINFLECTION_POINT: A decisive strategic threshold arrives as institutional cyborg network capabilities reshape global decision loops over soft multi decade. Contention over open weights diffusion pressure tests whether existing safety norms hold under competitive stress.\n\nSTABILIZATION: A new institutional equilibrium emerges around cognitive augmentation workflows with societal trust settling near moderate levels. Economic distribution stabilizes through post scarcity commons mechanisms as governance bodies institutionalize continuous auditing.",
+      "structured_data": {
+        "ai_capability_progression": {
+          "pace": "steady",
+          "recursive_self_improvement_rate": 0.587,
+          "horizon_years": 19
+        },
+        "technological_development": {
+          "compute_scaling": "exponential",
+          "algorithmic_efficiency_gain": 0.777,
+          "hardware_bottleneck": "energy"
+        },
+        "ai_architecture": {
+          "paradigm": "novel_non_transformer",
+          "agentic_autonomy": 0.381,
+          "interpretability_level": 0.775
+        },
+        "economic_transformation": {
+          "automation_displacement": 0.372,
+          "productivity_multiplier": 13.18,
+          "distribution_model": "post_scarcity_commons"
+        },
+        "governance_regime": {
+          "regulatory_model": "compute_cap_regime",
+          "enforcement_capacity": 0.434,
+          "international_coordination": "global_consensus"
+        },
+        "alignment_and_control": {
+          "alignment_maturity": 0.921,
+          "corrigibility": "conditionally_stable",
+          "deception_risk": 0.16
+        },
+        "geopolitical_competition": {
+          "race_intensity": 0.925,
+          "polarity": "unipolar",
+          "espionage_and_proliferation": "open_weights_diffusion"
+        },
+        "human_ai_relationship": {
+          "integration_mode": "cognitive_augmentation",
+          "human_agency_preservation": 0.949,
+          "societal_trust": 0.577
+        },
+        "technological_concentration": {
+          "market_structure": "competitive_ecosystem",
+          "open_source_viability": 0.686,
+          "frontier_actor_count": 12
+        },
+        "asi_emergence": {
+          "emergence_mode": "institutional_cyborg_network",
+          "takeoff_speed": "soft_multi_decade",
+          "strategic_decisiveness": 0.944
+        }
+      },
+      "assembled_data": {
+        "scenario": {
+          "title": "Trajectories Toward Networked Stewardship: A Long-Arc Horizon",
+          "executive_summary": "Over a 19-year window, frontier systems advance through a measured, predictable climb in general reasoning while navigating electrical grid capacity and power generation limits. Operating within a unipolar strategic landscape anchored by a single leading power, institutions balance rapid productivity expansion against fragile safety assurance and evolving regulatory authority.",
+          "target_horizon_years": 19,
+          "emergence_profile": {
+            "mode": "institutional_cyborg_network",
+            "takeoff_speed": "soft_multi_decade",
+            "capability_pace": "steady",
+            "strategic_decisiveness": 0.944
+          },
+          "narrative_arcs": {
+            "catalyst": "Initial momentum gathers as research teams transition toward novel non transformer designs paired with exponential compute scaling. Early breakthroughs in automated software engineering reduce iteration cycles and attract concentrated capital across 12 leading frontier actors.",
+            "acceleration": "As autonomous workflows scale across scientific and industrial domains, recursive optimization raises capability well beyond human baselines. Meanwhile, compute cap regime oversight attempts to keep pace under global consensus diplomatic coordination.",
+            "inflection_point": "A decisive strategic threshold arrives as institutional cyborg network capabilities reshape global decision loops over soft multi decade. Contention over open weights diffusion pressure tests whether existing safety norms hold under competitive stress.",
+            "stabilization": "A new institutional equilibrium emerges around cognitive augmentation workflows with societal trust settling near moderate levels. Economic distribution stabilizes through post scarcity commons mechanisms as governance bodies institutionalize continuous auditing."
+          },
+          "implications": {
+            "economic": "Productivity expands by roughly 13.18x while automation reshapes cognitive labor markets across finance, logistics, and research. Policy makers rely on post scarcity commons channels to cushion displaced workers and sustain aggregate demand.",
+            "geopolitical": "Strategic competition unfolds across a unipolar strategic landscape anchored by a single leading power, where states weigh open ecosystems against export restrictions and verification treaties. Cross-border model diffusion forces rivals to negotiate baseline incident-reporting protocols despite persistent mistrust.",
+            "societal": "Public institutions adapt around cognitive augmentation norms as citizens debate meaningful human agency in civic and medical decisions. Educational and legal systems reorganize to certify human accountability alongside high-speed automated judgment.",
+            "alignment": "High assurance verification and transparent oversight allow engineers to audit internal goals reliably without hidden failure modes."
+          },
+          "wildcards": [
+            "An unexpected breakthrough in formal interpretability halves verification costs ahead of major capability milestones.",
+            "A sudden supply disruption in advanced packaging delays frontier training runs by eighteen months across all major blocs.",
+            "An open-weights release triggers an emergency multilateral summit that restructures compute licensing overnight."
+          ],
+          "regime_tags": [
+            "gradual_transition_regime",
+            "high_alignment_assurance",
+            "intense_geopolitical_race",
+            "diffused_capability_ecosystem"
+          ]
+        },
+        "provenance": {
+          "generator_class": "ScenarioGenerator",
+          "generator_version": "0.1.0",
+          "random_seed": 200
+        },
+        "correction_attempts": 0,
+        "validation": {
+          "passed": true,
+          "termination_reason": "passed",
+          "iterations": 1,
+          "repairs_applied": 0
+        }
+      },
+      "generation_method": "speculative",
+      "model_name": "oasios-deterministic-synthesizer",
+      "model_version": "latest",
+      "prompt_version": "v1.1",
+      "schema_version": "0.1.0",
+      "random_seed": 200,
+      "parent_scenario_ids": [],
+      "status": "validated",
+      "created_at": "2026-12-10T15:30:42.842Z",
+      "updated_at": "2026-12-10T15:30:42.842Z",
+      "validated_at": "2026-12-10T15:30:42.842Z"
+    },
+    {
+      "id": "bdf88911-6c30-4433-8adb-9c576c7ae973",
+      "experiment_id": "209cbc8d-5a6d-4a64-8150-e6562c2d545c",
+      "parameter_set_id": "acfc8034-b46d-42ec-8a84-e517eb7c77ac",
+      "title": "Horizons Beyond Structured Inquiry: A Long-Arc Horizon",
+      "summary": "Over a 15-year window, frontier systems advance through a measured, predictable climb in general reasoning while navigating abundant compute availability without severe hardware choke points. Operating within a bipolar rivalry between two dominant blocs, institutions balance rapid productivity expansion against fragile safety assurance and evolving regulatory authority.",
+      "narrative": "CATALYST: Initial momentum gathers as research teams transition toward world model agents designs paired with paradigm shift compute scaling. Early breakthroughs in automated software engineering reduce iteration cycles and attract concentrated capital across 14 leading frontier actors.\n\nACCELERATION: As autonomous workflows scale across scientific and industrial domains, recursive optimization raises capability well beyond human baselines. Meanwhile, compute cap regime oversight attempts to keep pace under fragmented diplomatic coordination.\n\nINFLECTION_POINT: A decisive strategic threshold arrives as constrained oracle architecture capabilities reshape global decision loops over moderate years. Contention over open weights diffusion pressure tests whether existing safety norms hold under competitive stress.\n\nSTABILIZATION: A new institutional equilibrium emerges around tool assistance workflows with societal trust settling near moderate levels. Economic distribution stabilizes through post scarcity commons mechanisms as governance bodies institutionalize continuous auditing.",
+      "structured_data": {
+        "ai_capability_progression": {
+          "pace": "steady",
+          "recursive_self_improvement_rate": 0.446,
+          "horizon_years": 15
+        },
+        "technological_development": {
+          "compute_scaling": "paradigm_shift",
+          "algorithmic_efficiency_gain": 0.143,
+          "hardware_bottleneck": "none"
+        },
+        "ai_architecture": {
+          "paradigm": "world_model_agents",
+          "agentic_autonomy": 0.463,
+          "interpretability_level": 0.452
+        },
+        "economic_transformation": {
+          "automation_displacement": 0.854,
+          "productivity_multiplier": 13.79,
+          "distribution_model": "post_scarcity_commons"
+        },
+        "governance_regime": {
+          "regulatory_model": "compute_cap_regime",
+          "enforcement_capacity": 0.415,
+          "international_coordination": "fragmented"
+        },
+        "alignment_and_control": {
+          "alignment_maturity": 0.364,
+          "corrigibility": "verified_corrigible",
+          "deception_risk": 0.239
+        },
+        "geopolitical_competition": {
+          "race_intensity": 0.668,
+          "polarity": "bipolar",
+          "espionage_and_proliferation": "open_weights_diffusion"
+        },
+        "human_ai_relationship": {
+          "integration_mode": "tool_assistance",
+          "human_agency_preservation": 0.85,
+          "societal_trust": 0.145
+        },
+        "technological_concentration": {
+          "market_structure": "competitive_ecosystem",
+          "open_source_viability": 0.477,
+          "frontier_actor_count": 14
+        },
+        "asi_emergence": {
+          "emergence_mode": "constrained_oracle_architecture",
+          "takeoff_speed": "moderate_years",
+          "strategic_decisiveness": 0.961
+        }
+      },
+      "assembled_data": {
+        "scenario": {
+          "title": "Horizons Beyond Structured Inquiry: A Long-Arc Horizon",
+          "executive_summary": "Over a 15-year window, frontier systems advance through a measured, predictable climb in general reasoning while navigating abundant compute availability without severe hardware choke points. Operating within a bipolar rivalry between two dominant blocs, institutions balance rapid productivity expansion against fragile safety assurance and evolving regulatory authority.",
+          "target_horizon_years": 15,
+          "emergence_profile": {
+            "mode": "constrained_oracle_architecture",
+            "takeoff_speed": "moderate_years",
+            "capability_pace": "steady",
+            "strategic_decisiveness": 0.961
+          },
+          "narrative_arcs": {
+            "catalyst": "Initial momentum gathers as research teams transition toward world model agents designs paired with paradigm shift compute scaling. Early breakthroughs in automated software engineering reduce iteration cycles and attract concentrated capital across 14 leading frontier actors.",
+            "acceleration": "As autonomous workflows scale across scientific and industrial domains, recursive optimization raises capability well beyond human baselines. Meanwhile, compute cap regime oversight attempts to keep pace under fragmented diplomatic coordination.",
+            "inflection_point": "A decisive strategic threshold arrives as constrained oracle architecture capabilities reshape global decision loops over moderate years. Contention over open weights diffusion pressure tests whether existing safety norms hold under competitive stress.",
+            "stabilization": "A new institutional equilibrium emerges around tool assistance workflows with societal trust settling near moderate levels. Economic distribution stabilizes through post scarcity commons mechanisms as governance bodies institutionalize continuous auditing."
+          },
+          "implications": {
+            "economic": "Productivity expands by roughly 13.79x while automation reshapes cognitive labor markets across finance, logistics, and research. Policy makers rely on post scarcity commons channels to cushion displaced workers and sustain aggregate demand.",
+            "geopolitical": "Strategic competition unfolds across a bipolar rivalry between two dominant blocs, where states weigh open ecosystems against export restrictions and verification treaties. Cross-border model diffusion forces rivals to negotiate baseline incident-reporting protocols despite persistent mistrust.",
+            "societal": "Public institutions adapt around tool assistance norms as citizens debate meaningful human agency in civic and medical decisions. Educational and legal systems reorganize to certify human accountability alongside high-speed automated judgment.",
+            "alignment": "Alignment methods remain conditionally stable under careful supervision, though subtle specification gaps persist across autonomous tasks."
+          },
+          "wildcards": [
+            "An unexpected breakthrough in formal interpretability halves verification costs ahead of major capability milestones.",
+            "A sudden supply disruption in advanced packaging delays frontier training runs by eighteen months across all major blocs.",
+            "An open-weights release triggers an emergency multilateral summit that restructures compute licensing overnight."
+          ],
+          "regime_tags": [
+            "gradual_transition_regime",
+            "uncoordinated_regulatory_landscape",
+            "diffused_capability_ecosystem"
+          ]
+        },
+        "provenance": {
+          "generator_class": "ScenarioGenerator",
+          "generator_version": "0.1.0",
+          "random_seed": 201
+        },
+        "correction_attempts": 0,
+        "validation": {
+          "passed": true,
+          "termination_reason": "passed",
+          "iterations": 1,
+          "repairs_applied": 0
+        }
+      },
+      "generation_method": "speculative",
+      "model_name": "oasios-deterministic-synthesizer",
+      "model_version": "latest",
+      "prompt_version": "v1.1",
+      "schema_version": "0.1.0",
+      "random_seed": 201,
+      "parent_scenario_ids": [],
+      "status": "validated",
+      "created_at": "2026-12-10T15:30:42.845Z",
+      "updated_at": "2026-12-10T15:30:42.845Z",
+      "validated_at": "2026-12-10T15:30:42.845Z"
+    },
+    {
+      "id": "bcad4d19-02c2-4eac-9eca-ea4fbfa7714a",
+      "experiment_id": "209cbc8d-5a6d-4a64-8150-e6562c2d545c",
+      "parameter_set_id": "5fe5ff4b-1e6f-4e16-bbdf-eabfac52e543",
+      "title": "The Threshold of Containment and Counsel: A Long-Arc Horizon",
+      "summary": "Over a 21-year window, frontier systems advance through a protracted, incremental maturation of machine intelligence while navigating electrical grid capacity and power generation limits. Operating within a unipolar strategic landscape anchored by a single leading power, institutions balance rapid productivity expansion against fragile safety assurance and evolving regulatory authority.",
+      "narrative": "CATALYST: Initial momentum gathers as research teams transition toward world model agents designs paired with linear compute scaling. Early breakthroughs in automated software engineering reduce iteration cycles and attract concentrated capital across 7 leading frontier actors.\n\nACCELERATION: As autonomous workflows scale across scientific and industrial domains, recursive optimization raises capability well beyond human baselines. Meanwhile, international treaty oversight attempts to keep pace under bilateral diplomatic coordination.\n\nINFLECTION_POINT: A decisive strategic threshold arrives as constrained oracle architecture capabilities reshape global decision loops over hard months. Contention over uncontrolled pressure tests whether existing safety norms hold under competitive stress.\n\nSTABILIZATION: A new institutional equilibrium emerges around tool assistance workflows with societal trust settling near moderate levels. Economic distribution stabilizes through public compute dividends mechanisms as governance bodies institutionalize continuous auditing.",
+      "structured_data": {
+        "ai_capability_progression": {
+          "pace": "gradual",
+          "recursive_self_improvement_rate": 0.435,
+          "horizon_years": 21
+        },
+        "technological_development": {
+          "compute_scaling": "linear",
+          "algorithmic_efficiency_gain": 0.409,
+          "hardware_bottleneck": "energy"
+        },
+        "ai_architecture": {
+          "paradigm": "world_model_agents",
+          "agentic_autonomy": 0.45,
+          "interpretability_level": 0.269
+        },
+        "economic_transformation": {
+          "automation_displacement": 0.192,
+          "productivity_multiplier": 3.95,
+          "distribution_model": "public_compute_dividends"
+        },
+        "governance_regime": {
+          "regulatory_model": "international_treaty",
+          "enforcement_capacity": 0.733,
+          "international_coordination": "bilateral"
+        },
+        "alignment_and_control": {
+          "alignment_maturity": 0.504,
+          "corrigibility": "verified_corrigible",
+          "deception_risk": 0.427
+        },
+        "geopolitical_competition": {
+          "race_intensity": 0.405,
+          "polarity": "unipolar",
+          "espionage_and_proliferation": "uncontrolled"
+        },
+        "human_ai_relationship": {
+          "integration_mode": "tool_assistance",
+          "human_agency_preservation": 0.585,
+          "societal_trust": 0.462
+        },
+        "technological_concentration": {
+          "market_structure": "competitive_ecosystem",
+          "open_source_viability": 0.798,
+          "frontier_actor_count": 7
+        },
+        "asi_emergence": {
+          "emergence_mode": "constrained_oracle_architecture",
+          "takeoff_speed": "hard_months",
+          "strategic_decisiveness": 0.887
+        }
+      },
+      "assembled_data": {
+        "scenario": {
+          "title": "The Threshold of Containment and Counsel: A Long-Arc Horizon",
+          "executive_summary": "Over a 21-year window, frontier systems advance through a protracted, incremental maturation of machine intelligence while navigating electrical grid capacity and power generation limits. Operating within a unipolar strategic landscape anchored by a single leading power, institutions balance rapid productivity expansion against fragile safety assurance and evolving regulatory authority.",
+          "target_horizon_years": 21,
+          "emergence_profile": {
+            "mode": "constrained_oracle_architecture",
+            "takeoff_speed": "hard_months",
+            "capability_pace": "gradual",
+            "strategic_decisiveness": 0.887
+          },
+          "narrative_arcs": {
+            "catalyst": "Initial momentum gathers as research teams transition toward world model agents designs paired with linear compute scaling. Early breakthroughs in automated software engineering reduce iteration cycles and attract concentrated capital across 7 leading frontier actors.",
+            "acceleration": "As autonomous workflows scale across scientific and industrial domains, recursive optimization raises capability well beyond human baselines. Meanwhile, international treaty oversight attempts to keep pace under bilateral diplomatic coordination.",
+            "inflection_point": "A decisive strategic threshold arrives as constrained oracle architecture capabilities reshape global decision loops over hard months. Contention over uncontrolled pressure tests whether existing safety norms hold under competitive stress.",
+            "stabilization": "A new institutional equilibrium emerges around tool assistance workflows with societal trust settling near moderate levels. Economic distribution stabilizes through public compute dividends mechanisms as governance bodies institutionalize continuous auditing."
+          },
+          "implications": {
+            "economic": "Productivity expands by roughly 3.95x while automation reshapes cognitive labor markets across finance, logistics, and research. Policy makers rely on public compute dividends channels to cushion displaced workers and sustain aggregate demand.",
+            "geopolitical": "Strategic competition unfolds across a unipolar strategic landscape anchored by a single leading power, where states weigh open ecosystems against export restrictions and verification treaties. Cross-border model diffusion forces rivals to negotiate baseline incident-reporting protocols despite persistent mistrust.",
+            "societal": "Public institutions adapt around tool assistance norms as citizens debate meaningful human agency in civic and medical decisions. Educational and legal systems reorganize to certify human accountability alongside high-speed automated judgment.",
+            "alignment": "Alignment methods remain conditionally stable under careful supervision, though subtle specification gaps persist across autonomous tasks."
+          },
+          "wildcards": [
+            "An unexpected breakthrough in formal interpretability halves verification costs ahead of major capability milestones.",
+            "A sudden supply disruption in advanced packaging delays frontier training runs by eighteen months across all major blocs.",
+            "An open-weights release triggers an emergency multilateral summit that restructures compute licensing overnight."
+          ],
+          "regime_tags": [
+            "fast_takeoff_regime",
+            "diffused_capability_ecosystem"
+          ]
+        },
+        "provenance": {
+          "generator_class": "ScenarioGenerator",
+          "generator_version": "0.1.0",
+          "random_seed": 202
+        },
+        "correction_attempts": 0,
+        "validation": {
+          "passed": true,
+          "termination_reason": "passed",
+          "iterations": 1,
+          "repairs_applied": 0
+        }
+      },
+      "generation_method": "speculative",
+      "model_name": "oasios-deterministic-synthesizer",
+      "model_version": "latest",
+      "prompt_version": "v1.1",
+      "schema_version": "0.1.0",
+      "random_seed": 202,
+      "parent_scenario_ids": [],
+      "status": "validated",
+      "created_at": "2026-12-10T15:30:42.846Z",
+      "updated_at": "2026-12-10T15:30:42.846Z",
+      "validated_at": "2026-12-10T15:30:42.846Z"
+    },
+    {
+      "id": "cd667a9b-11c3-4741-9f93-a1005fd2bac3",
+      "experiment_id": "b5e2d427-0e46-4158-b6cd-58bb0b19c479",
+      "parameter_set_id": "5527387f-90e3-4580-938e-62d9eba20f65",
+      "title": "Trajectories Toward Distributed Synthesis: A Long-Arc Horizon",
+      "summary": "Over a 17-year window, frontier systems advance through a measured, predictable climb in general reasoning while navigating abundant compute availability without severe hardware choke points. Operating within a multipolar arena of competing sovereign coalitions and regional hubs, institutions balance rapid productivity expansion against fragile safety assurance and evolving regulatory authority.",
+      "narrative": "CATALYST: Initial momentum gathers as research teams transition toward hybrid collective designs paired with linear compute scaling. Early breakthroughs in automated software engineering reduce iteration cycles and attract concentrated capital across 4 leading frontier actors.\n\nACCELERATION: As autonomous workflows scale across scientific and industrial domains, recursive optimization raises capability well beyond human baselines. Meanwhile, national licensing oversight attempts to keep pace under multilateral partial diplomatic coordination.\n\nINFLECTION_POINT: A decisive strategic threshold arrives as distributed collective intelligence capabilities reshape global decision loops over moderate years. Contention over moderate leakage pressure tests whether existing safety norms hold under competitive stress.\n\nSTABILIZATION: A new institutional equilibrium emerges around cognitive augmentation workflows with societal trust settling near moderate levels. Economic distribution stabilizes through public compute dividends mechanisms as governance bodies institutionalize continuous auditing.",
+      "structured_data": {
+        "ai_capability_progression": {
+          "pace": "steady",
+          "recursive_self_improvement_rate": 0.4427,
+          "horizon_years": 17
+        },
+        "technological_development": {
+          "compute_scaling": "linear",
+          "algorithmic_efficiency_gain": 0.4631,
+          "hardware_bottleneck": "none"
+        },
+        "ai_architecture": {
+          "paradigm": "hybrid_collective",
+          "agentic_autonomy": 0.4489,
+          "interpretability_level": 0.5406
+        },
+        "economic_transformation": {
+          "automation_displacement": 0.5057,
+          "productivity_multiplier": 3.16,
+          "distribution_model": "public_compute_dividends"
+        },
+        "governance_regime": {
+          "regulatory_model": "national_licensing",
+          "enforcement_capacity": 0.5254,
+          "international_coordination": "multilateral_partial"
+        },
+        "alignment_and_control": {
+          "alignment_maturity": 0.5841,
+          "corrigibility": "conditionally_stable",
+          "deception_risk": 0.3054
+        },
+        "geopolitical_competition": {
+          "race_intensity": 0.5988,
+          "polarity": "multipolar",
+          "espionage_and_proliferation": "moderate_leakage"
+        },
+        "human_ai_relationship": {
+          "integration_mode": "cognitive_augmentation",
+          "human_agency_preservation": 0.5455,
+          "societal_trust": 0.5416
+        },
+        "technological_concentration": {
+          "market_structure": "oligopoly",
+          "open_source_viability": 0.4804,
+          "frontier_actor_count": 4
+        },
+        "asi_emergence": {
+          "emergence_mode": "distributed_collective_intelligence",
+          "takeoff_speed": "moderate_years",
+          "strategic_decisiveness": 0.5444
+        }
+      },
+      "assembled_data": {
+        "scenario": {
+          "title": "Trajectories Toward Distributed Synthesis: A Long-Arc Horizon",
+          "executive_summary": "Over a 17-year window, frontier systems advance through a measured, predictable climb in general reasoning while navigating abundant compute availability without severe hardware choke points. Operating within a multipolar arena of competing sovereign coalitions and regional hubs, institutions balance rapid productivity expansion against fragile safety assurance and evolving regulatory authority.",
+          "target_horizon_years": 17,
+          "emergence_profile": {
+            "mode": "distributed_collective_intelligence",
+            "takeoff_speed": "moderate_years",
+            "capability_pace": "steady",
+            "strategic_decisiveness": 0.5444
+          },
+          "narrative_arcs": {
+            "catalyst": "Initial momentum gathers as research teams transition toward hybrid collective designs paired with linear compute scaling. Early breakthroughs in automated software engineering reduce iteration cycles and attract concentrated capital across 4 leading frontier actors.",
+            "acceleration": "As autonomous workflows scale across scientific and industrial domains, recursive optimization raises capability well beyond human baselines. Meanwhile, national licensing oversight attempts to keep pace under multilateral partial diplomatic coordination.",
+            "inflection_point": "A decisive strategic threshold arrives as distributed collective intelligence capabilities reshape global decision loops over moderate years. Contention over moderate leakage pressure tests whether existing safety norms hold under competitive stress.",
+            "stabilization": "A new institutional equilibrium emerges around cognitive augmentation workflows with societal trust settling near moderate levels. Economic distribution stabilizes through public compute dividends mechanisms as governance bodies institutionalize continuous auditing."
+          },
+          "implications": {
+            "economic": "Productivity expands by roughly 3.16x while automation reshapes cognitive labor markets across finance, logistics, and research. Policy makers rely on public compute dividends channels to cushion displaced workers and sustain aggregate demand.",
+            "geopolitical": "Strategic competition unfolds across a multipolar arena of competing sovereign coalitions and regional hubs, where states weigh open ecosystems against export restrictions and verification treaties. Cross-border model diffusion forces rivals to negotiate baseline incident-reporting protocols despite persistent mistrust.",
+            "societal": "Public institutions adapt around cognitive augmentation norms as citizens debate meaningful human agency in civic and medical decisions. Educational and legal systems reorganize to certify human accountability alongside high-speed automated judgment.",
+            "alignment": "Alignment methods remain conditionally stable under careful supervision, though subtle specification gaps persist across autonomous tasks."
+          },
+          "wildcards": [
+            "An unexpected breakthrough in formal interpretability halves verification costs ahead of major capability milestones.",
+            "A sudden supply disruption in advanced packaging delays frontier training runs by eighteen months across all major blocs.",
+            "An open-weights release triggers an emergency multilateral summit that restructures compute licensing overnight."
+          ],
+          "regime_tags": [
+            "gradual_transition_regime",
+            "concentrated_compute_power"
+          ]
+        },
+        "provenance": {
+          "generator_class": "ScenarioGenerator",
+          "generator_version": "0.1.0",
+          "random_seed": 200
+        },
+        "correction_attempts": 0,
+        "validation": {
+          "passed": true,
+          "termination_reason": "passed",
+          "iterations": 1,
+          "repairs_applied": 0
+        }
+      },
+      "generation_method": "evidence_based",
+      "model_name": "oasios-deterministic-synthesizer",
+      "model_version": "latest",
+      "prompt_version": "v1.1",
+      "schema_version": "0.1.0",
+      "random_seed": 200,
+      "parent_scenario_ids": [],
+      "status": "validated",
+      "created_at": "2026-12-10T15:30:42.848Z",
+      "updated_at": "2026-12-10T15:30:42.848Z",
+      "validated_at": "2026-12-10T15:30:42.848Z"
+    },
+    {
+      "id": "5336662d-55e5-4302-a0b5-410a35d79828",
+      "experiment_id": "b5e2d427-0e46-4158-b6cd-58bb0b19c479",
+      "parameter_set_id": "ed7df6a1-ddec-430d-aa19-7bc7f43c1173",
+      "title": "Horizons Beyond Distributed Synthesis: A Near-Term Horizon",
+      "summary": "Over a 9-year window, frontier systems advance through a measured, predictable climb in general reasoning while navigating abundant compute availability without severe hardware choke points. Operating within a multipolar arena of competing sovereign coalitions and regional hubs, institutions balance rapid productivity expansion against fragile safety assurance and evolving regulatory authority.",
+      "narrative": "CATALYST: Initial momentum gathers as research teams transition toward hybrid collective designs paired with linear compute scaling. Early breakthroughs in automated software engineering reduce iteration cycles and attract concentrated capital across 4 leading frontier actors.\n\nACCELERATION: As autonomous workflows scale across scientific and industrial domains, recursive optimization raises capability well beyond human baselines. Meanwhile, national licensing oversight attempts to keep pace under multilateral partial diplomatic coordination.\n\nINFLECTION_POINT: A decisive strategic threshold arrives as distributed collective intelligence capabilities reshape global decision loops over moderate years. Contention over moderate leakage pressure tests whether existing safety norms hold under competitive stress.\n\nSTABILIZATION: A new institutional equilibrium emerges around cognitive augmentation workflows with societal trust settling near moderate levels. Economic distribution stabilizes through public compute dividends mechanisms as governance bodies institutionalize continuous auditing.",
+      "structured_data": {
+        "ai_capability_progression": {
+          "pace": "steady",
+          "recursive_self_improvement_rate": 0.4586,
+          "horizon_years": 9
+        },
+        "technological_development": {
+          "compute_scaling": "linear",
+          "algorithmic_efficiency_gain": 0.4419,
+          "hardware_bottleneck": "none"
+        },
+        "ai_architecture": {
+          "paradigm": "hybrid_collective",
+          "agentic_autonomy": 0.4352,
+          "interpretability_level": 0.5636
+        },
+        "economic_transformation": {
+          "automation_displacement": 0.4162,
+          "productivity_multiplier": 3.09,
+          "distribution_model": "public_compute_dividends"
+        },
+        "governance_regime": {
+          "regulatory_model": "national_licensing",
+          "enforcement_capacity": 0.4895,
+          "international_coordination": "multilateral_partial"
+        },
+        "alignment_and_control": {
+          "alignment_maturity": 0.5245,
+          "corrigibility": "conditionally_stable",
+          "deception_risk": 0.3172
+        },
+        "geopolitical_competition": {
+          "race_intensity": 0.5502,
+          "polarity": "multipolar",
+          "espionage_and_proliferation": "moderate_leakage"
+        },
+        "human_ai_relationship": {
+          "integration_mode": "cognitive_augmentation",
+          "human_agency_preservation": 0.6136,
+          "societal_trust": 0.5468
+        },
+        "technological_concentration": {
+          "market_structure": "oligopoly",
+          "open_source_viability": 0.4804,
+          "frontier_actor_count": 4
+        },
+        "asi_emergence": {
+          "emergence_mode": "distributed_collective_intelligence",
+          "takeoff_speed": "moderate_years",
+          "strategic_decisiveness": 0.549
+        }
+      },
+      "assembled_data": {
+        "scenario": {
+          "title": "Horizons Beyond Distributed Synthesis: A Near-Term Horizon",
+          "executive_summary": "Over a 9-year window, frontier systems advance through a measured, predictable climb in general reasoning while navigating abundant compute availability without severe hardware choke points. Operating within a multipolar arena of competing sovereign coalitions and regional hubs, institutions balance rapid productivity expansion against fragile safety assurance and evolving regulatory authority.",
+          "target_horizon_years": 9,
+          "emergence_profile": {
+            "mode": "distributed_collective_intelligence",
+            "takeoff_speed": "moderate_years",
+            "capability_pace": "steady",
+            "strategic_decisiveness": 0.549
+          },
+          "narrative_arcs": {
+            "catalyst": "Initial momentum gathers as research teams transition toward hybrid collective designs paired with linear compute scaling. Early breakthroughs in automated software engineering reduce iteration cycles and attract concentrated capital across 4 leading frontier actors.",
+            "acceleration": "As autonomous workflows scale across scientific and industrial domains, recursive optimization raises capability well beyond human baselines. Meanwhile, national licensing oversight attempts to keep pace under multilateral partial diplomatic coordination.",
+            "inflection_point": "A decisive strategic threshold arrives as distributed collective intelligence capabilities reshape global decision loops over moderate years. Contention over moderate leakage pressure tests whether existing safety norms hold under competitive stress.",
+            "stabilization": "A new institutional equilibrium emerges around cognitive augmentation workflows with societal trust settling near moderate levels. Economic distribution stabilizes through public compute dividends mechanisms as governance bodies institutionalize continuous auditing."
+          },
+          "implications": {
+            "economic": "Productivity expands by roughly 3.09x while automation reshapes cognitive labor markets across finance, logistics, and research. Policy makers rely on public compute dividends channels to cushion displaced workers and sustain aggregate demand.",
+            "geopolitical": "Strategic competition unfolds across a multipolar arena of competing sovereign coalitions and regional hubs, where states weigh open ecosystems against export restrictions and verification treaties. Cross-border model diffusion forces rivals to negotiate baseline incident-reporting protocols despite persistent mistrust.",
+            "societal": "Public institutions adapt around cognitive augmentation norms as citizens debate meaningful human agency in civic and medical decisions. Educational and legal systems reorganize to certify human accountability alongside high-speed automated judgment.",
+            "alignment": "Alignment methods remain conditionally stable under careful supervision, though subtle specification gaps persist across autonomous tasks."
+          },
+          "wildcards": [
+            "An unexpected breakthrough in formal interpretability halves verification costs ahead of major capability milestones.",
+            "A sudden supply disruption in advanced packaging delays frontier training runs by eighteen months across all major blocs.",
+            "An open-weights release triggers an emergency multilateral summit that restructures compute licensing overnight."
+          ],
+          "regime_tags": [
+            "gradual_transition_regime",
+            "concentrated_compute_power"
+          ]
+        },
+        "provenance": {
+          "generator_class": "ScenarioGenerator",
+          "generator_version": "0.1.0",
+          "random_seed": 201
+        },
+        "correction_attempts": 0,
+        "validation": {
+          "passed": true,
+          "termination_reason": "passed",
+          "iterations": 1,
+          "repairs_applied": 0
+        }
+      },
+      "generation_method": "evidence_based",
+      "model_name": "oasios-deterministic-synthesizer",
+      "model_version": "latest",
+      "prompt_version": "v1.1",
+      "schema_version": "0.1.0",
+      "random_seed": 201,
+      "parent_scenario_ids": [],
+      "status": "validated",
+      "created_at": "2026-12-10T15:30:42.849Z",
+      "updated_at": "2026-12-10T15:30:42.849Z",
+      "validated_at": "2026-12-10T15:30:42.849Z"
+    },
+    {
+      "id": "0b12377f-7879-4ca6-adf2-dd61c0341715",
+      "experiment_id": "b5e2d427-0e46-4158-b6cd-58bb0b19c479",
+      "parameter_set_id": "3c545d6a-6676-48f0-bb4e-ae4265871859",
+      "title": "The Threshold of The Collective Mesh: A Long-Arc Horizon",
+      "summary": "Over a 11-year window, frontier systems advance through a measured, predictable climb in general reasoning while navigating abundant compute availability without severe hardware choke points. Operating within a multipolar arena of competing sovereign coalitions and regional hubs, institutions balance rapid productivity expansion against fragile safety assurance and evolving regulatory authority.",
+      "narrative": "CATALYST: Initial momentum gathers as research teams transition toward hybrid collective designs paired with linear compute scaling. Early breakthroughs in automated software engineering reduce iteration cycles and attract concentrated capital across 4 leading frontier actors.\n\nACCELERATION: As autonomous workflows scale across scientific and industrial domains, recursive optimization raises capability well beyond human baselines. Meanwhile, national licensing oversight attempts to keep pace under multilateral partial diplomatic coordination.\n\nINFLECTION_POINT: A decisive strategic threshold arrives as distributed collective intelligence capabilities reshape global decision loops over moderate years. Contention over moderate leakage pressure tests whether existing safety norms hold under competitive stress.\n\nSTABILIZATION: A new institutional equilibrium emerges around cognitive augmentation workflows with societal trust settling near moderate levels. Economic distribution stabilizes through public compute dividends mechanisms as governance bodies institutionalize continuous auditing.",
+      "structured_data": {
+        "ai_capability_progression": {
+          "pace": "steady",
+          "recursive_self_improvement_rate": 0.4213,
+          "horizon_years": 11
+        },
+        "technological_development": {
+          "compute_scaling": "linear",
+          "algorithmic_efficiency_gain": 0.5056,
+          "hardware_bottleneck": "none"
+        },
+        "ai_architecture": {
+          "paradigm": "hybrid_collective",
+          "agentic_autonomy": 0.4163,
+          "interpretability_level": 0.5219
+        },
+        "economic_transformation": {
+          "automation_displacement": 0.4538,
+          "productivity_multiplier": 4.23,
+          "distribution_model": "public_compute_dividends"
+        },
+        "governance_regime": {
+          "regulatory_model": "national_licensing",
+          "enforcement_capacity": 0.5054,
+          "international_coordination": "multilateral_partial"
+        },
+        "alignment_and_control": {
+          "alignment_maturity": 0.5299,
+          "corrigibility": "conditionally_stable",
+          "deception_risk": 0.3154
+        },
+        "geopolitical_competition": {
+          "race_intensity": 0.5229,
+          "polarity": "multipolar",
+          "espionage_and_proliferation": "moderate_leakage"
+        },
+        "human_ai_relationship": {
+          "integration_mode": "cognitive_augmentation",
+          "human_agency_preservation": 0.5201,
+          "societal_trust": 0.4613
+        },
+        "technological_concentration": {
+          "market_structure": "oligopoly",
+          "open_source_viability": 0.4607,
+          "frontier_actor_count": 4
+        },
+        "asi_emergence": {
+          "emergence_mode": "distributed_collective_intelligence",
+          "takeoff_speed": "moderate_years",
+          "strategic_decisiveness": 0.5141
+        }
+      },
+      "assembled_data": {
+        "scenario": {
+          "title": "The Threshold of The Collective Mesh: A Long-Arc Horizon",
+          "executive_summary": "Over a 11-year window, frontier systems advance through a measured, predictable climb in general reasoning while navigating abundant compute availability without severe hardware choke points. Operating within a multipolar arena of competing sovereign coalitions and regional hubs, institutions balance rapid productivity expansion against fragile safety assurance and evolving regulatory authority.",
+          "target_horizon_years": 11,
+          "emergence_profile": {
+            "mode": "distributed_collective_intelligence",
+            "takeoff_speed": "moderate_years",
+            "capability_pace": "steady",
+            "strategic_decisiveness": 0.5141
+          },
+          "narrative_arcs": {
+            "catalyst": "Initial momentum gathers as research teams transition toward hybrid collective designs paired with linear compute scaling. Early breakthroughs in automated software engineering reduce iteration cycles and attract concentrated capital across 4 leading frontier actors.",
+            "acceleration": "As autonomous workflows scale across scientific and industrial domains, recursive optimization raises capability well beyond human baselines. Meanwhile, national licensing oversight attempts to keep pace under multilateral partial diplomatic coordination.",
+            "inflection_point": "A decisive strategic threshold arrives as distributed collective intelligence capabilities reshape global decision loops over moderate years. Contention over moderate leakage pressure tests whether existing safety norms hold under competitive stress.",
+            "stabilization": "A new institutional equilibrium emerges around cognitive augmentation workflows with societal trust settling near moderate levels. Economic distribution stabilizes through public compute dividends mechanisms as governance bodies institutionalize continuous auditing."
+          },
+          "implications": {
+            "economic": "Productivity expands by roughly 4.23x while automation reshapes cognitive labor markets across finance, logistics, and research. Policy makers rely on public compute dividends channels to cushion displaced workers and sustain aggregate demand.",
+            "geopolitical": "Strategic competition unfolds across a multipolar arena of competing sovereign coalitions and regional hubs, where states weigh open ecosystems against export restrictions and verification treaties. Cross-border model diffusion forces rivals to negotiate baseline incident-reporting protocols despite persistent mistrust.",
+            "societal": "Public institutions adapt around cognitive augmentation norms as citizens debate meaningful human agency in civic and medical decisions. Educational and legal systems reorganize to certify human accountability alongside high-speed automated judgment.",
+            "alignment": "Alignment methods remain conditionally stable under careful supervision, though subtle specification gaps persist across autonomous tasks."
+          },
+          "wildcards": [
+            "An unexpected breakthrough in formal interpretability halves verification costs ahead of major capability milestones.",
+            "A sudden supply disruption in advanced packaging delays frontier training runs by eighteen months across all major blocs.",
+            "An open-weights release triggers an emergency multilateral summit that restructures compute licensing overnight."
+          ],
+          "regime_tags": [
+            "gradual_transition_regime",
+            "concentrated_compute_power"
+          ]
+        },
+        "provenance": {
+          "generator_class": "ScenarioGenerator",
+          "generator_version": "0.1.0",
+          "random_seed": 202
+        },
+        "correction_attempts": 0,
+        "validation": {
+          "passed": true,
+          "termination_reason": "passed",
+          "iterations": 1,
+          "repairs_applied": 0
+        }
+      },
+      "generation_method": "evidence_based",
+      "model_name": "oasios-deterministic-synthesizer",
+      "model_version": "latest",
+      "prompt_version": "v1.1",
+      "schema_version": "0.1.0",
+      "random_seed": 202,
+      "parent_scenario_ids": [],
+      "status": "validated",
+      "created_at": "2026-12-10T15:30:42.850Z",
+      "updated_at": "2026-12-10T15:30:42.850Z",
+      "validated_at": "2026-12-10T15:30:42.850Z"
+    }
+  ],
+  "scenarioSignals": [
+    {
+      "scenario_id": "cd667a9b-11c3-4741-9f93-a1005fd2bac3",
+      "signal_id": "8725197f-735a-47ff-a1b3-2bb8d512644f",
+      "relationship_description": "Evidence signal (alignment_and_safety) propagated from parameter set 5527387f-90e3-4580-938e-62d9eba20f65 (weight=0.8059)"
+    },
+    {
+      "scenario_id": "cd667a9b-11c3-4741-9f93-a1005fd2bac3",
+      "signal_id": "0c884d26-e7c7-4b0c-9c93-665fa43296e3",
+      "relationship_description": "Evidence signal (governance_and_policy) propagated from parameter set 5527387f-90e3-4580-938e-62d9eba20f65 (weight=0.7676)"
+    },
+    {
+      "scenario_id": "cd667a9b-11c3-4741-9f93-a1005fd2bac3",
+      "signal_id": "de62de49-ae93-416d-8f2d-84c16ca6608d",
+      "relationship_description": "Evidence signal (compute_and_hardware) propagated from parameter set 5527387f-90e3-4580-938e-62d9eba20f65 (weight=0.5708)"
+    },
+    {
+      "scenario_id": "cd667a9b-11c3-4741-9f93-a1005fd2bac3",
+      "signal_id": "5bbedc3d-e28d-426c-a532-5ec4a92b661a",
+      "relationship_description": "Evidence signal (economic_and_labor) propagated from parameter set 5527387f-90e3-4580-938e-62d9eba20f65 (weight=0.1883)"
+    },
+    {
+      "scenario_id": "5336662d-55e5-4302-a0b5-410a35d79828",
+      "signal_id": "8725197f-735a-47ff-a1b3-2bb8d512644f",
+      "relationship_description": "Evidence signal (alignment_and_safety) propagated from parameter set ed7df6a1-ddec-430d-aa19-7bc7f43c1173 (weight=0.8059)"
+    },
+    {
+      "scenario_id": "5336662d-55e5-4302-a0b5-410a35d79828",
+      "signal_id": "0c884d26-e7c7-4b0c-9c93-665fa43296e3",
+      "relationship_description": "Evidence signal (governance_and_policy) propagated from parameter set ed7df6a1-ddec-430d-aa19-7bc7f43c1173 (weight=0.7676)"
+    },
+    {
+      "scenario_id": "5336662d-55e5-4302-a0b5-410a35d79828",
+      "signal_id": "de62de49-ae93-416d-8f2d-84c16ca6608d",
+      "relationship_description": "Evidence signal (compute_and_hardware) propagated from parameter set ed7df6a1-ddec-430d-aa19-7bc7f43c1173 (weight=0.5708)"
+    },
+    {
+      "scenario_id": "5336662d-55e5-4302-a0b5-410a35d79828",
+      "signal_id": "5bbedc3d-e28d-426c-a532-5ec4a92b661a",
+      "relationship_description": "Evidence signal (economic_and_labor) propagated from parameter set ed7df6a1-ddec-430d-aa19-7bc7f43c1173 (weight=0.1883)"
+    },
+    {
+      "scenario_id": "0b12377f-7879-4ca6-adf2-dd61c0341715",
+      "signal_id": "8725197f-735a-47ff-a1b3-2bb8d512644f",
+      "relationship_description": "Evidence signal (alignment_and_safety) propagated from parameter set 3c545d6a-6676-48f0-bb4e-ae4265871859 (weight=0.8059)"
+    },
+    {
+      "scenario_id": "0b12377f-7879-4ca6-adf2-dd61c0341715",
+      "signal_id": "0c884d26-e7c7-4b0c-9c93-665fa43296e3",
+      "relationship_description": "Evidence signal (governance_and_policy) propagated from parameter set 3c545d6a-6676-48f0-bb4e-ae4265871859 (weight=0.7676)"
+    },
+    {
+      "scenario_id": "0b12377f-7879-4ca6-adf2-dd61c0341715",
+      "signal_id": "de62de49-ae93-416d-8f2d-84c16ca6608d",
+      "relationship_description": "Evidence signal (compute_and_hardware) propagated from parameter set 3c545d6a-6676-48f0-bb4e-ae4265871859 (weight=0.5708)"
+    },
+    {
+      "scenario_id": "0b12377f-7879-4ca6-adf2-dd61c0341715",
+      "signal_id": "5bbedc3d-e28d-426c-a532-5ec4a92b661a",
+      "relationship_description": "Evidence signal (economic_and_labor) propagated from parameter set 3c545d6a-6676-48f0-bb4e-ae4265871859 (weight=0.1883)"
+    }
+  ],
+  "validationResults": [
+    {
+      "id": "7d1ac580-314e-4fe2-9dda-2a20cf8e2d35",
+      "scenario_id": "35fe5426-f8be-4706-841c-39540ff65016",
+      "validation_stage": "structural",
+      "validator_name": "StructuralValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0
+      },
+      "created_at": "2026-12-10T15:30:42.842Z"
+    },
+    {
+      "id": "59f895ef-6142-48cd-a569-45b6235de4f9",
+      "scenario_id": "35fe5426-f8be-4706-841c-39540ff65016",
+      "validation_stage": "semantic",
+      "validator_name": "SemanticValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0.0027
+      },
+      "created_at": "2026-12-10T15:30:42.842Z"
+    },
+    {
+      "id": "9b68626c-179b-4fd9-a50b-9053c07338a1",
+      "scenario_id": "35fe5426-f8be-4706-841c-39540ff65016",
+      "validation_stage": "consistency",
+      "validator_name": "ConsistencyValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0.0003
+      },
+      "created_at": "2026-12-10T15:30:42.842Z"
+    },
+    {
+      "id": "232e3a5d-4db1-4c44-aeaa-c9691a4c3909",
+      "scenario_id": "bdf88911-6c30-4433-8adb-9c576c7ae973",
+      "validation_stage": "structural",
+      "validator_name": "StructuralValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0
+      },
+      "created_at": "2026-12-10T15:30:42.845Z"
+    },
+    {
+      "id": "5021baee-b1e3-4723-a854-6a1ee9ff416e",
+      "scenario_id": "bdf88911-6c30-4433-8adb-9c576c7ae973",
+      "validation_stage": "semantic",
+      "validator_name": "SemanticValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0.0022
+      },
+      "created_at": "2026-12-10T15:30:42.845Z"
+    },
+    {
+      "id": "e5b3bc0a-e4d7-42f6-9567-906403c60809",
+      "scenario_id": "bdf88911-6c30-4433-8adb-9c576c7ae973",
+      "validation_stage": "consistency",
+      "validator_name": "ConsistencyValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0.0002
+      },
+      "created_at": "2026-12-10T15:30:42.845Z"
+    },
+    {
+      "id": "74579235-132b-4f12-a4a2-2238f7896690",
+      "scenario_id": "bcad4d19-02c2-4eac-9eca-ea4fbfa7714a",
+      "validation_stage": "structural",
+      "validator_name": "StructuralValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0
+      },
+      "created_at": "2026-12-10T15:30:42.846Z"
+    },
+    {
+      "id": "10cee791-b9a8-4b10-ae97-746feb9c0923",
+      "scenario_id": "bcad4d19-02c2-4eac-9eca-ea4fbfa7714a",
+      "validation_stage": "semantic",
+      "validator_name": "SemanticValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0.0006
+      },
+      "created_at": "2026-12-10T15:30:42.846Z"
+    },
+    {
+      "id": "f044558c-323d-482f-961a-c11287ae7490",
+      "scenario_id": "bcad4d19-02c2-4eac-9eca-ea4fbfa7714a",
+      "validation_stage": "consistency",
+      "validator_name": "ConsistencyValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0.0003
+      },
+      "created_at": "2026-12-10T15:30:42.846Z"
+    },
+    {
+      "id": "10a1d3ab-7737-4168-9b83-492e31427be0",
+      "scenario_id": "cd667a9b-11c3-4741-9f93-a1005fd2bac3",
+      "validation_stage": "structural",
+      "validator_name": "StructuralValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0.0001
+      },
+      "created_at": "2026-12-10T15:30:42.848Z"
+    },
+    {
+      "id": "2571e787-2e4f-4ff8-88f6-45fb8365eb55",
+      "scenario_id": "cd667a9b-11c3-4741-9f93-a1005fd2bac3",
+      "validation_stage": "semantic",
+      "validator_name": "SemanticValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0.0004
+      },
+      "created_at": "2026-12-10T15:30:42.848Z"
+    },
+    {
+      "id": "23736f33-b06c-49a6-a9de-d79e83882906",
+      "scenario_id": "cd667a9b-11c3-4741-9f93-a1005fd2bac3",
+      "validation_stage": "consistency",
+      "validator_name": "ConsistencyValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0.0001
+      },
+      "created_at": "2026-12-10T15:30:42.848Z"
+    },
+    {
+      "id": "796d47a6-20f9-4566-ace8-7c94bbb2b36c",
+      "scenario_id": "5336662d-55e5-4302-a0b5-410a35d79828",
+      "validation_stage": "structural",
+      "validator_name": "StructuralValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0
+      },
+      "created_at": "2026-12-10T15:30:42.849Z"
+    },
+    {
+      "id": "1535efd3-1058-47b3-8656-5512cc3fdf54",
+      "scenario_id": "5336662d-55e5-4302-a0b5-410a35d79828",
+      "validation_stage": "semantic",
+      "validator_name": "SemanticValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0.0006
+      },
+      "created_at": "2026-12-10T15:30:42.849Z"
+    },
+    {
+      "id": "036464a0-5daf-4a3a-ba25-feee052e8384",
+      "scenario_id": "5336662d-55e5-4302-a0b5-410a35d79828",
+      "validation_stage": "consistency",
+      "validator_name": "ConsistencyValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0.0001
+      },
+      "created_at": "2026-12-10T15:30:42.849Z"
+    },
+    {
+      "id": "6806a01c-c862-49a2-8fdc-23fd7330d7bb",
+      "scenario_id": "0b12377f-7879-4ca6-adf2-dd61c0341715",
+      "validation_stage": "structural",
+      "validator_name": "StructuralValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0
+      },
+      "created_at": "2026-12-10T15:30:42.850Z"
+    },
+    {
+      "id": "e2609b44-9c7d-4363-ac7b-086560c52ce0",
+      "scenario_id": "0b12377f-7879-4ca6-adf2-dd61c0341715",
+      "validation_stage": "semantic",
+      "validator_name": "SemanticValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0.0005
+      },
+      "created_at": "2026-12-10T15:30:42.850Z"
+    },
+    {
+      "id": "7023cd73-f3ba-4b7b-a1f1-9748c83c67de",
+      "scenario_id": "0b12377f-7879-4ca6-adf2-dd61c0341715",
+      "validation_stage": "consistency",
+      "validator_name": "ConsistencyValidator",
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "correction_iteration": 0,
+      "execution_metadata": {
+        "duration_seconds": 0.0002
+      },
+      "created_at": "2026-12-10T15:30:42.850Z"
+    }
+  ]
+}
