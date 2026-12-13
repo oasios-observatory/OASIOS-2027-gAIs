@@ -70,7 +70,7 @@ service cloud.firestore {
         data.ownerId == userId &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
         data.description is string && data.description.size() <= 2000 &&
-        data.generation_method in ['speculative', 'evidence_based', 'genetic'] &&
+        data.generation_method in ['speculative', 'evidence_based', 'genetic', 'multi_asi'] &&
         data.status in ['pending', 'running', 'completed', 'failed'] &&
         data.random_seed is number &&
         data.created_at is string && data.created_at.size() <= 64 &&
@@ -105,7 +105,7 @@ service cloud.firestore {
         data.id == parameterSetId &&
         data.ownerId == userId &&
         isValidId(data.experiment_id) &&
-        data.generation_method in ['speculative', 'evidence_based', 'genetic'] &&
+        data.generation_method in ['speculative', 'evidence_based', 'genetic', 'multi_asi'] &&
         data.random_seed is number &&
         data.parameters is map &&
         data.generation_metadata is map &&
@@ -165,7 +165,7 @@ service cloud.firestore {
         data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
         data.summary is string && data.summary.size() <= 4000 &&
         data.narrative is string && data.narrative.size() <= 20000 &&
-        data.generation_method in ['speculative', 'evidence_based', 'genetic'] &&
+        data.generation_method in ['speculative', 'evidence_based', 'genetic', 'multi_asi'] &&
         data.model_name is string && data.model_name.size() <= 128 &&
         data.prompt_version is string && data.prompt_version.size() <= 32 &&
         data.random_seed is number &&
@@ -346,6 +346,100 @@ service cloud.firestore {
         data.updatedAt == request.time;
     }
 
+    function isValidEmpiricalObservation(data, userId, observationId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'indicator_id',
+          'observed_date',
+          'value',
+          'unit',
+          'source_name',
+          'source_url',
+          'note',
+          'created_at',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'indicator_id',
+          'observed_date',
+          'value',
+          'unit',
+          'source_name',
+          'source_url',
+          'note',
+          'created_at',
+          'createdAt'
+        ]) &&
+        data.id == observationId &&
+        data.ownerId == userId &&
+        data.indicator_id in [
+          'ind_compute_elasticity',
+          'ind_alignment_eval_pass',
+          'ind_cognitive_labor_displacement',
+          'ind_compute_metering_verification'
+        ] &&
+        data.observed_date is string && data.observed_date.size() >= 10 && data.observed_date.size() <= 32 &&
+        data.value is number &&
+        data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 64 &&
+        data.source_name is string && data.source_name.size() >= 1 && data.source_name.size() <= 200 &&
+        data.source_url is string && data.source_url.size() <= 1000 &&
+        data.note is string && data.note.size() <= 600 &&
+        data.created_at is string && data.created_at.size() <= 64 &&
+        data.createdAt == request.time;
+    }
+
+    function isValidScorecard(data, userId, scorecardId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'question',
+          'domain',
+          'issued_date',
+          'target_date',
+          'forecast_prob',
+          'status',
+          'resolution_note',
+          'brier_score',
+          'created_at',
+          'updated_at',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'question',
+          'domain',
+          'issued_date',
+          'target_date',
+          'forecast_prob',
+          'status',
+          'resolution_note',
+          'brier_score',
+          'created_at',
+          'updated_at',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id == scorecardId &&
+        data.ownerId == userId &&
+        data.question is string && data.question.size() >= 10 && data.question.size() <= 600 &&
+        data.domain is string && data.domain.size() >= 1 && data.domain.size() <= 64 &&
+        data.issued_date is string && data.issued_date.size() >= 10 && data.issued_date.size() <= 32 &&
+        data.target_date is string && data.target_date.size() >= 10 && data.target_date.size() <= 32 &&
+        data.forecast_prob is number && data.forecast_prob >= 0.01 && data.forecast_prob <= 0.99 &&
+        data.status in ['open', 'resolved_yes', 'resolved_no', 'ambiguous'] &&
+        data.resolution_note is string && data.resolution_note.size() <= 600 &&
+        (data.brier_score == null || (data.brier_score is number && data.brier_score >= 0 && data.brier_score <= 1)) &&
+        data.created_at is string && data.created_at.size() <= 64 &&
+        data.updated_at is string && data.updated_at.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
     match /users/{userId} {
       match /meta/{metaId} {
         allow get: if isWorkspaceOwner(userId) && isValidId(metaId);
@@ -441,6 +535,45 @@ service cloud.firestore {
         allow delete: if isWorkspaceOwner(userId) &&
           isValidId(feedId) &&
           existing().builtin == false;
+      }
+
+      match /empiricalObservations/{observationId} {
+        allow get: if isWorkspaceOwner(userId) && isValidId(observationId);
+        allow list: if isWorkspaceOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isWorkspaceOwner(userId) &&
+          isValidId(observationId) &&
+          isValidEmpiricalObservation(incoming(), userId, observationId);
+        allow update: if false;
+        allow delete: if isWorkspaceOwner(userId) && isValidId(observationId);
+      }
+
+      match /scorecards/{scorecardId} {
+        allow get: if isWorkspaceOwner(userId) && isValidId(scorecardId);
+        allow list: if isWorkspaceOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isWorkspaceOwner(userId) &&
+          isValidId(scorecardId) &&
+          isValidScorecard(incoming(), userId, scorecardId) &&
+          incoming().createdAt == request.time;
+        allow update: if isWorkspaceOwner(userId) &&
+          isValidId(scorecardId) &&
+          isValidScorecard(incoming(), userId, scorecardId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().question == existing().question &&
+          incoming().domain == existing().domain &&
+          incoming().issued_date == existing().issued_date &&
+          incoming().target_date == existing().target_date &&
+          incoming().forecast_prob == existing().forecast_prob &&
+          incoming().created_at == existing().created_at &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status',
+            'resolution_note',
+            'brier_score',
+            'updated_at',
+            'updatedAt'
+          ]);
+        allow delete: if isWorkspaceOwner(userId) && isValidId(scorecardId);
       }
     }
   }

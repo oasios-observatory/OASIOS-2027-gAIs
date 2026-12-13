@@ -16,7 +16,10 @@ import type {
   CalibrationReport,
   ExperimentSummary,
   FeedSourceItem,
+  ForesightScorecard,
+  QuantitativeObservation,
   ScenarioItem,
+  ScorecardStatus,
   SignalItem,
   ValidationRecord,
 } from "../types";
@@ -38,6 +41,8 @@ export interface WorkspaceSnapshot {
   validationRecords: ValidationRecord[];
   signals: SignalItem[];
   feeds: FeedSourceItem[];
+  quantitativeObservations: QuantitativeObservation[];
+  foresightScorecards: ForesightScorecard[];
   calibrationReports: CalibrationReport[];
 }
 
@@ -204,6 +209,42 @@ function buildFeedDoc(uid: string, feed: FeedSourceItem) {
   };
 }
 
+function buildObservationDoc(uid: string, obs: QuantitativeObservation) {
+  return {
+    id: sanitizeId(obs.id),
+    ownerId: uid,
+    indicator_id: obs.indicator_id,
+    observed_date: trimStr(obs.observed_date, 32, new Date().toISOString().slice(0, 10)),
+    value: typeof obs.value === "number" && Number.isFinite(obs.value) ? obs.value : 0,
+    unit: trimStr(obs.unit, 64, "units") || "units",
+    source_name: trimStr(obs.source_name, 200, "Manual Entry") || "Manual Entry",
+    source_url: trimStr(obs.source_url ?? "", 1000),
+    note: trimStr(obs.note ?? "", 600),
+    created_at: trimStr(obs.created_at, 64, new Date().toISOString()),
+    createdAt: serverTimestamp(),
+  };
+}
+
+function buildScorecardDoc(uid: string, sc: ForesightScorecard) {
+  const prob = Math.max(0.01, Math.min(0.99, Number(sc.forecast_prob) || 0.5));
+  return {
+    id: sanitizeId(sc.id),
+    ownerId: uid,
+    question: trimStr(sc.question, 600, "Untitled foresight question"),
+    domain: trimStr(sc.domain, 64, "alignment") || "alignment",
+    issued_date: trimStr(sc.issued_date, 32, new Date().toISOString().slice(0, 10)),
+    target_date: trimStr(sc.target_date, 32, new Date().toISOString().slice(0, 10)),
+    forecast_prob: prob,
+    status: sc.status,
+    resolution_note: trimStr(sc.resolution_note ?? "", 600),
+    brier_score: typeof sc.brier_score === "number" ? sc.brier_score : null,
+    created_at: trimStr(sc.created_at, 64, new Date().toISOString()),
+    updated_at: trimStr(sc.updated_at, 64, new Date().toISOString()),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+}
+
 async function commitSetOpsChunked(
   ops: Array<{ ref: DocumentReference; data: Record<string, unknown> }>,
   operationPath: string
@@ -284,15 +325,17 @@ export async function loadOrBootstrapWorkspace(
   const defaultsRes = await fetch("/api/pipeline/bootstrap-defaults");
   const defaults = (defaultsRes.ok
     ? await defaultsRes.json()
-    : {
-        experiments: [],
-        parameterSets: [],
-        scenarios: [],
-        validationRecords: [],
-        signals: [],
-        feeds: [],
-        calibrationReports: [],
-      }) as WorkspaceSnapshot;
+      : {
+          experiments: [],
+          parameterSets: [],
+          scenarios: [],
+          validationRecords: [],
+          signals: [],
+          feeds: [],
+          calibrationReports: [],
+          quantitativeObservations: [],
+          foresightScorecards: [],
+        }) as WorkspaceSnapshot;
 
   if (!bootstrapSnap.exists()) {
     // Seed strictly in dependency order so existsAfter rules always pass
@@ -353,15 +396,25 @@ export async function loadOrBootstrapWorkspace(
     );
   }
 
-  const [experimentsRaw, parameterSets, scenariosRaw, validationRecords, signalsRaw, feeds] =
-    await Promise.all([
-      fetchCollectionBounded<ExperimentSummary>(uid, "experiments"),
-      fetchCollectionBounded<ParameterSetDoc>(uid, "parameterSets"),
-      fetchCollectionBounded<ScenarioItem>(uid, "scenarios"),
-      fetchCollectionBounded<ValidationRecord>(uid, "validationRecords"),
-      fetchCollectionBounded<SignalItem>(uid, "signals", 500),
-      fetchCollectionBounded<FeedSourceItem>(uid, "feeds", 100),
-    ]);
+  const [
+    experimentsRaw,
+    parameterSets,
+    scenariosRaw,
+    validationRecords,
+    signalsRaw,
+    feeds,
+    observationsRaw,
+    scorecardsRaw,
+  ] = await Promise.all([
+    fetchCollectionBounded<ExperimentSummary>(uid, "experiments"),
+    fetchCollectionBounded<ParameterSetDoc>(uid, "parameterSets"),
+    fetchCollectionBounded<ScenarioItem>(uid, "scenarios"),
+    fetchCollectionBounded<ValidationRecord>(uid, "validationRecords"),
+    fetchCollectionBounded<SignalItem>(uid, "signals", 500),
+    fetchCollectionBounded<FeedSourceItem>(uid, "feeds", 100),
+    fetchCollectionBounded<QuantitativeObservation>(uid, "empiricalObservations", 400),
+    fetchCollectionBounded<ForesightScorecard>(uid, "scorecards", 300),
+  ]);
 
   // Ensure any new built-in feeds introduced in the app catalog exist in Firestore
   const existingFeedIds = new Set(feeds.map((f) => f.id));
@@ -388,6 +441,12 @@ export async function loadOrBootstrapWorkspace(
     parameterSets,
     scenarios
   );
+  const quantitativeObservations = [...observationsRaw].sort((a, b) =>
+    b.observed_date.localeCompare(a.observed_date)
+  );
+  const foresightScorecards = [...scorecardsRaw].sort((a, b) =>
+    b.issued_date.localeCompare(a.issued_date)
+  );
 
   return {
     experiments,
@@ -396,6 +455,8 @@ export async function loadOrBootstrapWorkspace(
     validationRecords,
     signals,
     feeds,
+    quantitativeObservations,
+    foresightScorecards,
     calibrationReports: defaults.calibrationReports ?? [],
   };
 }
@@ -600,3 +661,93 @@ export async function deleteCustomFeedDoc(
     handleFirestoreError(err, OperationType.DELETE, `users/${uid}/feeds/${safeId}`);
   }
 }
+
+export async function saveQuantitativeObservationDoc(
+  uid: string,
+  obs: QuantitativeObservation
+): Promise<void> {
+  const safeId = sanitizeId(obs.id);
+  await commitSetOpsChunked(
+    [
+      {
+        ref: doc(db, "users", uid, "empiricalObservations", safeId),
+        data: buildObservationDoc(uid, obs),
+      },
+    ],
+    `users/${uid}/empiricalObservations/${safeId}`
+  );
+}
+
+export async function deleteQuantitativeObservationDoc(
+  uid: string,
+  observationId: string
+): Promise<void> {
+  const safeId = sanitizeId(observationId);
+  const batch = writeBatch(db);
+  batch.delete(doc(db, "users", uid, "empiricalObservations", safeId));
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.DELETE,
+      `users/${uid}/empiricalObservations/${safeId}`
+    );
+  }
+}
+
+export async function saveForesightScorecardDoc(
+  uid: string,
+  card: ForesightScorecard
+): Promise<void> {
+  const safeId = sanitizeId(card.id);
+  await commitSetOpsChunked(
+    [
+      {
+        ref: doc(db, "users", uid, "scorecards", safeId),
+        data: buildScorecardDoc(uid, card),
+      },
+    ],
+    `users/${uid}/scorecards/${safeId}`
+  );
+}
+
+export async function updateForesightScorecardDoc(
+  uid: string,
+  scorecardId: string,
+  patch: {
+    status: ScorecardStatus;
+    resolution_note: string | null;
+    brier_score: number | null;
+    updated_at: string;
+  }
+): Promise<void> {
+  const safeId = sanitizeId(scorecardId);
+  const ref = doc(db, "users", uid, "scorecards", safeId);
+  try {
+    await updateDoc(ref, {
+      status: patch.status,
+      resolution_note: trimStr(patch.resolution_note ?? "", 600),
+      brier_score: patch.brier_score,
+      updated_at: trimStr(patch.updated_at, 64, new Date().toISOString()),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/scorecards/${safeId}`);
+  }
+}
+
+export async function deleteForesightScorecardDoc(
+  uid: string,
+  scorecardId: string
+): Promise<void> {
+  const safeId = sanitizeId(scorecardId);
+  const batch = writeBatch(db);
+  batch.delete(doc(db, "users", uid, "scorecards", safeId));
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `users/${uid}/scorecards/${safeId}`);
+  }
+}
+

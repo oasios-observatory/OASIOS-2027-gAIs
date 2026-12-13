@@ -131,7 +131,7 @@ export function OverviewTab({
             <span className="text-xs text-slate-500">Pipeline breakdown</span>
           </div>
 
-          <div className="mb-5 grid grid-cols-3 gap-3">
+          <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {Object.entries(data.method_breakdown).map(([method, count]) => (
               <div
                 key={method}

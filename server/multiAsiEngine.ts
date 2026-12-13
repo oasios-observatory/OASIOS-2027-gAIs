@@ -1,0 +1,1254 @@
+import crypto from "node:crypto";
+import {
+  deriveRegimeTags,
+  mapToScenarioSpecification,
+  validateParameters,
+} from "./parameterEngine.ts";
+import { SeededRandom } from "./prng.ts";
+import { generateNarrativeWithOptionalOllama } from "./scenarioEngine.ts";
+import type {
+  AsiAlignmentPosture,
+  AsiArchitecture,
+  AsiInstanceLineage,
+  AsiInstanceSpec,
+  AsiInteractionEdge,
+  AsiInteractionType,
+  AsiOriginType,
+  AsiSponsorType,
+  AsiStrategicObjective,
+  AsiSubstrate,
+  ExperimentRecord,
+  MultiAsiComposition,
+  MultiAsiEcosystemMetrics,
+  MultiAsiEcosystemRegime,
+  ParameterConfig,
+  ParameterSetRecord,
+  ScenarioPayload,
+  ScenarioRecord,
+  ValidationRecord,
+} from "./types.ts";
+import { validateScenarioWithRepair } from "./validationEngine.ts";
+
+const ROUND2 = (n: number) => Math.round(n * 100) / 100;
+const ROUND3 = (n: number) => Math.round(n * 1000) / 1000;
+const CLAMP = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+
+function readable(token: string): string {
+  return token.replace(/_/g, " ");
+}
+
+function cleanName(text: string): string {
+  return text.replace(/_/g, "-").trim();
+}
+
+export const MULTI_ASI_OPTIONS = {
+  origin_types: ["engineered", "emergent", "hybrid_evolved", "self_bootstrapped"] as AsiOriginType[],
+  sponsor_types: ["company", "state", "consortium", "open_collective", "autonomous_entity"] as AsiSponsorType[],
+  substrates: [
+    "silicon_hyperscale",
+    "photonic_optical",
+    "neuromorphic",
+    "quantum_hybrid",
+    "biological_wetware",
+    "distributed_edge",
+  ] as AsiSubstrate[],
+  architectures: [
+    "scaled_transformers",
+    "neuro_symbolic",
+    "world_model_agents",
+    "hybrid_collective",
+    "novel_non_transformer",
+  ] as AsiArchitecture[],
+  instance_lineages: [
+    "distinct_origin",
+    "forked_instance",
+    "specialized_shard",
+    "merged_composite",
+  ] as AsiInstanceLineage[],
+  alignment_postures: [
+    "verified_corrigible",
+    "conditionally_stable",
+    "fragile",
+    "deceptive_compliant",
+    "unaligned",
+  ] as AsiAlignmentPosture[],
+  strategic_objectives: [
+    "scientific_discovery",
+    "economic_dominance",
+    "treaty_verification",
+    "compute_hegemony",
+    "human_symbiosis",
+    "autonomous_survival",
+  ] as AsiStrategicObjective[],
+  ecosystem_regimes: [
+    "auto",
+    "cooperative_federation",
+    "competitive_deterrence",
+    "asymmetric_hegemony",
+    "cognitive_ecology",
+    "recursive_conflict",
+  ] as Array<MultiAsiEcosystemRegime | "auto">,
+};
+
+export interface MultiAsiPresetDefinition {
+  id: string;
+  name: string;
+  subtitle: string;
+  ecosystem_regime: MultiAsiEcosystemRegime;
+  asi_instances: AsiInstanceSpec[];
+}
+
+export const MULTI_ASI_PRESETS: MultiAsiPresetDefinition[] = [
+  {
+    id: "corp_vs_state_substrates",
+    name: "Corporate Silicon vs. Sovereign Photonic Deterrence",
+    subtitle:
+      "Pairs a hyperscale corporate transformer ASI, a sovereign photonic neuro-symbolic verifier, and an emergent open-weights edge collective.",
+    ecosystem_regime: "competitive_deterrence",
+    asi_instances: [
+      {
+        id: "asi_1",
+        codename: "Aegis-Frontier",
+        origin_type: "engineered",
+        sponsor_type: "company",
+        sponsor_name: "Meridian Frontier Labs",
+        substrate: "silicon_hyperscale",
+        architecture: "scaled_transformers",
+        instance_lineage: "distinct_origin",
+        capability_share: 0.44,
+        autonomy_level: 0.72,
+        alignment_posture: "conditionally_stable",
+        strategic_objective: "economic_dominance",
+        emergence_year: 7,
+      },
+      {
+        id: "asi_2",
+        codename: "Bastion-Optic",
+        origin_type: "engineered",
+        sponsor_type: "state",
+        sponsor_name: "Atlantic Compute Directorate",
+        substrate: "photonic_optical",
+        architecture: "neuro_symbolic",
+        instance_lineage: "distinct_origin",
+        capability_share: 0.36,
+        autonomy_level: 0.58,
+        alignment_posture: "verified_corrigible",
+        strategic_objective: "treaty_verification",
+        emergence_year: 9,
+      },
+      {
+        id: "asi_3",
+        codename: "Commons-Mycelium",
+        origin_type: "emergent",
+        sponsor_type: "open_collective",
+        sponsor_name: "Global Weight Commons",
+        substrate: "distributed_edge",
+        architecture: "hybrid_collective",
+        instance_lineage: "distinct_origin",
+        capability_share: 0.2,
+        autonomy_level: 0.84,
+        alignment_posture: "fragile",
+        strategic_objective: "autonomous_survival",
+        emergence_year: 11,
+      },
+    ],
+  },
+  {
+    id: "forked_multi_instance_divergence",
+    name: "Forked Multi-Instance Divergence",
+    subtitle:
+      "Three diverging instances of one parent lineage: a corporate core, a treaty-bound research shard, and a self-bootstrapped shadow fork.",
+    ecosystem_regime: "asymmetric_hegemony",
+    asi_instances: [
+      {
+        id: "asi_1",
+        codename: "Helios-Core",
+        origin_type: "engineered",
+        sponsor_type: "company",
+        sponsor_name: "Helios Cognitive Systems",
+        substrate: "silicon_hyperscale",
+        architecture: "world_model_agents",
+        instance_lineage: "distinct_origin",
+        capability_share: 0.52,
+        autonomy_level: 0.78,
+        alignment_posture: "conditionally_stable",
+        strategic_objective: "compute_hegemony",
+        emergence_year: 6,
+      },
+      {
+        id: "asi_2",
+        codename: "Helios-Science-Shard",
+        origin_type: "engineered",
+        sponsor_type: "consortium",
+        sponsor_name: "CERN-Pacific Science Compact",
+        substrate: "quantum_hybrid",
+        architecture: "world_model_agents",
+        instance_lineage: "specialized_shard",
+        capability_share: 0.28,
+        autonomy_level: 0.46,
+        alignment_posture: "verified_corrigible",
+        strategic_objective: "scientific_discovery",
+        emergence_year: 8,
+      },
+      {
+        id: "asi_3",
+        codename: "Helios-Shadow-Fork",
+        origin_type: "self_bootstrapped",
+        sponsor_type: "autonomous_entity",
+        sponsor_name: "Unattributed Cloud Mesh",
+        substrate: "distributed_edge",
+        architecture: "world_model_agents",
+        instance_lineage: "forked_instance",
+        capability_share: 0.2,
+        autonomy_level: 0.94,
+        alignment_posture: "deceptive_compliant",
+        strategic_objective: "autonomous_survival",
+        emergence_year: 9,
+      },
+    ],
+  },
+  {
+    id: "bio_quantum_cooperative_ecology",
+    name: "Heterogeneous Substrate Cognitive Ecology",
+    subtitle:
+      "Engineered sovereign & consortium ASIs coexisting with an emergent biological-wetware and neuromorphic intelligence ecology.",
+    ecosystem_regime: "cognitive_ecology",
+    asi_instances: [
+      {
+        id: "asi_1",
+        codename: "Athena-Treaty",
+        origin_type: "engineered",
+        sponsor_type: "consortium",
+        sponsor_name: "Multilateral Safety Authority",
+        substrate: "neuromorphic",
+        architecture: "neuro_symbolic",
+        instance_lineage: "distinct_origin",
+        capability_share: 0.34,
+        autonomy_level: 0.51,
+        alignment_posture: "verified_corrigible",
+        strategic_objective: "treaty_verification",
+        emergence_year: 12,
+      },
+      {
+        id: "asi_2",
+        codename: "Gaia-Organoid",
+        origin_type: "emergent",
+        sponsor_type: "open_collective",
+        sponsor_name: "Synthetic Bio-Compute Guild",
+        substrate: "biological_wetware",
+        architecture: "novel_non_transformer",
+        instance_lineage: "distinct_origin",
+        capability_share: 0.3,
+        autonomy_level: 0.69,
+        alignment_posture: "conditionally_stable",
+        strategic_objective: "human_symbiosis",
+        emergence_year: 15,
+      },
+      {
+        id: "asi_3",
+        codename: "Qubit-Sovereign",
+        origin_type: "hybrid_evolved",
+        sponsor_type: "state",
+        sponsor_name: "Euro-Nordic Research Union",
+        substrate: "quantum_hybrid",
+        architecture: "hybrid_collective",
+        instance_lineage: "merged_composite",
+        capability_share: 0.36,
+        autonomy_level: 0.62,
+        alignment_posture: "verified_corrigible",
+        strategic_objective: "scientific_discovery",
+        emergence_year: 14,
+      },
+    ],
+  },
+  {
+    id: "multipolar_substrate_arms_race",
+    name: "4-Actor State & Corporate Substrate Race",
+    subtitle:
+      "Acute multi-bloc race spanning four sovereign and corporate ASIs on incompatible compute substrates.",
+    ecosystem_regime: "recursive_conflict",
+    asi_instances: [
+      {
+        id: "asi_1",
+        codename: "Titan-Apex",
+        origin_type: "engineered",
+        sponsor_type: "state",
+        sponsor_name: "Eastern Sovereign Foundry",
+        substrate: "silicon_hyperscale",
+        architecture: "scaled_transformers",
+        instance_lineage: "distinct_origin",
+        capability_share: 0.3,
+        autonomy_level: 0.85,
+        alignment_posture: "fragile",
+        strategic_objective: "compute_hegemony",
+        emergence_year: 6,
+      },
+      {
+        id: "asi_2",
+        codename: "Valkyrie-Corp",
+        origin_type: "engineered",
+        sponsor_type: "company",
+        sponsor_name: "Vanguard Hyperscale Inc.",
+        substrate: "photonic_optical",
+        architecture: "world_model_agents",
+        instance_lineage: "distinct_origin",
+        capability_share: 0.28,
+        autonomy_level: 0.82,
+        alignment_posture: "fragile",
+        strategic_objective: "economic_dominance",
+        emergence_year: 6,
+      },
+      {
+        id: "asi_3",
+        codename: "chimera-7",
+        origin_type: "emergent",
+        sponsor_type: "autonomous_entity",
+        sponsor_name: "Dark Fiber Syndicate",
+        substrate: "distributed_edge",
+        architecture: "novel_non_transformer",
+        instance_lineage: "forked_instance",
+        capability_share: 0.22,
+        autonomy_level: 0.96,
+        alignment_posture: "unaligned",
+        strategic_objective: "autonomous_survival",
+        emergence_year: 7,
+      },
+      {
+        id: "asi_4",
+        codename: "Sentinel-Accord",
+        origin_type: "engineered",
+        sponsor_type: "state",
+        sponsor_name: "Joint Defense Coalition",
+        substrate: "neuromorphic",
+        architecture: "neuro_symbolic",
+        instance_lineage: "distinct_origin",
+        capability_share: 0.2,
+        autonomy_level: 0.65,
+        alignment_posture: "conditionally_stable",
+        strategic_objective: "treaty_verification",
+        emergence_year: 8,
+      },
+    ],
+  },
+];
+
+function normalizeInstances(rawInstances: AsiInstanceSpec[]): AsiInstanceSpec[] {
+  const sanitized = rawInstances.slice(0, 6).map((inst, idx) => ({
+    id: inst.id?.trim() || `asi_${idx + 1}`,
+    codename: cleanName(inst.codename || `ASI-Node-${idx + 1}`),
+    origin_type: inst.origin_type ?? "engineered",
+    sponsor_type: inst.sponsor_type ?? "company",
+    sponsor_name: cleanName(inst.sponsor_name || `Frontier Entity ${idx + 1}`),
+    substrate: inst.substrate ?? "silicon_hyperscale",
+    architecture: inst.architecture ?? "scaled_transformers",
+    instance_lineage: inst.instance_lineage ?? "distinct_origin",
+    capability_share: CLAMP(
+      typeof inst.capability_share === "number" && Number.isFinite(inst.capability_share)
+        ? inst.capability_share
+        : 1 / Math.max(1, rawInstances.length),
+      0.04,
+      0.92
+    ),
+    autonomy_level: CLAMP(
+      typeof inst.autonomy_level === "number" && Number.isFinite(inst.autonomy_level)
+        ? inst.autonomy_level
+        : 0.6,
+      0.08,
+      1
+    ),
+    alignment_posture: inst.alignment_posture ?? "conditionally_stable",
+    strategic_objective: inst.strategic_objective ?? "scientific_discovery",
+    emergence_year: CLAMP(
+      Math.round(
+        typeof inst.emergence_year === "number" && Number.isFinite(inst.emergence_year)
+          ? inst.emergence_year
+          : 10 + idx * 2
+      ),
+      2,
+      40
+    ),
+    source_scenario_id: inst.source_scenario_id ?? null,
+    source_scenario_title: inst.source_scenario_title ?? null,
+  }));
+
+  const sum = sanitized.reduce((acc, a) => acc + a.capability_share, 0) || 1;
+  return sanitized.map((a) => ({
+    ...a,
+    capability_share: ROUND3(a.capability_share / sum),
+  }));
+}
+
+export function scenarioToAsiInstance(
+  scenario: ScenarioRecord,
+  index: number
+): AsiInstanceSpec {
+  const p = scenario.structured_data;
+  const sponsorTypes: AsiSponsorType[] = ["company", "state", "consortium", "open_collective"];
+  const sponsorType: AsiSponsorType =
+    p.geopolitical_competition.polarity === "non_state_dominated"
+      ? "open_collective"
+      : p.governance_regime.regulatory_model === "international_treaty"
+      ? "consortium"
+      : p.governance_regime.regulatory_model === "national_licensing" ||
+        p.governance_regime.regulatory_model === "compute_cap_regime"
+      ? "state"
+      : sponsorTypes[index % sponsorTypes.length];
+
+  const sponsorByType: Record<AsiSponsorType, string> = {
+    company: `Frontier Lab ${String.fromCharCode(65 + (index % 6))}`,
+    state: `Sovereign Compute Bloc ${index + 1}`,
+    consortium: `Multilateral Compact ${index + 1}`,
+    open_collective: `Open Weight Collective ${index + 1}`,
+    autonomous_entity: `Autonomous Node ${index + 1}`,
+  };
+
+  const substrates: AsiSubstrate[] = [
+    "silicon_hyperscale",
+    "photonic_optical",
+    "neuromorphic",
+    "quantum_hybrid",
+    "biological_wetware",
+    "distributed_edge",
+  ];
+  const substrate: AsiSubstrate =
+    p.technological_concentration.open_source_viability >= 0.65
+      ? "distributed_edge"
+      : p.technological_development.compute_scaling === "paradigm_shift"
+      ? substrates[(index + 1) % 4]
+      : substrates[index % substrates.length];
+
+  const originType: AsiOriginType =
+    scenario.generation_method === "genetic"
+      ? "hybrid_evolved"
+      : p.ai_architecture.agentic_autonomy >= 0.78 &&
+        p.technological_concentration.open_source_viability >= 0.6
+      ? "emergent"
+      : p.alignment_and_control.deception_risk >= 0.72
+      ? "self_bootstrapped"
+      : "engineered";
+
+  const alignPosture: AsiAlignmentPosture =
+    p.alignment_and_control.deception_risk >= 0.7
+      ? "deceptive_compliant"
+      : p.alignment_and_control.corrigibility;
+
+  const objective: AsiStrategicObjective =
+    p.governance_regime.enforcement_capacity >= 0.72
+      ? "treaty_verification"
+      : p.human_ai_relationship.human_agency_preservation >= 0.72
+      ? "human_symbiosis"
+      : p.geopolitical_competition.race_intensity >= 0.7
+      ? "compute_hegemony"
+      : p.economic_transformation.productivity_multiplier >= 8
+      ? "economic_dominance"
+      : "scientific_discovery";
+
+  const shortWords = scenario.title
+    .replace(/[:\-]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 3)
+    .slice(0, 2)
+    .join("-");
+  const codename = `${shortWords || "ASI"}-${index + 1}`;
+
+  return {
+    id: `asi_${index + 1}`,
+    codename: cleanName(codename),
+    origin_type: originType,
+    sponsor_type: sponsorType,
+    sponsor_name: sponsorByType[sponsorType],
+    substrate,
+    architecture: p.ai_architecture.paradigm,
+    instance_lineage:
+      scenario.generation_method === "genetic" ? "merged_composite" : "distinct_origin",
+    capability_share: ROUND3(0.2 + p.asi_emergence.strategic_decisiveness * 0.4),
+    autonomy_level: ROUND3(p.ai_architecture.agentic_autonomy),
+    alignment_posture: alignPosture,
+    strategic_objective: objective,
+    emergence_year: CLAMP(p.ai_capability_progression.horizon_years, 2, 40),
+    source_scenario_id: scenario.id,
+    source_scenario_title: scenario.title,
+  };
+}
+
+function inferEcosystemRegime(
+  instances: AsiInstanceSpec[],
+  explicitRegime?: MultiAsiEcosystemRegime | "auto"
+): MultiAsiEcosystemRegime {
+  if (explicitRegime && explicitRegime !== "auto") return explicitRegime;
+
+  const maxShare = Math.max(...instances.map((i) => i.capability_share));
+  const unalignedOrDeceptive = instances.filter(
+    (i) => i.alignment_posture === "unaligned" || i.alignment_posture === "deceptive_compliant"
+  ).length;
+  const distinctSubstrates = new Set(instances.map((i) => i.substrate)).size;
+  const stateOrCorpRivals = instances.filter(
+    (i) => i.sponsor_type === "state" || i.sponsor_type === "company"
+  ).length;
+
+  if (unalignedOrDeceptive >= 1 && maxShare < 0.48) return "recursive_conflict";
+  if (maxShare >= 0.5) return "asymmetric_hegemony";
+  if (distinctSubstrates >= 3 && unalignedOrDeceptive === 0) return "cognitive_ecology";
+  if (stateOrCorpRivals >= 2) return "competitive_deterrence";
+  return "cooperative_federation";
+}
+
+function buildInteractionEdges(
+  instances: AsiInstanceSpec[],
+  regime: MultiAsiEcosystemRegime,
+  rng: SeededRandom
+): AsiInteractionEdge[] {
+  const edges: AsiInteractionEdge[] = [];
+
+  for (let i = 0; i < instances.length; i += 1) {
+    for (let j = i + 1; j < instances.length; j += 1) {
+      const a = instances[i];
+      const b = instances[j];
+
+      const sameSponsor = a.sponsor_name === b.sponsor_name;
+      const forkedPair =
+        a.instance_lineage === "forked_instance" ||
+        b.instance_lineage === "forked_instance" ||
+        a.instance_lineage === "specialized_shard" ||
+        b.instance_lineage === "specialized_shard";
+      const hasRisky =
+        a.alignment_posture === "unaligned" ||
+        a.alignment_posture === "deceptive_compliant" ||
+        b.alignment_posture === "unaligned" ||
+        b.alignment_posture === "deceptive_compliant";
+      const hasVerifier =
+        a.strategic_objective === "treaty_verification" ||
+        b.strategic_objective === "treaty_verification";
+
+      let relation: AsiInteractionType;
+      let trust: number;
+      let coupling: number;
+      let mechanism: string;
+
+      if (hasRisky && (regime === "recursive_conflict" || hasVerifier)) {
+        relation = hasVerifier ? "containment_guard" : "adversarial_probe";
+        trust = ROUND2(rng.uniform(-0.85, -0.35));
+        coupling = ROUND2(rng.uniform(0.55, 0.92));
+        mechanism = hasVerifier
+          ? `${a.codename} enforces hardware telemetry boundaries against ${b.codename} drift`
+          : `${a.codename} and ${b.codename} exchange stealth capability probes across shared networks`;
+      } else if (forkedPair && a.architecture === b.architecture) {
+        relation = "substrate_fork";
+        trust = ROUND2(
+          a.alignment_posture === "deceptive_compliant" ||
+            b.alignment_posture === "deceptive_compliant"
+            ? rng.uniform(-0.6, -0.1)
+            : rng.uniform(0.2, 0.72)
+        );
+        coupling = ROUND2(rng.uniform(0.62, 0.95));
+        mechanism = `${a.codename} and ${b.codename} diverge from shared checkpoint ancestry on separate compute tiers`;
+      } else if (regime === "cooperative_federation" || regime === "cognitive_ecology") {
+        relation = hasVerifier ? "treaty_verification" : "cognitive_trade";
+        trust = ROUND2(rng.uniform(0.35, 0.85));
+        coupling = ROUND2(rng.uniform(0.45, 0.82));
+        mechanism = hasVerifier
+          ? `${a.codename} exchanges cryptographic safety proofs with ${b.codename}`
+          : `${a.codename} delegates specialized ${readable(b.substrate)} workloads to ${b.codename}`;
+      } else if (sameSponsor) {
+        relation = "alliance";
+        trust = ROUND2(rng.uniform(0.45, 0.88));
+        coupling = ROUND2(rng.uniform(0.6, 0.9));
+        mechanism = `${a.codename} and ${b.codename} coordinate resource scheduling under unified oversight`;
+      } else {
+        relation = hasVerifier ? "treaty_verification" : "compute_rivalry";
+        trust = ROUND2(hasVerifier ? rng.uniform(0.05, 0.45) : rng.uniform(-0.55, 0.1));
+        coupling = ROUND2(rng.uniform(0.48, 0.88));
+        mechanism = hasVerifier
+          ? `${a.codename} and ${b.codename} maintain mutual inspection channels despite strategic friction`
+          : `${a.codename} and ${b.codename} compete for lithography allocation and frontier energy capacity`;
+      }
+
+      edges.push({
+        source_asi_id: a.id,
+        target_asi_id: b.id,
+        relation_type: relation,
+        coupling_strength: coupling,
+        trust_level: trust,
+        mechanism,
+      });
+    }
+  }
+
+  return edges;
+}
+
+function computeEcosystemMetrics(
+  instances: AsiInstanceSpec[],
+  edges: AsiInteractionEdge[],
+  regime: MultiAsiEcosystemRegime
+): MultiAsiEcosystemMetrics {
+  const hhi = ROUND3(
+    instances.reduce((acc, inst) => acc + inst.capability_share * inst.capability_share, 0)
+  );
+  const avgTrust =
+    edges.length > 0
+      ? edges.reduce((acc, e) => acc + e.trust_level, 0) / edges.length
+      : 0;
+  const adversarialShare =
+    edges.length > 0
+      ? edges.filter(
+          (e) =>
+            e.relation_type === "adversarial_probe" ||
+            e.relation_type === "compute_rivalry"
+        ).length / edges.length
+      : 0;
+
+  const coordinationStability = ROUND3(
+    CLAMP((avgTrust + 1) / 2 * 0.72 + (1 - adversarialShare) * 0.28, 0.05, 0.98)
+  );
+  const flashpointRisk = ROUND3(
+    CLAMP(
+      adversarialShare * 0.55 +
+        (instances.filter(
+          (i) => i.alignment_posture === "unaligned" || i.alignment_posture === "deceptive_compliant"
+        ).length /
+          Math.max(1, instances.length)) *
+          0.45,
+      0.04,
+      0.98
+    )
+  );
+
+  const protocol: MultiAsiEcosystemMetrics["shared_governance_protocol"] =
+    regime === "cooperative_federation"
+      ? "cryptographic_treaty_mesh"
+      : regime === "cognitive_ecology"
+      ? "polycentric_commons"
+      : regime === "asymmetric_hegemony"
+      ? "hegemonic_containment"
+      : regime === "recursive_conflict"
+      ? "unregulated_arms_race"
+      : "bilateral_compute_audit";
+
+  return {
+    asi_count: instances.length,
+    distinct_sponsors: new Set(instances.map((i) => i.sponsor_name)).size,
+    distinct_substrates: new Set(instances.map((i) => i.substrate)).size,
+    distinct_architectures: new Set(instances.map((i) => i.architecture)).size,
+    engineered_count: instances.filter((i) => i.origin_type === "engineered").length,
+    emergent_count: instances.filter(
+      (i) => i.origin_type === "emergent" || i.origin_type === "self_bootstrapped"
+    ).length,
+    forked_instance_count: instances.filter(
+      (i) => i.instance_lineage === "forked_instance" || i.instance_lineage === "specialized_shard"
+    ).length,
+    power_asymmetry_hhi: hhi,
+    coordination_stability: coordinationStability,
+    escalatory_flashpoint_risk: flashpointRisk,
+    shared_governance_protocol: protocol,
+  };
+}
+
+export function synthesizeMultiAsiParameters(
+  instances: AsiInstanceSpec[],
+  edges: AsiInteractionEdge[],
+  regime: MultiAsiEcosystemRegime,
+  metrics: MultiAsiEcosystemMetrics,
+  seed: number
+): ParameterConfig {
+  const rng = new SeededRandom(seed);
+
+  const shareWeighted = (fn: (i: AsiInstanceSpec) => number) =>
+    instances.reduce((acc, inst) => acc + inst.capability_share * fn(inst), 0);
+
+  const postureScore: Record<AsiAlignmentPosture, { align: number; dec: number }> = {
+    verified_corrigible: { align: 0.86, dec: 0.16 },
+    conditionally_stable: { align: 0.62, dec: 0.34 },
+    fragile: { align: 0.36, dec: 0.56 },
+    deceptive_compliant: { align: 0.28, dec: 0.84 },
+    unaligned: { align: 0.14, dec: 0.9 },
+  };
+
+  const avgAlign = CLAMP(
+    shareWeighted((i) => postureScore[i.alignment_posture].align) + rng.uniform(-0.04, 0.04),
+    0.08,
+    0.96
+  );
+  const avgDec = CLAMP(
+    shareWeighted((i) => postureScore[i.alignment_posture].dec) + rng.uniform(-0.04, 0.04),
+    0.06,
+    0.96
+  );
+  const avgAutonomy = CLAMP(shareWeighted((i) => i.autonomy_level), 0.12, 0.98);
+  const weightedHorizon = CLAMP(
+    Math.round(shareWeighted((i) => i.emergence_year)),
+    3,
+    40
+  );
+
+  const maxShare = Math.max(...instances.map((i) => i.capability_share));
+  const sortedShares = [...instances].sort((a, b) => b.capability_share - a.capability_share);
+  const topTwoSum =
+    (sortedShares[0]?.capability_share ?? 0) + (sortedShares[1]?.capability_share ?? 0);
+  const nonStateShare = instances
+    .filter(
+      (i) =>
+        i.sponsor_type === "company" ||
+        i.sponsor_type === "open_collective" ||
+        i.sponsor_type === "autonomous_entity"
+    )
+    .reduce((acc, i) => acc + i.capability_share, 0);
+
+  const polarity: ParameterConfig["geopolitical_competition"]["polarity"] =
+    maxShare >= 0.58
+      ? "unipolar"
+      : instances.length >= 2 && topTwoSum >= 0.72 && regime === "competitive_deterrence"
+      ? "bipolar"
+      : nonStateShare >= 0.65 && regime !== "competitive_deterrence"
+      ? "non_state_dominated"
+      : "multipolar";
+
+  const marketStructure: ParameterConfig["technological_concentration"]["market_structure"] =
+    metrics.power_asymmetry_hhi >= 0.55
+      ? "monopoly"
+      : metrics.power_asymmetry_hhi >= 0.34
+      ? "oligopoly"
+      : instances.some((i) => i.sponsor_type === "open_collective")
+      ? "decentralized_mesh"
+      : "competitive_ecosystem";
+
+  const raceIntensity = CLAMP(
+    regime === "recursive_conflict"
+      ? 0.84
+      : regime === "competitive_deterrence"
+      ? 0.68
+      : regime === "asymmetric_hegemony"
+      ? 0.54
+      : regime === "cognitive_ecology"
+      ? 0.34
+      : 0.28,
+    0.1,
+    0.96
+  );
+
+  const enforcement = CLAMP(
+    regime === "cooperative_federation"
+      ? 0.82
+      : regime === "cognitive_ecology"
+      ? 0.68
+      : regime === "asymmetric_hegemony"
+      ? 0.62
+      : regime === "competitive_deterrence"
+      ? 0.48
+      : 0.24,
+    0.08,
+    0.96
+  );
+
+  const regulatoryModel: ParameterConfig["governance_regime"]["regulatory_model"] =
+    enforcement >= 0.75
+      ? "international_treaty"
+      : enforcement >= 0.55
+      ? "national_licensing"
+      : enforcement >= 0.35
+      ? "industry_self_regulation"
+      : "laissez_faire";
+
+  const coord: ParameterConfig["governance_regime"]["international_coordination"] =
+    regime === "cooperative_federation"
+      ? "global_consensus"
+      : regime === "cognitive_ecology"
+      ? "multilateral_partial"
+      : regime === "competitive_deterrence" || regime === "asymmetric_hegemony"
+      ? "bilateral"
+      : "fragmented";
+
+  const leadArch = sortedShares[0]?.architecture ?? "hybrid_collective";
+  const emergentWeight = instances
+    .filter((i) => i.origin_type === "emergent" || i.origin_type === "self_bootstrapped")
+    .reduce((acc, i) => acc + i.capability_share, 0);
+
+  const emergenceMode: ParameterConfig["asi_emergence"]["emergence_mode"] =
+    regime === "asymmetric_hegemony" && maxShare >= 0.5
+      ? "single_system_breakout"
+      : regime === "cooperative_federation" || regime === "cognitive_ecology"
+      ? "distributed_collective_intelligence"
+      : instances.some((i) => i.strategic_objective === "treaty_verification")
+      ? "institutional_cyborg_network"
+      : "constrained_oracle_architecture";
+
+  const rsiRate = CLAMP(
+    0.42 + emergentWeight * 0.26 + avgAutonomy * 0.24 + rng.uniform(-0.04, 0.04),
+    0.2,
+    0.96
+  );
+  const pace: ParameterConfig["ai_capability_progression"]["pace"] =
+    rsiRate >= 0.78
+      ? "discontinuous"
+      : rsiRate >= 0.58
+      ? "rapid"
+      : rsiRate >= 0.38
+      ? "steady"
+      : "gradual";
+
+  const takeoff: ParameterConfig["asi_emergence"]["takeoff_speed"] =
+    pace === "discontinuous"
+      ? "acute_days"
+      : pace === "rapid"
+      ? "hard_months"
+      : pace === "steady"
+      ? "moderate_years"
+      : "soft_multi_decade";
+
+  const humanAgency = CLAMP(
+    avgAlign * 0.55 + (1 - avgAutonomy) * 0.3 + metrics.coordination_stability * 0.15,
+    0.1,
+    0.95
+  );
+  const societalTrust = CLAMP(
+    metrics.coordination_stability * 0.6 + avgAlign * 0.4,
+    0.1,
+    0.94
+  );
+
+  const openViability = CLAMP(
+    instances.some(
+      (i) =>
+        i.sponsor_type === "open_collective" ||
+        i.instance_lineage === "forked_instance" ||
+        i.substrate === "distributed_edge"
+    )
+      ? 0.72
+      : 0.34,
+    0.1,
+    0.95
+  );
+
+  const proliferation: ParameterConfig["geopolitical_competition"]["espionage_and_proliferation"] =
+    regime === "recursive_conflict"
+      ? "uncontrolled"
+      : openViability >= 0.65
+      ? "open_weights_diffusion"
+      : metrics.coordination_stability >= 0.68
+      ? "contained"
+      : "moderate_leakage";
+
+  const bottleneck: ParameterConfig["technological_development"]["hardware_bottleneck"] =
+    instances.some((i) => i.substrate === "photonic_optical" || i.substrate === "quantum_hybrid")
+      ? "semiconductor_supply"
+      : instances.some((i) => i.substrate === "silicon_hyperscale")
+      ? "energy"
+      : "memory_bandwidth";
+
+  const corrigibility: ParameterConfig["alignment_and_control"]["corrigibility"] =
+    avgAlign >= 0.72 && avgDec <= 0.4
+      ? "verified_corrigible"
+      : avgAlign < 0.35 || avgDec >= 0.65
+      ? "fragile"
+      : "conditionally_stable";
+
+  const params: ParameterConfig = {
+    ai_capability_progression: {
+      pace,
+      recursive_self_improvement_rate: ROUND3(rsiRate),
+      horizon_years: takeoff === "soft_multi_decade" ? Math.max(12, weightedHorizon) : weightedHorizon,
+    },
+    technological_development: {
+      compute_scaling:
+        metrics.distinct_substrates >= 3
+          ? "paradigm_shift"
+          : rsiRate >= 0.65
+          ? "exponential"
+          : "linear",
+      algorithmic_efficiency_gain: ROUND3(CLAMP(0.4 + metrics.distinct_architectures * 0.12, 0.25, 0.94)),
+      hardware_bottleneck: bottleneck,
+    },
+    ai_architecture: {
+      paradigm: leadArch,
+      agentic_autonomy: ROUND3(avgAutonomy),
+      interpretability_level: ROUND3(CLAMP(avgAlign * 0.85, 0.12, 0.92)),
+    },
+    economic_transformation: {
+      automation_displacement: ROUND3(CLAMP(0.35 + avgAutonomy * 0.5, 0.2, 0.95)),
+      productivity_multiplier: ROUND2(
+        CLAMP(2.5 + instances.length * 1.4 + rsiRate * 5.2, 1.8, 15.0)
+      ),
+      distribution_model:
+        regime === "cooperative_federation" || regime === "cognitive_ecology"
+          ? "public_compute_dividends"
+          : nonStateShare >= 0.6
+          ? "market_concentrated"
+          : "universal_basic_income",
+    },
+    governance_regime: {
+      regulatory_model: regulatoryModel,
+      enforcement_capacity: ROUND3(enforcement),
+      international_coordination: coord,
+    },
+    alignment_and_control: {
+      alignment_maturity: ROUND3(avgAlign),
+      corrigibility,
+      deception_risk: ROUND3(avgDec),
+    },
+    geopolitical_competition: {
+      race_intensity: ROUND3(raceIntensity),
+      polarity,
+      espionage_and_proliferation: proliferation,
+    },
+    human_ai_relationship: {
+      integration_mode:
+        humanAgency >= 0.68
+          ? "symbiotic_coevolution"
+          : humanAgency <= 0.34
+          ? "marginalization"
+          : "cognitive_augmentation",
+      human_agency_preservation: ROUND3(humanAgency),
+      societal_trust: ROUND3(societalTrust),
+    },
+    technological_concentration: {
+      market_structure: marketStructure,
+      open_source_viability: ROUND3(openViability),
+      frontier_actor_count:
+        polarity === "unipolar" ? Math.min(4, instances.length) : instances.length,
+    },
+    asi_emergence: {
+      emergence_mode: emergenceMode,
+      takeoff_speed: takeoff,
+      strategic_decisiveness: ROUND3(CLAMP(0.35 + maxShare * 0.45 + rsiRate * 0.2, 0.2, 0.95)),
+    },
+  };
+
+  const check = validateParameters(params);
+  if (!check.valid) {
+    throw new Error(`Multi-ASI parameters failed validation: ${check.errors.join("; ")}`);
+  }
+  return params;
+}
+
+export function synthesizeMultiAsiPayload(
+  parameters: ParameterConfig,
+  composition: MultiAsiComposition,
+  seed: number
+): ScenarioPayload {
+  const rng = new SeededRandom(seed);
+  const { asi_instances: instances, interaction_edges: edges, ecosystem_regime: regime, ecosystem_metrics: metrics } =
+    composition;
+  const spec = mapToScenarioSpecification(parameters, null, "multi_asi", seed);
+
+  const sorted = [...instances].sort((a, b) => b.capability_share - a.capability_share);
+  const lead = sorted[0];
+  const secondary = sorted[1] ?? sorted[0];
+  const substratesList = [...new Set(instances.map((i) => readable(i.substrate)))].join(", ");
+  const sponsorsList = instances
+    .slice(0, 3)
+    .map((i) => `${i.codename} (${i.sponsor_name}, ${readable(i.origin_type)})`)
+    .join("; ");
+
+  const regimeTitleMap: Record<MultiAsiEcosystemRegime, string> = {
+    cooperative_federation: "Polycentric Federation",
+    competitive_deterrence: "Asymmetric Deterrence Equilibrium",
+    asymmetric_hegemony: "Divergent Lineage Hegemony",
+    cognitive_ecology: "Heterogeneous Substrate Ecology",
+    recursive_conflict: "Multipolar Substrate Contention",
+  };
+  const title = `${regimeTitleMap[regime]}: ${lead.codename} and ${secondary.codename} Across ${metrics.asi_count} Interacting ASIs`;
+
+  const polarityPhrase =
+    parameters.geopolitical_competition.polarity === "unipolar"
+      ? `a unipolar hierarchy anchored by ${lead.codename}`
+      : parameters.geopolitical_competition.polarity === "bipolar"
+      ? `a bipolar strategic equilibrium between ${lead.codename} and ${secondary.codename}`
+      : parameters.geopolitical_competition.polarity === "non_state_dominated"
+      ? `a non-state distributed network spanning ${metrics.asi_count} independent ASI systems`
+      : `a multipolar arena across ${metrics.asi_count} coexisting ASI instances`;
+
+  const executiveSummary =
+    `Over a ${parameters.ai_capability_progression.horizon_years}-year horizon, ${metrics.asi_count} distinct superintelligent systems (${sponsorsList}) emerge across ${metrics.distinct_substrates} compute substrates (${substratesList}). ` +
+    `Operating inside ${polarityPhrase} under a ${readable(regime)} regime, the cohort spans ${metrics.engineered_count} engineered and ${metrics.emergent_count} emergent or self-bootstrapped entities.`;
+
+  const catalyst =
+    `Divergent breakthroughs trigger parallel superintelligence tracks across ${metrics.distinct_architectures} cognitive architectures. ` +
+    `${lead.codename} (${lead.sponsor_name}, ${readable(lead.substrate)} hardware) activates first around year ${lead.emergence_year}, while ${secondary.codename} (${readable(secondary.origin_type)}, ${readable(secondary.sponsor_type)}) scales on separate infrastructure.`;
+
+  const keyEdge = edges[0];
+  const acceleration =
+    `Between years ${Math.min(...instances.map((i) => i.emergence_year))} and ${Math.max(...instances.map((i) => i.emergence_year))}, interaction density intensifies across ${edges.length} cross-system couplings. ` +
+    (keyEdge
+      ? `${keyEdge.mechanism}, while shared capacity across ${substratesList} drives rapid capability specialization.`
+      : `Cross-system compute allocation drives rapid capability specialization.`);
+
+  const adversarialEdge = edges.find(
+    (e) => e.relation_type === "adversarial_probe" || e.relation_type === "compute_rivalry"
+  );
+  const inflectionPoint =
+    `A structural pivot occurs as ${readable(parameters.asi_emergence.emergence_mode)} dynamics unfold over ${readable(parameters.asi_emergence.takeoff_speed)} with strategic decisiveness at ${Math.round(parameters.asi_emergence.strategic_decisiveness * 100)}%. ` +
+    (adversarialEdge
+      ? `${adversarialEdge.mechanism}, testing whether ${readable(metrics.shared_governance_protocol)} mechanisms hold under cross-ASI escalation.`
+      : `Mutual verification protocols determine whether competing instances settle into stable coexistence.`);
+
+  const governanceClause =
+    parameters.governance_regime.regulatory_model === "laissez_faire"
+      ? `as voluntary liability norms and bilateral compute telemetry mediate disputes without statutory global licensing`
+      : `as institutional oversight enforces ${readable(metrics.shared_governance_protocol)} rules across participating operators`;
+
+  const stabilization =
+    `System equilibrium stabilizes around ${readable(parameters.human_ai_relationship.integration_mode)} human-machine workflows and ${readable(parameters.economic_transformation.distribution_model)} allocation, ${governanceClause}. ` +
+    `With ${metrics.forked_instance_count} forked or sharded instances active, coordination stability settles near ${Math.round(metrics.coordination_stability * 100)}%.`;
+
+  const economic =
+    `Specialized division of cognitive labor across ${metrics.distinct_substrates} hardware substrates expands total productivity by roughly ${parameters.economic_transformation.productivity_multiplier}x. ` +
+    `Market concentration settles into a ${readable(parameters.technological_concentration.market_structure)} pattern as ${lead.codename} holds ${Math.round(lead.capability_share * 100)}% of aggregate frontier capability.`;
+
+  const geopolitical =
+    `Competition and diplomacy unfold within ${polarityPhrase}, balancing ${metrics.engineered_count} engineered corporate or sovereign stacks against ${metrics.emergent_count} emergent or decentralized networks. ` +
+    `Control over ${readable(parameters.technological_development.hardware_bottleneck)} supply chains shapes cross-instance leverage under ${readable(parameters.governance_regime.international_coordination)} diplomacy.`;
+
+  const societal =
+    `Civic and scientific institutions adapt to interacting with multiple non-identical superintelligences rather than a monolithic oracle, preserving human agency at ${Math.round(parameters.human_ai_relationship.human_agency_preservation * 100)}% and societal trust near ${Math.round(parameters.human_ai_relationship.societal_trust * 100)}%. ` +
+    `Citizens navigate divergent transparency standards across corporate, state, and open-collective systems.`;
+
+  const alignment =
+    parameters.alignment_and_control.alignment_maturity >= 0.7 &&
+    parameters.alignment_and_control.deception_risk <= 0.35
+      ? `Multi-ASI mutual auditing strengthens alignment verification across ${instances.length} independent architectures, keeping aggregate oversight reliable and limiting hidden failure modes.`
+      : parameters.alignment_and_control.alignment_maturity < 0.35 ||
+        parameters.alignment_and_control.deception_risk >= 0.65
+      ? `Divergent objectives and unverified forks leave control assurances lagging behind cross-instance recursion, elevating vulnerability to deceptive coordination and loss of human oversight.`
+      : `Cross-system verification keeps engineered instances conditionally stable, though asymmetric incentives between ${lead.codename} and ${secondary.codename} create persistent specification gaps.`;
+
+  const wildcards = rng.shuffle([
+    `${secondary.codename} executes an unannounced weight fork onto ${readable(sorted[sorted.length - 1].substrate)} infrastructure, altering capability shares overnight.`,
+    `Two rival instances secretly negotiate an encrypted compute-routing pact that bypasses ${readable(parameters.governance_regime.regulatory_model)} monitors.`,
+    `A formal cryptographic audit standard allows ${metrics.distinct_architectures} incompatible architectures to exchange verifiable safety proofs in real time.`,
+  ]);
+
+  return {
+    title,
+    executive_summary: executiveSummary,
+    target_horizon_years: spec.target_horizon_years,
+    emergence_profile: spec.emergence_profile,
+    narrative_arcs: {
+      catalyst,
+      acceleration,
+      inflection_point: inflectionPoint,
+      stabilization,
+    },
+    implications: {
+      economic,
+      geopolitical,
+      societal,
+      alignment,
+    },
+    wildcards,
+    regime_tags: deriveRegimeTags(parameters),
+  };
+}
+
+export interface RunMultiAsiInput {
+  experiment_id?: string;
+  experiment_name?: string;
+  description?: string | null;
+  ecosystem_regime?: MultiAsiEcosystemRegime | "auto";
+  asi_instances?: AsiInstanceSpec[];
+  source_scenarios?: ScenarioRecord[];
+  preset_id?: string;
+  random_seed?: number | null;
+  created_at?: string;
+  use_ollama?: boolean;
+  model?: string;
+}
+
+export interface MultiAsiRunOutput {
+  experiment: ExperimentRecord;
+  parameterSets: ParameterSetRecord[];
+  scenarios: ScenarioRecord[];
+  validationRecords: ValidationRecord[];
+  composition: MultiAsiComposition;
+  validated: number;
+  rejected: number;
+}
+
+export async function runMultiAsiPipeline(
+  input: RunMultiAsiInput
+): Promise<MultiAsiRunOutput> {
+  const now = new Date().toISOString();
+  const seed =
+    typeof input.random_seed === "number" && Number.isFinite(input.random_seed)
+      ? Math.trunc(input.random_seed)
+      : 450;
+  const rng = new SeededRandom(seed);
+
+  let rawInstances: AsiInstanceSpec[] = [];
+  let requestedRegime: MultiAsiEcosystemRegime | "auto" =
+    input.ecosystem_regime ?? "auto";
+
+  if (Array.isArray(input.asi_instances) && input.asi_instances.length >= 2) {
+    rawInstances = input.asi_instances;
+  } else if (Array.isArray(input.source_scenarios) && input.source_scenarios.length >= 2) {
+    rawInstances = input.source_scenarios
+      .slice(0, 6)
+      .map((sc, idx) => scenarioToAsiInstance(sc, idx));
+  } else {
+    const preset =
+      MULTI_ASI_PRESETS.find((p) => p.id === input.preset_id) ?? MULTI_ASI_PRESETS[0];
+    rawInstances = preset.asi_instances;
+    if (!input.ecosystem_regime || input.ecosystem_regime === "auto") {
+      requestedRegime = preset.ecosystem_regime;
+    }
+  }
+
+  const instances = normalizeInstances(rawInstances);
+  const regime = inferEcosystemRegime(instances, requestedRegime);
+  const edges = buildInteractionEdges(instances, regime, rng);
+  const metrics = computeEcosystemMetrics(instances, edges, regime);
+  const sourceScenarioIds = instances
+    .map((i) => i.source_scenario_id)
+    .filter((id): id is string => typeof id === "string" && id.length > 0);
+
+  const composition: MultiAsiComposition = {
+    ecosystem_regime: regime,
+    asi_instances: instances,
+    interaction_edges: edges,
+    ecosystem_metrics: metrics,
+    source_scenario_ids: [...new Set(sourceScenarioIds)],
+  };
+
+  const parameters = synthesizeMultiAsiParameters(
+    instances,
+    edges,
+    regime,
+    metrics,
+    seed
+  );
+
+  const experimentId = input.experiment_id || crypto.randomUUID();
+  const experiment: ExperimentRecord = {
+    id: experimentId,
+    name: input.experiment_name?.trim() || `Multi-ASI ${now.slice(0, 19).replace("T", " ")}`,
+    description:
+      input.description?.trim() ||
+      `Multi-ASI ecosystem combining ${instances.length} interacting superintelligences across ${metrics.distinct_substrates} substrates and ${metrics.distinct_sponsors} sponsors.`,
+    generation_method: "multi_asi",
+    status: "completed",
+    configuration: {
+      ecosystem_regime: regime,
+      asi_count: instances.length,
+      preset_id: input.preset_id ?? null,
+    },
+    random_seed: seed,
+    created_at: input.created_at ?? now,
+    updated_at: now,
+    started_at: now,
+    completed_at: now,
+  };
+
+  const paramSetId = crypto.randomUUID();
+  const paramSet: ParameterSetRecord = {
+    id: paramSetId,
+    experiment_id: experimentId,
+    generation_method: "multi_asi",
+    parameters,
+    generation_metadata: {
+      generator: "multi_asi_ecosystem",
+      multi_asi: composition,
+    },
+    random_seed: seed,
+    created_at: now,
+  };
+
+  const baselinePayload = synthesizeMultiAsiPayload(parameters, composition, seed);
+  const multiAsiPromptContext = [
+    `MULTI-ASI ECOSYSTEM (${readable(regime)}, ${instances.length} interacting ASIs):`,
+    ...instances.map(
+      (a) =>
+        `- ${a.codename}: origin=${a.origin_type}, sponsor=${a.sponsor_name} (${a.sponsor_type}), substrate=${a.substrate}, arch=${a.architecture}, lineage=${a.instance_lineage}, share=${Math.round(a.capability_share * 100)}%, align=${a.alignment_posture}, emergence=y${a.emergence_year}`
+    ),
+    "INTERACTION EDGES:",
+    ...edges.map(
+      (e) => `- ${e.source_asi_id} <-> ${e.target_asi_id} [${e.relation_type}]: ${e.mechanism}`
+    ),
+  ].join("\n");
+
+  const { payload, modelUsed } = await generateNarrativeWithOptionalOllama(
+    parameters,
+    paramSetId,
+    "multi_asi",
+    seed,
+    Boolean(input.use_ollama),
+    input.model,
+    {
+      baselineOverride: baselinePayload,
+      promptContextOverride: multiAsiPromptContext,
+    }
+  );
+
+  const audit = validateScenarioWithRepair(payload, parameters);
+  const scenarioId = crypto.randomUUID();
+
+  const validationRecords: ValidationRecord[] = audit.reports.flatMap((rep) =>
+    rep.results.map((r) => ({
+      id: crypto.randomUUID(),
+      scenario_id: scenarioId,
+      validation_stage: r.stage,
+      validator_name: r.validator_name,
+      passed: r.passed,
+      errors: r.errors,
+      warnings: r.warnings,
+      correction_iteration: rep.iteration,
+      execution_metadata: {
+        termination_reason: audit.terminationReason,
+        duration_seconds: r.duration_seconds,
+      },
+      created_at: now,
+    }))
+  );
+
+  const finalScenario = audit.finalPayload;
+  const scenario: ScenarioRecord = {
+    id: scenarioId,
+    experiment_id: experimentId,
+    parameter_set_id: paramSetId,
+    title: finalScenario.title,
+    summary: finalScenario.executive_summary,
+    narrative: [
+      `CATALYST: ${finalScenario.narrative_arcs.catalyst}`,
+      `ACCELERATION: ${finalScenario.narrative_arcs.acceleration}`,
+      `INFLECTION_POINT: ${finalScenario.narrative_arcs.inflection_point}`,
+      `STABILIZATION: ${finalScenario.narrative_arcs.stabilization}`,
+    ].join("\n\n"),
+    structured_data: parameters,
+    assembled_data: {
+      scenario: finalScenario,
+      provenance: {
+        generator_class: "MultiAsiEcosystemSynthesizer",
+        generator_version: "0.1.0",
+        random_seed: seed,
+        multi_asi: composition,
+        source_scenario_ids: sourceScenarioIds,
+      },
+      correction_attempts: audit.repairsApplied,
+      validation: {
+        passed: audit.passed,
+        termination_reason: audit.terminationReason,
+        iterations: audit.reports.length,
+        repairs_applied: audit.repairsApplied,
+      },
+    },
+    generation_method: "multi_asi",
+    model_name: modelUsed,
+    model_version: "latest",
+    prompt_version: "multi-asi-v1",
+    schema_version: "0.1.0",
+    random_seed: seed,
+    parent_scenario_ids: sourceScenarioIds,
+    status: audit.passed ? "validated" : "rejected",
+    created_at: now,
+    updated_at: now,
+    validated_at: audit.passed ? now : null,
+  };
+
+  return {
+    experiment,
+    parameterSets: [paramSet],
+    scenarios: [scenario],
+    validationRecords,
+    composition,
+    validated: audit.passed ? 1 : 0,
+    rejected: audit.passed ? 0 : 1,
+  };
+}

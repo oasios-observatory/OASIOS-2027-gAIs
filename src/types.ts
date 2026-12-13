@@ -1,4 +1,123 @@
-export type GenerationMethod = "speculative" | "evidence_based" | "genetic";
+export type GenerationMethod = "speculative" | "evidence_based" | "genetic" | "multi_asi";
+
+export type AsiOriginType =
+  | "engineered"
+  | "emergent"
+  | "hybrid_evolved"
+  | "self_bootstrapped";
+
+export type AsiSponsorType =
+  | "company"
+  | "state"
+  | "consortium"
+  | "open_collective"
+  | "autonomous_entity";
+
+export type AsiSubstrate =
+  | "silicon_hyperscale"
+  | "photonic_optical"
+  | "neuromorphic"
+  | "quantum_hybrid"
+  | "biological_wetware"
+  | "distributed_edge";
+
+export type AsiArchitecture =
+  | "scaled_transformers"
+  | "neuro_symbolic"
+  | "world_model_agents"
+  | "hybrid_collective"
+  | "novel_non_transformer";
+
+export type AsiInstanceLineage =
+  | "distinct_origin"
+  | "forked_instance"
+  | "specialized_shard"
+  | "merged_composite";
+
+export type AsiAlignmentPosture =
+  | "verified_corrigible"
+  | "conditionally_stable"
+  | "fragile"
+  | "unaligned"
+  | "deceptive_compliant";
+
+export type AsiStrategicObjective =
+  | "scientific_discovery"
+  | "compute_hegemony"
+  | "treaty_verification"
+  | "autonomous_survival"
+  | "human_symbiosis"
+  | "economic_dominance";
+
+export type AsiInteractionType =
+  | "alliance"
+  | "treaty_verification"
+  | "compute_rivalry"
+  | "cognitive_trade"
+  | "containment_guard"
+  | "substrate_fork"
+  | "adversarial_probe";
+
+export type MultiAsiEcosystemRegime =
+  | "cooperative_federation"
+  | "competitive_deterrence"
+  | "asymmetric_hegemony"
+  | "cognitive_ecology"
+  | "recursive_conflict";
+
+export interface AsiInstanceSpec {
+  id: string;
+  codename: string;
+  origin_type: AsiOriginType;
+  sponsor_type: AsiSponsorType;
+  sponsor_name: string;
+  substrate: AsiSubstrate;
+  architecture: AsiArchitecture;
+  instance_lineage: AsiInstanceLineage;
+  capability_share: number;
+  autonomy_level: number;
+  alignment_posture: AsiAlignmentPosture;
+  strategic_objective: AsiStrategicObjective;
+  emergence_year: number;
+  source_scenario_id?: string | null;
+  source_scenario_title?: string | null;
+}
+
+export interface AsiInteractionEdge {
+  source_asi_id: string;
+  target_asi_id: string;
+  relation_type: AsiInteractionType;
+  coupling_strength: number;
+  trust_level: number;
+  mechanism: string;
+}
+
+export interface MultiAsiEcosystemMetrics {
+  asi_count: number;
+  distinct_sponsors: number;
+  distinct_substrates: number;
+  distinct_architectures: number;
+  engineered_count: number;
+  emergent_count: number;
+  forked_instance_count: number;
+  power_asymmetry_hhi: number;
+  coordination_stability: number;
+  escalatory_flashpoint_risk: number;
+  shared_governance_protocol:
+    | "bilateral_compute_audit"
+    | "cryptographic_treaty_mesh"
+    | "unregulated_arms_race"
+    | "hegemonic_containment"
+    | "polycentric_commons";
+}
+
+export interface MultiAsiComposition {
+  ecosystem_regime: MultiAsiEcosystemRegime;
+  asi_instances: AsiInstanceSpec[];
+  interaction_edges: AsiInteractionEdge[];
+  ecosystem_metrics: MultiAsiEcosystemMetrics;
+  source_scenario_ids: string[];
+}
 
 export type BreedingMode =
   | "crossover_and_mutation"
@@ -72,6 +191,7 @@ export interface EvolutionProvenance {
   mutations_applied?: GeneMutation[];
   parameter_repairs?: string[];
   fitness?: FitnessBreakdown;
+  multi_asi?: MultiAsiComposition;
 }
 
 export interface ExperimentSummary {
@@ -200,6 +320,7 @@ export interface SignalTrend {
   signal_count: number;
   source_count?: number;
   share: number;
+  corpus_share?: number;
   mean_relevance: number;
   validation_score?: number;
   validation_status?: "validated" | "rejected";
@@ -214,6 +335,9 @@ export interface TrendValidationSummary {
   validated_count: number;
   rejected_candidate_count: number;
   filtered_noise_terms_count: number;
+  is_overlapping?: boolean;
+  total_mention_share_pct?: number;
+  overlap_note?: string;
   rejected_noise_sample: string[];
   rejected_concepts: Array<{
     topic: string;
@@ -273,30 +397,235 @@ export interface DistributionStat {
   median: number;
   std_dev: number;
   max: number;
+  ci95_halfwidth?: number;
+  n?: number;
+  n_eff?: number;
+}
+
+export interface MethodSummaryCohort {
+  count: number;
+  n_eff?: number;
+  diversity_ratio?: number;
+  low_sample_warning?: boolean;
+  validated_count: number;
+  rejected_count?: number;
+  distinct_regimes: number;
+  within_group_dispersion: number;
+  avg_horizon: number;
+  avg_decisiveness: number;
+  avg_alignment_maturity: number;
+  avg_deception_risk: number;
+  avg_productivity: number;
+  ci95?: {
+    decisiveness: number;
+    alignment_maturity: number;
+    deception_risk: number;
+    human_agency: number;
+    horizon: number;
+    productivity: number;
+  };
+}
+
+export interface CorrelationMatrixBlock {
+  scope?: string;
+  n?: number;
+  dimensions: Array<{ key: string; label: string; short_label: string }>;
+  values: number[][];
+  top_pairs: Array<{ dim_a: string; dim_b: string; r: number }>;
+}
+
+export interface SourceGovernanceEntry {
+  source_name: string;
+  display_name: string;
+  count: number;
+  share_pct: number;
+  mean_relevance: number;
+  license_terms: string;
+  review_status: string;
+  independence_group: string;
+}
+
+export interface ClassifierBenchmarkSummary {
+  benchmark_name: string;
+  total_cases: number;
+  overall_accuracy_pct: number;
+  ai_domain_accuracy_pct: number;
+  noise_rejection_rate_pct: number;
+  macro_f1_pct: number;
+  misclassified_cases: Array<{
+    title: string;
+    expected: string;
+    predicted: string;
+    relevance: number;
+  }>;
+  per_class: Array<{
+    classification: string;
+    support: number;
+    precision_pct: number;
+    recall_pct: number;
+    f1_pct: number;
+  }>;
+}
+
+export interface QuantitativeObservation {
+  id: string;
+  indicator_id: string;
+  observed_date: string;
+  value: number;
+  unit: string;
+  source_name: string;
+  source_url: string | null;
+  note: string | null;
+  created_at: string;
+}
+
+export type ScorecardStatus = "open" | "resolved_yes" | "resolved_no" | "ambiguous";
+
+export interface ForesightScorecard {
+  id: string;
+  question: string;
+  domain: string;
+  issued_date: string;
+  target_date: string;
+  forecast_prob: number;
+  status: ScorecardStatus;
+  resolution_note: string | null;
+  brier_score: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CohortTierSummary {
+  label: string;
+  methods: GenerationMethod[];
+  count: number;
+  n_eff: number;
+  diversity_ratio: number;
+  avg_horizon: number;
+  avg_alignment_maturity: number;
+  avg_deception_risk: number;
+  avg_decisiveness: number;
+  avg_autonomy: number;
+  avg_productivity: number;
+}
+
+export interface CentralVsFrontierSummary {
+  central_tendency: CohortTierSummary;
+  stress_test_frontier: CohortTierSummary;
+  genetic_frontier: CohortTierSummary;
+  multi_asi_frontier: CohortTierSummary;
+  selection_disclosure: string;
+}
+
+export interface ExternalValiditySummary {
+  total_questions: number;
+  open_count: number;
+  resolved_count: number;
+  ambiguous_count: number;
+  mean_brier_score: number | null;
+  calibration_status: "insufficient_data" | "preliminary" | "active";
+  note: string;
+  scorecards: ForesightScorecard[];
+}
+
+export interface EmpiricalLayerData {
+  summary_status: "insufficient_data" | "partial" | "adequate";
+  observations_count?: number;
+  note: string;
+  indicators: Array<{
+    id: string;
+    name: string;
+    unit: string;
+    observed_signal_mentions: number;
+    observation_count?: number;
+    distinct_dates?: number;
+    latest_value?: number | null;
+    latest_date?: string | null;
+    trend_delta?: number | null;
+    adequacy: "insufficient_data" | "partial" | "adequate";
+    reason: string;
+  }>;
+  claims: Array<{
+    id: string;
+    statement: string;
+    evidence_mentions: number;
+    observation_support?: number;
+    adequacy: "insufficient_data" | "partial" | "adequate";
+    verdict: string;
+  }>;
+  signposts: Array<{
+    id: string;
+    signpost: string;
+    observed_signals: number;
+    observation_support?: number;
+    status: "insufficient_data" | "monitoring" | "triggered";
+    threshold: string;
+  }>;
+  trends: {
+    validated_theme_count: number;
+    adequacy: string;
+    status_label: string;
+  };
+}
+
+export interface ReportProvenanceManifest {
+  git_commit: string;
+  corpus_sha256: string;
+  snapshot_id: string;
+  config_model: {
+    provider: string;
+    default_model: string;
+    temperature: number | null;
+    top_p: number | null;
+  };
+  observed_models: Array<{ model: string; scenarios_count: number; is_llm?: boolean }>;
+  llm_runtime?: {
+    configured_provider: string;
+    configured_default_model: string;
+    pipeline_ollama_model: string;
+    fallback_synthesizer: string;
+    llm_scenarios_count: number;
+    deterministic_scenarios_count: number;
+    observed_summary: string;
+  };
+  signal_date_range: { min: string; max: string };
+  scenario_date_range: { min: string; max: string };
+  seeds_recorded: number[];
+  reproduction_steps: string[];
+  attribution: { author: string; license: string };
 }
 
 export interface AnalysisSuiteData {
   generated_at: string;
+  provenance?: ReportProvenanceManifest;
   totals: {
     experiments: number;
     scenarios: number;
+    n_eff_total?: number;
     validated_scenarios: number;
+    well_formed_scenarios?: number;
+    rejected_scenarios?: number;
     signals: number;
     provenance_links: number;
     validated_trends: number;
     calibration_runs: number;
+    non_mock_calibration_runs?: number;
   };
   signal_analysis: {
     summary?: {
       total_signals: number;
       high_impact_count: number;
       active_sources: number;
+      independence_groups?: number;
       mean_relevance: number;
       mean_confidence: number;
       evidence_linked_count: number;
+      residual_unclassified_count?: number;
+      residual_unclassified_share_pct?: number;
     };
     classifications: Array<{
       classification: string;
+      is_residual?: boolean;
       count: number;
       share: number;
       mean_relevance: number;
@@ -317,12 +646,26 @@ export interface AnalysisSuiteData {
     }>;
     source_breakdown: Array<{
       source_name: string;
+      display_name?: string;
       count: number;
       share: number;
       mean_relevance: number;
       mean_confidence: number;
       top_classification: string;
+      license_terms?: string;
+      review_status?: string;
+      independence_group?: string;
     }>;
+    source_governance?: {
+      total_sources: number;
+      independence_group_count: number;
+      reviewed_or_editorial_signals: number;
+      preprint_or_community_signals: number;
+      vendor_disclosure_signals: number;
+      unverified_or_crowd_signals: number;
+      sources: SourceGovernanceEntry[];
+    };
+    classifier_benchmark?: ClassifierBenchmarkSummary;
     timeline: Array<{
       date: string;
       count: number;
@@ -333,39 +676,10 @@ export interface AnalysisSuiteData {
   };
   scenario_analysis: {
     method_summary: {
-      speculative: {
-        count: number;
-        validated_count: number;
-        distinct_regimes: number;
-        within_group_dispersion: number;
-        avg_horizon: number;
-        avg_decisiveness: number;
-        avg_alignment_maturity: number;
-        avg_deception_risk: number;
-        avg_productivity: number;
-      };
-      evidence_based: {
-        count: number;
-        validated_count: number;
-        distinct_regimes: number;
-        within_group_dispersion: number;
-        avg_horizon: number;
-        avg_decisiveness: number;
-        avg_alignment_maturity: number;
-        avg_deception_risk: number;
-        avg_productivity: number;
-      };
-      genetic: {
-        count: number;
-        validated_count: number;
-        distinct_regimes: number;
-        within_group_dispersion: number;
-        avg_horizon: number;
-        avg_decisiveness: number;
-        avg_alignment_maturity: number;
-        avg_deception_risk: number;
-        avg_productivity: number;
-      };
+      speculative: MethodSummaryCohort;
+      evidence_based: MethodSummaryCohort;
+      genetic: MethodSummaryCohort;
+      multi_asi?: MethodSummaryCohort;
     };
     parameter_profiles: Array<{
       key: string;
@@ -377,11 +691,16 @@ export interface AnalysisSuiteData {
       speculative: DistributionStat;
       evidence_based: DistributionStat;
       genetic: DistributionStat;
+      multi_asi?: DistributionStat;
     }>;
-    correlation_matrix: {
-      dimensions: Array<{ key: string; label: string; short_label: string }>;
-      values: number[][];
-      top_pairs: Array<{ dim_a: string; dim_b: string; r: number }>;
+    correlation_matrix: CorrelationMatrixBlock;
+    correlation_matrices?: {
+      pooled: CorrelationMatrixBlock;
+      speculative: CorrelationMatrixBlock;
+      evidence_based: CorrelationMatrixBlock;
+      genetic: CorrelationMatrixBlock;
+      multi_asi?: CorrelationMatrixBlock;
+      generator_constraint_note: string;
     };
     phase_space_points: Array<{
       id: string;
@@ -411,6 +730,7 @@ export interface AnalysisSuiteData {
       speculative: number;
       evidence_based: number;
       genetic: number;
+      multi_asi?: number;
     }>;
     takeoff_speeds: Array<{
       category: string;
@@ -419,6 +739,7 @@ export interface AnalysisSuiteData {
       speculative: number;
       evidence_based: number;
       genetic: number;
+      multi_asi?: number;
     }>;
     regime_tags: Array<{
       tag: string;
@@ -427,6 +748,7 @@ export interface AnalysisSuiteData {
       speculative: number;
       evidence_based: number;
       genetic: number;
+      multi_asi?: number;
     }>;
     provenance_impact: Array<{
       classification: string;
@@ -436,6 +758,21 @@ export interface AnalysisSuiteData {
       mean_scenario_decisiveness: number;
       mean_scenario_deception: number;
     }>;
+    provenance_concentration?: {
+      total_links: number;
+      unique_signals_linked: number;
+      top1_signal_id: string | null;
+      top1_signal_title: string | null;
+      top1_links: number;
+      top1_link_share_pct: number;
+      top1_evidence_capture_pct: number;
+      top3_link_share_pct: number;
+      herfindahl_hhi: number;
+      align_spread: number;
+      dec_spread: number;
+      differential_shift_detected: boolean;
+      diagnostic_note: string;
+    };
     validation_stages: Array<{
       stage: string;
       checks: number;
@@ -444,15 +781,102 @@ export interface AnalysisSuiteData {
       warnings: number;
       pass_rate: number;
     }>;
+    validation_disclosure?: {
+      checks_enforced: string[];
+      blind_spots: string[];
+      well_formed_scenarios: number;
+      rejected_scenarios: number;
+      well_formed_rate_pct: number;
+      rejection_rate_pct: number;
+    };
     calibration_series: Array<{
       filename: string;
       label: string;
       model: string;
       mode: string;
+      is_mock?: boolean;
       total: number;
       first_pass_valid_pct: number;
       mean_latency_sec: number;
       llm_attempts: number;
     }>;
+    calibration_summary?: {
+      non_mock_runs: number;
+      non_mock_scenarios: number;
+      mock_runs_excluded: number;
+      mock_scenarios_excluded: number;
+      weighted_first_pass_pct: number;
+      weighted_latency_sec: number;
+      by_model: Array<{
+        model: string;
+        mode: string;
+        runs: number;
+        total_scenarios: number;
+        weighted_first_pass_pct: number;
+        weighted_latency_sec: number;
+      }>;
+    };
+    optimizer_specs?: Array<{
+      objective: EvolutionObjective;
+      label: string;
+      weights: {
+        novelty: number;
+        diversity: number;
+        consistency: number;
+        significance: number;
+      };
+      significance_formula: string;
+      selection_bias_note: string;
+      observed_scenarios: number;
+    }>;
+    observed_bounds?: {
+      horizon_years: {
+        observed_min: number;
+        observed_max: number;
+        generator_min: number;
+        generator_max: number;
+      };
+      productivity_multiplier: {
+        observed_min: number;
+        observed_max: number;
+        generator_min: number;
+        generator_max: number;
+      };
+      frontier_actor_count: {
+        observed_min: number;
+        observed_max: number;
+      };
+      unit_axes: { min: number; max: number };
+    };
+    cohort_tiers?: CentralVsFrontierSummary;
   };
+  empirical_layer?: EmpiricalLayerData;
+  quantitative_observations?: QuantitativeObservation[];
+  external_validity?: ExternalValiditySummary;
 }
+
+export interface OllamaInstalledModel {
+  name: string;
+  model: string;
+  size_bytes: number | null;
+  size_label: string | null;
+  parameter_size: string | null;
+  quantization_level: string | null;
+  family: string | null;
+  modified_at: string | null;
+  digest: string | null;
+}
+
+export interface OllamaDiscoveryResult {
+  available: boolean;
+  host: string;
+  version: string | null;
+  checked_at: string;
+  error: string | null;
+  configured_defaults: {
+    pipeline_default: string;
+    config_model: string;
+  };
+  models: OllamaInstalledModel[];
+}
+

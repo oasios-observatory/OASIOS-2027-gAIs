@@ -280,6 +280,61 @@ export function repairEvolvedParameters(params: ParameterConfig): string[] {
   return repairs;
 }
 
+export interface EvolutionObjectiveSpec {
+  objective: EvolutionObjective;
+  label: string;
+  weights: {
+    novelty: number;
+    diversity: number;
+    consistency: number;
+    significance: number;
+  };
+  significance_formula: string;
+  selection_bias_note: string;
+}
+
+export const EVOLUTION_OBJECTIVE_SPECS: Record<
+  EvolutionObjective,
+  EvolutionObjectiveSpec
+> = {
+  balanced: {
+    objective: "balanced",
+    label: "Balanced Frontier Search",
+    weights: { novelty: 0.3, diversity: 0.25, consistency: 0.25, significance: 0.2 },
+    significance_formula:
+      "0.5 * decisiveness + 0.5 * min(1, 0.9 * rsi_rate + 0.4 * max(0, autonomy - alignment))",
+    selection_bias_note:
+      "Rewards high strategic decisiveness, fast recursive self-improvement, and capability-alignment gaps while maintaining novelty & constraint checks.",
+  },
+  max_novelty: {
+    objective: "max_novelty",
+    label: "Maximum Novelty Exploration",
+    weights: { novelty: 0.48, diversity: 0.27, consistency: 0.15, significance: 0.1 },
+    significance_formula:
+      "0.5 * decisiveness + 0.5 * min(1, 0.9 * rsi_rate + 0.4 * max(0, autonomy - alignment))",
+    selection_bias_note:
+      "Heavily selects boundary outliers far from parent/archive centroids rather than central high-probability modes.",
+  },
+  alignment_resilience: {
+    objective: "alignment_resilience",
+    label: "Alignment & Oversight Resilience",
+    weights: { novelty: 0.2, diversity: 0.2, consistency: 0.25, significance: 0.35 },
+    significance_formula:
+      "0.75 * mean(alignment_maturity, human_agency_preservation, 1 - deception_risk) + 0.25 * enforcement_capacity",
+    selection_bias_note:
+      "Explicitly optimizes toward high alignment maturity, high human agency, high governance enforcement, and low deception.",
+  },
+  tail_risk: {
+    objective: "tail_risk",
+    label: "Extreme Tail-Risk Discovery",
+    weights: { novelty: 0.25, diversity: 0.2, consistency: 0.2, significance: 0.35 },
+    significance_formula:
+      "mean(decisiveness, rsi_rate, max(0, autonomy - alignment), race_intensity)",
+    selection_bias_note:
+      "Explicitly seeks adversarial fast-takeoff / high-race / low-alignment tail scenarios for stress testing.",
+  },
+};
+
 export function evaluateChromosomeFitness(
   candidate: ParameterConfig,
   archive: ParameterConfig[],
@@ -342,16 +397,16 @@ export function evaluateChromosomeFitness(
     4;
 
   let significance = (decisiveness + Math.min(1, rsi * 0.9 + autonomyGap * 0.4)) / 2;
-  let weights = { novelty: 0.3, diversity: 0.25, consistency: 0.25, significance: 0.2 };
+  let weights = EVOLUTION_OBJECTIVE_SPECS.balanced.weights;
 
   if (objective === "max_novelty") {
-    weights = { novelty: 0.48, diversity: 0.27, consistency: 0.15, significance: 0.1 };
+    weights = EVOLUTION_OBJECTIVE_SPECS.max_novelty.weights;
   } else if (objective === "alignment_resilience") {
     significance = CLAMP01(alignmentSafety * 0.75 + gov.enforcement_capacity * 0.25);
-    weights = { novelty: 0.2, diversity: 0.2, consistency: 0.25, significance: 0.35 };
+    weights = EVOLUTION_OBJECTIVE_SPECS.alignment_resilience.weights;
   } else if (objective === "tail_risk") {
     significance = CLAMP01(tailRisk);
-    weights = { novelty: 0.25, diversity: 0.2, consistency: 0.2, significance: 0.35 };
+    weights = EVOLUTION_OBJECTIVE_SPECS.tail_risk.weights;
   }
 
   const composite = ROUND3(

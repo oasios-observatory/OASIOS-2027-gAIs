@@ -1,6 +1,8 @@
 {
   "name": "oasios-observatory",
   "version": "0.1.0",
+  "license": "MIT",
+  "author": "Mikhail Bukhtoyarov",
   "private": true,
   "type": "module",
   "scripts": {

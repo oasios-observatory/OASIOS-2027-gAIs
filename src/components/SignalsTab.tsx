@@ -61,6 +61,9 @@ export function SignalsTab({
 }) {
   const [filter, setFilter] = useState("all");
   const [sourceFilter, setSourceFilter] = useState("all");
+  const [governanceFilter, setGovernanceFilter] = useState<
+    "all" | "editorial_or_curated" | "preprints" | "exclude_unverified"
+  >("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [vizTab, setVizTab] = useState<
     "classifications" | "quadrant" | "trends" | "sources"
@@ -136,11 +139,42 @@ export function SignalsTab({
     return feeds.filter((f) => f.category === feedCategoryFilter);
   }, [feeds, feedCategoryFilter]);
 
+  const getSourceGovernanceTier = (src: string) => {
+    const s = src.toLowerCase();
+    if (
+      s.includes("github") ||
+      s.includes("hackernews") ||
+      s === "hn" ||
+      s === "custom"
+    ) {
+      return "unverified";
+    }
+    if (s.includes("arxiv") || s.includes("huggingface") || s.includes("alignment")) {
+      return "preprint_or_community";
+    }
+    return "editorial_or_vendor";
+  };
+
+  const isCommercialRssFeed = (feed: FeedSourceItem) =>
+    feed.kind === "rss_atom" &&
+    (feed.category === "Tech & AI News" ||
+      /mit|ars|wired|venturebeat|reuters|bloomberg|ft/i.test(feed.name));
+
   const visibleSignals = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return signals.filter((s) => {
       if (filter !== "all" && s.classification !== filter) return false;
       if (sourceFilter !== "all" && s.source_name !== sourceFilter) return false;
+      const tier = getSourceGovernanceTier(s.source_name);
+      if (governanceFilter === "editorial_or_curated" && tier !== "editorial_or_vendor") {
+        return false;
+      }
+      if (governanceFilter === "preprints" && tier !== "preprint_or_community") {
+        return false;
+      }
+      if (governanceFilter === "exclude_unverified" && tier === "unverified") {
+        return false;
+      }
       if (
         q &&
         !s.title.toLowerCase().includes(q) &&
@@ -151,7 +185,7 @@ export function SignalsTab({
       }
       return true;
     });
-  }, [signals, filter, sourceFilter, searchQuery]);
+  }, [signals, filter, sourceFilter, governanceFilter, searchQuery]);
 
   async function handleSyncAll() {
     setSyncingAll(true);
@@ -605,13 +639,19 @@ export function SignalsTab({
           })}
         </div>
 
+        <div className="mt-3 rounded border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900">
+          <span className="font-semibold">Source Governance & Licensing Policy:</span>{" "}
+          Commercial RSS/news streams (e.g., Tech &amp; AI News outlets) remain{" "}
+          <span className="font-mono font-semibold">All Rights Reserved</span> — retain headline/summary metadata only without full-text republication. GitHub and HackerNews feeds are tagged unreviewed crowd artifacts and excluded by default from Evidence priors.
+        </div>
+
         <div className="mt-3 max-h-[420px] overflow-auto rounded border border-slate-200">
           <table className="w-full text-left text-xs">
             <thead className="sticky top-0 border-b border-slate-200 bg-slate-50 text-slate-600">
               <tr>
                 <th className="px-3 py-2 font-medium">Active</th>
                 <th className="px-3 py-2 font-medium">Feed Source</th>
-                <th className="px-3 py-2 font-medium">Category</th>
+                <th className="px-3 py-2 font-medium">Category &amp; Governance</th>
                 <th className="px-3 py-2 font-medium">Last Sync</th>
                 <th className="px-3 py-2 text-right font-medium">Fetched / New</th>
                 <th className="px-3 py-2 text-right font-medium">Action</th>
@@ -634,7 +674,20 @@ export function SignalsTab({
                     <div className="text-[11px] text-slate-500">{feed.description}</div>
                   </td>
                   <td className="px-3 py-2.5 text-[11px] text-slate-600 whitespace-nowrap">
-                    {feed.category}
+                    <div>{feed.category}</div>
+                    <div className="mt-0.5 font-mono text-[10px]">
+                      {isCommercialRssFeed(feed) ? (
+                        <span className="text-amber-700 font-semibold">
+                          All Rights Reserved (metadata only)
+                        </span>
+                      ) : feed.kind === "github" || feed.kind === "hackernews" ? (
+                        <span className="text-slate-500">unreviewed_crowd_artifact</span>
+                      ) : feed.kind === "arxiv" || feed.kind === "huggingface" ? (
+                        <span className="text-indigo-700">open_preprint_index</span>
+                      ) : (
+                        <span className="text-emerald-700">curated_lab_or_forum</span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-3 py-2.5 font-mono text-[11px]">
                     {feed.last_status === "idle" && (
@@ -811,6 +864,32 @@ export function SignalsTab({
             </div>
           </div>
 
+          {(signalAnalysis.classifier_benchmark || signalAnalysis.source_governance) && (
+            <div className="mb-4 grid grid-cols-1 gap-3 border-b border-slate-100 pb-4 text-[11px] md:grid-cols-2">
+              {signalAnalysis.classifier_benchmark && (
+                <div className="rounded border border-slate-200 bg-slate-50 px-3 py-2 font-mono tabular-nums text-slate-700">
+                  <span className="font-sans font-semibold text-slate-900">
+                    Classifier Audit ({signalAnalysis.classifier_benchmark.benchmark_name}):{" "}
+                  </span>
+                  {signalAnalysis.classifier_benchmark.overall_accuracy_pct}% acc ·{" "}
+                  {signalAnalysis.classifier_benchmark.noise_rejection_rate_pct}% noise rejected ·{" "}
+                  {signalAnalysis.classifier_benchmark.macro_f1_pct}% F1
+                </div>
+              )}
+              {signalAnalysis.source_governance && (
+                <div className="rounded border border-slate-200 bg-slate-50 px-3 py-2 font-mono tabular-nums text-slate-700">
+                  <span className="font-sans font-semibold text-slate-900">
+                    Source Governance:{" "}
+                  </span>
+                  {signalAnalysis.source_governance.independence_group_count} groups ·{" "}
+                  {signalAnalysis.source_governance.reviewed_or_editorial_signals} editorial ·{" "}
+                  {signalAnalysis.source_governance.preprint_or_community_signals} preprint ·{" "}
+                  {signalAnalysis.source_governance.unverified_or_crowd_signals} crowd
+                </div>
+              )}
+            </div>
+          )}
+
           {vizTab === "classifications" && (
             <SignalClassificationChart
               classifications={signalAnalysis.classifications}
@@ -819,7 +898,16 @@ export function SignalsTab({
           {vizTab === "quadrant" && (
             <SignalQuadrantScatter points={signalAnalysis.scatter_points} />
           )}
-          {vizTab === "trends" && <SignalTrendsChart trends={trends} />}
+          {vizTab === "trends" && (
+            <div className="space-y-2">
+              {trendValidation?.is_overlapping && trendValidation.total_mention_share_pct && (
+                <div className="font-mono text-[11px] text-slate-500 tabular-nums">
+                  Note: Multi-label theme shares overlap and sum to {trendValidation.total_mention_share_pct}% (&gt;100%).
+                </div>
+              )}
+              <SignalTrendsChart trends={trends} />
+            </div>
+          )}
           {vizTab === "sources" && (
             <SignalSourceTimelineChart
               sources={signalAnalysis.source_breakdown}
@@ -860,6 +948,24 @@ export function SignalsTab({
                       {src}
                     </option>
                   ))}
+                </select>
+                <select
+                  value={governanceFilter}
+                  onChange={(e) =>
+                    setGovernanceFilter(
+                      e.target.value as
+                        | "all"
+                        | "editorial_or_curated"
+                        | "preprints"
+                        | "exclude_unverified"
+                    )
+                  }
+                  className="rounded border border-slate-300 px-2.5 py-1 text-xs"
+                >
+                  <option value="all">All governance tiers</option>
+                  <option value="exclude_unverified">Exclude unverified (GitHub/HN)</option>
+                  <option value="editorial_or_curated">Editorial &amp; research labs</option>
+                  <option value="preprints">Preprints &amp; community</option>
                 </select>
                 <select
                   value={filter}

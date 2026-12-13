@@ -4,6 +4,7 @@ import {
   buildLimitationsGuide,
   buildObservatoryHealth,
   buildPhasedScenarioBriefings,
+  summarizeScenarioGeneratorModels,
   type CrossMethodInsight,
   type EnrichedScenarioItem,
   type ExemplarScenarioItem,
@@ -157,9 +158,10 @@ function drawKpiRow(c: PdfCursor, items: Array<[string, string, string]>): void 
     doc.text(pdfSafe(val), x + 2.8, c.y + 11.8);
 
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(6.6);
+    doc.setFontSize(6.2);
     doc.setTextColor(71, 85, 105);
-    doc.text(pdfSafe(sub), x + 2.8, c.y + 16.5);
+    const subLines = doc.splitTextToSize(pdfSafe(sub), cardW - 5.2) as string[];
+    doc.text(subLines[0] ?? "", x + 2.8, c.y + 16.5);
   });
   c.y += 23;
 }
@@ -331,9 +333,9 @@ function drawFigure1ASignalChart(c: PdfCursor, data: ReportDataPayload): void {
   doc.rect(margin + 72, c.y + 4.5, 3.5, 2.5, "F");
   doc.text("Mean Confidence Score (0.00 - 1.00)", margin + 77, c.y + 6.7);
 
-  const labelColWidth = 54;
+  const labelColWidth = 58;
   const barAreaX = margin + labelColWidth;
-  const barAreaWidth = contentWidth - labelColWidth - 28;
+  const barAreaWidth = contentWidth - labelColWidth - 26;
   const startY = c.y + 13;
 
   doc.setDrawColor(241, 245, 249);
@@ -346,9 +348,13 @@ function drawFigure1ASignalChart(c: PdfCursor, data: ReportDataPayload): void {
   items.forEach((item, idx) => {
     const rowY = startY + idx * 9.8;
     doc.setFont("courier", "bold");
-    doc.setFontSize(7.2);
+    doc.setFontSize(7.0);
     doc.setTextColor(30, 41, 59);
-    doc.text(pdfSafe(item.classification), margin + 4, rowY + 3.0);
+    const clsLabel =
+      item.is_residual || item.classification === "general_weak_signal"
+        ? `${item.classification} (res.)`
+        : item.classification;
+    doc.text(pdfSafe(clsLabel), margin + 4, rowY + 3.0);
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(6.6);
@@ -571,12 +577,16 @@ function drawFigure2ARadarChart(c: PdfCursor, data: ReportDataPayload): void {
   const chartHeight = 76;
   ensureSpace(c, chartHeight + 10);
 
+  const multiAsiCount = data.scenario_analysis.multi_asi_count ?? 0;
+  const hasMultiAsi = multiAsiCount > 0;
   const { doc, margin, contentWidth } = c;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.2);
   doc.setTextColor(15, 23, 42);
   doc.text(
-    "Figure 2A: 8-Dimension Ontology Radar Profile (Speculative | Evidence-Based | Genetic)",
+    hasMultiAsi
+      ? "Figure 2A: 8-Dimension Ontology Radar Profile (Spec | Evid | Gen | Multi-ASI)"
+      : "Figure 2A: 8-Dimension Ontology Radar Profile (Speculative | Evidence-Based | Genetic)",
     margin,
     c.y
   );
@@ -586,9 +596,9 @@ function drawFigure2ARadarChart(c: PdfCursor, data: ReportDataPayload): void {
   doc.setFillColor(255, 255, 255);
   doc.roundedRect(margin, c.y, contentWidth, chartHeight, 1.5, 1.5, "FD");
 
-  const cx = margin + 46;
+  const cx = margin + 44;
   const cy = c.y + 40;
-  const radius = 25;
+  const radius = 24;
 
   const pointAt = (idx: number, val: number) => {
     const angle = (Math.PI * 2 * idx) / dims.length - Math.PI / 2;
@@ -656,14 +666,21 @@ function drawFigure2ARadarChart(c: PdfCursor, data: ReportDataPayload): void {
     [217, 119, 6],
     (d) => d.genetic?.mean ?? 0
   );
+  drawPoly(
+    hasMultiAsi,
+    [124, 58, 237],
+    (d) => d.multi_asi?.mean ?? 0
+  );
 
   // Right-side summary table + legend
-  const tableX = margin + 94;
+  const tableX = margin + 90;
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.1);
+  doc.setFontSize(6.8);
   doc.setTextColor(71, 85, 105);
   doc.text(
-    `Legend: Spec(n=${data.scenario_analysis.speculative_count}) | Evid(n=${data.scenario_analysis.evidence_count}) | Gen(n=${data.scenario_analysis.genetic_count})`,
+    hasMultiAsi
+      ? `Spec(${data.scenario_analysis.speculative_count}) | Evid(${data.scenario_analysis.evidence_count}) | Gen(${data.scenario_analysis.genetic_count}) | Mul(${multiAsiCount})`
+      : `Legend: Spec(n=${data.scenario_analysis.speculative_count}) | Evid(n=${data.scenario_analysis.evidence_count}) | Gen(n=${data.scenario_analysis.genetic_count})`,
     tableX,
     c.y + 7
   );
@@ -672,18 +689,18 @@ function drawFigure2ARadarChart(c: PdfCursor, data: ReportDataPayload): void {
   dims.forEach((d, idx) => {
     const ry = c.y + 14 + idx * 7.2;
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(6.9);
+    doc.setFontSize(6.7);
     doc.setTextColor(30, 41, 59);
     doc.text(pdfSafe(d.short_label ?? d.label), tableX, ry);
 
     doc.setFont("courier", "normal");
-    doc.setFontSize(6.8);
+    doc.setFontSize(6.4);
     doc.setTextColor(51, 65, 85);
     doc.text(
-      `S=${d.speculative.mean.toFixed(2)}  E=${d.evidence_based.mean.toFixed(2)}  G=${
+      `S=${d.speculative.mean.toFixed(2)} E=${d.evidence_based.mean.toFixed(2)} G=${
         hasGen ? (d.genetic?.mean ?? 0).toFixed(2) : "--"
-      }`,
-      tableX + 34,
+      }${hasMultiAsi ? ` M=${(d.multi_asi?.mean ?? 0).toFixed(2)}` : ""}`,
+      tableX + 29,
       ry
     );
   });
@@ -694,7 +711,10 @@ function drawFigure2ARadarChart(c: PdfCursor, data: ReportDataPayload): void {
 function drawFigure2BComparativeChart(c: PdfCursor, data: ReportDataPayload): void {
   const rows = data.scenario_analysis.parameter_comparison.filter((r) => r.normalized);
   const geneticCount = data.scenario_analysis.genetic_count ?? 0;
-  const chartHeight = 18 + rows.length * 11.4;
+  const multiAsiCount = data.scenario_analysis.multi_asi_count ?? 0;
+  const hasMultiAsi = multiAsiCount > 0;
+  const rowStep = hasMultiAsi ? 13.0 : 11.4;
+  const chartHeight = 18 + rows.length * rowStep;
   ensureSpace(c, chartHeight + 10);
 
   const { doc, margin, contentWidth } = c;
@@ -702,7 +722,9 @@ function drawFigure2BComparativeChart(c: PdfCursor, data: ReportDataPayload): vo
   doc.setFontSize(9.2);
   doc.setTextColor(15, 23, 42);
   doc.text(
-    "Figure 2B: Speculative vs. Evidence-Based vs. Genetic Normalized Means [0.00 - 1.00]",
+    hasMultiAsi
+      ? "Figure 2B: Speculative vs. Evidence vs. Genetic vs. Multi-ASI Means [0.00 - 1.00]"
+      : "Figure 2B: Speculative vs. Evidence-Based vs. Genetic Normalized Means [0.00 - 1.00]",
     margin,
     c.y
   );
@@ -715,63 +737,79 @@ function drawFigure2BComparativeChart(c: PdfCursor, data: ReportDataPayload): vo
   doc.setFillColor(99, 102, 241);
   doc.rect(margin + 5, c.y + 4.5, 3.5, 2.5, "F");
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.2);
+  doc.setFontSize(7.0);
   doc.setTextColor(71, 85, 105);
   doc.text(`Speculative (n=${data.scenario_analysis.speculative_count})`, margin + 10, c.y + 6.7);
 
   doc.setFillColor(16, 185, 129);
-  doc.rect(margin + 52, c.y + 4.5, 3.5, 2.5, "F");
-  doc.text(`Evidence-Based (n=${data.scenario_analysis.evidence_count})`, margin + 57, c.y + 6.7);
+  doc.rect(margin + 46, c.y + 4.5, 3.5, 2.5, "F");
+  doc.text(`Evidence (n=${data.scenario_analysis.evidence_count})`, margin + 51, c.y + 6.7);
 
   doc.setFillColor(217, 119, 6);
-  doc.rect(margin + 105, c.y + 4.5, 3.5, 2.5, "F");
-  doc.text(`Genetic (n=${geneticCount})`, margin + 110, c.y + 6.7);
+  doc.rect(margin + 88, c.y + 4.5, 3.5, 2.5, "F");
+  doc.text(`Genetic (n=${geneticCount})`, margin + 93, c.y + 6.7);
+
+  if (hasMultiAsi) {
+    doc.setFillColor(124, 58, 237);
+    doc.rect(margin + 126, c.y + 4.5, 3.5, 2.5, "F");
+    doc.text(`Multi-ASI (n=${multiAsiCount})`, margin + 131, c.y + 6.7);
+  }
 
   const labelColWidth = 50;
   const barAreaX = margin + labelColWidth;
-  const barAreaWidth = contentWidth - labelColWidth - 34;
+  const barAreaWidth = contentWidth - labelColWidth - (hasMultiAsi ? 40 : 34);
   const startY = c.y + 13;
 
   doc.setDrawColor(241, 245, 249);
   doc.setLineWidth(0.25);
   for (const tick of [0, 0.25, 0.5, 0.75, 1.0]) {
     const gx = barAreaX + tick * barAreaWidth;
-    doc.line(gx, startY - 2, gx, startY + rows.length * 11 - 2);
+    doc.line(gx, startY - 2, gx, startY + rows.length * (rowStep - 0.4) - 2);
   }
 
   rows.forEach((row, idx) => {
-    const rowY = startY + idx * 11;
+    const rowY = startY + idx * (rowStep - 0.4);
     const genMean = row.genetic?.mean ?? 0;
+    const multiMean = row.multi_asi?.mean ?? 0;
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.2);
+    doc.setFontSize(7.1);
     doc.setTextColor(30, 41, 59);
-    doc.text(pdfSafe(row.label), margin + 4, rowY + 5.2);
+    doc.text(pdfSafe(row.label), margin + 4, rowY + (hasMultiAsi ? 6.0 : 5.2));
 
+    const barH = hasMultiAsi ? 2.0 : 2.3;
     doc.setFillColor(241, 245, 249);
-    doc.rect(barAreaX, rowY + 0.4, barAreaWidth, 2.3, "F");
-    doc.rect(barAreaX, rowY + 3.2, barAreaWidth, 2.3, "F");
-    doc.rect(barAreaX, rowY + 6.0, barAreaWidth, 2.3, "F");
+    doc.rect(barAreaX, rowY + 0.4, barAreaWidth, barH, "F");
+    doc.rect(barAreaX, rowY + 3.0, barAreaWidth, barH, "F");
+    doc.rect(barAreaX, rowY + 5.6, barAreaWidth, barH, "F");
+    if (hasMultiAsi) {
+      doc.rect(barAreaX, rowY + 8.2, barAreaWidth, barH, "F");
+    }
 
     doc.setFillColor(99, 102, 241);
-    doc.rect(barAreaX, rowY + 0.4, Math.max(0.8, row.speculative.mean * barAreaWidth), 2.3, "F");
+    doc.rect(barAreaX, rowY + 0.4, Math.max(0.8, row.speculative.mean * barAreaWidth), barH, "F");
 
     doc.setFillColor(16, 185, 129);
-    doc.rect(barAreaX, rowY + 3.2, Math.max(0.8, row.evidence_based.mean * barAreaWidth), 2.3, "F");
+    doc.rect(barAreaX, rowY + 3.0, Math.max(0.8, row.evidence_based.mean * barAreaWidth), barH, "F");
 
     if (geneticCount > 0) {
       doc.setFillColor(217, 119, 6);
-      doc.rect(barAreaX, rowY + 6.0, Math.max(0.8, genMean * barAreaWidth), 2.3, "F");
+      doc.rect(barAreaX, rowY + 5.6, Math.max(0.8, genMean * barAreaWidth), barH, "F");
+    }
+
+    if (hasMultiAsi) {
+      doc.setFillColor(124, 58, 237);
+      doc.rect(barAreaX, rowY + 8.2, Math.max(0.8, multiMean * barAreaWidth), barH, "F");
     }
 
     doc.setFont("courier", "normal");
-    doc.setFontSize(6.6);
+    doc.setFontSize(6.3);
     doc.setTextColor(15, 23, 42);
     doc.text(
       `${row.speculative.mean.toFixed(2)}|${row.evidence_based.mean.toFixed(2)}|${
         geneticCount > 0 ? genMean.toFixed(2) : "--"
-      }`,
+      }${hasMultiAsi ? `|${multiMean.toFixed(2)}` : ""}`,
       barAreaX + barAreaWidth + 2,
-      rowY + 5.2
+      rowY + (hasMultiAsi ? 6.0 : 5.2)
     );
   });
 
@@ -819,9 +857,13 @@ function drawFigure3APhaseSpaceScatter(
   doc.circle(margin + 80, c.y + 5.2, 1.2, "F");
   doc.text("Genetic", margin + 83, c.y + 6);
 
+  doc.setFillColor(124, 58, 237);
+  doc.circle(margin + 102, c.y + 5.2, 1.2, "F");
+  doc.text("Multi-ASI", margin + 105, c.y + 6);
+
   doc.setDrawColor(15, 23, 42);
-  doc.circle(margin + 104, c.y + 5.2, 1.8, "S");
-  doc.text("Exemplar Scenario", margin + 108, c.y + 6);
+  doc.circle(margin + 128, c.y + 5.2, 1.8, "S");
+  doc.text("Exemplar Scenario", margin + 132, c.y + 6);
 
   const padL = 16;
   const padR = 8;
@@ -855,6 +897,8 @@ function drawFigure3APhaseSpaceScatter(
       doc.setFillColor(79, 70, 229);
     } else if (pt.generation_method === "genetic") {
       doc.setFillColor(217, 119, 6);
+    } else if (pt.generation_method === "multi_asi") {
+      doc.setFillColor(124, 58, 237);
     } else {
       doc.setFillColor(71, 85, 105);
     }
@@ -923,6 +967,7 @@ function drawFigure3BAndCRegimes(c: PdfCursor, data: ReportDataPayload): void {
       const sw = (m.speculative / maxT) * barW;
       const ew = (m.evidence_based / maxT) * barW;
       const gw = (m.genetic / maxT) * barW;
+      const mw = ((m.multi_asi ?? 0) / maxT) * barW;
       if (sw > 0) {
         doc.setFillColor(99, 102, 241);
         doc.rect(barX, y, sw, 3.6, "F");
@@ -934,6 +979,10 @@ function drawFigure3BAndCRegimes(c: PdfCursor, data: ReportDataPayload): void {
       if (gw > 0) {
         doc.setFillColor(217, 119, 6);
         doc.rect(barX + sw + ew, y, gw, 3.6, "F");
+      }
+      if (mw > 0) {
+        doc.setFillColor(124, 58, 237);
+        doc.rect(barX + sw + ew + gw, y, mw, 3.6, "F");
       }
       doc.setFont("courier", "normal");
       doc.setFontSize(6.9);
@@ -977,6 +1026,10 @@ function drawFigure3BAndCRegimes(c: PdfCursor, data: ReportDataPayload): void {
   doc.rect(margin + 86, c.y + 4.5, 3.5, 2.5, "F");
   doc.text("Genetic", margin + 91, c.y + 6.7);
 
+  doc.setFillColor(124, 58, 237);
+  doc.rect(margin + 114, c.y + 4.5, 3.5, 2.5, "F");
+  doc.text("Multi-ASI", margin + 119, c.y + 6.7);
+
   const labelColWidth = 66;
   const barAreaX = margin + labelColWidth;
   const barAreaWidth = contentWidth - labelColWidth - 26;
@@ -996,6 +1049,7 @@ function drawFigure3BAndCRegimes(c: PdfCursor, data: ReportDataPayload): void {
     const specW = (tag.speculative_count / maxCount) * barAreaWidth;
     const evW = (tag.evidence_count / maxCount) * barAreaWidth;
     const genW = ((tag.genetic_count ?? 0) / maxCount) * barAreaWidth;
+    const maW = ((tag.multi_asi_count ?? 0) / maxCount) * barAreaWidth;
 
     if (specW > 0) {
       doc.setFillColor(99, 102, 241);
@@ -1008,6 +1062,10 @@ function drawFigure3BAndCRegimes(c: PdfCursor, data: ReportDataPayload): void {
     if (genW > 0) {
       doc.setFillColor(217, 119, 6);
       doc.rect(barAreaX + specW + evW, rowY + 0.8, genW, 3.8, "F");
+    }
+    if (maW > 0) {
+      doc.setFillColor(124, 58, 237);
+      doc.rect(barAreaX + specW + evW + genW, rowY + 0.8, maW, 3.8, "F");
     }
 
     doc.setFont("courier", "normal");
@@ -1048,7 +1106,23 @@ function drawFigure4ACorrelationHeatmap(c: PdfCursor, data: ReportDataPayload): 
   const { dimensions, values, top_pairs } = data.scenario_analysis.correlation_matrix;
   if (dimensions.length === 0) return;
 
-  const chartHeight = 84;
+  const mats = data.scenario_analysis.correlation_matrices;
+  const withinSummaryParts = [
+    mats?.speculative?.top_pairs?.[0]
+      ? `Spec top: ${compactDimensionName(mats.speculative.top_pairs[0].dim_a)} x ${compactDimensionName(mats.speculative.top_pairs[0].dim_b)} (r=${mats.speculative.top_pairs[0].r.toFixed(2)})`
+      : null,
+    mats?.evidence_based?.top_pairs?.[0]
+      ? `Evid top: ${compactDimensionName(mats.evidence_based.top_pairs[0].dim_a)} x ${compactDimensionName(mats.evidence_based.top_pairs[0].dim_b)} (r=${mats.evidence_based.top_pairs[0].r.toFixed(2)})`
+      : null,
+    mats?.genetic?.top_pairs?.[0]
+      ? `Gen top: ${compactDimensionName(mats.genetic.top_pairs[0].dim_a)} x ${compactDimensionName(mats.genetic.top_pairs[0].dim_b)} (r=${mats.genetic.top_pairs[0].r.toFixed(2)})`
+      : null,
+    mats?.multi_asi?.top_pairs?.[0]
+      ? `Multi-ASI top: ${compactDimensionName(mats.multi_asi.top_pairs[0].dim_a)} x ${compactDimensionName(mats.multi_asi.top_pairs[0].dim_b)} (r=${mats.multi_asi.top_pairs[0].r.toFixed(2)})`
+      : null,
+  ].filter(Boolean);
+
+  const chartHeight = withinSummaryParts.length > 0 ? 94 : 84;
   ensureSpace(c, chartHeight + 10);
 
   const { doc, margin, contentWidth } = c;
@@ -1056,7 +1130,7 @@ function drawFigure4ACorrelationHeatmap(c: PdfCursor, data: ReportDataPayload): 
   doc.setFontSize(9.2);
   doc.setTextColor(15, 23, 42);
   doc.text(
-    "Figure 4A: 8x8 Ontology Parameter Pearson Correlation Matrix (r in [-1.00, +1.00])",
+    "Figure 4A: 8x8 Generated Parameter Correlation Matrix (Generator Constraints)",
     margin,
     c.y
   );
@@ -1129,13 +1203,13 @@ function drawFigure4ACorrelationHeatmap(c: PdfCursor, data: ReportDataPayload): 
     });
   });
 
-  // Top Couplings column on right with proper wrapping and zero mid-word slicing
+  // Top Generated Pairs column on right
   const pairsX = gridX + n * cellW + 4.5;
   const pairsW = margin + contentWidth - pairsX - 3.5;
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.2);
+  doc.setFontSize(7.1);
   doc.setTextColor(15, 23, 42);
-  doc.text("Top Empirical Couplings", pairsX, c.y + 8);
+  doc.text("Top Generated Pairs (Pooled)", pairsX, c.y + 8);
 
   let py = c.y + 13.5;
   for (const p of top_pairs.slice(0, 6)) {
@@ -1153,24 +1227,57 @@ function drawFigure4ACorrelationHeatmap(c: PdfCursor, data: ReportDataPayload): 
     py += offset + 4.4;
   }
 
+  if (withinSummaryParts.length > 0) {
+    const withinLine = `Within-Method Peak Correlations: ${withinSummaryParts.join(" | ")}`;
+    doc.setFont("courier", "normal");
+    doc.setFontSize(6.3);
+    doc.setTextColor(71, 85, 105);
+    const wrappedWithin = doc.splitTextToSize(pdfSafe(withinLine), contentWidth - 8) as string[];
+    doc.text(wrappedWithin.slice(0, 2), margin + 4, c.y + chartHeight - 7.5);
+  }
+
   c.y += chartHeight + 4;
 }
 
 function drawFigure4BProvenanceImpact(c: PdfCursor, data: ReportDataPayload): void {
   const items = data.scenario_analysis.provenance_impact;
-  const chartHeight = items.length === 0 ? 18 : Math.max(28, 16 + items.length * 8.5);
+  const conc = data.scenario_analysis.provenance_concentration;
+  const concLines = conc
+    ? (c.doc.splitTextToSize(
+        pdfSafe(
+          `Concentration Audit: ${conc.unique_signals_linked} unique signals linked | Top-1 capture=${conc.top1_evidence_capture_pct}% | HHI=${conc.herfindahl_hhi.toFixed(4)} | ${conc.diagnostic_note}`
+        ),
+        c.contentWidth - 8
+      ) as string[])
+    : [];
+  const concH = concLines.length > 0 ? 5 + concLines.length * 3.2 : 0;
+  const chartHeight =
+    items.length === 0 ? 20 + concH : Math.max(28, 16 + concH + items.length * 8.5);
   ensureSpace(c, chartHeight + 10);
 
   const { doc, margin, contentWidth } = c;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.2);
   doc.setTextColor(15, 23, 42);
-  doc.text("Figure 4B: Signal-to-Scenario Provenance Impact by Domain Class", margin, c.y);
+  doc.text(
+    "Figure 4B: Signal-to-Scenario Provenance Coverage, Concentration & Parameter Spread",
+    margin,
+    c.y
+  );
   c.y += 3;
 
   doc.setDrawColor(226, 232, 240);
   doc.setFillColor(255, 255, 255);
   doc.roundedRect(margin, c.y, contentWidth, chartHeight, 1.5, 1.5, "FD");
+
+  if (concLines.length > 0) {
+    doc.setFillColor(254, 243, 199);
+    doc.rect(margin + 2, c.y + 2, contentWidth - 4, concH - 1.5, "F");
+    doc.setFont("courier", "normal");
+    doc.setFontSize(6.5);
+    doc.setTextColor(120, 53, 15);
+    doc.text(concLines, margin + 4, c.y + 5.2);
+  }
 
   if (items.length === 0) {
     doc.setFont("helvetica", "normal");
@@ -1179,7 +1286,7 @@ function drawFigure4BProvenanceImpact(c: PdfCursor, data: ReportDataPayload): vo
     doc.text(
       "No explicit signal-to-scenario provenance links recorded yet.",
       margin + 4,
-      c.y + 10
+      c.y + 10 + concH
     );
     c.y += chartHeight + 4;
     return;
@@ -1190,7 +1297,7 @@ function drawFigure4BProvenanceImpact(c: PdfCursor, data: ReportDataPayload): vo
   const barW = contentWidth - 118;
 
   items.forEach((item, idx) => {
-    const ry = c.y + 8 + idx * 8.2;
+    const ry = c.y + 8 + concH + idx * 8.2;
     doc.setFont("courier", "bold");
     doc.setFontSize(7.0);
     doc.setTextColor(30, 41, 59);
@@ -1217,10 +1324,24 @@ function drawFigure4BProvenanceImpact(c: PdfCursor, data: ReportDataPayload): vo
 }
 
 function drawFigure5CalibrationChart(c: PdfCursor, data: ReportDataPayload): void {
-  const reports = data.scenario_analysis.calibration_reports.slice(0, 8);
+  const nonMock = data.scenario_analysis.calibration_reports.filter((r) => !r.mock);
+  const reports = (nonMock.length > 0 ? nonMock : data.scenario_analysis.calibration_reports).slice(0, 8);
   if (reports.length === 0) return;
 
-  const chartHeight = 18 + reports.length * 8.5;
+  const calSummary = data.scenario_analysis.calibration_summary;
+  const summaryLines = calSummary
+    ? (c.doc.splitTextToSize(
+        pdfSafe(
+          `Weighted Non-Mock Mean: ${calSummary.weighted_first_pass_pct}% valid | ${calSummary.weighted_latency_sec}s (${calSummary.non_mock_scenarios} scenarios, ${calSummary.mock_runs_excluded} mock excluded) | Models: ${calSummary.by_model
+            .map((m) => `${m.model}=${m.weighted_first_pass_pct}%/${m.weighted_latency_sec}s (n=${m.total_scenarios})`)
+            .join("; ")}`
+        ),
+        c.contentWidth - 8
+      ) as string[])
+    : [];
+  const headerExtra = summaryLines.length > 0 ? 4 + summaryLines.length * 3.1 : 0;
+
+  const chartHeight = 18 + headerExtra + reports.length * 8.5;
   ensureSpace(c, chartHeight + 10);
 
   const { doc, margin, contentWidth } = c;
@@ -1228,7 +1349,7 @@ function drawFigure5CalibrationChart(c: PdfCursor, data: ReportDataPayload): voi
   doc.setFontSize(9.2);
   doc.setTextColor(15, 23, 42);
   doc.text(
-    "Figure 5: Historical Calibration First-Pass Validity (%) & Mean Latency",
+    "Figure 5: Non-Mock Calibration First-Pass Validity (%) & Weighted Mean Latency",
     margin,
     c.y
   );
@@ -1243,12 +1364,19 @@ function drawFigure5CalibrationChart(c: PdfCursor, data: ReportDataPayload): voi
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.2);
   doc.setTextColor(71, 85, 105);
-  doc.text("First-Pass Valid Rate (%)", margin + 10, c.y + 6.7);
+  doc.text("First-Pass Valid Rate (%) -- Real-Model Runs Only", margin + 10, c.y + 6.7);
+
+  if (summaryLines.length > 0) {
+    doc.setFont("courier", "normal");
+    doc.setFontSize(6.4);
+    doc.setTextColor(30, 41, 59);
+    doc.text(summaryLines, margin + 4, c.y + 11.2);
+  }
 
   const labelColWidth = 68;
   const barAreaX = margin + labelColWidth;
   const barAreaWidth = contentWidth - labelColWidth - 32;
-  const startY = c.y + 12.5;
+  const startY = c.y + 12.5 + headerExtra;
 
   reports.forEach((rep, idx) => {
     const rowY = startY + idx * 8.2;
@@ -1285,21 +1413,27 @@ function drawCrossMethodTradeOffBox(
   insight: CrossMethodInsight
 ): void {
   const { doc, margin, contentWidth } = c;
-  ensureSpace(c, 30);
 
   const gap = 2.0;
   const colW = (contentWidth - 7 - gap * 3) / 4;
   const wrappedNotes = insight.metrics.map((m) => {
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(5.9);
+    doc.setFontSize(5.8);
     return doc.splitTextToSize(
-      pdfSafe(`Base ${m.baselineValue} | ${m.directionNote}`),
+      pdfSafe(`${m.ciText} | Base ${m.baselineValue} | ${m.directionNote}`),
       colW - 3.6
     ) as string[];
   });
   const maxNoteLines = Math.max(1, ...wrappedNotes.map((l) => l.length));
   const subCardH = 11.2 + maxNoteLines * 2.8;
-  const boxH = 9.5 + subCardH;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.5);
+  const caveatLines = doc.splitTextToSize(
+    pdfSafe(`${insight.sampleCaveat}  ${insight.optimizerEffectNote}`),
+    contentWidth - 7
+  ) as string[];
+  const boxH = 11.5 + subCardH + caveatLines.length * 3.0;
+  ensureSpace(c, boxH + 4);
 
   doc.setFillColor(238, 242, 255);
   doc.setDrawColor(199, 210, 254);
@@ -1307,12 +1441,12 @@ function drawCrossMethodTradeOffBox(
   doc.roundedRect(margin, c.y, contentWidth, boxH, 1.5, 1.5, "FD");
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(8.2);
+  doc.setFontSize(8.0);
   doc.setTextColor(30, 27, 75);
   doc.text(pdfSafe(insight.headline), margin + 3.5, c.y + 4.8);
 
   doc.setFont("courier", "normal");
-  doc.setFontSize(6.7);
+  doc.setFontSize(6.5);
   doc.setTextColor(67, 56, 202);
   doc.text(
     pdfSafe(`${insight.primaryLabel} vs. ${insight.baselineLabel}`),
@@ -1344,17 +1478,23 @@ function drawCrossMethodTradeOffBox(
     doc.text(pdfSafe(m.deltaText), x + colW - 1.8, y + 7.8, { align: "right" });
 
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(5.9);
+    doc.setFontSize(5.8);
     doc.setTextColor(71, 85, 105);
     doc.text(wrappedNotes[idx], x + 1.8, y + 11.2);
   });
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.5);
+  doc.setTextColor(51, 65, 85);
+  doc.text(caveatLines, margin + 3.5, c.y + 9.6 + subCardH);
 
   c.y += boxH + 4;
 }
 
 function drawObservatoryHealthSection(
   c: PdfCursor,
-  health: ObservatoryHealthAssessment
+  health: ObservatoryHealthAssessment,
+  data: ReportDataPayload
 ): void {
   drawSectionHeading(
     c,
@@ -1365,15 +1505,15 @@ function drawObservatoryHealthSection(
 
   drawTable(
     c,
-    "Table 0: Corpus Integrity & Pipeline Health Metrics",
+    "Table 0A: Pipeline & Generator Diagnostics (Tool Integrity)",
     [
-      { header: "Integrity Metric", width: 44 },
+      { header: "Tool Diagnostic", width: 42 },
       { header: "Observed", width: 35, align: "right", mono: true },
       { header: "Benchmark", width: 27, align: "right", mono: true },
       { header: "Status", width: 18, align: "right", mono: true },
-      { header: "Diagnostic Detail", width: 54 },
+      { header: "Diagnostic Detail", width: 56 },
     ],
-    health.metrics.map((m) => [
+    health.toolDiagnostics.map((m) => [
       m.label,
       m.value,
       m.benchmark,
@@ -1384,14 +1524,55 @@ function drawObservatoryHealthSection(
 
   drawTable(
     c,
-    "Prioritized Observatory Actions",
+    "Table 0B: External Corpus & World-Signal Coverage",
     [
-      { header: "Pri.", width: 12, mono: true },
-      { header: "Area", width: 34, mono: true },
-      { header: "Recommended Action", width: 64 },
-      { header: "Rationale", width: 68 },
+      { header: "Coverage Metric", width: 42 },
+      { header: "Observed", width: 35, align: "right", mono: true },
+      { header: "Benchmark", width: 27, align: "right", mono: true },
+      { header: "Status", width: 18, align: "right", mono: true },
+      { header: "Diagnostic Detail", width: 56 },
     ],
-    health.actions.map((a) => [a.priority, a.area, a.action, a.rationale])
+    health.worldSignalCoverage.map((m) => [
+      m.label,
+      m.value,
+      m.benchmark,
+      m.status,
+      m.note,
+    ])
+  );
+
+  if (data.scenario_analysis.validation_disclosure) {
+    const disc = data.scenario_analysis.validation_disclosure;
+    const rows: string[][] = [];
+    const maxLen = Math.max(disc.checks_enforced.length, disc.blind_spots.length);
+    for (let i = 0; i < maxLen; i += 1) {
+      rows.push([
+        disc.checks_enforced[i] ?? "",
+        disc.blind_spots[i] ?? "",
+      ]);
+    }
+    drawTable(
+      c,
+      `Table 0C: Schema & Coherence Validator Capabilities (${disc.well_formed_rate_pct}% Well-Formed, ${disc.rejection_rate_pct}% Rejected)`,
+      [
+        { header: "What Validators Can Catch", width: 89 },
+        { header: "What Validators Cannot Catch (Blind Spots)", width: 89 },
+      ],
+      rows
+    );
+  }
+
+  drawTable(
+    c,
+    "Prioritized Observatory Actions & Explicit Trade-Offs",
+    [
+      { header: "Pri.", width: 10, mono: true },
+      { header: "Area", width: 28, mono: true },
+      { header: "Recommended Action", width: 48 },
+      { header: "Diagnostic Rationale", width: 48 },
+      { header: "Trade-Off", width: 44 },
+    ],
+    health.actions.map((a) => [a.priority, a.area, a.action, a.rationale, a.tradeOff])
   );
 }
 
@@ -1426,12 +1607,17 @@ function drawScenarioBriefingCard(
   doc.text(titleLines, margin + 4, c.y + 5.5);
 
   const metaY = c.y + 5.5 + titleLines.length * 4.4;
+  const genLabel =
+    sc.model_name === "oasios-deterministic-template-v2"
+      ? "deterministic-template-v2"
+      : sc.model_name;
+  const wfStatus = sc.status === "validated" ? "well-formed" : sc.status;
   doc.setFont("courier", "normal");
-  doc.setFontSize(7.0);
+  doc.setFontSize(6.8);
   doc.setTextColor(71, 85, 105);
   doc.text(
     pdfSafe(
-      `method=${sc.generation_method} | exp=${sc.experiment_name} | horizon=${sc.assembled_data.scenario.target_horizon_years}y | status=${sc.status}`
+      `method=${sc.generation_method} | exp=${sc.experiment_name} | horizon=${sc.assembled_data.scenario.target_horizon_years}y | ${wfStatus} | ${genLabel}`
     ),
     margin + 4,
     metaY
@@ -1453,6 +1639,23 @@ function drawScenarioBriefingCard(
   ensureSpace(c, tagWrapped.length * 3.6 + 3);
   doc.text(tagWrapped, margin, c.y);
   c.y += tagWrapped.length * 3.6 + 2.5;
+
+  const multiAsiComp = sc.assembled_data.provenance?.multi_asi;
+  if (multiAsiComp) {
+    const actorsList = multiAsiComp.asi_instances
+      .map((a) => `${a.codename} [${a.origin_type}/${a.substrate}]`)
+      .join(", ");
+    const multiLine = pdfSafe(
+      `Multi-ASI Topology: regime=${multiAsiComp.ecosystem_regime} | ${multiAsiComp.ecosystem_metrics.asi_count} ASIs (${actorsList}) | HHI=${multiAsiComp.ecosystem_metrics.power_asymmetry_hhi.toFixed(2)} | flashpoint=${multiAsiComp.ecosystem_metrics.escalatory_flashpoint_risk.toFixed(2)}`
+    );
+    doc.setFont("courier", "normal");
+    doc.setFontSize(6.9);
+    doc.setTextColor(109, 40, 217);
+    const multiWrapped = doc.splitTextToSize(multiLine, contentWidth) as string[];
+    ensureSpace(c, multiWrapped.length * 3.5 + 3);
+    doc.text(multiWrapped, margin, c.y);
+    c.y += multiWrapped.length * 3.5 + 2.2;
+  }
 
   // 5-Phase Template: Foundations -> Scaling -> Pivot -> Emergence -> Equilibrium
   briefing.phases.forEach((ph, pIdx) => {
@@ -1524,11 +1727,15 @@ function drawScenarioBriefingCard(
   }
 
   if (sc.linked_signals.length > 0) {
-    const sigLines = sc.linked_signals.map(
+    const sigLines = sc.linked_signals.slice(0, 5).map(
       (ls) =>
         `* ${ls.title} [${formatReadableToken(ls.classification)}, rel=${Number(
           ls.relevance_score ?? 0
-        ).toFixed(2)}]`
+        ).toFixed(2)}${
+          typeof ls.influence_weight === "number"
+            ? `, w=${ls.influence_weight.toFixed(2)}`
+            : ""
+        }]`
     );
     const wrappedSig = doc.splitTextToSize(
       pdfSafe(sigLines.join("\n")),
@@ -1641,6 +1848,110 @@ function drawLimitationsSection(c: PdfCursor, guide: LimitationsGuide): void {
   }
 }
 
+function drawEmpiricalAndProvenanceSection(
+  c: PdfCursor,
+  data: ReportDataPayload
+): void {
+  drawSectionHeading(
+    c,
+    "Section 10",
+    "Empirical Layer Adequacy & Report Provenance Manifest"
+  );
+
+  if (data.empirical_layer) {
+    const emp = data.empirical_layer;
+    drawExplanationBox(
+      c,
+      `Empirical Panel Adequacy Summary (${emp.summary_status})`,
+      emp.note
+    );
+
+    const empRows: string[][] = [
+      ...emp.indicators.map((ind) => [
+        "indicator",
+        ind.name,
+        ind.adequacy,
+        ind.reason,
+      ]),
+      ...emp.claims.map((cl) => [
+        "claim",
+        cl.statement,
+        cl.adequacy,
+        cl.verdict,
+      ]),
+      ...emp.signposts.map((sp) => [
+        "signpost",
+        sp.signpost,
+        sp.status,
+        `${sp.threshold} (observed=${sp.observed_signals})`,
+      ]),
+      [
+        "trends",
+        `${emp.trends.validated_theme_count} text co-occurrence themes`,
+        emp.trends.adequacy,
+        emp.trends.status_label,
+      ],
+    ];
+
+    drawTable(
+      c,
+      "Table 10A: Empirical Grounding Matrix (Indicators, Claims, Signposts & Trends)",
+      [
+        { header: "Artifact", width: 20, mono: true },
+        { header: "Indicator / Claim / Signpost", width: 58 },
+        { header: "State", width: 28, align: "right", mono: true },
+        { header: "Adequacy Detail", width: 72 },
+      ],
+      empRows
+    );
+  }
+
+  if (data.external_validity) {
+    const ev = data.external_validity;
+    drawExplanationBox(
+      c,
+      `External Validity & Foresight Calibration (${ev.resolved_count}/${ev.total_questions} resolved | ${ev.mean_brier_score !== null ? `Brier=${ev.mean_brier_score.toFixed(4)}` : ev.calibration_status})`,
+      ev.note
+    );
+    if (ev.scorecards.length > 0) {
+      drawTable(
+        c,
+        "Table 10B: Foresight Scorecards & Out-of-Sample Brier Calibration",
+        [
+          { header: "Falsifiable Question", width: 72 },
+          { header: "Target", width: 24, mono: true },
+          { header: "Prob.", width: 18, align: "right", mono: true },
+          { header: "Status", width: 32, mono: true },
+          { header: "Brier", width: 32, align: "right", mono: true },
+        ],
+        ev.scorecards.slice(0, 20).map((card) => [
+          card.question,
+          card.target_date,
+          card.forecast_prob.toFixed(2),
+          card.status,
+          typeof card.brier_score === "number" ? card.brier_score.toFixed(4) : "--",
+        ])
+      );
+    }
+  }
+
+  if (data.provenance) {
+    const prov = data.provenance;
+    const licenseText =
+      prov.attribution.license === "MIT"
+        ? "MIT License"
+        : prov.attribution.license || "MIT License";
+    const provText = [
+      `Attribution: Author=${prov.attribution.author} | Software License=${licenseText}`,
+      `Commit & Snapshot: git=${prov.git_commit} | snapshot=${prov.snapshot_id} | corpus_sha256=${prov.corpus_sha256}`,
+      `Scenario Generator / LLM: config=${prov.config_model.provider}:${prov.config_model.default_model} (T=${prov.config_model.temperature}, top_p=${prov.config_model.top_p}) | pipeline_default=qwen2.5:3b | ${prov.llm_runtime?.observed_summary ?? prov.observed_models.map((m) => `${m.model} (${m.scenarios_count})`).join(", ")}`,
+      `Date Ranges: signals=${prov.signal_date_range.min ?? "--"} to ${prov.signal_date_range.max ?? "--"} | scenarios=${prov.scenario_date_range.min?.slice(0, 10) ?? "--"} to ${prov.scenario_date_range.max?.slice(0, 10) ?? "--"}`,
+      `Reproducibility: ${prov.reproduction_steps.join(" -> ")}`,
+    ].join("\n");
+    drawExplanationBox(c, "Report Provenance & Reproducibility Manifest", provText);
+  }
+}
+
 export function generateOasiosPdfReport(input: {
   data: ReportDataPayload;
   config: ReportConfig;
@@ -1671,11 +1982,28 @@ export function generateOasiosPdfReport(input: {
     ) as string[]
   ).slice(0, 2);
 
+  const scopeLabel =
+    config.methodFilter === "all" ? "All Methods" : config.methodFilter;
+  const generatedLabel = new Date(data.generated_at).toLocaleDateString();
+  const genModelSummary = summarizeScenarioGeneratorModels(data, filteredScenarios);
+  const rawLicense = data.provenance?.attribution.license ?? "MIT License";
+  const licenseLabel = rawLicense === "MIT" ? "MIT License" : rawLicense;
+  doc.setFont("courier", "normal");
+  doc.setFontSize(7.3);
+  const metaLines = (
+    doc.splitTextToSize(
+      pdfSafe(
+        `Author: ${config.author}  |  License: ${licenseLabel}  |  Generator/LLM: ${genModelSummary.shortLabel}  |  Generated: ${generatedLabel}  |  Scope: ${scopeLabel}`
+      ),
+      contentWidth
+    ) as string[]
+  ).slice(0, 2);
+
   const titleStartY = 20.5;
   const subtitleStartY = titleStartY + titleLines.length * 6.4 + 0.5;
   const dividerY = subtitleStartY + subtitleLines.length * 4.0 + 1.2;
   const metaY = dividerY + 4.8;
-  const mastheadHeight = metaY + 4.5;
+  const mastheadHeight = metaY + metaLines.length * 3.8 + 2.0;
 
   doc.setFillColor(15, 23, 42);
   doc.rect(0, 0, c.pageWidth, mastheadHeight, "F");
@@ -1683,7 +2011,13 @@ export function generateOasiosPdfReport(input: {
   doc.setFont("courier", "bold");
   doc.setFontSize(8.2);
   doc.setTextColor(129, 140, 248);
-  doc.text("OASIOS OBSERVATORY | ANALYTICAL RESEARCH DOSSIER", margin, 12.5);
+  doc.text(
+    config.reportMode === "executive_brief"
+      ? "OASIOS OBSERVATORY | EXECUTIVE BRIEF (1-2 PAGE SYNTHESIS)"
+      : "OASIOS OBSERVATORY | ANALYTICAL RESEARCH DOSSIER",
+    margin,
+    12.5
+  );
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(17.0);
@@ -1701,19 +2035,10 @@ export function generateOasiosPdfReport(input: {
   doc.setLineWidth(0.25);
   doc.line(margin, dividerY, margin + contentWidth, dividerY);
 
-  const scopeLabel =
-    config.methodFilter === "all" ? "All Methods" : config.methodFilter;
-  const generatedLabel = new Date(data.generated_at).toLocaleDateString();
   doc.setFont("courier", "normal");
-  doc.setFontSize(7.4);
+  doc.setFontSize(7.3);
   doc.setTextColor(148, 163, 184);
-  doc.text(
-    pdfSafe(
-      `Prepared by: ${config.author}  |  Generated: ${generatedLabel}  |  Scope: ${scopeLabel}`
-    ),
-    margin,
-    metaY
-  );
+  doc.text(metaLines, margin, metaY);
 
   c.y = mastheadHeight + 7;
 
@@ -1722,24 +2047,133 @@ export function generateOasiosPdfReport(input: {
   const phasedBriefings = buildPhasedScenarioBriefings(exemplarScenarios);
   const limitationsGuide = buildLimitationsGuide(data);
 
+  const wellFormedCount =
+    data.summary.well_formed_scenarios ?? data.summary.validated_scenarios;
+  const wellFormedRate =
+    data.summary.well_formed_rate ?? data.summary.validation_pass_rate;
+  const rejectionRate =
+    data.summary.rejection_rate ??
+    (data.summary.scenarios > 0
+      ? Math.round((data.summary.rejected_scenarios / data.summary.scenarios) * 1000) / 10
+      : 0);
+
+  // Executive Brief 1-2 Page Decision Mode
+  if (config.reportMode === "executive_brief") {
+    drawSectionHeading(c, "Executive Brief", "Key Findings, Frontier Separation & Actions");
+    const nEffTotal = data.summary.n_eff_total ?? data.summary.scenarios;
+    const divTotal = nEffTotal / Math.max(1, data.summary.scenarios);
+    drawKpiRow(c, [
+      [
+        "Corpus & Effective n",
+        `${data.summary.scenarios} (n_eff=${nEffTotal.toFixed(1)})`,
+        `div=${divTotal.toFixed(2)} | S=${data.scenario_analysis.speculative_count} E=${data.scenario_analysis.evidence_count} G=${data.scenario_analysis.genetic_count} M=${data.scenario_analysis.multi_asi_count ?? 0}`,
+      ],
+      [
+        "Schema Conformity",
+        `${wellFormedRate}% (${wellFormedCount}/${data.summary.scenarios})`,
+        `${rejectionRate}% rejected | ${data.summary.total_repairs_applied} repairs`,
+      ],
+      [
+        "Empirical Panel",
+        data.empirical_layer?.summary_status ?? "insufficient_data",
+        `${data.empirical_layer?.observations_count ?? 0} logged quantitative obs`,
+      ],
+      [
+        "External Validity",
+        `${data.external_validity?.resolved_count ?? 0}/${data.external_validity?.total_questions ?? 0} resolved`,
+        data.external_validity?.mean_brier_score !== null &&
+        data.external_validity?.mean_brier_score !== undefined
+          ? `Mean Brier = ${data.external_validity.mean_brier_score.toFixed(4)}`
+          : data.external_validity?.calibration_status ?? "insufficient_data",
+      ],
+    ]);
+
+    drawExplanationBox(c, "Executive Synthesis", explanations.executiveSynthesis);
+    drawExplanationBox(
+      c,
+      "Scenario Generator & LLM Provenance",
+      `Observed: ${genModelSummary.observedBreakdown}\nConfigured Ollama Target: ${genModelSummary.configuredTarget}`
+    );
+
+    if (data.scenario_analysis.cohort_tiers) {
+      const ct = data.scenario_analysis.cohort_tiers;
+      drawTable(
+        c,
+        "Table E1: Central Tendency vs. Optimizer Stress-Test Frontier",
+        [
+          { header: "Cohort Tier", width: 58 },
+          { header: "n (n_eff | div)", width: 42, align: "right", mono: true },
+          { header: "Horiz.", width: 18, align: "right", mono: true },
+          { header: "Align.", width: 20, align: "right", mono: true },
+          { header: "Decep.", width: 20, align: "right", mono: true },
+          { header: "Decis.", width: 20, align: "right", mono: true },
+        ],
+        [ct.central_tendency, ct.stress_test_frontier].map((tier) => [
+          tier.label,
+          `${tier.count} (${tier.n_eff.toFixed(1)} | d=${tier.diversity_ratio.toFixed(2)})`,
+          `${tier.avg_horizon.toFixed(1)}y`,
+          tier.avg_alignment_maturity.toFixed(2),
+          tier.avg_deception_risk.toFixed(2),
+          tier.avg_decisiveness.toFixed(2),
+        ])
+      );
+      drawExplanationBox(c, "Selection Bias Disclosure", ct.selection_disclosure);
+    }
+
+    drawTable(
+      c,
+      "Table E2: Priority Governance & Methodological Actions (P1 / P2)",
+      [
+        { header: "Pri.", width: 12, mono: true },
+        { header: "Area", width: 38, mono: true },
+        { header: "Recommended Action", width: 64 },
+        { header: "Diagnostic Rationale", width: 64 },
+      ],
+      observatoryHealth.actions.map((a) => [a.priority, a.area, a.action, a.rationale])
+    );
+
+    const totalBriefPages = doc.getNumberOfPages();
+    const stampDateBrief = new Date(data.generated_at).toISOString().slice(0, 10);
+    for (let p = 1; p <= totalBriefPages; p += 1) {
+      doc.setPage(p);
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.25);
+      doc.line(margin, c.pageHeight - 13, margin + contentWidth, c.pageHeight - 13);
+      doc.setFont("courier", "normal");
+      doc.setFontSize(7.2);
+      doc.setTextColor(100, 116, 139);
+      doc.text(
+        pdfSafe(`OASIOS Executive Brief | Author: ${config.author} | License: ${licenseLabel} | ${stampDateBrief}`),
+        margin,
+        c.pageHeight - 8.5
+      );
+      doc.text(`Page ${p} of ${totalBriefPages}`, margin + contentWidth, c.pageHeight - 8.5, {
+        align: "right",
+      });
+    }
+    const briefFilename = `oasios-executive-brief-${stampDateBrief}.pdf`;
+    doc.save(briefFilename);
+    return { filename: briefFilename, pageCount: totalBriefPages };
+  }
+
   // 01. Executive Summary & Cross-Method Trade-Off Callout
   if (config.includeExecutiveSummary) {
-    drawSectionHeading(c, "Section 01", "Executive Overview & Cross-Method Trade-Offs");
+    drawSectionHeading(c, "Section 01", "Executive Overview & Method Comparison");
     drawKpiRow(c, [
       [
         "Experiments / Sets",
         `${data.summary.experiments} / ${data.summary.parameter_sets}`,
-        `S=${data.scenario_analysis.speculative_count} E=${data.scenario_analysis.evidence_count} G=${data.scenario_analysis.genetic_count}`,
+        `S=${data.scenario_analysis.speculative_count} E=${data.scenario_analysis.evidence_count} G=${data.scenario_analysis.genetic_count} M=${data.scenario_analysis.multi_asi_count ?? 0} (n_eff=${(data.summary.n_eff_total ?? data.summary.scenarios).toFixed(1)})`,
       ],
       [
-        "Validated Scenarios",
-        `${data.summary.validated_scenarios} / ${data.summary.scenarios}`,
-        `${data.summary.validation_pass_rate}% pass rate`,
+        "Well-Formed Runs",
+        `${wellFormedCount} / ${data.summary.scenarios}`,
+        `${wellFormedRate}% well-formed | ${rejectionRate}% rej`,
       ],
       [
         "Weak Signal Corpus",
         `${data.summary.signals}`,
-        `${data.summary.active_sources} sources | ${data.summary.high_impact_signals} high-impact`,
+        `${data.summary.active_sources} feeds (${data.summary.independence_groups ?? "?"} grp) | ${data.summary.high_impact_signals} high`,
       ],
       [
         "Regimes & Trends",
@@ -1748,12 +2182,40 @@ export function generateOasiosPdfReport(input: {
       ],
     ]);
     drawExplanationBox(c, "Executive Synthesis", explanations.executiveSynthesis);
+    drawExplanationBox(
+      c,
+      "Scenario Generator & LLM Provenance",
+      `Observed: ${genModelSummary.observedBreakdown}\nConfigured Ollama Target: ${genModelSummary.configuredTarget}\nHistorical Calibration LLMs: ${genModelSummary.calibrationModels}`
+    );
     drawCrossMethodTradeOffBox(c, crossMethod);
+    if (data.scenario_analysis.cohort_tiers) {
+      const ct = data.scenario_analysis.cohort_tiers;
+      drawTable(
+        c,
+        "Table 1S: Central Tendency vs. Optimizer Stress-Test Frontier",
+        [
+          { header: "Cohort Tier", width: 58 },
+          { header: "n (n_eff | div)", width: 42, align: "right", mono: true },
+          { header: "Horiz.", width: 18, align: "right", mono: true },
+          { header: "Align.", width: 20, align: "right", mono: true },
+          { header: "Decep.", width: 20, align: "right", mono: true },
+          { header: "Decis.", width: 20, align: "right", mono: true },
+        ],
+        [ct.central_tendency, ct.stress_test_frontier].map((tier) => [
+          tier.label,
+          `${tier.count} (${tier.n_eff.toFixed(1)} | d=${tier.diversity_ratio.toFixed(2)})`,
+          `${tier.avg_horizon.toFixed(1)}y`,
+          tier.avg_alignment_maturity.toFixed(2),
+          tier.avg_deception_risk.toFixed(2),
+          tier.avg_decisiveness.toFixed(2),
+        ])
+      );
+    }
   }
 
   // 02. Data Quality & Observatory Health
   if (config.includeObservatoryHealth) {
-    drawObservatoryHealthSection(c, observatoryHealth);
+    drawObservatoryHealthSection(c, observatoryHealth, data);
   }
 
   // 03. Signal Intelligence
@@ -1819,17 +2281,22 @@ export function generateOasiosPdfReport(input: {
     );
 
     if (data.signal_analysis.trends.length > 0) {
+      const tv = data.signal_analysis.trend_validation;
       drawTable(
         c,
-        `Table 1B: Validated AI/AGI/ASI Thematic Trends (${data.signal_analysis.trend_validation.validator_name})`,
+        `Table 1B: AI/AGI/ASI Thematic Trends (${tv.validator_name}${
+          tv.is_overlapping && tv.total_mention_share_pct
+            ? ` -- Overlapping mentions sum to ${tv.total_mention_share_pct}%`
+            : ""
+        })`,
         [
-          { header: "Thematic Term", width: 36, mono: true },
-          { header: "Dimension", width: 38, mono: true },
+          { header: "Thematic Term", width: 35, mono: true },
+          { header: "Dimension", width: 37, mono: true },
           { header: "Signals", width: 14, align: "right", mono: true },
-          { header: "Share", width: 12, align: "right", mono: true },
+          { header: "Mention %", width: 16, align: "right", mono: true },
           { header: "Mean Rel.", width: 17, align: "right", mono: true },
           { header: "Val.", width: 12, align: "right", mono: true },
-          { header: "Classifications", width: 49, mono: true },
+          { header: "Classifications", width: 47, mono: true },
         ],
         data.signal_analysis.trends.map((t) => [
           t.topic,
@@ -1843,7 +2310,41 @@ export function generateOasiosPdfReport(input: {
       );
     }
 
-    drawExplanationBox(c, "Commentary on Tables 1A & 1B", explanations.signalTable);
+    if (data.signal_analysis.classifier_benchmark) {
+      const cb = data.signal_analysis.classifier_benchmark;
+      drawExplanationBox(
+        c,
+        `Classifier Audit Benchmark (${cb.benchmark_name}, n=${cb.total_cases})`,
+        `Overall Accuracy: ${cb.overall_accuracy_pct}% | AI Domain Accuracy: ${cb.ai_domain_accuracy_pct}% | Off-Topic HN/Blog Noise Rejection: ${cb.noise_rejection_rate_pct}% | Macro F1: ${cb.macro_f1_pct}%. Non-AI noise is routed into general_weak_signal (residual) and excluded from empirical parameter anchoring.`
+      );
+    }
+
+    if (
+      data.signal_analysis.source_governance &&
+      data.signal_analysis.source_governance.sources.length > 0
+    ) {
+      const sg = data.signal_analysis.source_governance;
+      drawTable(
+        c,
+        `Table 1C: Source Governance, Licenses & Independence Groups (${sg.independence_group_count} Groups)`,
+        [
+          { header: "Source Feed", width: 36, mono: true },
+          { header: "Indep. Group", width: 34, mono: true },
+          { header: "Review Status", width: 34, mono: true },
+          { header: "License / Terms", width: 52 },
+          { header: "Signals", width: 22, align: "right", mono: true },
+        ],
+        sg.sources.slice(0, 14).map((s) => [
+          s.source_name,
+          s.independence_group,
+          s.review_status,
+          s.license_terms,
+          `${s.count} (${s.share_pct}%)`,
+        ])
+      );
+    }
+
+    drawExplanationBox(c, "Commentary on Tables 1A, 1B & 1C", explanations.signalTable);
   }
 
   // 04. Comparative Trajectory Analysis
@@ -1864,14 +2365,14 @@ export function generateOasiosPdfReport(input: {
     const ms = data.scenario_analysis.method_summary;
     drawTable(
       c,
-      "Table 2A: Comparative Method Summary (Cohort Aggregates)",
+      "Table 2A: Comparative Method Summary (Raw n, Effective n_eff & Well-Formedness)",
       [
-        { header: "Method", width: 28, mono: true },
-        { header: "Scen.", width: 13, align: "right", mono: true },
-        { header: "Valid.", width: 16, align: "right", mono: true },
-        { header: "Reg.", width: 13, align: "right", mono: true },
-        { header: "8D Disp.", width: 18, align: "right", mono: true },
-        { header: "Horiz.", width: 18, align: "right", mono: true },
+        { header: "Method", width: 26, mono: true },
+        { header: "n (n_eff)", width: 22, align: "right", mono: true },
+        { header: "Well-F.", width: 14, align: "right", mono: true },
+        { header: "Reg.", width: 11, align: "right", mono: true },
+        { header: "8D Disp.", width: 17, align: "right", mono: true },
+        { header: "Horiz.", width: 16, align: "right", mono: true },
         { header: "Decis.", width: 18, align: "right", mono: true },
         { header: "Prod.", width: 18, align: "right", mono: true },
         { header: "Align.", width: 18, align: "right", mono: true },
@@ -1882,12 +2383,16 @@ export function generateOasiosPdfReport(input: {
           ["speculative", ms.speculative],
           ["evidence_based", ms.evidence_based],
           ["genetic", ms.genetic],
+          ...(ms.multi_asi ? ([["multi_asi", ms.multi_asi]] as const) : []),
         ] as const
       ).map(([method, st]) => {
         const empty = st.count === 0;
+        const nEff = st.n_eff ?? st.count;
+        const div = st.diversity_ratio ?? nEff / Math.max(1, st.count);
+        const warn = !empty && nEff < 10 ? "*" : "";
         return [
           method,
-          String(st.count),
+          empty ? "0" : `${st.count} (${nEff.toFixed(1)}|d=${div.toFixed(2)}${warn})`,
           `${st.validated_count}/${st.count}`,
           String(st.distinct_regimes),
           empty ? "--" : st.within_group_dispersion.toFixed(3),
@@ -1901,25 +2406,50 @@ export function generateOasiosPdfReport(input: {
     );
 
     const hasGen = (data.scenario_analysis.genetic_count ?? 0) > 0;
+    const hasMulti = (data.scenario_analysis.multi_asi_count ?? 0) > 0;
     drawTable(
       c,
-      "Table 2B: 10-Dimension Ontology Distribution Statistics (Mean | SD | Med | Range)",
-      [
-        { header: "Parameter Metric", width: 38 },
-        { header: "All Mean (SD | Med)", width: 38, align: "right", mono: true },
-        { header: "Speculative (Min-Max)", width: 34, align: "right", mono: true },
-        { header: "Evidence (Min-Max)", width: 34, align: "right", mono: true },
-        { header: "Genetic (Min-Max)", width: 34, align: "right", mono: true },
-      ],
-      data.scenario_analysis.parameter_comparison.map((row) => [
-        `${row.label} (${row.unit})`,
-        `${row.all.mean.toFixed(2)} (${row.all.std_dev.toFixed(2)}|${row.all.median.toFixed(2)})`,
-        `${row.speculative.mean.toFixed(2)} (${row.speculative.min.toFixed(2)}-${row.speculative.max.toFixed(2)})`,
-        `${row.evidence_based.mean.toFixed(2)} (${row.evidence_based.min.toFixed(2)}-${row.evidence_based.max.toFixed(2)})`,
-        hasGen && row.genetic
-          ? `${row.genetic.mean.toFixed(2)} (${row.genetic.min.toFixed(2)}-${row.genetic.max.toFixed(2)})`
-          : "--",
-      ])
+      "Table 2B: 10-Dimension Ontology Distribution Statistics (Mean | SD | ±95% CI | Range)",
+      hasMulti
+        ? [
+            { header: "Parameter Metric", width: 34 },
+            { header: "All Mean (SD|±CI)", width: 34, align: "right", mono: true },
+            { header: "Speculative (Min-Max)", width: 27.5, align: "right", mono: true },
+            { header: "Evidence (Min-Max)", width: 27.5, align: "right", mono: true },
+            { header: "Genetic (Min-Max)", width: 27.5, align: "right", mono: true },
+            { header: "Multi-ASI (Min-Max)", width: 27.5, align: "right", mono: true },
+          ]
+        : [
+            { header: "Parameter Metric", width: 38 },
+            { header: "All Mean (SD | ±CI)", width: 38, align: "right", mono: true },
+            { header: "Speculative (Min-Max)", width: 34, align: "right", mono: true },
+            { header: "Evidence (Min-Max)", width: 34, align: "right", mono: true },
+            { header: "Genetic (Min-Max)", width: 34, align: "right", mono: true },
+          ],
+      data.scenario_analysis.parameter_comparison.map((row) =>
+        hasMulti
+          ? [
+              `${row.label} (${row.unit})`,
+              `${row.all.mean.toFixed(2)} (${row.all.std_dev.toFixed(2)}|±${(row.all.ci95_halfwidth ?? 0).toFixed(2)})`,
+              `${row.speculative.mean.toFixed(2)} (${row.speculative.min.toFixed(2)}-${row.speculative.max.toFixed(2)})`,
+              `${row.evidence_based.mean.toFixed(2)} (${row.evidence_based.min.toFixed(2)}-${row.evidence_based.max.toFixed(2)})`,
+              hasGen && row.genetic
+                ? `${row.genetic.mean.toFixed(2)} (${row.genetic.min.toFixed(2)}-${row.genetic.max.toFixed(2)})`
+                : "--",
+              row.multi_asi
+                ? `${row.multi_asi.mean.toFixed(2)} (${row.multi_asi.min.toFixed(2)}-${row.multi_asi.max.toFixed(2)})`
+                : "--",
+            ]
+          : [
+              `${row.label} (${row.unit})`,
+              `${row.all.mean.toFixed(2)} (${row.all.std_dev.toFixed(2)}|±${(row.all.ci95_halfwidth ?? 0).toFixed(2)})`,
+              `${row.speculative.mean.toFixed(2)} (${row.speculative.min.toFixed(2)}-${row.speculative.max.toFixed(2)})`,
+              `${row.evidence_based.mean.toFixed(2)} (${row.evidence_based.min.toFixed(2)}-${row.evidence_based.max.toFixed(2)})`,
+              hasGen && row.genetic
+                ? `${row.genetic.mean.toFixed(2)} (${row.genetic.min.toFixed(2)}-${row.genetic.max.toFixed(2)})`
+                : "--",
+            ]
+      )
     );
 
     drawExplanationBox(c, "Commentary on Tables 2A & 2B", explanations.comparativeTable);
@@ -1977,7 +2507,7 @@ export function generateOasiosPdfReport(input: {
     drawSectionHeading(
       c,
       "Section 06",
-      "Parameter Pearson Correlations & Signal Provenance Impact"
+      "Generated Parameter Correlations & Signal Provenance Audit"
     );
     drawFigure4ACorrelationHeatmap(c, data);
     drawFigure4BProvenanceImpact(c, data);
@@ -1993,19 +2523,19 @@ export function generateOasiosPdfReport(input: {
     drawSectionHeading(
       c,
       "Section 07",
-      "3-Stage Validation Audit & Historical Calibration Benchmarks"
+      "Schema Well-Formedness Audit & Non-Mock Calibration Benchmarks"
     );
     drawFigure5CalibrationChart(c, data);
     drawExplanationBox(c, "Interpretation of Figure 5", explanations.calibrationGraph);
 
     drawTable(
       c,
-      "Table 5A: Live Observatory 3-Stage Validation Summary",
+      "Table 5A: Schema & Coherence Well-Formedness Audit",
       [
         { header: "Validation Stage", width: 48, mono: true },
         { header: "Checks", width: 24, align: "right", mono: true },
-        { header: "Passed", width: 24, align: "right", mono: true },
-        { header: "Pass Rate", width: 26, align: "right", mono: true },
+        { header: "Well-Formed", width: 24, align: "right", mono: true },
+        { header: "Well-Formed %", width: 26, align: "right", mono: true },
         { header: "Errors", width: 28, align: "right", mono: true },
         { header: "Warnings", width: 28, align: "right", mono: true },
       ],
@@ -2022,11 +2552,11 @@ export function generateOasiosPdfReport(input: {
     if (data.scenario_analysis.calibration_reports.length > 0) {
       drawTable(
         c,
-        "Table 5B: Historical Calibration Runs (reports/*.json)",
+        "Table 5B: Historical Calibration Runs (reports/*.json -- Mock Excluded from Aggregates)",
         [
-          { header: "Calibration File", width: 56, mono: true },
-          { header: "Model", width: 32, mono: true },
-          { header: "Mode", width: 22, mono: true },
+          { header: "Calibration File", width: 54, mono: true },
+          { header: "Model", width: 30, mono: true },
+          { header: "Mode", width: 26, mono: true },
           { header: "Total", width: 16, align: "right", mono: true },
           { header: "First-Pass", width: 22, align: "right", mono: true },
           { header: "Latency", width: 16, align: "right", mono: true },
@@ -2038,13 +2568,35 @@ export function generateOasiosPdfReport(input: {
           return [
             rep.filename,
             rep.model,
-            rep.mock ? "mock" : "real-ollama",
+            rep.mock ? "mock (excluded)" : "real-ollama",
             String(rep.summary?.total ?? "--"),
             typeof rate === "number" ? `${Math.round(rate * 100)}%` : "--",
             typeof lat === "number" ? `${lat.toFixed(1)}s` : "--",
             String(rep.summary?.llm_attempts_total ?? 0),
           ];
         })
+      );
+    }
+
+    if (
+      data.scenario_analysis.optimizer_specs &&
+      data.scenario_analysis.optimizer_specs.length > 0
+    ) {
+      drawTable(
+        c,
+        "Table 5C: Evolutionary Optimizer Fitness Objectives & Selection Pressure",
+        [
+          { header: "Objective", width: 28, mono: true },
+          { header: "Scen.", width: 14, align: "right", mono: true },
+          { header: "Weights (N/D/C/S)", width: 38, mono: true },
+          { header: "Significance Formula & Bias", width: 98 },
+        ],
+        data.scenario_analysis.optimizer_specs.map((opt) => [
+          opt.objective,
+          String(opt.observed_scenarios),
+          `${opt.weights.novelty}/${opt.weights.diversity}/${opt.weights.consistency}/${opt.weights.significance}`,
+          opt.significance_formula,
+        ])
       );
     }
 
@@ -2074,9 +2626,15 @@ export function generateOasiosPdfReport(input: {
     drawLimitationsSection(c, limitationsGuide);
   }
 
+  // 10. Empirical Layer & Report Provenance Manifest
+  drawEmpiricalAndProvenanceSection(c, data);
+
   // Stamp running header & footer across pages
   const totalPages = doc.getNumberOfPages();
   const stampDate = new Date(data.generated_at).toISOString().slice(0, 10);
+  const rawFooterLicense = data.provenance?.attribution.license ?? "MIT License";
+  const licenseShort =
+    rawFooterLicense === "MIT" ? "MIT License" : rawFooterLicense;
   for (let p = 1; p <= totalPages; p += 1) {
     doc.setPage(p);
     if (p > 1) {
@@ -2094,9 +2652,15 @@ export function generateOasiosPdfReport(input: {
     doc.line(margin, c.pageHeight - 13, margin + contentWidth, c.pageHeight - 13);
 
     doc.setFont("courier", "normal");
-    doc.setFontSize(7.5);
+    doc.setFontSize(7.2);
     doc.setTextColor(100, 116, 139);
-    doc.text(pdfSafe(`OASIOS Analytical Report | ${stampDate}`), margin, c.pageHeight - 8.5);
+    doc.text(
+      pdfSafe(
+        `OASIOS Analytical Report | Author: ${config.author} | License: ${licenseShort} | ${stampDate}`
+      ),
+      margin,
+      c.pageHeight - 8.5
+    );
     doc.text(`Page ${p} of ${totalPages}`, margin + contentWidth, c.pageHeight - 8.5, {
       align: "right",
     });

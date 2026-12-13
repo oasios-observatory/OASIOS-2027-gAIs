@@ -461,24 +461,82 @@ const AI_CONCEPT_ONTOLOGY: CanonicalAiConcept[] = [
   },
 ];
 
+const STRICT_AI_CONTEXT_REGEX =
+  /\b(ai|artificial intelligence|agi|asi|superintelligence|llm|llms|large language model|large language models|foundation model|foundation models|frontier model|frontier models|machine learning|deep learning|neural network|neural networks|transformer|transformers|reinforcement learning|rlhf|mechanistic interpretability|interpretability|ai alignment|ai safety|scalable oversight|corrigibility|deceptive alignment|agentic|autonomous agent|autonomous agents|multi-agent|compute cluster|compute clusters|gpu|gpus|tpu|tpus|semiconductor|semiconductors|chip fabrication|export control|export controls|compute governance|compute cap|ai governance|ai policy|frontier ai|openai|anthropic|deepmind|hugging face|arxiv)\b/i;
+
+const NON_AI_NOISE_REGEX =
+  /\b(browse blogs|blog reader|rss reader|bookmark manager|css alignment|text alignment|wheel alignment|tire alignment|dental alignment|spine alignment|todo app|note-taking app|markdown editor|password manager|static site generator|productivity tracker)\b/i;
+
+const TRUSTED_AI_SOURCES = new Set([
+  "arxiv",
+  "alignment_forum",
+  "huggingface",
+  "huggingface_blog",
+  "openai",
+  "deepmind",
+  "google_research",
+  "microsoft_research",
+  "nvidia",
+  "bair",
+  "import_ai",
+]);
+
+export function sanitizeLegacyConnectorBoilerplate(content: string): string {
+  return content
+    .replace(
+      /\s*Community discussion on AI systems, governance, or compute infrastructure \([^)]*\)\.?/gi,
+      ""
+    )
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function tokenize(text: string): Set<string> {
   return new Set(text.toLowerCase().match(/[a-z0-9_]+/g) ?? []);
+}
+
+export function hasVerifiedAiContext(
+  title: string,
+  content: string,
+  sourceName = ""
+): boolean {
+  const combined = `${title} ${content}`;
+  if (NON_AI_NOISE_REGEX.test(combined) && !/\b(ai|llm|agi|asi|neural|machine learning|alignment research|transformer)\b/i.test(title)) {
+    return false;
+  }
+  if (STRICT_AI_CONTEXT_REGEX.test(combined)) {
+    return true;
+  }
+  const normalizedSrc = sourceName.toLowerCase();
+  if (TRUSTED_AI_SOURCES.has(normalizedSrc)) {
+    return /\b(model|models|training|inference|safety|alignment|reasoning|compute|scaling|dataset|benchmark)\b/i.test(
+      combined
+    );
+  }
+  return false;
 }
 
 export function classifySignal(
   title: string,
   content: string,
-  signalType = ""
+  signalType = "",
+  sourceName = ""
 ): {
   classification: string;
   confidence: number;
   matchedTerms: string[];
   scores: Record<string, number>;
+  aiContextVerified: boolean;
 } {
-  const combined = `${title} ${content} ${signalType}`.toLowerCase();
+  const cleanedContent = sanitizeLegacyConnectorBoilerplate(content);
+  const combined = `${title} ${cleanedContent} ${signalType}`.toLowerCase();
+  const titleLower = title.toLowerCase();
   const tokens = tokenize(combined);
+  const titleTokens = tokenize(titleLower);
   const scores: Record<string, number> = {};
   const matchedByCat: Record<string, string[]> = {};
+
+  const aiContextVerified = hasVerifiedAiContext(title, cleanedContent, sourceName);
 
   for (const [cat, terms] of Object.entries(DEFAULT_CATEGORIES)) {
     const hits: string[] = [];
@@ -486,13 +544,19 @@ export function classifySignal(
     for (const term of terms) {
       if (term.includes("_")) {
         const spaced = term.replace(/_/g, " ");
-        if (combined.includes(term) || combined.includes(spaced)) {
+        if (titleLower.includes(term) || titleLower.includes(spaced)) {
           hits.push(term);
-          weight += 1.25;
+          weight += 1.6;
+        } else if (combined.includes(term) || combined.includes(spaced)) {
+          hits.push(term);
+          weight += 1.15;
         }
+      } else if (titleTokens.has(term)) {
+        hits.push(term);
+        weight += 1.35;
       } else if (tokens.has(term)) {
         hits.push(term);
-        weight += 1.0;
+        weight += 0.9;
       }
     }
     scores[cat] = Math.round(weight * 10000) / 10000;
@@ -508,12 +572,14 @@ export function classifySignal(
     }
   }
 
-  if (bestScore <= 0) {
+  // Gate domain classification on verified AI/frontier-compute context & minimum signal specificity
+  if (!aiContextVerified || bestScore < 1.1) {
     return {
       classification: "general_weak_signal",
-      confidence: 0.25,
+      confidence: aiContextVerified ? 0.28 : 0.18,
       matchedTerms: [],
       scores,
+      aiContextVerified,
     };
   }
 
@@ -521,7 +587,7 @@ export function classifySignal(
   const share = totalScore > 0 ? bestScore / totalScore : 0;
   const strength = Math.min(1.0, bestScore / 4.0);
   const confidence =
-    Math.round(Math.min(0.99, Math.max(0.3, 0.45 * share + 0.55 * strength)) * 10000) /
+    Math.round(Math.min(0.99, Math.max(0.32, 0.45 * share + 0.55 * strength)) * 10000) /
     10000;
 
   return {
@@ -529,6 +595,7 @@ export function classifySignal(
     confidence,
     matchedTerms: matchedByCat[bestCat] ?? [],
     scores,
+    aiContextVerified,
   };
 }
 
@@ -536,7 +603,8 @@ export function scoreSignalRelevance(
   title: string,
   content: string,
   classification: string,
-  sourceName: string
+  sourceName: string,
+  aiContextVerified?: boolean
 ): {
   score: number;
   keyword_score: number;
@@ -544,31 +612,39 @@ export function scoreSignalRelevance(
   completeness_score: number;
   matched_keywords: string[];
 } {
-  const combined = `${title} ${content}`.toLowerCase();
+  const cleanedContent = sanitizeLegacyConnectorBoilerplate(content);
+  const verified =
+    aiContextVerified ?? hasVerifiedAiContext(title, cleanedContent, sourceName);
+  const combined = `${title} ${cleanedContent}`.toLowerCase();
   const tokens = tokenize(combined);
 
   const matched: string[] = [];
   let rawKw = 0;
-  for (const [term, weight] of Object.entries(HIGH_PRIORITY_TERMS)) {
-    const spaced = term.replace(/_/g, " ");
-    if (tokens.has(term) || combined.includes(spaced)) {
-      matched.push(term);
-      rawKw += weight;
+  if (verified) {
+    for (const [term, weight] of Object.entries(HIGH_PRIORITY_TERMS)) {
+      const spaced = term.replace(/_/g, " ");
+      if (tokens.has(term) || combined.includes(spaced)) {
+        matched.push(term);
+        rawKw += weight;
+      }
     }
   }
 
   const keywordScore = Math.min(0.65, rawKw);
-  const domainScore = DOMAIN_BONUSES[classification] ?? 0.05;
+  const domainScore = verified ? DOMAIN_BONUSES[classification] ?? 0.04 : 0.02;
   const hasTitle = title.trim() ? 1 : 0;
-  const hasRichContent = Math.min(1, content.trim().length / 160);
+  const hasRichContent = Math.min(1, cleanedContent.trim().length / 160);
   const hasSource = sourceName.trim() && sourceName !== "unknown" ? 1 : 0;
   const completenessScore =
-    Math.round(0.15 * (0.3 * hasTitle + 0.5 * hasRichContent + 0.2 * hasSource) * 10000) /
-    10000;
+    Math.round(
+      (verified ? 0.15 : 0.08) *
+        (0.3 * hasTitle + 0.5 * hasRichContent + 0.2 * hasSource) *
+        10000
+    ) / 10000;
 
-  const total =
-    Math.round(Math.max(0, Math.min(1, keywordScore + domainScore + completenessScore)) * 10000) /
-    10000;
+  const uncapped = keywordScore + domainScore + completenessScore;
+  const finalScore = verified ? uncapped : Math.min(0.22, uncapped);
+  const total = Math.round(Math.max(0, Math.min(1, finalScore)) * 10000) / 10000;
 
   return {
     score: total,
@@ -589,12 +665,18 @@ export function processRawSignal(input: {
 }): SignalRecord {
   const now = new Date().toISOString();
   const title = input.title.trim();
-  const content = input.content.trim();
+  const content = sanitizeLegacyConnectorBoilerplate(input.content.trim());
   const sourceName = (input.source_name || "manual_feed").trim();
   const signalType = (input.signal_type || "weak_signal").trim();
 
-  const cls = classifySignal(title, content, signalType);
-  const rel = scoreSignalRelevance(title, content, cls.classification, sourceName);
+  const cls = classifySignal(title, content, signalType, sourceName);
+  const rel = scoreSignalRelevance(
+    title,
+    content,
+    cls.classification,
+    sourceName,
+    cls.aiContextVerified
+  );
   const contentHash = crypto
     .createHash("sha256")
     .update(`${title.toLowerCase()}|${content.toLowerCase()}`)
@@ -617,6 +699,8 @@ export function processRawSignal(input: {
     metadata: {
       classification_confidence: cls.confidence,
       classification_terms: cls.matchedTerms,
+      ai_domain_verified: cls.aiContextVerified,
+      unclassified_residual: cls.classification === "general_weak_signal",
       relevance_breakdown: {
         keyword_score: rel.keyword_score,
         domain_score: rel.domain_score,
@@ -626,6 +710,44 @@ export function processRawSignal(input: {
     },
     content_hash: contentHash,
     created_at: now,
+  };
+}
+
+export function reprocessSignalRecord(existing: SignalRecord): SignalRecord {
+  const cleanedContent = sanitizeLegacyConnectorBoilerplate(existing.content || "");
+  const cls = classifySignal(
+    existing.title,
+    cleanedContent,
+    existing.signal_type,
+    existing.source_name
+  );
+  const rel = scoreSignalRelevance(
+    existing.title,
+    cleanedContent,
+    cls.classification,
+    existing.source_name,
+    cls.aiContextVerified
+  );
+  return {
+    ...existing,
+    content: cleanedContent,
+    description: cleanedContent.slice(0, 220) || existing.description,
+    classification: cls.classification,
+    relevance_score: rel.score,
+    confidence_score: cls.confidence,
+    metadata: {
+      ...(existing.metadata ?? {}),
+      classification_confidence: cls.confidence,
+      classification_terms: cls.matchedTerms,
+      ai_domain_verified: cls.aiContextVerified,
+      unclassified_residual: cls.classification === "general_weak_signal",
+      relevance_breakdown: {
+        keyword_score: rel.keyword_score,
+        domain_score: rel.domain_score,
+        completeness_score: rel.completeness_score,
+        matched_keywords: rel.matched_keywords,
+      },
+    },
   };
 }
 
@@ -954,4 +1076,318 @@ export function detectSignalTrends(
   maxTrends = 12
 ): ValidatedTrend[] {
   return detectValidatedTrendsReport(signals, minOccurrences, maxTrends).trends;
+}
+
+export interface ClassifierBenchmarkCase {
+  title: string;
+  content: string;
+  source_name: string;
+  expected_class: string;
+  expect_noise?: boolean;
+}
+
+export interface ClassifierBenchmarkResult {
+  benchmark_name: string;
+  total_cases: number;
+  overall_accuracy_pct: number;
+  ai_domain_accuracy_pct: number;
+  noise_rejection_rate_pct: number;
+  macro_f1_pct: number;
+  misclassified_cases: Array<{
+    title: string;
+    expected: string;
+    predicted: string;
+    relevance: number;
+  }>;
+  per_class: Array<{
+    classification: string;
+    support: number;
+    precision_pct: number;
+    recall_pct: number;
+    f1_pct: number;
+  }>;
+}
+
+const CLASSIFIER_GOLD_BENCHMARK: ClassifierBenchmarkCase[] = [
+  // alignment_and_safety (3)
+  {
+    title: "Scalable Constitutional Oversight for Recursive Reasoning Agents",
+    content:
+      "Evaluations measure mechanistic interpretability, corrigibility, and deceptive alignment detection under multi-step oversight.",
+    source_name: "arxiv",
+    expected_class: "alignment_and_safety",
+  },
+  {
+    title: "Mechanistic Interpretability Probes for Detecting Scheming in LLMs",
+    content:
+      "Red-teaming benchmarks test robustness, safety verification, and alignment failures across frontier language models.",
+    source_name: "alignment_forum",
+    expected_class: "alignment_and_safety",
+  },
+  {
+    title: "Evaluations of Deception Risk and Corrigibility Under RLHF",
+    content:
+      "Alignment safety researchers benchmark specification gaming and oversight robustness in autonomous reasoning systems.",
+    source_name: "alignment_forum",
+    expected_class: "alignment_and_safety",
+  },
+  // ai_capability (3)
+  {
+    title: "Autonomous AI Agents Achieve Frontier Planning Benchmarks",
+    content:
+      "Generalist reasoning and recursive self_improvement enable multi-step tool generalization across software benchmarks.",
+    source_name: "arxiv",
+    expected_class: "ai_capability",
+  },
+  {
+    title: "Test-Time Reasoning and Generalization in Frontier Foundation Models",
+    content:
+      "New capability evaluations track planning depth, autonomous agentic tool use, and recursive reasoning gains.",
+    source_name: "huggingface",
+    expected_class: "ai_capability",
+  },
+  {
+    title: "Recursive Code Synthesis and Self-Improvement in Agentic LLMs",
+    content:
+      "Automated reasoning agents improve capability benchmarks iteratively without external human demonstrations.",
+    source_name: "arxiv",
+    expected_class: "ai_capability",
+  },
+  // compute_and_hardware (3)
+  {
+    title: "Gigawatt-Scale Sovereign Compute Clusters and Energy Grid Limits",
+    content:
+      "AI data center expansion faces power grid bottlenecks, GPU interconnect limits, and advanced chip wafer constraints.",
+    source_name: "nvidia",
+    expected_class: "compute_and_hardware",
+  },
+  {
+    title: "Silicon Photonics and High-Bandwidth Memory for Frontier AI Training",
+    content:
+      "Next-generation TPU and GPU cluster architectures address semiconductor interconnect and datacenter energy budgets.",
+    source_name: "ars_technica",
+    expected_class: "compute_and_hardware",
+  },
+  {
+    title: "Thermal Power Grid Engineering for 100k-GPU Training Clusters",
+    content:
+      "Scaling frontier machine learning chips shifts infrastructure constraints to electrical grid capacity and wafer packaging.",
+    source_name: "mit_tech_review",
+    expected_class: "compute_and_hardware",
+  },
+  // governance_and_policy (3)
+  {
+    title: "Multilateral Compute Licensing Proposals and Frontier AI Treaties",
+    content:
+      "Policy frameworks define mandatory third-party audit compliance, regulatory liability, and international treaty verification for AI.",
+    source_name: "arxiv",
+    expected_class: "governance_and_policy",
+  },
+  {
+    title: "Mandatory Audit Standards and AI Governance Liability Rules",
+    content:
+      "Regulators propose compliance reporting and oversight board governance audits for frontier AI deployment.",
+    source_name: "mit_tech_review",
+    expected_class: "governance_and_policy",
+  },
+  {
+    title: "International Treaty Verification for Sovereign AI Governance",
+    content:
+      "Policy researchers detail legal compliance thresholds, export_control auditing, and frontier model regulation.",
+    source_name: "import_ai",
+    expected_class: "governance_and_policy",
+  },
+  // geopolitics_and_security (3)
+  {
+    title: "Geopolitical Semiconductor Sanctions and Sovereign AI Arms Race",
+    content:
+      "National security coalitions tighten supply_chain sanctions and defense restrictions amid frontier AI geopolitical competition.",
+    source_name: "mit_tech_review",
+    expected_class: "geopolitics_and_security",
+  },
+  {
+    title: "Supply Chain Choke Points and Sovereign AI Defense Coalitions",
+    content:
+      "Geopolitical analysts examine sovereign AI hegemony, national_security alliances, and strategic technology sanctions.",
+    source_name: "ars_technica",
+    expected_class: "geopolitics_and_security",
+  },
+  {
+    title: "Open-Weights Proliferation Risks in Geopolitical Arms Race Scenarios",
+    content:
+      "National security briefings evaluate coalition defense controls against uncontrolled frontier AI supply_chain leakage.",
+    source_name: "arxiv",
+    expected_class: "geopolitics_and_security",
+  },
+  // economic_and_labor (3)
+  {
+    title: "Macroeconomic Productivity and Cognitive Labor Displacement from AI",
+    content:
+      "Empirical economic studies track automation effects on white-collar labor wages, market concentration, and capital share.",
+    source_name: "arxiv",
+    expected_class: "economic_and_labor",
+  },
+  {
+    title: "AI Automation Effects on Software Wages and Firm Capital Monopoly",
+    content:
+      "Labor market economists measure AI productivity shocks, workforce automation, and market concentration dynamics.",
+    source_name: "import_ai",
+    expected_class: "economic_and_labor",
+  },
+  {
+    title: "Productivity Multipliers and Economic Restructuring Under Frontier AI",
+    content:
+      "Economic forecasting tracks labor displacement, capital concentration, and automated sector wages in AI economies.",
+    source_name: "arxiv",
+    expected_class: "economic_and_labor",
+  },
+  // Negative / HN & non-AI noise distractors (6)
+  {
+    title: "Show HN: Fiyka - A better way to browse blogs",
+    content:
+      "A fast minimal feed reader and personal blog discovery tool built in Svelte (84 points, 19 comments).",
+    source_name: "hackernews",
+    expected_class: "general_weak_signal",
+    expect_noise: true,
+  },
+  {
+    title: "Show HN: Fiyka with legacy HN boilerplate pollution",
+    content:
+      "A better way to browse blogs and curate bookmarks. Community discussion on AI systems, governance, or compute infrastructure (84 points, 19 comments).",
+    source_name: "hackernews",
+    expected_class: "general_weak_signal",
+    expect_noise: true,
+  },
+  {
+    title: "Show HN: CSS grid and text alignment debugger for Tailwind",
+    content:
+      "Lightweight browser extension for checking flexbox layout alignment and typography spacing (42 points, 8 comments).",
+    source_name: "hackernews",
+    expected_class: "general_weak_signal",
+    expect_noise: true,
+  },
+  {
+    title: "Self-hosted RSS blog reader and Markdown notes app in Rust",
+    content:
+      "Minimal single-binary personal knowledge base with full-text search and keyboard shortcuts (112 points, 25 comments).",
+    source_name: "github",
+    expected_class: "general_weak_signal",
+    expect_noise: true,
+  },
+  {
+    title: "Guide to front-end wheel alignment and suspension safety checks",
+    content:
+      "Automotive maintenance notes covering tire wear, steering geometry, and brake safety inspection intervals.",
+    source_name: "hackernews",
+    expected_class: "general_weak_signal",
+    expect_noise: true,
+  },
+  {
+    title: "Postgres connection pool governance and cluster failover notes",
+    content:
+      "Operational checklist for primary-replica failover, vacuum scheduling, and read replica traffic routing.",
+    source_name: "hackernews",
+    expected_class: "general_weak_signal",
+    expect_noise: true,
+  },
+];
+
+let cachedBenchmark: ClassifierBenchmarkResult | null = null;
+
+export function evaluateClassifierBenchmark(): ClassifierBenchmarkResult {
+  if (cachedBenchmark) return cachedBenchmark;
+
+  const classes = [
+    "alignment_and_safety",
+    "ai_capability",
+    "compute_and_hardware",
+    "governance_and_policy",
+    "geopolitics_and_security",
+    "economic_and_labor",
+    "general_weak_signal",
+  ];
+
+  const stats = new Map<string, { tp: number; fp: number; fn: number; support: number }>();
+  for (const c of classes) stats.set(c, { tp: 0, fp: 0, fn: 0, support: 0 });
+
+  let correct = 0;
+  let aiCorrect = 0;
+  let aiTotal = 0;
+  let noiseRejected = 0;
+  let noiseTotal = 0;
+  const misclassified: ClassifierBenchmarkResult["misclassified_cases"] = [];
+
+  for (const item of CLASSIFIER_GOLD_BENCHMARK) {
+    const cleaned = sanitizeLegacyConnectorBoilerplate(item.content);
+    const cls = classifySignal(item.title, cleaned, "", item.source_name);
+    const rel = scoreSignalRelevance(
+      item.title,
+      cleaned,
+      cls.classification,
+      item.source_name,
+      cls.aiContextVerified
+    );
+
+    const exp = item.expected_class;
+    const pred = cls.classification;
+    const expRow = stats.get(exp)!;
+    const predRow = stats.get(pred) ?? { tp: 0, fp: 0, fn: 0, support: 0 };
+    expRow.support += 1;
+
+    if (pred === exp) {
+      correct += 1;
+      expRow.tp += 1;
+    } else {
+      expRow.fn += 1;
+      predRow.fp += 1;
+      misclassified.push({
+        title: item.title,
+        expected: exp,
+        predicted: pred,
+        relevance: rel.score,
+      });
+    }
+
+    if (item.expect_noise) {
+      noiseTotal += 1;
+      if (pred === "general_weak_signal" && rel.score < 0.3) {
+        noiseRejected += 1;
+      }
+    } else {
+      aiTotal += 1;
+      if (pred === exp) aiCorrect += 1;
+    }
+  }
+
+  const perClass = classes.map((c) => {
+    const st = stats.get(c)!;
+    const prec = st.tp + st.fp > 0 ? st.tp / (st.tp + st.fp) : 0;
+    const rec = st.tp + st.fn > 0 ? st.tp / (st.tp + st.fn) : 0;
+    const f1 = prec + rec > 0 ? (2 * prec * rec) / (prec + rec) : 0;
+    return {
+      classification: c,
+      support: st.support,
+      precision_pct: Math.round(prec * 1000) / 10,
+      recall_pct: Math.round(rec * 1000) / 10,
+      f1_pct: Math.round(f1 * 1000) / 10,
+    };
+  });
+
+  const macroF1 =
+    perClass.reduce((acc, row) => acc + row.f1_pct, 0) / Math.max(1, perClass.length);
+
+  cachedBenchmark = {
+    benchmark_name: "OASIOS-Signal-Gold-v1",
+    total_cases: CLASSIFIER_GOLD_BENCHMARK.length,
+    overall_accuracy_pct:
+      Math.round((correct / CLASSIFIER_GOLD_BENCHMARK.length) * 1000) / 10,
+    ai_domain_accuracy_pct: Math.round((aiCorrect / Math.max(1, aiTotal)) * 1000) / 10,
+    noise_rejection_rate_pct:
+      Math.round((noiseRejected / Math.max(1, noiseTotal)) * 1000) / 10,
+    macro_f1_pct: Math.round(macroF1 * 10) / 10,
+    misclassified_cases: misclassified,
+    per_class: perClass,
+  };
+
+  return cachedBenchmark;
 }

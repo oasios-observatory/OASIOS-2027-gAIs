@@ -5,16 +5,22 @@ import {
   type FeedSourceRecord,
 } from "./feedConnectors.ts";
 import {
+  MULTI_ASI_PRESETS,
+  runMultiAsiPipeline,
+} from "./multiAsiEngine.ts";
+import {
   generateEvidenceParameters,
   generateSpeculativeParameters,
 } from "./parameterEngine.ts";
 import { generateNarrativeWithOptionalOllama } from "./scenarioEngine.ts";
-import { processRawSignal } from "./signalEngine.ts";
+import { processRawSignal, reprocessSignalRecord } from "./signalEngine.ts";
 import type {
   ExperimentRecord,
+  ForesightScorecard,
   GenerationMethod,
   ParameterSetRecord,
   ParameterSetSignalLink,
+  QuantitativeObservation,
   ScenarioRecord,
   ScenarioSignalLink,
   SignalRecord,
@@ -51,6 +57,8 @@ export async function executeExperimentStateless(input: {
   min_relevance?: number | null;
   max_signals?: number | null;
   evidence_weight?: number | null;
+  exclude_unverified_sources?: boolean | null;
+  existing_signal_usage?: Record<string, number> | null;
 }): Promise<{
   experiment: ExperimentRecord;
   parameterSets: ParameterSetRecord[];
@@ -61,6 +69,56 @@ export async function executeExperimentStateless(input: {
 }> {
   if (input.generation_method === "genetic") {
     throw new Error("Not yet migrated: Genetic algorithm execution is planned.");
+  }
+
+  if (input.generation_method === "multi_asi") {
+    const startedIso = new Date().toISOString();
+    const experimentId = input.experiment_id || crypto.randomUUID();
+    const baseSeed =
+      typeof input.random_seed === "number" ? Math.trunc(input.random_seed) : 450;
+    const existingCount = Math.max(0, Math.trunc(input.existing_parameter_count ?? 0));
+    const count = Math.max(1, Math.min(20, Math.trunc(input.count)));
+    const parameterSets: ParameterSetRecord[] = [];
+    const scenarios: StatelessScenarioRecord[] = [];
+    const validationRecords: ValidationRecord[] = [];
+    let validated = 0;
+    let rejected = 0;
+
+    for (let i = 0; i < count; i += 1) {
+      const preset = MULTI_ASI_PRESETS[(existingCount + i) % MULTI_ASI_PRESETS.length];
+      const out = await runMultiAsiPipeline({
+        experiment_id: experimentId,
+        experiment_name: input.name,
+        description: input.description ?? null,
+        preset_id: preset.id,
+        ecosystem_regime: preset.ecosystem_regime,
+        random_seed: baseSeed + existingCount + i,
+        created_at: input.created_at || startedIso,
+        use_ollama: Boolean(input.use_ollama),
+        model: input.model,
+      });
+      parameterSets.push(...out.parameterSets);
+      scenarios.push(...out.scenarios.map((s) => ({ ...s, linked_signals: [] })));
+      validationRecords.push(...out.validationRecords);
+      validated += out.validated;
+      rejected += out.rejected;
+    }
+
+    const completedIso = new Date().toISOString();
+    const experiment: ExperimentRecord = {
+      id: experimentId,
+      name: input.name?.trim() || `Multi-ASI ${startedIso.slice(0, 19).replace("T", " ")}`,
+      description: input.description ?? null,
+      generation_method: "multi_asi",
+      status: "completed",
+      configuration: {},
+      random_seed: baseSeed,
+      created_at: input.created_at || startedIso,
+      updated_at: completedIso,
+      started_at: startedIso,
+      completed_at: completedIso,
+    };
+    return { experiment, parameterSets, scenarios, validationRecords, validated, rejected };
   }
 
   const now = new Date();
@@ -80,6 +138,16 @@ export async function executeExperimentStateless(input: {
   const parameterSets: ParameterSetRecord[] = [];
   const scenarios: StatelessScenarioRecord[] = [];
   const validationRecords: ValidationRecord[] = [];
+  const cleanSignals = input.signals.map(reprocessSignalRecord);
+  const signalUsageCounts = new Map<string, number>();
+  if (input.existing_signal_usage && typeof input.existing_signal_usage === "object") {
+    for (const [sigId, usedCount] of Object.entries(input.existing_signal_usage)) {
+      if (typeof usedCount === "number" && Number.isFinite(usedCount) && usedCount > 0) {
+        signalUsageCounts.set(sigId, Math.trunc(usedCount));
+      }
+    }
+  }
+  const maxReuseCap = Math.max(2, Math.min(4, Math.ceil((existingCount + count) * 0.25)));
   let validated = 0;
   let rejected = 0;
 
@@ -88,11 +156,14 @@ export async function executeExperimentStateless(input: {
     const seed = baseSeed + index;
 
     const { parameters, selectedSignals } = isEvidence
-      ? generateEvidenceParameters(input.signals, seed, {
+      ? generateEvidenceParameters(cleanSignals, seed, {
           classification: input.classification ?? null,
           min_relevance: input.min_relevance ?? null,
           max_signals: input.max_signals ?? null,
           evidence_weight: input.evidence_weight ?? null,
+          exclude_unverified_sources: input.exclude_unverified_sources ?? true,
+          signal_usage_counts: signalUsageCounts,
+          max_signal_reuse: maxReuseCap,
         })
       : {
           parameters: generateSpeculativeParameters(seed),
@@ -503,6 +574,15 @@ export function selectExemplarScenarios(
   const chosen: ExemplarScenarioRecord[] = [];
   const usedIds = new Set<string>();
 
+  const maxHorizon = Math.max(
+    1,
+    ...scenarios.map((s) => s.structured_data.ai_capability_progression.horizon_years)
+  );
+  const maxProd = Math.max(
+    1,
+    ...scenarios.map((s) => s.structured_data.economic_transformation.productivity_multiplier)
+  );
+
   const vec = (s: EnrichedReportScenario) => [
     s.structured_data.asi_emergence.strategic_decisiveness,
     s.structured_data.ai_capability_progression.recursive_self_improvement_rate,
@@ -512,8 +592,8 @@ export function selectExemplarScenarios(
     s.structured_data.geopolitical_competition.race_intensity,
     s.structured_data.governance_regime.enforcement_capacity,
     s.structured_data.human_ai_relationship.human_agency_preservation,
-    Math.min(1, s.structured_data.ai_capability_progression.horizon_years / 35),
-    Math.min(1, s.structured_data.economic_transformation.productivity_multiplier / 12),
+    Math.min(1, s.structured_data.ai_capability_progression.horizon_years / maxHorizon),
+    Math.min(1, s.structured_data.economic_transformation.productivity_multiplier / maxProd),
   ];
 
   const centroid = new Array(10).fill(0);
@@ -656,8 +736,8 @@ export function selectExemplarScenarios(
     );
   }
 
-  // 7. Ensure genetic / evidence_based / speculative representation if room remains
-  for (const method of ["genetic", "evidence_based", "speculative"] as const) {
+  // 7. Ensure genetic / evidence_based / speculative / multi_asi representation if room remains
+  for (const method of ["genetic", "evidence_based", "speculative", "multi_asi"] as const) {
     if (chosen.length >= cap) break;
     if (!chosen.some((c) => c.generation_method === method)) {
       const rep = scenarios.find(
@@ -700,14 +780,16 @@ export function buildReportDataPayload(input: {
   scenarioSignals: ScenarioSignalLink[];
   parameterSetSignals: ParameterSetSignalLink[];
   calibrationReports: Array<Record<string, unknown> & { filename: string }>;
+  quantitativeObservations?: QuantitativeObservation[];
+  foresightScorecards?: ForesightScorecard[];
 }) {
   const experiments = input.experiments;
   const scenarios = [...input.scenarios].sort((a, b) =>
     b.created_at.localeCompare(a.created_at)
   );
-  const signals = [...input.signals].sort(
-    (a, b) => b.relevance_score - a.relevance_score
-  );
+  const signals = input.signals
+    .map(reprocessSignalRecord)
+    .sort((a, b) => b.relevance_score - a.relevance_score);
   const calibrationReports = input.calibrationReports;
 
   const suite = buildAnalysisSuite({
@@ -718,6 +800,8 @@ export function buildReportDataPayload(input: {
     scenarioSignals: input.scenarioSignals,
     validationResults: input.validationResults,
     calibrationReports,
+    quantitativeObservations: input.quantitativeObservations,
+    foresightScorecards: input.foresightScorecards,
   });
 
   const validatedCount = scenarios.filter((s) => s.status === "validated").length;
@@ -808,6 +892,7 @@ export function buildReportDataPayload(input: {
     speculative: p.speculative,
     evidence_based: p.evidence_based,
     genetic: p.genetic,
+    multi_asi: p.multi_asi,
   }));
 
   const regimeTags = suite.scenario_analysis.regime_tags.map((t) => ({
@@ -817,6 +902,7 @@ export function buildReportDataPayload(input: {
     speculative_count: t.speculative,
     evidence_count: t.evidence_based,
     genetic_count: t.genetic,
+    multi_asi_count: t.multi_asi,
   }));
 
   const totalRepairsApplied = scenarios.reduce((acc, s) => {
@@ -863,31 +949,46 @@ export function buildReportDataPayload(input: {
   const exemplarScenarios = selectExemplarScenarios(enrichedScenarios, 6);
 
   return {
-    generated_at: new Date().toISOString(),
+    generated_at: suite.generated_at,
+    provenance: suite.provenance,
     summary: {
       experiments: experiments.length,
       parameter_sets: input.parameterSetsCount,
       scenarios: scenarios.length,
+      n_eff_total: suite.totals.n_eff_total,
       validated_scenarios: validatedCount,
+      well_formed_scenarios: validatedCount,
       rejected_scenarios: rejectedCount,
       validation_pass_rate:
         scenarios.length > 0
           ? Math.round((validatedCount / scenarios.length) * 1000) / 10
           : 0,
+      well_formed_rate:
+        scenarios.length > 0
+          ? Math.round((validatedCount / scenarios.length) * 1000) / 10
+          : 0,
+      rejection_rate:
+        scenarios.length > 0
+          ? Math.round((rejectedCount / scenarios.length) * 1000) / 10
+          : 0,
       signals: signals.length,
       active_sources: suite.signal_analysis.summary.active_sources,
+      independence_groups: suite.signal_analysis.summary.independence_groups,
       high_impact_signals: suite.signal_analysis.summary.high_impact_count,
       provenance_links: suite.totals.provenance_links,
       distinct_regimes: distinctRegimes,
       validated_trends: suite.totals.validated_trends,
       total_repairs_applied: totalRepairsApplied,
       calibration_runs: calibrationReports.length,
+      non_mock_calibration_runs: suite.totals.non_mock_calibration_runs,
     },
     signal_analysis: {
       summary: suite.signal_analysis.summary,
       classifications: suite.signal_analysis.classifications,
       scatter_points: suite.signal_analysis.scatter_points,
       source_breakdown: suite.signal_analysis.source_breakdown,
+      source_governance: suite.signal_analysis.source_governance,
+      classifier_benchmark: suite.signal_analysis.classifier_benchmark,
       timeline: suite.signal_analysis.timeline,
       trends: suite.signal_analysis.trends,
       trend_validation: suite.signal_analysis.trend_validation,
@@ -897,18 +998,29 @@ export function buildReportDataPayload(input: {
       speculative_count: suite.scenario_analysis.method_summary.speculative.count,
       evidence_count: suite.scenario_analysis.method_summary.evidence_based.count,
       genetic_count: suite.scenario_analysis.method_summary.genetic.count,
+      multi_asi_count: suite.scenario_analysis.method_summary.multi_asi?.count ?? 0,
       method_summary: suite.scenario_analysis.method_summary,
       parameter_comparison: parameterComparison,
       correlation_matrix: suite.scenario_analysis.correlation_matrix,
+      correlation_matrices: suite.scenario_analysis.correlation_matrices,
       phase_space_points: suite.scenario_analysis.phase_space_points,
       emergence_modes: suite.scenario_analysis.emergence_modes,
       takeoff_speeds: suite.scenario_analysis.takeoff_speeds,
       regime_tags: regimeTags,
       provenance_impact: suite.scenario_analysis.provenance_impact,
+      provenance_concentration: suite.scenario_analysis.provenance_concentration,
       validation_stages: suite.scenario_analysis.validation_stages,
+      validation_disclosure: suite.scenario_analysis.validation_disclosure,
       calibration_reports: calibrationReports,
       calibration_series: suite.scenario_analysis.calibration_series,
+      calibration_summary: suite.scenario_analysis.calibration_summary,
+      optimizer_specs: suite.scenario_analysis.optimizer_specs,
+      observed_bounds: suite.scenario_analysis.observed_bounds,
+      cohort_tiers: suite.scenario_analysis.cohort_tiers,
     },
+    empirical_layer: suite.empirical_layer,
+    quantitative_observations: suite.quantitative_observations,
+    external_validity: suite.external_validity,
     exemplar_scenarios: exemplarScenarios,
     scenarios: enrichedScenarios,
   };

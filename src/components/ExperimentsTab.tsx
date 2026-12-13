@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { User } from "firebase/auth";
 import { Play, Plus, Trash2 } from "lucide-react";
+import { OllamaModelSelector } from "./OllamaModelSelector";
 import {
   deleteExperimentCascade,
   saveExperimentExecution,
@@ -48,7 +49,20 @@ export function ExperimentsTab({
   const [minRelevance, setMinRelevance] = useState("0.2");
   const [evidenceWeight, setEvidenceWeight] = useState("0.65");
   const [classification, setClassification] = useState("");
+  const [excludeUnverifiedSources, setExcludeUnverifiedSources] = useState(true);
   const [useOllama, setUseOllama] = useState(false);
+  const [ollamaModel, setOllamaModel] = useState("qwen2.5:3b");
+
+  function computeExistingSignalUsage(): Record<string, number> {
+    const counts: Record<string, number> = {};
+    for (const sc of scenarios) {
+      if (sc.generation_method !== "evidence_based") continue;
+      for (const link of sc.linked_signals ?? []) {
+        counts[link.signal_id] = (counts[link.signal_id] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -88,6 +102,7 @@ export function ExperimentsTab({
               mutation_strength: 0.22,
               random_seed: Number(seed) || 200,
               use_ollama: useOllama,
+              model: ollamaModel,
             }),
           });
           const evoJson = await res.json();
@@ -123,9 +138,12 @@ export function ExperimentsTab({
             count: Number(runCount) || 3,
             signals,
             use_ollama: useOllama,
+            model: ollamaModel,
             classification: classification || null,
             min_relevance: Number(minRelevance),
             evidence_weight: Number(evidenceWeight),
+            exclude_unverified_sources: excludeUnverifiedSources,
+            existing_signal_usage: computeExistingSignalUsage(),
           }),
         });
         const runJson = await res.json();
@@ -168,6 +186,7 @@ export function ExperimentsTab({
             mutation_strength: 0.22,
             random_seed: Number(seed) || 200,
             use_ollama: useOllama,
+            model: ollamaModel,
           }),
         });
         const evoJson = await res.json();
@@ -206,9 +225,11 @@ export function ExperimentsTab({
         body: JSON.stringify({
           count: Number(runCount) || 3,
           use_ollama: useOllama,
+          model: ollamaModel,
           classification: classification || null,
           min_relevance: Number(minRelevance),
           evidence_weight: Number(evidenceWeight),
+          exclude_unverified_sources: excludeUnverifiedSources,
         }),
       });
       const runJson = await runRes.json();
@@ -261,6 +282,7 @@ export function ExperimentsTab({
               mutation_strength: 0.22,
               random_seed: (exp.random_seed ?? 400) + existingParamCount * 17,
               use_ollama: useOllama,
+              model: ollamaModel,
             }),
           });
           const evoJson = await res.json();
@@ -307,6 +329,9 @@ export function ExperimentsTab({
             existing_parameter_count: existingParamCount,
             signals,
             use_ollama: useOllama,
+            model: ollamaModel,
+            exclude_unverified_sources: excludeUnverifiedSources,
+            existing_signal_usage: computeExistingSignalUsage(),
           }),
         });
         const json = await res.json();
@@ -333,6 +358,8 @@ export function ExperimentsTab({
         body: JSON.stringify({
           count: 2,
           use_ollama: useOllama,
+          model: ollamaModel,
+          exclude_unverified_sources: excludeUnverifiedSources,
         }),
       });
       const json = await res.json();
@@ -423,6 +450,7 @@ export function ExperimentsTab({
               <option value="speculative">speculative</option>
               <option value="evidence_based">evidence_based</option>
               <option value="genetic">genetic (evolution)</option>
+              <option value="multi_asi">multi_asi (interacting ASIs)</option>
             </select>
           </div>
 
@@ -518,20 +546,35 @@ export function ExperimentsTab({
                   />
                 </div>
               </div>
+              <div className="md:col-span-4 rounded border border-indigo-200 bg-indigo-50/60 px-3 py-2 text-xs text-slate-700">
+                <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={excludeUnverifiedSources}
+                    onChange={(e) => setExcludeUnverifiedSources(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600"
+                  />
+                  Exclude unreviewed code repos & crowd aggregators (GitHub/HN) from Evidence priors
+                </label>
+                <p className="mt-1 pl-5 text-[11px] text-slate-500">
+                  Enforces strict per-signal reuse caps and round-robin stratification across classifications and independence groups to raise Evidence n_eff.
+                </p>
+              </div>
             </>
           )}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4">
-          <label className="flex items-center gap-2 text-xs text-slate-600">
-            <input
-              type="checkbox"
-              checked={useOllama}
-              onChange={(e) => setUseOllama(e.target.checked)}
-              className="rounded border-slate-300"
+        <div className="mt-4 flex flex-wrap items-start justify-between gap-4 border-t border-slate-100 pt-4">
+          <div className="min-w-0 flex-1">
+            <OllamaModelSelector
+              useOllama={useOllama}
+              onToggleUseOllama={setUseOllama}
+              selectedModel={ollamaModel}
+              onSelectModel={setOllamaModel}
+              checkboxLabel="Attempt local Ollama inference (fallback: oasios-deterministic-template-v2)"
+              accent="indigo"
             />
-            Attempt local Ollama inference (falls back to OASIOS deterministic synthesizer if offline)
-          </label>
+          </div>
 
           <button
             type="submit"
@@ -567,6 +610,7 @@ export function ExperimentsTab({
               <tr>
                 <th className="px-4 py-2.5 font-medium">Name</th>
                 <th className="px-4 py-2.5 font-medium">Method</th>
+                <th className="px-4 py-2.5 font-medium">Generator / LLM</th>
                 <th className="px-4 py-2.5 font-medium">Seed</th>
                 <th className="px-4 py-2.5 font-medium">Created</th>
                 <th className="px-4 py-2.5 font-medium">Status</th>
@@ -575,7 +619,16 @@ export function ExperimentsTab({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {experiments.map((exp) => (
+              {experiments.map((exp) => {
+                const expModels = [
+                  ...new Set(
+                    scenarios
+                      .filter((s) => s.experiment_id === exp.id)
+                      .map((s) => s.model_name)
+                      .filter(Boolean)
+                  ),
+                ];
+                return (
                 <tr key={exp.id} className="hover:bg-slate-50">
                   <td className="px-4 py-3">
                     <div className="font-medium text-slate-900">{exp.name}</div>
@@ -587,6 +640,9 @@ export function ExperimentsTab({
                   </td>
                   <td className="px-4 py-3 font-mono text-slate-700">
                     {exp.generation_method}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-[11px] text-slate-600">
+                    {expModels.length > 0 ? expModels.join(", ") : "—"}
                   </td>
                   <td className="px-4 py-3 font-mono tabular-nums text-slate-700">
                     {exp.random_seed ?? "—"}
@@ -631,7 +687,8 @@ export function ExperimentsTab({
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

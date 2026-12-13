@@ -11,12 +11,14 @@ import {
   Layers,
   LogIn,
   LogOut,
+  Network,
   Radio,
 } from "lucide-react";
 import { AnalysisTab } from "./components/AnalysisTab";
 import { DocumentationTab } from "./components/DocumentationTab";
 import { EvolutionTab } from "./components/EvolutionTab";
 import { ExperimentsTab } from "./components/ExperimentsTab";
+import { MultiAsiTab } from "./components/MultiAsiTab";
 import { OverviewTab } from "./components/OverviewTab";
 import { PdfReportTab } from "./components/PdfReportTab";
 import { ScenariosTab } from "./components/ScenariosTab";
@@ -32,6 +34,8 @@ import type {
   CalibrationReport,
   ExperimentSummary,
   FeedSourceItem,
+  ForesightScorecard,
+  QuantitativeObservation,
   ScenarioItem,
   SignalItem,
   SignalTrend,
@@ -44,6 +48,7 @@ type TabKey =
   | "overview"
   | "experiments"
   | "scenarios"
+  | "multi-asi"
   | "signals"
   | "analysis"
   | "pdf-reports"
@@ -61,6 +66,7 @@ function buildOverviewFromSnapshot(
     speculative: 0,
     evidence_based: 0,
     genetic: 0,
+    multi_asi: 0,
   };
   const tagCounts = new Map<string, number>();
   let provenanceLinks = 0;
@@ -125,6 +131,10 @@ export function App() {
   const [trends, setTrends] = useState<SignalTrend[]>([]);
   const [trendValidation, setTrendValidation] = useState<TrendValidationSummary | null>(null);
   const [reports, setReports] = useState<CalibrationReport[]>([]);
+  const [quantitativeObservations, setQuantitativeObservations] = useState<
+    QuantitativeObservation[]
+  >([]);
+  const [foresightScorecards, setForesightScorecards] = useState<ForesightScorecard[]>([]);
   const [comparative, setComparative] = useState<Parameters<typeof AnalysisTab>[0]["comparative"]>(null);
   const [analysisSuite, setAnalysisSuite] = useState<AnalysisSuiteData | null>(null);
   const [reportData, setReportData] = useState<ReportDataPayload | null>(null);
@@ -159,6 +169,8 @@ export function App() {
       setWorkspaceSyncing(true);
       try {
         const snapshot = await loadOrBootstrapWorkspace(activeUser.uid);
+        const obsList = snapshot.quantitativeObservations ?? [];
+        const scCards = snapshot.foresightScorecards ?? [];
         setExperiments(snapshot.experiments);
         setParameterSets(snapshot.parameterSets);
         setScenarios(snapshot.scenarios);
@@ -166,6 +178,8 @@ export function App() {
         setSignals(snapshot.signals);
         setFeeds(snapshot.feeds);
         setReports(snapshot.calibrationReports);
+        setQuantitativeObservations(obsList);
+        setForesightScorecards(scCards);
         setOverview(buildOverviewFromSnapshot(snapshot));
 
         const [suiteRes, reportRes] = await Promise.all([
@@ -177,7 +191,8 @@ export function App() {
               scenarios: snapshot.scenarios,
               signals: snapshot.signals,
               validationRecords: snapshot.validationRecords,
-              parameterSets: snapshot.parameterSets,
+              quantitativeObservations: obsList,
+              foresightScorecards: scCards,
             }),
           }),
           fetch("/api/pipeline/report-data", {
@@ -189,6 +204,8 @@ export function App() {
               scenarios: snapshot.scenarios,
               signals: snapshot.signals,
               validationRecords: snapshot.validationRecords,
+              quantitativeObservations: obsList,
+              foresightScorecards: scCards,
             }),
           }),
         ]);
@@ -263,7 +280,10 @@ export function App() {
       setComparative(await compRes.json());
     }
     if (suiteRes.ok) {
-      setAnalysisSuite(await suiteRes.json());
+      const suiteJson = (await suiteRes.json()) as AnalysisSuiteData;
+      setAnalysisSuite(suiteJson);
+      setQuantitativeObservations(suiteJson.quantitative_observations ?? []);
+      setForesightScorecards(suiteJson.external_validity?.scorecards ?? []);
     }
     if (reportRes.ok) {
       setReportData(await reportRes.json());
@@ -296,6 +316,8 @@ export function App() {
       await signOutUser();
       setParameterSets([]);
       setValidationRecords([]);
+      setQuantitativeObservations([]);
+      setForesightScorecards([]);
     } finally {
       setAuthBusy(false);
     }
@@ -305,6 +327,7 @@ export function App() {
     { key: "overview", label: "Overview", icon: Compass },
     { key: "experiments", label: "Experiments", icon: FlaskConical },
     { key: "scenarios", label: "Scenarios & Validation", icon: Layers },
+    { key: "multi-asi", label: "Multi-ASI", icon: Network },
     { key: "signals", label: "Signal Intelligence", icon: Radio },
     { key: "analysis", label: "Calibration & Analysis", icon: BarChart3 },
     { key: "pdf-reports", label: "PDF Reports", icon: FileText },
@@ -460,6 +483,18 @@ export function App() {
           />
         )}
 
+        {activeTab === "multi-asi" && (
+          <MultiAsiTab
+            user={user}
+            scenarios={scenarios}
+            onRefresh={refreshAll}
+            onSelectScenario={(id) => {
+              setSelectedScenarioId(id);
+              setActiveTab("scenarios");
+            }}
+          />
+        )}
+
         {activeTab === "signals" && (
           <SignalsTab
             user={user}
@@ -474,9 +509,13 @@ export function App() {
 
         {activeTab === "analysis" && (
           <AnalysisTab
+            user={user}
             comparative={comparative}
             reports={reports}
             suite={analysisSuite}
+            quantitativeObservations={quantitativeObservations}
+            foresightScorecards={foresightScorecards}
+            onRefresh={refreshAll}
             onSelectScenario={(id) => {
               setSelectedScenarioId(id);
               setActiveTab("scenarios");

@@ -491,86 +491,90 @@ This enables reproducibility and comparison across experiments.
 
 ---
 
-# 10. Installation
+# 10. Running Locally & Linux Installation
 
-## Prerequisites
+OASIOS runs as a full-stack **Node.js + Express + React/Vite** application (`http://localhost:3000`). It works immediately offline/locally using deterministic scenario templates and local JSON persistence (`data/processed/oasios_store.json`), with optional **Ollama** local LLM synthesis and optional Firebase cloud persistence.
 
-Install:
-
-1. Python 3.10 or newer
-2. Ollama
-3. Git (optional)
-
-### Step 1: Clone the Repository
+## Option A: Linux One-Command Installer
 
 ```bash
 git clone <repository-url>
-cd OASIOS
+cd oasios-observatory
+bash scripts/install-linux.sh
 ```
 
-### Step 2: Create a Virtual Environment
-
-**Windows**
+Common installer options:
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate
+# Install in-place inside the cloned repository:
+bash scripts/install-linux.sh --in-place
+
+# Install Node.js 22 LTS automatically (via nvm) + Ollama + qwen2.5:3b + systemd user service:
+bash scripts/install-linux.sh --install-node --with-ollama --model qwen2.5:3b --systemd
 ```
 
-**Linux**
+After installation, manage the local server with the `oasios` CLI (installed to `~/.local/bin/oasios`):
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+oasios start      # Start server in background on http://localhost:3000
+oasios open       # Open dashboard in your default browser
+oasios status     # Check PID and /api/health
+oasios logs       # Tail server logs
+oasios stop       # Stop server
+oasios uninstall  # Remove launcher & services (add --purge to remove data)
 ```
 
-### Step 3: Install Dependencies
+## Option B: Manual Local Setup (Linux, macOS, Windows)
+
+### Prerequisites
+
+1. **Node.js 20+** (`v22.6+` recommended) and `npm`
+2. **Ollama** *(optional — only needed if enabling local LLM narrative synthesis instead of the built-in `oasios-deterministic-template-v2` synthesizer)*
+
+### Step 1: Install Dependencies & Configure Environment
 
 ```bash
-pip install -r requirements.txt
+npm install
+cp .env.example .env
 ```
 
-### Step 4: Configure Environment
-
-Copy `.env.example` to `.env` and adjust settings if necessary.
-
-Default Ollama configuration:
+Default `.env` values:
 
 ```env
+PORT=3000
 OLLAMA_HOST=http://localhost:11434
-DATABASE_PATH=data/oasios.db
 LOG_LEVEL=INFO
 ```
 
-### Step 5: Install a Local Language Model
+### Step 2: Build & Run
+
+**Production mode (serves built frontend + `/api/*` on port 3000):**
 
 ```bash
-ollama pull qwen2.5:3b
+npm run build
+NODE_ENV=production npm start
 ```
 
-Alternatively, use a larger quantized model if available memory and CPU performance permit.
-
-### Step 6: Start Ollama
-
-Ensure the Ollama service is running.
-
-Check model availability:
+**Development mode (Vite dev middleware + API on port 3000):**
 
 ```bash
+npm run dev
+```
+
+Then open **http://localhost:3000**.
+
+### Step 3: Optional Local LLM Setup (Ollama)
+
+To use a real local LLM instead of offline deterministic templates, install Ollama and pull a supported model (`qwen2.5:3b` is the pipeline default; `llama3.1` is configured in `config/models.json`):
+
+```bash
+curl -fsSL https://ollama.com/install.sh | sh   # Linux
+ollama serve
+ollama pull qwen2.5:3b
 ollama list
 ```
 
-### Step 7: Initialize OASIOS
-
-```bash
-python main.py
-```
-
-To launch the Streamlit interface:
-
-```bash
-streamlit run interface/dashboard.py
-```
+Then check **"Attempt local Ollama inference"** and pick your model in the **Experiments** or **Evolution** tab.
 
 ---
 
@@ -633,9 +637,10 @@ Features and capabilities described in this document represent the intended syst
 
 ---
 
-# 14. License
+# 14. License & Attribution
 
-**License:** MIT
+**Author:** Mikhail Bukhtoyarov  
+**License:** MIT (`Copyright (c) 2026 Mikhail Bukhtoyarov`, see [LICENSE](LICENSE))
 
 ---
 

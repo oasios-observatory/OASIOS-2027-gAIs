@@ -6,7 +6,12 @@ export function OntologyRadarChart({
   methodCounts,
 }: {
   profiles: AnalysisSuiteData["scenario_analysis"]["parameter_profiles"];
-  methodCounts?: { speculative: number; evidence_based: number; genetic: number };
+  methodCounts?: {
+    speculative: number;
+    evidence_based: number;
+    genetic: number;
+    multi_asi?: number;
+  };
 }) {
   const dims = profiles.filter((p) => p.normalized);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -24,6 +29,9 @@ export function OntologyRadarChart({
   const genActive = methodCounts
     ? methodCounts.genetic > 0
     : dims.some((d) => (d.genetic?.mean ?? 0) > 0);
+  const multiAsiActive = methodCounts
+    ? (methodCounts.multi_asi ?? 0) > 0
+    : dims.some((d) => (d.multi_asi?.mean ?? 0) > 0);
 
   const size = 340;
   const cx = size / 2;
@@ -51,6 +59,7 @@ export function OntologyRadarChart({
   const specPoly = toPolygon((d) => d.speculative.mean);
   const evPoly = toPolygon((d) => d.evidence_based.mean);
   const genPoly = toPolygon((d) => d.genetic?.mean ?? 0);
+  const multiAsiPoly = toPolygon((d) => d.multi_asi?.mean ?? 0);
   const activeDim = hoveredIdx !== null ? dims[hoveredIdx] : null;
 
   return (
@@ -70,6 +79,12 @@ export function OntologyRadarChart({
             <span className="inline-block h-2.5 w-2.5 border border-amber-600 bg-amber-500/25" />
             Genetic{methodCounts ? ` (n=${methodCounts.genetic})` : ""}
           </span>
+          {(multiAsiActive || (methodCounts && (methodCounts.multi_asi ?? 0) > 0)) && (
+            <span className="inline-flex items-center gap-1.5 text-violet-700">
+              <span className="inline-block h-2.5 w-2.5 border border-violet-600 bg-violet-500/25" />
+              Multi-ASI{methodCounts ? ` (n=${methodCounts.multi_asi ?? 0})` : ""}
+            </span>
+          )}
         </div>
       </div>
 
@@ -162,11 +177,21 @@ export function OntologyRadarChart({
               strokeWidth="2"
             />
           )}
+          {multiAsiActive && (
+            <polygon
+              points={multiAsiPoly}
+              fill="#7c3aed"
+              fillOpacity="0.16"
+              stroke="#7c3aed"
+              strokeWidth="2"
+            />
+          )}
 
           {dims.map((d, i) => {
             const ptEv = pointAt(i, d.evidence_based.mean);
             const ptSpec = pointAt(i, d.speculative.mean);
             const ptGen = pointAt(i, d.genetic?.mean ?? 0);
+            const ptMa = pointAt(i, d.multi_asi?.mean ?? 0);
             return (
               <g
                 key={d.key}
@@ -177,6 +202,7 @@ export function OntologyRadarChart({
                 {specActive && <circle cx={ptSpec.x} cy={ptSpec.y} r={3} fill="#475569" />}
                 {evActive && <circle cx={ptEv.x} cy={ptEv.y} r={3.5} fill="#4f46e5" />}
                 {genActive && <circle cx={ptGen.x} cy={ptGen.y} r={3.5} fill="#d97706" />}
+                {multiAsiActive && <circle cx={ptMa.x} cy={ptMa.y} r={3.5} fill="#7c3aed" />}
               </g>
             );
           })}
@@ -186,7 +212,11 @@ export function OntologyRadarChart({
           {activeDim ? (
             <div className="rounded border border-indigo-200 bg-indigo-50/40 p-3">
               <div className="font-semibold text-slate-900">{activeDim.label}</div>
-              <div className="mt-2 grid grid-cols-1 gap-2 font-mono text-[11px] tabular-nums sm:grid-cols-3">
+              <div
+                className={`mt-2 grid grid-cols-1 gap-2 font-mono text-[11px] tabular-nums ${
+                  multiAsiActive ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"
+                }`}
+              >
                 <div>
                   <div className="text-slate-500">Speculative Mean</div>
                   <div className="font-semibold text-slate-800">
@@ -211,11 +241,19 @@ export function OntologyRadarChart({
                       : "— (no evolved runs yet)"}
                   </div>
                 </div>
+                {multiAsiActive && activeDim.multi_asi && (
+                  <div>
+                    <div className="text-violet-700">Multi-ASI Mean</div>
+                    <div className="font-semibold text-violet-800">
+                      {`${activeDim.multi_asi.mean.toFixed(3)} (sd ${activeDim.multi_asi.std_dev.toFixed(3)})`}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           ) : (
             <div className="rounded border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600">
-              Hover over any axis vertex to inspect Speculative, Evidence-Based, and Genetic means and standard deviations.
+              Hover over any axis vertex to inspect Speculative, Evidence-Based, Genetic, and Multi-ASI means and standard deviations.
             </div>
           )}
 
@@ -237,7 +275,15 @@ export function OntologyRadarChart({
                     {evActive ? d.evidence_based.mean.toFixed(2) : "—"} ·{" "}
                     <span className="text-amber-700">
                       G={genActive ? d.genetic.mean.toFixed(2) : "—"}
-                    </span>{" "}
+                    </span>
+                    {multiAsiActive && d.multi_asi && (
+                      <>
+                        {" "}·{" "}
+                        <span className="text-violet-700">
+                          M={d.multi_asi.mean.toFixed(2)}
+                        </span>
+                      </>
+                    )}{" "}
                     <span
                       className={
                         evDelta >= 0 ? "text-emerald-700" : "text-rose-700"
@@ -294,7 +340,7 @@ const PHASE_PRESETS: Array<{
     yKey: "strategic_decisiveness",
     xLabel: "Target Horizon (Years)",
     yLabel: "Strategic Decisiveness [0–1]",
-    xDomain: [1, 35],
+    xDomain: [1, 50],
     yDomain: [0, 1],
   },
   {
@@ -314,7 +360,7 @@ const PHASE_PRESETS: Array<{
     yKey: "human_agency_preservation",
     xLabel: "Productivity Multiplier (x)",
     yLabel: "Human Agency Preservation [0–1]",
-    xDomain: [1, 16],
+    xDomain: [1, 20],
     yDomain: [0, 1],
   },
 ];
@@ -389,7 +435,7 @@ export function ScenarioPhaseSpaceScatter({
           ))}
         </div>
 
-        <div className="flex items-center gap-3 font-mono text-[11px]">
+        <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
           <span className="inline-flex items-center gap-1.5 text-slate-600">
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-slate-600" />
             speculative
@@ -401,6 +447,10 @@ export function ScenarioPhaseSpaceScatter({
           <span className="inline-flex items-center gap-1.5 text-amber-700">
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-600" />
             genetic
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-violet-700">
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-violet-600" />
+            multi_asi
           </span>
         </div>
       </div>
@@ -480,7 +530,9 @@ export function ScenarioPhaseSpaceScatter({
                 ? "#4f46e5"
                 : pt.generation_method === "genetic"
                   ? "#d97706"
-                  : "#475569";
+                  : pt.generation_method === "multi_asi"
+                    ? "#7c3aed"
+                    : "#475569";
             const active = activePoint?.id === pt.id;
             return (
               <circle
@@ -529,13 +581,21 @@ export function ScenarioPhaseSpaceScatter({
 
 export function CorrelationMatrixHeatmap({
   matrix,
+  matrices,
 }: {
   matrix: AnalysisSuiteData["scenario_analysis"]["correlation_matrix"];
+  matrices?: AnalysisSuiteData["scenario_analysis"]["correlation_matrices"];
 }) {
   const [hoveredCell, setHoveredCell] = useState<{ i: number; j: number } | null>(
     null
   );
-  const { dimensions, values, top_pairs } = matrix;
+  const [scope, setScope] = useState<
+    "pooled" | "speculative" | "evidence_based" | "genetic" | "multi_asi"
+  >("pooled");
+
+  const activeMatrix =
+    matrices && matrices[scope] ? matrices[scope]! : matrix;
+  const { dimensions, values, top_pairs } = activeMatrix;
 
   if (dimensions.length === 0) {
     return (
@@ -561,96 +621,143 @@ export function CorrelationMatrixHeatmap({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div className="overflow-x-auto lg:col-span-8">
-        <table className="w-full border-collapse text-[11px]">
-          <thead>
-            <tr>
-              <th className="p-1.5 text-left font-medium text-slate-500">
-                Pearson r
-              </th>
-              {dimensions.map((d) => (
-                <th
-                  key={d.key}
-                  className="p-1.5 text-center font-mono font-medium text-slate-700"
-                  title={d.label}
-                >
-                  {d.short_label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {dimensions.map((rowDim, i) => (
-              <tr key={rowDim.key}>
-                <td className="p-1.5 font-mono font-medium text-slate-700 whitespace-nowrap">
-                  {rowDim.short_label}
-                </td>
-                {dimensions.map((colDim, j) => {
-                  const r = values[i]?.[j] ?? 0;
-                  const isDiag = i === j;
-                  return (
-                    <td
-                      key={colDim.key}
-                      onMouseEnter={() => setHoveredCell({ i, j })}
-                      onMouseLeave={() => setHoveredCell(null)}
-                      className="cursor-default border border-white p-1.5 text-center font-mono tabular-nums"
-                      style={{
-                        backgroundColor: cellBg(r, isDiag),
-                        color: cellText(r, isDiag),
-                      }}
-                    >
-                      {r.toFixed(2)}
-                    </td>
-                  );
-                })}
-              </tr>
+    <div className="space-y-4">
+      {matrices && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1 rounded-md bg-slate-100 p-1">
+            {(
+              [
+                ["pooled", `Pooled (n=${matrices.pooled.n ?? "all"})`],
+                ["speculative", `Speculative (n=${matrices.speculative.n ?? 0})`],
+                ["evidence_based", `Evidence-Based (n=${matrices.evidence_based.n ?? 0})`],
+                ["genetic", `Genetic (n=${matrices.genetic.n ?? 0})`],
+                ...(matrices.multi_asi
+                  ? ([["multi_asi", `Multi-ASI (n=${matrices.multi_asi.n ?? 0})`]] as const)
+                  : []),
+              ] as const
+            ).map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setScope(k)}
+                className={`rounded px-2.5 py-1 font-mono text-[11px] font-medium transition-colors whitespace-nowrap ${
+                  scope === k
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {lbl}
+              </button>
             ))}
-          </tbody>
-        </table>
-
-        {hoveredCell && (
-          <div className="mt-2 rounded border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-700">
-            <span className="font-semibold">
-              {dimensions[hoveredCell.i].label}
-            </span>{" "}
-            ×{" "}
-            <span className="font-semibold">
-              {dimensions[hoveredCell.j].label}
-            </span>
-            : Pearson r ={" "}
-            <span className="font-mono font-semibold tabular-nums">
-              {(values[hoveredCell.i]?.[hoveredCell.j] ?? 0).toFixed(3)}
-            </span>
           </div>
-        )}
-      </div>
-
-      <div className="space-y-2 lg:col-span-4">
-        <div className="text-xs font-semibold text-slate-900">
-          Strongest Empirical Parameter Couplings
+          <span className="text-[11px] text-slate-500">
+            Generated Parameter Correlations (Generator Constraints)
+          </span>
         </div>
-        <div className="space-y-1.5">
-          {top_pairs.map((pair) => (
-            <div
-              key={`${pair.dim_a}-${pair.dim_b}`}
-              className="rounded border border-slate-200 px-3 py-2 text-xs"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-slate-800">
-                  {pair.dim_a} × {pair.dim_b}
-                </span>
-                <span
-                  className={`font-mono font-semibold tabular-nums ${
-                    pair.r >= 0 ? "text-indigo-700" : "text-rose-700"
-                  }`}
-                >
-                  r={pair.r >= 0 ? "+" : ""}
-                  {pair.r.toFixed(2)}
-                </span>
-              </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="overflow-x-auto lg:col-span-8">
+          {(activeMatrix.n ?? 99) < 2 ? (
+            <div className="rounded border border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
+              Need at least 2 scenarios in the {scope} cohort to compute within-method correlations.
             </div>
-          ))}
+          ) : (
+            <table className="w-full border-collapse text-[11px]">
+              <thead>
+                <tr>
+                  <th className="p-1.5 text-left font-medium text-slate-500">
+                    Pearson r
+                  </th>
+                  {dimensions.map((d) => (
+                    <th
+                      key={d.key}
+                      className="p-1.5 text-center font-mono font-medium text-slate-700"
+                      title={d.label}
+                    >
+                      {d.short_label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {dimensions.map((rowDim, i) => (
+                  <tr key={rowDim.key}>
+                    <td className="p-1.5 font-mono font-medium text-slate-700 whitespace-nowrap">
+                      {rowDim.short_label}
+                    </td>
+                    {dimensions.map((colDim, j) => {
+                      const r = values[i]?.[j] ?? 0;
+                      const isDiag = i === j;
+                      return (
+                        <td
+                          key={colDim.key}
+                          onMouseEnter={() => setHoveredCell({ i, j })}
+                          onMouseLeave={() => setHoveredCell(null)}
+                          className="cursor-default border border-white p-1.5 text-center font-mono tabular-nums"
+                          style={{
+                            backgroundColor: cellBg(r, isDiag),
+                            color: cellText(r, isDiag),
+                          }}
+                        >
+                          {r.toFixed(2)}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {hoveredCell && (activeMatrix.n ?? 99) >= 2 && (
+            <div className="mt-2 rounded border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-700">
+              <span className="font-semibold">
+                {dimensions[hoveredCell.i].label}
+              </span>{" "}
+              ×{" "}
+              <span className="font-semibold">
+                {dimensions[hoveredCell.j].label}
+              </span>
+              : Pearson r ={" "}
+              <span className="font-mono font-semibold tabular-nums">
+                {(values[hoveredCell.i]?.[hoveredCell.j] ?? 0).toFixed(3)}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-2 lg:col-span-4">
+          <div className="text-xs font-semibold text-slate-900">
+            Strongest Generated Parameter Correlations ({scope})
+          </div>
+          <div className="space-y-1.5">
+            {top_pairs.map((pair) => (
+              <div
+                key={`${pair.dim_a}-${pair.dim_b}`}
+                className="rounded border border-slate-200 px-3 py-2 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-slate-800">
+                    {pair.dim_a} × {pair.dim_b}
+                  </span>
+                  <span
+                    className={`font-mono font-semibold tabular-nums ${
+                      pair.r >= 0 ? "text-indigo-700" : "text-rose-700"
+                    }`}
+                  >
+                    r={pair.r >= 0 ? "+" : ""}
+                    {pair.r.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+          {matrices?.generator_constraint_note && (
+            <p className="pt-1 text-[11px] leading-relaxed text-slate-500">
+              {matrices.generator_constraint_note}
+            </p>
+          )}
         </div>
       </div>
     </div>
@@ -685,7 +792,7 @@ export function EmergenceAndRegimeCharts({
                 <span className="font-mono text-slate-800">{row.category}</span>
                 <span className="font-mono text-[11px] tabular-nums text-slate-600">
                   {row.total} ({row.share}%) · spec={row.speculative} · ev=
-                  {row.evidence_based} · gen={row.genetic ?? 0}
+                  {row.evidence_based} · gen={row.genetic ?? 0} · ma={row.multi_asi ?? 0}
                 </span>
               </div>
               <div className="flex h-2.5 w-full overflow-hidden bg-slate-100">
@@ -701,6 +808,10 @@ export function EmergenceAndRegimeCharts({
                   className="bg-amber-600"
                   style={{ width: `${((row.genetic ?? 0) / maxRow) * 100}%` }}
                 />
+                <div
+                  className="bg-violet-600"
+                  style={{ width: `${((row.multi_asi ?? 0) / maxRow) * 100}%` }}
+                />
               </div>
             </div>
           ))
@@ -712,8 +823,8 @@ export function EmergenceAndRegimeCharts({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {renderMethodBars("Emergence Mode Distribution (Speculative · Evidence · Genetic)", emergenceModes)}
-        {renderMethodBars("Takeoff Speed Distribution (Speculative · Evidence · Genetic)", takeoffSpeeds)}
+        {renderMethodBars("Emergence Mode Distribution (Spec · Evid · Gen · Multi-ASI)", emergenceModes)}
+        {renderMethodBars("Takeoff Speed Distribution (Spec · Evid · Gen · Multi-ASI)", takeoffSpeeds)}
       </div>
 
       <div className="border-t border-slate-100 pt-5">
@@ -721,7 +832,7 @@ export function EmergenceAndRegimeCharts({
           <span className="text-xs font-semibold text-slate-900">
             Analytical Regime Tag Attribution
           </span>
-          <div className="flex items-center gap-4 font-mono text-[11px]">
+          <div className="flex flex-wrap items-center gap-4 font-mono text-[11px]">
             <span className="inline-flex items-center gap-1.5 text-slate-600">
               <span className="inline-block h-2.5 w-2.5 bg-slate-600" />
               speculative
@@ -734,6 +845,10 @@ export function EmergenceAndRegimeCharts({
               <span className="inline-block h-2.5 w-2.5 bg-amber-600" />
               genetic
             </span>
+            <span className="inline-flex items-center gap-1.5 text-violet-700">
+              <span className="inline-block h-2.5 w-2.5 bg-violet-600" />
+              multi_asi
+            </span>
           </div>
         </div>
         <div className="space-y-2.5">
@@ -743,7 +858,7 @@ export function EmergenceAndRegimeCharts({
                 <span className="font-mono text-slate-800">{tag.tag}</span>
                 <span className="font-mono text-[11px] tabular-nums text-slate-600">
                   {tag.total} scenarios ({tag.share}%) · spec={tag.speculative} · ev=
-                  {tag.evidence_based} · gen={tag.genetic ?? 0}
+                  {tag.evidence_based} · gen={tag.genetic ?? 0} · ma={tag.multi_asi ?? 0}
                 </span>
               </div>
               <div className="flex h-2.5 w-full overflow-hidden bg-slate-100">
@@ -759,6 +874,10 @@ export function EmergenceAndRegimeCharts({
                   className="bg-amber-600"
                   style={{ width: `${((tag.genetic ?? 0) / maxRegime) * 100}%` }}
                 />
+                <div
+                  className="bg-violet-600"
+                  style={{ width: `${((tag.multi_asi ?? 0) / maxRegime) * 100}%` }}
+                />
               </div>
             </div>
           ))}
@@ -770,10 +889,14 @@ export function EmergenceAndRegimeCharts({
 
 export function ProvenanceAndCalibrationCharts({
   provenanceImpact,
+  provenanceConcentration,
   calibrationSeries,
+  calibrationSummary,
 }: {
   provenanceImpact: AnalysisSuiteData["scenario_analysis"]["provenance_impact"];
+  provenanceConcentration?: AnalysisSuiteData["scenario_analysis"]["provenance_concentration"];
   calibrationSeries: AnalysisSuiteData["scenario_analysis"]["calibration_series"];
+  calibrationSummary?: AnalysisSuiteData["scenario_analysis"]["calibration_summary"];
 }) {
   const maxLinks = Math.max(1, ...provenanceImpact.map((p) => p.links_count));
   const width = 560;
@@ -785,17 +908,30 @@ export function ProvenanceAndCalibrationCharts({
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
 
-  const maxLat = Math.max(
-    1,
-    ...calibrationSeries.map((c) => c.mean_latency_sec)
-  );
+  const nonMockSeries = calibrationSeries.filter((c) => !c.is_mock);
+  const displaySeries = nonMockSeries.length > 0 ? nonMockSeries : calibrationSeries;
+  const maxLat = Math.max(1, ...displaySeries.map((c) => c.mean_latency_sec));
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div className="space-y-3">
         <div className="text-xs font-semibold text-slate-900">
-          Signal-to-Scenario Provenance Impact by Signal Classification
+          Signal-to-Scenario Provenance Coverage & Link Concentration
         </div>
+        {provenanceConcentration && (
+          <div className="rounded border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-700">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-slate-900">
+              <span>
+                Unique Linked Signals: {provenanceConcentration.unique_signals_linked} ·
+                Top-1 Capture: {provenanceConcentration.top1_evidence_capture_pct}%
+              </span>
+              <span>HHI: {provenanceConcentration.herfindahl_hhi.toFixed(4)}</span>
+            </div>
+            <div className="mt-1 text-slate-600">
+              {provenanceConcentration.diagnostic_note}
+            </div>
+          </div>
+        )}
         {provenanceImpact.length === 0 ? (
           <div className="rounded border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">
             Run an evidence-based experiment to trace signal provenance links into scenarios.
@@ -837,7 +973,7 @@ export function ProvenanceAndCalibrationCharts({
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold text-slate-900">
-            Calibration Benchmarks: First-Pass Validity (%) vs. Latency (s)
+            Non-Mock Calibration Benchmarks: Validity (%) vs. Latency (s)
           </span>
           <div className="flex items-center gap-3 font-mono text-[11px]">
             <span className="inline-flex items-center gap-1 text-indigo-700">
@@ -851,7 +987,25 @@ export function ProvenanceAndCalibrationCharts({
           </div>
         </div>
 
-        {calibrationSeries.length === 0 ? (
+        {calibrationSummary && (
+          <div className="rounded border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-700">
+            <div className="font-mono font-semibold text-slate-900 tabular-nums">
+              Weighted Non-Mock Mean: {calibrationSummary.weighted_first_pass_pct}% valid ·{" "}
+              {calibrationSummary.weighted_latency_sec}s latency ({calibrationSummary.non_mock_scenarios} scenarios across {calibrationSummary.non_mock_runs} runs; {calibrationSummary.mock_runs_excluded} mock excluded)
+            </div>
+            {calibrationSummary.by_model.length > 0 && (
+              <div className="mt-1 flex flex-wrap gap-3 font-mono text-[10.5px] text-slate-600 tabular-nums">
+                {calibrationSummary.by_model.map((m) => (
+                  <span key={m.model}>
+                    {m.model}: {m.weighted_first_pass_pct}% / {m.weighted_latency_sec}s (n={m.total_scenarios})
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {displaySeries.length === 0 ? (
           <div className="rounded border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">
             No calibration JSON reports found in reports/.
           </div>
@@ -887,8 +1041,8 @@ export function ProvenanceAndCalibrationCharts({
                 );
               })}
 
-              {calibrationSeries.map((pt, idx) => {
-                const step = plotW / Math.max(1, calibrationSeries.length);
+              {displaySeries.map((pt, idx) => {
+                const step = plotW / Math.max(1, displaySeries.length);
                 const x = padL + idx * step + step / 2;
                 const barW = Math.min(20, step * 0.42);
                 const barH = (pt.first_pass_valid_pct / 100) * plotH;
@@ -914,14 +1068,14 @@ export function ProvenanceAndCalibrationCharts({
                 );
               })}
 
-              {calibrationSeries.length > 1 && (
+              {displaySeries.length > 1 && (
                 <polyline
                   fill="none"
                   stroke="#d97706"
                   strokeWidth="2"
-                  points={calibrationSeries
+                  points={displaySeries
                     .map((pt, idx) => {
-                      const step = plotW / calibrationSeries.length;
+                      const step = plotW / displaySeries.length;
                       const x = padL + idx * step + step / 2;
                       const y =
                         padT + (1 - pt.mean_latency_sec / maxLat) * plotH;
@@ -931,8 +1085,8 @@ export function ProvenanceAndCalibrationCharts({
                 />
               )}
 
-              {calibrationSeries.map((pt, idx) => {
-                const step = plotW / Math.max(1, calibrationSeries.length);
+              {displaySeries.map((pt, idx) => {
+                const step = plotW / Math.max(1, displaySeries.length);
                 const x = padL + idx * step + step / 2;
                 const y = padT + (1 - pt.mean_latency_sec / maxLat) * plotH;
                 return (

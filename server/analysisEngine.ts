@@ -1,12 +1,29 @@
-import { detectValidatedTrendsReport } from "./signalEngine.ts";
+import { execSync } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { EVOLUTION_OBJECTIVE_SPECS } from "./evolutionEngine.ts";
+import { getSourceGovernance, type SourceReviewStatus } from "./feedConnectors.ts";
+import {
+  detectValidatedTrendsReport,
+  evaluateClassifierBenchmark,
+  reprocessSignalRecord,
+} from "./signalEngine.ts";
 import type {
+  CentralVsFrontierSummary,
+  CohortTierSummary,
   ExperimentRecord,
+  ExternalValiditySummary,
+  ForesightScorecard,
+  GenerationMethod,
   ParameterSetSignalLink,
+  QuantitativeObservation,
   ScenarioRecord,
   ScenarioSignalLink,
   SignalRecord,
   ValidationRecord,
 } from "./types.ts";
+import { VALIDATOR_CAPABILITY_DISCLOSURE } from "./validationEngine.ts";
 
 export interface DistributionStat {
   min: number;
@@ -14,30 +31,145 @@ export interface DistributionStat {
   median: number;
   std_dev: number;
   max: number;
+  ci95_halfwidth: number;
+  n: number;
+  n_eff: number;
 }
 
 const ROUND4 = (n: number) => Math.round(n * 10000) / 10000;
 const ROUND3 = (n: number) => Math.round(n * 1000) / 1000;
+const ROUND2 = (n: number) => Math.round(n * 100) / 100;
+const ROUND1 = (n: number) => Math.round(n * 10) / 10;
 
-function computeDistribution(values: number[]): DistributionStat {
-  if (values.length === 0) {
-    return { min: 0, mean: 0, median: 0, std_dev: 0, max: 0 };
+let cachedGitCommit: string | null = null;
+function getGitCommitHash(): string {
+  if (cachedGitCommit) return cachedGitCommit;
+  try {
+    const out = execSync("git rev-parse --short HEAD", {
+      cwd: process.cwd(),
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 1500,
+    })
+      .toString("utf-8")
+      .trim();
+    cachedGitCommit = out || "working-tree";
+  } catch {
+    cachedGitCommit = "snapshot-untracked";
+  }
+  return cachedGitCommit;
+}
+
+function readModelConfigSummary(): {
+  provider: string;
+  default_model: string;
+  temperature: number | null;
+  top_p: number | null;
+} {
+  try {
+    const cfgPath = path.resolve(process.cwd(), "config", "models.json");
+    if (fs.existsSync(cfgPath)) {
+      const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8")) as Record<
+        string,
+        unknown
+      >;
+      return {
+        provider: String(parsed.provider ?? "ollama"),
+        default_model: String(parsed.default_model ?? "llama3.1"),
+        temperature:
+          typeof parsed.temperature === "number" ? parsed.temperature : null,
+        top_p: typeof parsed.top_p === "number" ? parsed.top_p : null,
+      };
+    }
+  } catch {
+    // Ignore read issues
+  }
+  return {
+    provider: "ollama",
+    default_model: "llama3.1",
+    temperature: null,
+    top_p: null,
+  };
+}
+
+function scenarioCoreVector(s: ScenarioRecord): number[] {
+  return [
+    s.structured_data.asi_emergence.strategic_decisiveness,
+    s.structured_data.ai_capability_progression.recursive_self_improvement_rate,
+    s.structured_data.ai_architecture.agentic_autonomy,
+    s.structured_data.alignment_and_control.alignment_maturity,
+    s.structured_data.alignment_and_control.deception_risk,
+    s.structured_data.geopolitical_competition.race_intensity,
+    s.structured_data.governance_regime.enforcement_capacity,
+    s.structured_data.human_ai_relationship.human_agency_preservation,
+  ];
+}
+
+/**
+ * Similarity-adjusted effective sample size (Hill / Leinster-Cobbold effective number)
+ * across the 8D ontology trajectory space with Gaussian similarity kernel sigma = 0.12.
+ * Near-replicate clusters (pairwise d ~= 0.049) collapse toward ~1.1-2.5 effective samples,
+ * while well-dispersed scenarios (d >= 0.30) approach raw n.
+ */
+function computeEffectiveSampleSize(group: ScenarioRecord[]): number {
+  const n = group.length;
+  if (n <= 1) return n;
+  const vectors = group.map(scenarioCoreVector);
+  const twoSigmaSq = 2 * 0.12 * 0.12;
+  let totalKernelSum = n; // Diagonal self-similarity K(i,i) = 1
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 1; j < n; j += 1) {
+      let sq = 0;
+      for (let d = 0; d < vectors[i].length; d += 1) {
+        const diff = vectors[i][d] - vectors[j][d];
+        sq += diff * diff;
+      }
+      const distSqMean = sq / vectors[i].length;
+      const sim = Math.exp(-distSqMean / twoSigmaSq);
+      totalKernelSum += 2 * sim;
+    }
+  }
+  const nEff = (n * n) / Math.max(n, totalKernelSum);
+  return ROUND1(Math.max(1, Math.min(n, nEff)));
+}
+
+function computeDistribution(
+  values: number[],
+  effectiveN: number
+): DistributionStat {
+  const n = values.length;
+  if (n === 0) {
+    return {
+      min: 0,
+      mean: 0,
+      median: 0,
+      std_dev: 0,
+      max: 0,
+      ci95_halfwidth: 0,
+      n: 0,
+      n_eff: 0,
+    };
   }
   const sorted = [...values].sort((a, b) => a - b);
   const min = sorted[0];
   const max = sorted[sorted.length - 1];
-  const mean = values.reduce((a, b) => a + b, 0) / values.length;
+  const mean = values.reduce((a, b) => a + b, 0) / n;
   const mid = Math.floor(sorted.length / 2);
   const median =
     sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
   const variance =
-    values.reduce((acc, v) => acc + (v - mean) ** 2, 0) / values.length;
+    values.reduce((acc, v) => acc + (v - mean) ** 2, 0) / n;
+  const stdDev = Math.sqrt(variance);
+  const denom = Math.sqrt(Math.max(1, effectiveN));
+  const ci95 = 1.96 * (stdDev / denom);
   return {
     min: ROUND3(min),
     mean: ROUND3(mean),
     median: ROUND3(median),
-    std_dev: ROUND3(Math.sqrt(variance)),
+    std_dev: ROUND3(stdDev),
     max: ROUND3(max),
+    ci95_halfwidth: ROUND3(ci95),
+    n,
+    n_eff: ROUND1(effectiveN),
   };
 }
 
@@ -63,16 +195,7 @@ function pearsonCorrelation(xs: number[], ys: number[]): number {
 
 function computeNormalizedDispersion(group: ScenarioRecord[]): number {
   if (group.length < 2) return 0;
-  const vectors = group.map((s) => [
-    s.structured_data.asi_emergence.strategic_decisiveness,
-    s.structured_data.ai_capability_progression.recursive_self_improvement_rate,
-    s.structured_data.ai_architecture.agentic_autonomy,
-    s.structured_data.alignment_and_control.alignment_maturity,
-    s.structured_data.alignment_and_control.deception_risk,
-    s.structured_data.geopolitical_competition.race_intensity,
-    s.structured_data.governance_regime.enforcement_capacity,
-    s.structured_data.human_ai_relationship.human_agency_preservation,
-  ]);
+  const vectors = group.map(scenarioCoreVector);
   let sumDist = 0;
   let pairs = 0;
   for (let i = 0; i < vectors.length; i += 1) {
@@ -105,16 +228,26 @@ export function buildAnalysisSuite(input: {
   scenarioSignals: ScenarioSignalLink[];
   validationResults: ValidationRecord[];
   calibrationReports: Array<Record<string, unknown> & { filename: string }>;
+  quantitativeObservations?: QuantitativeObservation[];
+  foresightScorecards?: ForesightScorecard[];
 }) {
   const {
     experiments,
     scenarios,
-    signals,
     parameterSetSignals,
     scenarioSignals,
     validationResults,
     calibrationReports,
   } = input;
+  const quantitativeObservations = Array.isArray(input.quantitativeObservations)
+    ? input.quantitativeObservations
+    : [];
+  const foresightScorecards = Array.isArray(input.foresightScorecards)
+    ? input.foresightScorecards
+    : [];
+
+  // Dynamically re-score all signals through the fixed gate/classifier so persisted noisy records don't skew metrics
+  const signals = input.signals.map(reprocessSignalRecord);
 
   const expNameById = new Map(experiments.map((e) => [e.id, e.name]));
 
@@ -202,6 +335,7 @@ export function buildAnalysisSuite(input: {
   const signalClassifications = [...classAgg.entries()]
     .map(([classification, v]) => ({
       classification,
+      is_residual: classification === "general_weak_signal",
       count: v.count,
       share: Math.round((v.count / totalSignals) * 1000) / 10,
       mean_relevance: ROUND3(v.relSum / v.count),
@@ -215,6 +349,10 @@ export function buildAnalysisSuite(input: {
     }))
     .sort((a, b) => b.count - a.count || b.mean_relevance - a.mean_relevance);
 
+  const residualEntry = signalClassifications.find(
+    (c) => c.classification === "general_weak_signal"
+  );
+
   // 2. Signal Scatter Points (Relevance vs Confidence Quadrant)
   const signalScatter = signals.map((s) => ({
     id: s.id,
@@ -227,7 +365,7 @@ export function buildAnalysisSuite(input: {
     linked_scenarios: sigLinkCounts.get(s.id) ?? 0,
   }));
 
-  // 3. Signal Source Breakdown
+  // 3. Signal Source Breakdown & Source Governance
   const sourceAgg = new Map<
     string,
     {
@@ -256,17 +394,64 @@ export function buildAnalysisSuite(input: {
 
   const sourceBreakdown = [...sourceAgg.entries()]
     .map(([source_name, v]) => {
-      const topClass = [...v.classes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "general_weak_signal";
+      const topClass =
+        [...v.classes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ??
+        "general_weak_signal";
+      const gov = getSourceGovernance(source_name);
       return {
         source_name,
+        display_name: gov.display_name,
         count: v.count,
         share: Math.round((v.count / totalSignals) * 1000) / 10,
         mean_relevance: ROUND3(v.relSum / v.count),
         mean_confidence: ROUND3(v.confSum / v.count),
         top_classification: topClass,
+        license_terms: gov.license_terms,
+        review_status: gov.review_status,
+        independence_group: gov.independence_group,
       };
     })
     .sort((a, b) => b.count - a.count || b.mean_relevance - a.mean_relevance);
+
+  const independenceGroups = new Set(sourceBreakdown.map((s) => s.independence_group));
+  const reviewStatusGroups = (statuses: SourceReviewStatus[]) =>
+    sourceBreakdown
+      .filter((s) => statuses.includes(s.review_status))
+      .reduce((acc, s) => acc + s.count, 0);
+
+  const sourceGovernance = {
+    total_sources: sourceBreakdown.length,
+    independence_group_count: independenceGroups.size,
+    reviewed_or_editorial_signals: reviewStatusGroups([
+      "editorial_journalism",
+      "expert_moderated_forum",
+      "analyst_curated_newsletter",
+      "academic_lab_blog",
+    ]),
+    preprint_or_community_signals: reviewStatusGroups([
+      "preprint_unreviewed",
+      "community_curated",
+    ]),
+    vendor_disclosure_signals: reviewStatusGroups([
+      "vendor_primary_disclosure",
+      "vendor_research_blog",
+    ]),
+    unverified_or_crowd_signals: reviewStatusGroups([
+      "crowd_submitted_unverified",
+      "unreviewed_code_artifact",
+      "unverified_external",
+    ]),
+    sources: sourceBreakdown.map((s) => ({
+      source_name: s.source_name,
+      display_name: s.display_name,
+      count: s.count,
+      share_pct: s.share,
+      mean_relevance: s.mean_relevance,
+      license_terms: s.license_terms,
+      review_status: s.review_status,
+      independence_group: s.independence_group,
+    })),
+  };
 
   // 4. Signal Publication Timeline
   const dateAgg = new Map<string, { count: number; relSum: number }>();
@@ -287,8 +472,19 @@ export function buildAnalysisSuite(input: {
       mean_relevance: ROUND3(v.relSum / v.count),
     }));
 
-  // 5. Validated Thematic Trends
+  // 5. Validated Thematic Trends + Overlap Disclosure
   const validatedTrends = detectValidatedTrendsReport(signals, 2, 12);
+  const totalTrendMentionSharePct = ROUND1(
+    validatedTrends.trends.reduce((acc, t) => acc + Number(t.share ?? 0) * 100, 0)
+  );
+  const trendValidationWithOverlap = {
+    ...validatedTrends.validation,
+    is_overlapping: true,
+    total_mention_share_pct: totalTrendMentionSharePct,
+    overlap_note: `Multi-label thematic matching: individual signals frequently match multiple ontology themes, so share column sums to ${totalTrendMentionSharePct}% (>100%).`,
+  };
+
+  const classifierBenchmark = evaluateClassifierBenchmark();
 
   const signalHighImpactCount = signals.filter(
     (s) => s.relevance_score >= 0.5 && s.confidence_score >= 0.55
@@ -300,6 +496,7 @@ export function buildAnalysisSuite(input: {
     total_signals: signals.length,
     high_impact_count: signalHighImpactCount,
     active_sources: sourceBreakdown.length,
+    independence_groups: independenceGroups.size,
     mean_relevance:
       signals.length > 0
         ? ROUND3(signals.reduce((acc, s) => acc + s.relevance_score, 0) / signals.length)
@@ -309,12 +506,21 @@ export function buildAnalysisSuite(input: {
         ? ROUND3(signals.reduce((acc, s) => acc + s.confidence_score, 0) / signals.length)
         : 0,
     evidence_linked_count: signalEvidenceLinkedCount,
+    residual_unclassified_count: residualEntry?.count ?? 0,
+    residual_unclassified_share_pct: residualEntry?.share ?? 0,
   };
 
-  // 6. Scenario Parameter Profiles & Dispersion
+  // 6. Scenario Parameter Profiles, Dispersion, and Similarity-Adjusted Effective Sample Size (n_eff)
   const specGroup = scenarios.filter((s) => s.generation_method === "speculative");
   const evGroup = scenarios.filter((s) => s.generation_method === "evidence_based");
   const genGroup = scenarios.filter((s) => s.generation_method === "genetic");
+  const multiAsiGroup = scenarios.filter((s) => s.generation_method === "multi_asi");
+
+  const nEffAll = computeEffectiveSampleSize(scenarios);
+  const nEffSpec = computeEffectiveSampleSize(specGroup);
+  const nEffEv = computeEffectiveSampleSize(evGroup);
+  const nEffGen = computeEffectiveSampleSize(genGroup);
+  const nEffMultiAsi = computeEffectiveSampleSize(multiAsiGroup);
 
   const dimensions: Array<{
     key: string;
@@ -415,13 +621,14 @@ export function buildAnalysisSuite(input: {
     short_label: d.shortLabel,
     unit: d.unit,
     normalized: d.normalized,
-    all: computeDistribution(scenarios.map(d.extract)),
-    speculative: computeDistribution(specGroup.map(d.extract)),
-    evidence_based: computeDistribution(evGroup.map(d.extract)),
-    genetic: computeDistribution(genGroup.map(d.extract)),
+    all: computeDistribution(scenarios.map(d.extract), nEffAll),
+    speculative: computeDistribution(specGroup.map(d.extract), nEffSpec),
+    evidence_based: computeDistribution(evGroup.map(d.extract), nEffEv),
+    genetic: computeDistribution(genGroup.map(d.extract), nEffGen),
+    multi_asi: computeDistribution(multiAsiGroup.map(d.extract), nEffMultiAsi),
   }));
 
-  // 7. Pairwise Pearson Correlation Matrix (8 core dimensions)
+  // 7. Pairwise Pearson Correlation Matrices (Pooled + Within-Method Generator Constraints)
   const corrDims = [
     dimensions[8], // horizon_years
     dimensions[0], // strategic_decisiveness
@@ -439,30 +646,42 @@ export function buildAnalysisSuite(input: {
     short_label: d.shortLabel,
   }));
 
-  const corrSeries = corrDims.map((d) => scenarios.map(d.extract));
-  const corrMatrix: number[][] = corrDims.map((_, i) =>
-    corrDims.map((__, j) =>
-      i === j ? 1 : pearsonCorrelation(corrSeries[i], corrSeries[j])
-    )
-  );
-
-  const correlationPairs: Array<{
-    dim_a: string;
-    dim_b: string;
-    r: number;
-  }> = [];
-  for (let i = 0; i < corrDims.length; i += 1) {
-    for (let j = i + 1; j < corrDims.length; j += 1) {
-      correlationPairs.push({
-        dim_a: corrDims[i].label,
-        dim_b: corrDims[j].label,
-        r: corrMatrix[i][j],
-      });
+  const buildCorrelationBlock = (subset: ScenarioRecord[], scopeLabel: string) => {
+    const series = corrDims.map((d) => subset.map(d.extract));
+    const values: number[][] = corrDims.map((_, i) =>
+      corrDims.map((__, j) =>
+        i === j ? 1 : pearsonCorrelation(series[i], series[j])
+      )
+    );
+    const pairs: Array<{ dim_a: string; dim_b: string; r: number }> = [];
+    for (let i = 0; i < corrDims.length; i += 1) {
+      for (let j = i + 1; j < corrDims.length; j += 1) {
+        pairs.push({
+          dim_a: corrDims[i].label,
+          dim_b: corrDims[j].label,
+          r: values[i][j],
+        });
+      }
     }
-  }
-  const topCorrelations = correlationPairs
-    .sort((a, b) => Math.abs(b.r) - Math.abs(a.r))
-    .slice(0, 6);
+    return {
+      scope: scopeLabel,
+      n: subset.length,
+      dimensions: corrLabels,
+      values,
+      top_pairs: pairs.sort((a, b) => Math.abs(b.r) - Math.abs(a.r)).slice(0, 6),
+    };
+  };
+
+  const pooledCorr = buildCorrelationBlock(scenarios, "pooled");
+  const correlationMatrices = {
+    pooled: pooledCorr,
+    speculative: buildCorrelationBlock(specGroup, "speculative"),
+    evidence_based: buildCorrelationBlock(evGroup, "evidence_based"),
+    genetic: buildCorrelationBlock(genGroup, "genetic"),
+    multi_asi: buildCorrelationBlock(multiAsiGroup, "multi_asi"),
+    generator_constraint_note:
+      "Generated parameter correlations reflect structural generator coupling rules, coherence repairs, and evolutionary selection rather than empirical real-world causal laws.",
+  };
 
   // 8. 2D Phase Space Points per Scenario
   const phaseSpacePoints = scenarios.map((s) => ({
@@ -501,13 +720,19 @@ export function buildAnalysisSuite(input: {
     regime_tags: s.assembled_data.scenario.regime_tags,
   }));
 
-  // 9. Categorical Distributions (Emergence Modes, Takeoff Speeds, Regime Tags)
+  // 9. Categorical Distributions
   const buildCategoricalBreakdown = (
     extractor: (s: ScenarioRecord) => string
   ) => {
     const map = new Map<
       string,
-      { total: number; speculative: number; evidence_based: number; genetic: number }
+      {
+        total: number;
+        speculative: number;
+        evidence_based: number;
+        genetic: number;
+        multi_asi: number;
+      }
     >();
     for (const s of scenarios) {
       const key = extractor(s);
@@ -516,11 +741,13 @@ export function buildAnalysisSuite(input: {
         speculative: 0,
         evidence_based: 0,
         genetic: 0,
+        multi_asi: 0,
       };
       cur.total += 1;
       if (s.generation_method === "speculative") cur.speculative += 1;
       if (s.generation_method === "evidence_based") cur.evidence_based += 1;
       if (s.generation_method === "genetic") cur.genetic += 1;
+      if (s.generation_method === "multi_asi") cur.multi_asi += 1;
       map.set(key, cur);
     }
     const denom = Math.max(1, scenarios.length);
@@ -532,6 +759,7 @@ export function buildAnalysisSuite(input: {
         speculative: v.speculative,
         evidence_based: v.evidence_based,
         genetic: v.genetic,
+        multi_asi: v.multi_asi,
       }))
       .sort((a, b) => b.total - a.total);
   };
@@ -545,7 +773,13 @@ export function buildAnalysisSuite(input: {
 
   const regimeMap = new Map<
     string,
-    { total: number; speculative: number; evidence_based: number; genetic: number }
+    {
+      total: number;
+      speculative: number;
+      evidence_based: number;
+      genetic: number;
+      multi_asi: number;
+    }
   >();
   for (const s of scenarios) {
     for (const tag of s.assembled_data.scenario.regime_tags) {
@@ -554,11 +788,13 @@ export function buildAnalysisSuite(input: {
         speculative: 0,
         evidence_based: 0,
         genetic: 0,
+        multi_asi: 0,
       };
       cur.total += 1;
       if (s.generation_method === "speculative") cur.speculative += 1;
       if (s.generation_method === "evidence_based") cur.evidence_based += 1;
       if (s.generation_method === "genetic") cur.genetic += 1;
+      if (s.generation_method === "multi_asi") cur.multi_asi += 1;
       regimeMap.set(tag, cur);
     }
   }
@@ -571,10 +807,11 @@ export function buildAnalysisSuite(input: {
       speculative: v.speculative,
       evidence_based: v.evidence_based,
       genetic: v.genetic,
+      multi_asi: v.multi_asi,
     }))
     .sort((a, b) => b.total - a.total);
 
-  // 10. Signal-to-Scenario Provenance Impact
+  // 10. Signal-to-Scenario Provenance Impact & Concentration Diagnostics
   const signalMap = new Map(signals.map((s) => [s.id, s]));
   const scenarioMap = new Map(scenarios.map((s) => [s.id, s]));
   const provByClass = new Map<
@@ -623,7 +860,66 @@ export function buildAnalysisSuite(input: {
     })
     .sort((a, b) => b.links_count - a.links_count);
 
-  // 11. Validation Stage Stats & Historical Calibration Series
+  const sortedLinkSignals = [...sigLinkCounts.entries()]
+    .map(([signal_id, count]) => ({
+      signal_id,
+      title: signalMap.get(signal_id)?.title ?? signal_id,
+      classification: signalMap.get(signal_id)?.classification ?? "unknown",
+      count,
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  const totalLinksCount = effectiveScenarioSignals.length;
+  const top1Sig = sortedLinkSignals[0] ?? null;
+  const top3Sum = sortedLinkSignals.slice(0, 3).reduce((acc, s) => acc + s.count, 0);
+  const herfindahlHhi =
+    totalLinksCount > 0
+      ? ROUND4(
+          sortedLinkSignals.reduce(
+            (acc, s) => acc + (s.count / totalLinksCount) ** 2,
+            0
+          )
+        )
+      : 0;
+  const alignVals = provenanceImpact.map((p) => p.mean_scenario_alignment);
+  const decVals = provenanceImpact.map((p) => p.mean_scenario_decisiveness);
+  const alignSpread =
+    alignVals.length > 1
+      ? ROUND3(Math.max(...alignVals) - Math.min(...alignVals))
+      : 0;
+  const decSpread =
+    decVals.length > 1 ? ROUND3(Math.max(...decVals) - Math.min(...decVals)) : 0;
+  const differentialShiftDetected = alignSpread >= 0.02 || decSpread >= 0.02;
+
+  const provenanceConcentration = {
+    total_links: totalLinksCount,
+    unique_signals_linked: sortedLinkSignals.length,
+    top1_signal_id: top1Sig?.signal_id ?? null,
+    top1_signal_title: top1Sig?.title ?? null,
+    top1_links: top1Sig?.count ?? 0,
+    top1_link_share_pct:
+      totalLinksCount > 0 && top1Sig
+        ? ROUND1((top1Sig.count / totalLinksCount) * 100)
+        : 0,
+    top1_evidence_capture_pct:
+      evGroup.length > 0 && top1Sig
+        ? ROUND1((Math.min(top1Sig.count, evGroup.length) / evGroup.length) * 100)
+        : 0,
+    top3_link_share_pct:
+      totalLinksCount > 0 ? ROUND1((top3Sum / totalLinksCount) * 100) : 0,
+    herfindahl_hhi: herfindahlHhi,
+    align_spread: alignSpread,
+    dec_spread: decSpread,
+    differential_shift_detected: differentialShiftDetected,
+    diagnostic_note:
+      totalLinksCount === 0
+        ? "No scenario-to-signal provenance links recorded yet."
+        : !differentialShiftDetected
+        ? `No differential parameter shift detected across signal classes (alignment spread=${alignSpread.toFixed(3)}, decisiveness spread=${decSpread.toFixed(3)}): shared high-frequency anchor signals link broadly across the same evidence scenarios (top signal "${top1Sig?.title ?? "N/A"}" appears in ${top1Sig?.count ?? 0} scenarios; HHI=${herfindahlHhi.toFixed(4)}).`
+        : `Differential provenance sensitivity observed (alignment spread=${alignSpread.toFixed(3)}, decisiveness spread=${decSpread.toFixed(3)}); top signal "${top1Sig?.title ?? "N/A"}" links to ${top1Sig?.count ?? 0} scenarios (HHI=${herfindahlHhi.toFixed(4)}).`,
+  };
+
+  // 11. Validation Stage Stats, Schema Conformance Rate & Capability Disclosure
   const stageMap = new Map<
     string,
     { checks: number; passed: number; errors: number; warnings: number }
@@ -658,6 +954,21 @@ export function buildAnalysisSuite(input: {
     }
   );
 
+  const wellFormedCount = scenarios.filter((s) => s.status === "validated").length;
+  const rejectedCount = scenarios.filter((s) => s.status === "rejected").length;
+  const validationDisclosure = {
+    checks_enforced: VALIDATOR_CAPABILITY_DISCLOSURE.can_catch,
+    blind_spots: VALIDATOR_CAPABILITY_DISCLOSURE.cannot_catch,
+    ...VALIDATOR_CAPABILITY_DISCLOSURE,
+    well_formed_scenarios: wellFormedCount,
+    rejected_scenarios: rejectedCount,
+    well_formed_rate_pct:
+      scenarios.length > 0 ? ROUND1((wellFormedCount / scenarios.length) * 100) : 0,
+    rejection_rate_pct:
+      scenarios.length > 0 ? ROUND1((rejectedCount / scenarios.length) * 100) : 0,
+  };
+
+  // 12. Calibration Series & Scenario-Weighted Non-Mock Breakdown Per Model
   const calibrationSeries = [...calibrationReports]
     .slice()
     .reverse()
@@ -678,6 +989,7 @@ export function buildAnalysisSuite(input: {
           .slice(0, 15),
         model: String(rep.model ?? "unknown"),
         mode: rep.mock ? "mock" : "real-ollama",
+        is_mock: Boolean(rep.mock),
         total: Number(summary?.total ?? 0),
         first_pass_valid_pct: Math.round(
           Number(summary?.rates?.first_pass_valid ?? 0) * 1000
@@ -688,12 +1000,476 @@ export function buildAnalysisSuite(input: {
       };
     });
 
-  const buildMethodSummary = (group: ScenarioRecord[]) => {
+  const nonMockCalRuns = calibrationSeries.filter((c) => !c.is_mock && c.total > 0);
+  const mockCalRuns = calibrationSeries.filter((c) => c.is_mock);
+  const nonMockScenariosTotal = nonMockCalRuns.reduce((acc, c) => acc + c.total, 0);
+  const weightedFirstPassPct =
+    nonMockScenariosTotal > 0
+      ? ROUND1(
+          nonMockCalRuns.reduce(
+            (acc, c) => acc + c.first_pass_valid_pct * c.total,
+            0
+          ) / nonMockScenariosTotal
+        )
+      : 0;
+  const weightedLatencySec =
+    nonMockScenariosTotal > 0
+      ? ROUND2(
+          nonMockCalRuns.reduce(
+            (acc, c) => acc + c.mean_latency_sec * c.total,
+            0
+          ) / nonMockScenariosTotal
+        )
+      : 0;
+
+  const modelCalMap = new Map<
+    string,
+    {
+      model: string;
+      mode: string;
+      runs: number;
+      total_scenarios: number;
+      weighted_valid_sum: number;
+      weighted_latency_sum: number;
+    }
+  >();
+  for (const run of nonMockCalRuns) {
+    const cur = modelCalMap.get(run.model) ?? {
+      model: run.model,
+      mode: run.mode,
+      runs: 0,
+      total_scenarios: 0,
+      weighted_valid_sum: 0,
+      weighted_latency_sum: 0,
+    };
+    cur.runs += 1;
+    cur.total_scenarios += run.total;
+    cur.weighted_valid_sum += run.first_pass_valid_pct * run.total;
+    cur.weighted_latency_sum += run.mean_latency_sec * run.total;
+    modelCalMap.set(run.model, cur);
+  }
+
+  const calibrationSummary = {
+    non_mock_runs: nonMockCalRuns.length,
+    non_mock_scenarios: nonMockScenariosTotal,
+    mock_runs_excluded: mockCalRuns.length,
+    mock_scenarios_excluded: mockCalRuns.reduce((acc, c) => acc + c.total, 0),
+    weighted_first_pass_pct: weightedFirstPassPct,
+    weighted_latency_sec: weightedLatencySec,
+    by_model: [...modelCalMap.values()]
+      .map((m) => ({
+        model: m.model,
+        mode: m.mode,
+        runs: m.runs,
+        total_scenarios: m.total_scenarios,
+        weighted_first_pass_pct: ROUND1(
+          m.weighted_valid_sum / Math.max(1, m.total_scenarios)
+        ),
+        weighted_latency_sec: ROUND2(
+          m.weighted_latency_sum / Math.max(1, m.total_scenarios)
+        ),
+      }))
+      .sort((a, b) => b.total_scenarios - a.total_scenarios),
+  };
+
+  // 13. Optimizer Selection Objective Usage & Specs
+  const objectiveUsage: Record<string, number> = {};
+  for (const s of genGroup) {
+    const obj = String(
+      (s.assembled_data?.provenance as { objective?: string } | undefined)
+        ?.objective ?? "balanced"
+    );
+    objectiveUsage[obj] = (objectiveUsage[obj] ?? 0) + 1;
+  }
+  const optimizerSpecs = Object.values(EVOLUTION_OBJECTIVE_SPECS).map((spec) => ({
+    ...spec,
+    observed_scenarios: objectiveUsage[spec.objective] ?? 0,
+  }));
+
+  // 14. Empirical Layer Status (Quantitative Panel Ingestion + Signals + Claims + Signposts)
+  const countTopicSignals = (pattern: RegExp) =>
+    signals.filter((s) => pattern.test(`${s.title} ${s.content}`)).length;
+
+  const computeMentions = countTopicSignals(
+    /compute|datacenter|gpu|cluster|semiconductor|flop|scaling/i
+  );
+  const alignMentions = countTopicSignals(
+    /alignment|oversight|deception|corrigib|scheming|eval/i
+  );
+  const laborMentions = countTopicSignals(
+    /labor|wage|employment|workforce|displacement|productivity/i
+  );
+  const treatyMentions = countTopicSignals(
+    /treaty|licensing|export control|inspection|verification/i
+  );
+
+  const obsByIndicator = new Map<string, QuantitativeObservation[]>();
+  for (const obs of quantitativeObservations) {
+    const arr = obsByIndicator.get(obs.indicator_id) ?? [];
+    arr.push(obs);
+    obsByIndicator.set(obs.indicator_id, arr);
+  }
+
+  const indicatorMeta = [
+    {
+      id: "ind_compute_elasticity",
+      name: "Effective Training Compute & Grid Headroom",
+      unit: "FLOPs / MW (panel series)",
+      observed_signal_mentions: computeMentions,
+      emptyReason:
+        "RSS/preprint text mentions hardware constraints without standardized multi-quarter MW/FLOP time-series.",
+    },
+    {
+      id: "ind_alignment_eval_pass",
+      name: "Frontier Deceptive-Alignment Eval Failure Rate",
+      unit: "% benchmark failures",
+      observed_signal_mentions: alignMentions,
+      emptyReason:
+        "No standardized external eval ledger connected; qualitative forum/preprint abstracts only.",
+    },
+    {
+      id: "ind_cognitive_labor_displacement",
+      name: "Cognitive Sector Employment & Wage Shift",
+      unit: "YoY % displacement",
+      observed_signal_mentions: laborMentions,
+      emptyReason:
+        "Economic macro series not yet ingested into quantitative baseline store.",
+    },
+    {
+      id: "ind_compute_metering_verification",
+      name: "Cross-Jurisdiction Compute Telemetry Verification Coverage",
+      unit: "% covered frontier clusters",
+      observed_signal_mentions: treatyMentions,
+      emptyReason:
+        "Policy proposals tracked as text signals; operational inspection telemetry absent.",
+    },
+  ];
+
+  const dynamicIndicators = indicatorMeta.map((meta) => {
+    const series = [...(obsByIndicator.get(meta.id) ?? [])].sort((a, b) =>
+      a.observed_date.localeCompare(b.observed_date)
+    );
+    const distinctDates = new Set(series.map((o) => o.observed_date.slice(0, 10))).size;
+    const obsCount = series.length;
+    const latest = obsCount > 0 ? series[obsCount - 1] : null;
+    const prev = obsCount > 1 ? series[obsCount - 2] : null;
+    const trendDelta =
+      latest && prev ? ROUND3(latest.value - prev.value) : null;
+
+    let adequacy: "insufficient_data" | "partial" | "adequate" = "insufficient_data";
+    let reason = meta.emptyReason;
+    if (obsCount >= 6 && distinctDates >= 2) {
+      adequacy = "adequate";
+      reason = `${obsCount} measured observations spanning ${distinctDates} distinct dates (latest ${latest?.value} ${latest?.unit || meta.unit} on ${latest?.observed_date}).`;
+    } else if (obsCount >= 3) {
+      adequacy = "partial";
+      reason = `${obsCount} quantitative observations logged across ${distinctDates} distinct date(s); >=6 across >=2 dates required for adequate calibration.`;
+    } else if (obsCount > 0) {
+      reason = `Only ${obsCount} quantitative observation(s) logged so far; >=3 observations needed for partial status.`;
+    }
+
+    return {
+      id: meta.id,
+      name: meta.name,
+      unit: meta.unit,
+      observed_signal_mentions: meta.observed_signal_mentions,
+      observation_count: obsCount,
+      distinct_dates: distinctDates,
+      latest_value: latest ? ROUND3(latest.value) : null,
+      latest_date: latest ? latest.observed_date : null,
+      trend_delta: trendDelta,
+      adequacy,
+      reason,
+    };
+  });
+
+  const indMap = new Map(dynamicIndicators.map((i) => [i.id, i]));
+  const adequateIndCount = dynamicIndicators.filter((i) => i.adequacy === "adequate").length;
+  const partialOrAdequateCount = dynamicIndicators.filter(
+    (i) => i.adequacy === "partial" || i.adequacy === "adequate"
+  ).length;
+  const empiricalSummaryStatus: "insufficient_data" | "partial" | "adequate" =
+    adequateIndCount >= 2 && partialOrAdequateCount === dynamicIndicators.length
+      ? "adequate"
+      : partialOrAdequateCount > 0 || quantitativeObservations.length > 0
+      ? "partial"
+      : "insufficient_data";
+
+  const alignObsCount = indMap.get("ind_alignment_eval_pass")?.observation_count ?? 0;
+  const computePlusTreatyObsCount =
+    (indMap.get("ind_compute_elasticity")?.observation_count ?? 0) +
+    (indMap.get("ind_compute_metering_verification")?.observation_count ?? 0);
+  const treatyObsCount =
+    indMap.get("ind_compute_metering_verification")?.observation_count ?? 0;
+
+  const empiricalLayer = {
+    summary_status: empiricalSummaryStatus,
+    observations_count: quantitativeObservations.length,
+    note:
+      quantitativeObservations.length === 0
+        ? "OASIOS currently ingests text abstracts/metadata without logged quantitative time-series points; indicators carry explicit 'insufficient_data' flags until measured panel observations are ingested."
+        : `${quantitativeObservations.length} quantitative observation(s) logged (${adequateIndCount}/4 indicators adequate, ${partialOrAdequateCount}/4 partial+adequate). Unpopulated indicators remain flagged 'insufficient_data'.`,
+    indicators: dynamicIndicators,
+    claims: [
+      {
+        id: "claim_oversight_scaling",
+        statement:
+          "Constitutional and automated oversight keeps alignment maturity stable above 0.8 agentic autonomy.",
+        evidence_mentions: alignMentions,
+        observation_support: alignObsCount,
+        adequacy: (indMap.get("ind_alignment_eval_pass")?.adequacy ?? "insufficient_data") as
+          | "insufficient_data"
+          | "partial"
+          | "adequate",
+        verdict:
+          alignObsCount >= 6
+            ? `Backed by ${alignObsCount} logged eval observations (latest ${indMap.get("ind_alignment_eval_pass")?.latest_value ?? "n/a"}%).`
+            : alignObsCount > 0
+            ? `${alignObsCount} eval observation(s) logged; insufficient longitudinal panel density to resolve claim.`
+            : "Unresolved empirical claim: generator assumptions vary widely across methods and lack longitudinal eval calibration.",
+      },
+      {
+        id: "claim_compute_concentration",
+        statement:
+          "Frontier capability remains concentrated among <=6 actors due to semiconductor and power choke points.",
+        evidence_mentions: computeMentions + treatyMentions,
+        observation_support: computePlusTreatyObsCount,
+        adequacy: (computePlusTreatyObsCount >= 6
+          ? "adequate"
+          : computePlusTreatyObsCount >= 3
+          ? "partial"
+          : "insufficient_data") as "insufficient_data" | "partial" | "adequate",
+        verdict:
+          computePlusTreatyObsCount >= 6
+            ? `${computePlusTreatyObsCount} quantitative compute and metering observations logged across tracked hubs.`
+            : computePlusTreatyObsCount > 0
+            ? `${computePlusTreatyObsCount} quantitative compute/metering observations logged; macro concentration panel still sparse.`
+            : "Supported only by qualitative preprint/blog frequency; open-weights diffusion benchmarks remain incomplete.",
+      },
+    ],
+    signposts: [
+      {
+        id: "sp_autonomous_eval_gaming",
+        signpost: "Verified reproducible eval-gaming in frontier agent sandboxes",
+        observed_signals: alignMentions,
+        observation_support: alignObsCount,
+        status: (alignObsCount >= 6
+          ? "triggered"
+          : alignObsCount >= 3
+          ? "monitoring"
+          : "insufficient_data") as "insufficient_data" | "monitoring" | "triggered",
+        threshold: ">= 3 independent peer-reviewed benchmark replications (or >=6 logged eval points)",
+      },
+      {
+        id: "sp_treaty_hardware_metering",
+        signpost: "Binding multilateral compute telemetry or fab licensing treaty ratified",
+        observed_signals: treatyMentions,
+        observation_support: treatyObsCount,
+        status: (treatyObsCount >= 6
+          ? "triggered"
+          : treatyObsCount >= 3
+          ? "monitoring"
+          : "insufficient_data") as "insufficient_data" | "monitoring" | "triggered",
+        threshold: "Ratified treaty text across >= 2 frontier blocs",
+      },
+    ],
+    trends: {
+      validated_theme_count: validatedTrends.trends.length,
+      adequacy:
+        quantitativeObservations.length > 0
+          ? "text_abstract_cooccurrence_plus_panel"
+          : ("text_abstract_cooccurrence_only" as const),
+      status_label:
+        quantitativeObservations.length > 0
+          ? `Text co-occurrence validated · ${quantitativeObservations.length} panel points (${empiricalSummaryStatus})`
+          : validatedTrends.trends.length > 0
+          ? "Text co-occurrence validated (time-series baseline insufficient_data)"
+          : "insufficient_data",
+    },
+  };
+
+  // 14b. Lightweight External Validity Layer (Foresight Scorecards & Brier Calibration)
+  const sortedScorecards = [...foresightScorecards].sort((a, b) =>
+    b.issued_date.localeCompare(a.issued_date)
+  );
+  const resolvedBinary = sortedScorecards.filter(
+    (s) => s.status === "resolved_yes" || s.status === "resolved_no"
+  );
+  const openCount = sortedScorecards.filter((s) => s.status === "open").length;
+  const ambiguousCount = sortedScorecards.filter((s) => s.status === "ambiguous").length;
+  const brierValues = resolvedBinary.map((s) => {
+    if (typeof s.brier_score === "number" && Number.isFinite(s.brier_score)) {
+      return s.brier_score;
+    }
+    const outcome = s.status === "resolved_yes" ? 1 : 0;
+    return (s.forecast_prob - outcome) ** 2;
+  });
+  const meanBrier =
+    brierValues.length > 0
+      ? ROUND4(brierValues.reduce((a, b) => a + b, 0) / brierValues.length)
+      : null;
+  const calibrationStatus: "insufficient_data" | "preliminary" | "active" =
+    resolvedBinary.length === 0
+      ? "insufficient_data"
+      : resolvedBinary.length < 5
+      ? "preliminary"
+      : "active";
+
+  const externalValidity: ExternalValiditySummary = {
+    total_questions: sortedScorecards.length,
+    open_count: openCount,
+    resolved_count: resolvedBinary.length,
+    ambiguous_count: ambiguousCount,
+    mean_brier_score: meanBrier,
+    calibration_status: calibrationStatus,
+    note:
+      sortedScorecards.length === 0
+        ? "No external foresight calibration questions recorded yet (0 resolved). Add dated falsifiable predictions below to anchor Brier scoring without claiming predictive accuracy."
+        : resolvedBinary.length === 0
+        ? `${sortedScorecards.length} foresight question(s) open; 0 resolved so Brier calibration remains insufficient_data until target dates resolve.`
+        : `${resolvedBinary.length} resolved foresight question(s) scored (mean Brier ${meanBrier?.toFixed(4) ?? "n/a"}, lower is better; 0.2500 = uniform coin flip baseline).`,
+    scorecards: sortedScorecards,
+  };
+
+  // 15. Observed Bounds (to keep Limitations always synchronized with corpus tables)
+  const horizonAll = computeDistribution(
+    scenarios.map((s) => s.structured_data.ai_capability_progression.horizon_years),
+    nEffAll
+  );
+  const prodAll = computeDistribution(
+    scenarios.map((s) => s.structured_data.economic_transformation.productivity_multiplier),
+    nEffAll
+  );
+  const actorsAll = computeDistribution(
+    scenarios.map((s) => s.structured_data.technological_concentration.frontier_actor_count),
+    nEffAll
+  );
+  const observedBounds = {
+    horizon_years: {
+      observed_min: horizonAll.min,
+      observed_max: horizonAll.max,
+      generator_min: 1,
+      generator_max: 50,
+    },
+    productivity_multiplier: {
+      observed_min: prodAll.min,
+      observed_max: prodAll.max,
+      generator_min: 1.1,
+      generator_max: 20.0,
+    },
+    frontier_actor_count: {
+      observed_min: actorsAll.min,
+      observed_max: actorsAll.max,
+    },
+    unit_axes: { min: 0, max: 1 },
+  };
+
+  // 16. Report Provenance & Reproducibility Manifest
+  const canonicalFingerprint = JSON.stringify({
+    exp_ids: experiments.map((e) => e.id).sort(),
+    sig_hashes: signals.map((s) => s.content_hash).sort(),
+    sc_ids: scenarios.map((s) => `${s.id}:${s.random_seed ?? "none"}`).sort(),
+  });
+  const corpusSha256 = crypto
+    .createHash("sha256")
+    .update(canonicalFingerprint)
+    .digest("hex");
+
+  const sigDates = signals
+    .map((s) => (s.publication_date || s.collection_date || "").slice(0, 10))
+    .filter(Boolean)
+    .sort();
+  const scDates = scenarios
+    .map((s) => (s.created_at || "").slice(0, 10))
+    .filter(Boolean)
+    .sort();
+
+  const observedModelsMap = new Map<string, number>();
+  for (const s of scenarios) {
+    observedModelsMap.set(
+      s.model_name,
+      (observedModelsMap.get(s.model_name) ?? 0) + 1
+    );
+  }
+  const isDeterministicModelName = (name: string) =>
+    /deterministic|template|mock|synthesizer/i.test(name);
+
+  const observedModels = [...observedModelsMap.entries()]
+    .map(([model, scenarios_count]) => ({
+      model,
+      scenarios_count,
+      is_llm: !isDeterministicModelName(model),
+    }))
+    .sort((a, b) => b.scenarios_count - a.scenarios_count);
+
+  const llmScenariosCount = observedModels
+    .filter((m) => m.is_llm)
+    .reduce((acc, m) => acc + m.scenarios_count, 0);
+  const deterministicScenariosCount = observedModels
+    .filter((m) => !m.is_llm)
+    .reduce((acc, m) => acc + m.scenarios_count, 0);
+  const observedModelsText =
+    observedModels.length > 0
+      ? observedModels
+          .map(
+            (m) =>
+              `${m.model} (${m.scenarios_count}${m.is_llm ? ", LLM" : ", offline deterministic"})`
+          )
+          .join(", ")
+      : "none";
+
+  const modelConfig = readModelConfigSummary();
+  const gitCommit = getGitCommitHash();
+  const generatedIso = new Date().toISOString();
+
+  const provenance = {
+    git_commit: gitCommit,
+    corpus_sha256: corpusSha256,
+    snapshot_id: `${corpusSha256.slice(0, 12)}@${generatedIso.slice(0, 19)}Z`,
+    config_model: modelConfig,
+    observed_models: observedModels,
+    llm_runtime: {
+      configured_provider: modelConfig.provider,
+      configured_default_model: modelConfig.default_model,
+      pipeline_ollama_model: "qwen2.5:3b",
+      fallback_synthesizer: "oasios-deterministic-template-v2",
+      llm_scenarios_count: llmScenariosCount,
+      deterministic_scenarios_count: deterministicScenariosCount,
+      observed_summary:
+        llmScenariosCount > 0
+          ? `${observedModelsText} | Ollama default: qwen2.5:3b (config/models.json: ${modelConfig.default_model})`
+          : `${observedModelsText} — no external LLM invoked; optional Ollama target: qwen2.5:3b (config/models.json: ${modelConfig.default_model})`,
+    },
+    signal_date_range: {
+      min: sigDates[0] ?? "none",
+      max: sigDates[sigDates.length - 1] ?? "none",
+    },
+    scenario_date_range: {
+      min: scDates[0] ?? "none",
+      max: scDates[scDates.length - 1] ?? "none",
+    },
+    seeds_recorded: [...new Set(experiments.map((e) => e.random_seed).filter((v) => v != null))].slice(0, 12),
+    reproduction_steps: [
+      `Checkout git commit ${gitCommit} and install dependencies (npm ci).`,
+      `Verify signal corpus SHA-256 prefix ${corpusSha256.slice(0, 12)} and config/models.json (default=${modelConfig.default_model}).`,
+      `Replay experiments via POST /api/experiments + POST /api/experiments/:id/run using recorded random_seed values, or export JSON snapshot from GET /api/report-data.`,
+    ],
+    attribution: {
+      author: "Mikhail Bukhtoyarov",
+      license: "MIT License",
+    },
+  };
+
+  const buildMethodSummary = (group: ScenarioRecord[], effN: number) => {
     const count = group.length;
     if (count === 0) {
       return {
         count: 0,
+        n_eff: 0,
+        diversity_ratio: 0,
+        low_sample_warning: true,
         validated_count: 0,
+        rejected_count: 0,
         distinct_regimes: 0,
         within_group_dispersion: 0,
         avg_horizon: 0,
@@ -701,90 +1477,191 @@ export function buildAnalysisSuite(input: {
         avg_alignment_maturity: 0,
         avg_deception_risk: 0,
         avg_productivity: 0,
+        ci95: {
+          decisiveness: 0,
+          alignment_maturity: 0,
+          deception_risk: 0,
+          human_agency: 0,
+          horizon: 0,
+          productivity: 0,
+        },
       };
     }
     const regimes = new Set(
       group.map((s) => s.assembled_data.scenario.regime_tags.join("|"))
     );
+    const dDec = computeDistribution(
+      group.map((s) => s.structured_data.asi_emergence.strategic_decisiveness),
+      effN
+    );
+    const dAlign = computeDistribution(
+      group.map((s) => s.structured_data.alignment_and_control.alignment_maturity),
+      effN
+    );
+    const dDecep = computeDistribution(
+      group.map((s) => s.structured_data.alignment_and_control.deception_risk),
+      effN
+    );
+    const dAgency = computeDistribution(
+      group.map((s) => s.structured_data.human_ai_relationship.human_agency_preservation),
+      effN
+    );
+    const dHor = computeDistribution(
+      group.map((s) => s.structured_data.ai_capability_progression.horizon_years),
+      effN
+    );
+    const dProd = computeDistribution(
+      group.map((s) => s.structured_data.economic_transformation.productivity_multiplier),
+      effN
+    );
+
+    const validatedInGroup = group.filter((s) => s.status === "validated").length;
     return {
       count,
-      validated_count: group.filter((s) => s.status === "validated").length,
+      n_eff: ROUND1(effN),
+      diversity_ratio: ROUND3(effN / count),
+      low_sample_warning: effN < 10,
+      validated_count: validatedInGroup,
+      rejected_count: count - validatedInGroup,
       distinct_regimes: regimes.size,
       within_group_dispersion: computeNormalizedDispersion(group),
-      avg_horizon: ROUND3(
-        group.reduce(
-          (a, s) => a + s.structured_data.ai_capability_progression.horizon_years,
-          0
-        ) / count
-      ),
-      avg_decisiveness: ROUND3(
-        group.reduce(
-          (a, s) => a + s.structured_data.asi_emergence.strategic_decisiveness,
-          0
-        ) / count
-      ),
-      avg_alignment_maturity: ROUND3(
-        group.reduce(
-          (a, s) => a + s.structured_data.alignment_and_control.alignment_maturity,
-          0
-        ) / count
-      ),
-      avg_deception_risk: ROUND3(
-        group.reduce(
-          (a, s) => a + s.structured_data.alignment_and_control.deception_risk,
-          0
-        ) / count
-      ),
-      avg_productivity: ROUND3(
-        group.reduce(
-          (a, s) =>
-            a + s.structured_data.economic_transformation.productivity_multiplier,
-          0
-        ) / count
-      ),
+      avg_horizon: dHor.mean,
+      avg_decisiveness: dDec.mean,
+      avg_alignment_maturity: dAlign.mean,
+      avg_deception_risk: dDecep.mean,
+      avg_productivity: dProd.mean,
+      ci95: {
+        decisiveness: dDec.ci95_halfwidth,
+        alignment_maturity: dAlign.ci95_halfwidth,
+        deception_risk: dDecep.ci95_halfwidth,
+        human_agency: dAgency.ci95_halfwidth,
+        horizon: dHor.ci95_halfwidth,
+        productivity: dProd.ci95_halfwidth,
+      },
     };
   };
 
+  // 17. Separate Central Tendency vs. Optimizer & Interaction Stress-Test Frontier
+  const buildTierSummary = (
+    label: string,
+    methods: GenerationMethod[],
+    group: ScenarioRecord[]
+  ): CohortTierSummary => {
+    const count = group.length;
+    if (count === 0) {
+      return {
+        label,
+        methods,
+        count: 0,
+        n_eff: 0,
+        diversity_ratio: 0,
+        avg_horizon: 0,
+        avg_alignment_maturity: 0,
+        avg_deception_risk: 0,
+        avg_decisiveness: 0,
+        avg_autonomy: 0,
+        avg_productivity: 0,
+      };
+    }
+    const effN = computeEffectiveSampleSize(group);
+    const meanOf = (fn: (s: ScenarioRecord) => number) =>
+      ROUND3(group.reduce((acc, s) => acc + fn(s), 0) / count);
+    return {
+      label,
+      methods,
+      count,
+      n_eff: ROUND1(effN),
+      diversity_ratio: ROUND3(effN / count),
+      avg_horizon: ROUND2(meanOf((s) => s.structured_data.ai_capability_progression.horizon_years)),
+      avg_alignment_maturity: meanOf((s) => s.structured_data.alignment_and_control.alignment_maturity),
+      avg_deception_risk: meanOf((s) => s.structured_data.alignment_and_control.deception_risk),
+      avg_decisiveness: meanOf((s) => s.structured_data.asi_emergence.strategic_decisiveness),
+      avg_autonomy: meanOf((s) => s.structured_data.ai_architecture.agentic_autonomy),
+      avg_productivity: ROUND2(meanOf((s) => s.structured_data.economic_transformation.productivity_multiplier)),
+    };
+  };
+
+  const centralTendencyGroup = [...specGroup, ...evGroup];
+  const frontierStressGroup = [...genGroup, ...multiAsiGroup];
+
+  const cohortTiers: CentralVsFrontierSummary = {
+    central_tendency: buildTierSummary(
+      "Central Tendency Envelope (Speculative + Evidence)",
+      ["speculative", "evidence_based"],
+      centralTendencyGroup
+    ),
+    stress_test_frontier: buildTierSummary(
+      "Stress-Test Frontier (Genetic + Multi-ASI)",
+      ["genetic", "multi_asi"],
+      frontierStressGroup
+    ),
+    genetic_frontier: buildTierSummary(
+      "Genetic Optimizer Frontier",
+      ["genetic"],
+      genGroup
+    ),
+    multi_asi_frontier: buildTierSummary(
+      "Multi-ASI Interaction Frontier",
+      ["multi_asi"],
+      multiAsiGroup
+    ),
+    selection_disclosure:
+      "Genetic runs optimize fitness objectives and Multi-ASI runs couple interacting superintelligences; keep these stress-test frontier regimes visually separate from Central Tendency envelopes rather than interpreting optimizer extremes as probability mass.",
+  };
+
   return {
-    generated_at: new Date().toISOString(),
+    generated_at: generatedIso,
+    provenance,
     totals: {
       experiments: experiments.length,
       scenarios: scenarios.length,
-      validated_scenarios: scenarios.filter((s) => s.status === "validated")
-        .length,
+      n_eff_total: nEffAll,
+      validated_scenarios: wellFormedCount,
+      well_formed_scenarios: wellFormedCount,
+      rejected_scenarios: rejectedCount,
       signals: signals.length,
       provenance_links: effectiveScenarioSignals.length,
       validated_trends: validatedTrends.trends.length,
       calibration_runs: calibrationReports.length,
+      non_mock_calibration_runs: nonMockCalRuns.length,
     },
     signal_analysis: {
       summary: signalSummary,
       classifications: signalClassifications,
       scatter_points: signalScatter,
       source_breakdown: sourceBreakdown,
+      source_governance: sourceGovernance,
+      classifier_benchmark: classifierBenchmark,
       timeline: signalTimeline,
       trends: validatedTrends.trends,
-      trend_validation: validatedTrends.validation,
+      trend_validation: trendValidationWithOverlap,
     },
     scenario_analysis: {
       method_summary: {
-        speculative: buildMethodSummary(specGroup),
-        evidence_based: buildMethodSummary(evGroup),
-        genetic: buildMethodSummary(genGroup),
+        speculative: buildMethodSummary(specGroup, nEffSpec),
+        evidence_based: buildMethodSummary(evGroup, nEffEv),
+        genetic: buildMethodSummary(genGroup, nEffGen),
+        multi_asi: buildMethodSummary(multiAsiGroup, nEffMultiAsi),
       },
+      cohort_tiers: cohortTiers,
       parameter_profiles: parameterProfiles,
-      correlation_matrix: {
-        dimensions: corrLabels,
-        values: corrMatrix,
-        top_pairs: topCorrelations,
-      },
+      correlation_matrix: pooledCorr,
+      correlation_matrices: correlationMatrices,
       phase_space_points: phaseSpacePoints,
       emergence_modes: emergenceModes,
       takeoff_speeds: takeoffSpeeds,
       regime_tags: regimeTags,
       provenance_impact: provenanceImpact,
+      provenance_concentration: provenanceConcentration,
       validation_stages: validationStages,
+      validation_disclosure: validationDisclosure,
       calibration_series: calibrationSeries,
+      calibration_summary: calibrationSummary,
+      optimizer_specs: optimizerSpecs,
+      observed_bounds: observedBounds,
     },
+    empirical_layer: empiricalLayer,
+    quantitative_observations: quantitativeObservations,
+    external_validity: externalValidity,
   };
 }

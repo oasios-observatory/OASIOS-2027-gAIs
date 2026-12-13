@@ -1,14 +1,31 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import type { User } from "firebase/auth";
 import {
   Activity,
   BarChart3,
+  CheckSquare,
   Compass,
   FileCheck2,
   GitMerge,
   Grid3x3,
+  Plus,
   Radio,
+  Trash2,
 } from "lucide-react";
-import type { AnalysisSuiteData, CalibrationReport } from "../types";
+import {
+  deleteForesightScorecardDoc,
+  deleteQuantitativeObservationDoc,
+  saveForesightScorecardDoc,
+  saveQuantitativeObservationDoc,
+  updateForesightScorecardDoc,
+} from "../services/firestoreOasios";
+import type {
+  AnalysisSuiteData,
+  CalibrationReport,
+  ForesightScorecard,
+  QuantitativeObservation,
+  ScorecardStatus,
+} from "../types";
 import {
   CorrelationMatrixHeatmap,
   EmergenceAndRegimeCharts,
@@ -44,18 +61,51 @@ type AnalysisView =
   | "correlations"
   | "provenance";
 
+const INDICATOR_UNITS: Record<string, string> = {
+  ind_compute_elasticity: "log10 FLOP / USD-yr",
+  ind_alignment_eval_pass: "pass rate (0-1)",
+  ind_cognitive_labor_displacement: "net share delta %",
+  ind_compute_metering_verification: "verified clusters %",
+};
+
 export function AnalysisTab({
+  user = null,
   comparative,
   reports,
   suite,
+  quantitativeObservations,
+  foresightScorecards,
+  onRefresh,
   onSelectScenario,
 }: {
+  user?: User | null;
   comparative: ComparativeStats | null;
   reports: CalibrationReport[];
   suite: AnalysisSuiteData | null;
+  quantitativeObservations?: QuantitativeObservation[];
+  foresightScorecards?: ForesightScorecard[];
+  onRefresh?: () => Promise<void>;
   onSelectScenario?: (scenarioId: string) => void;
 }) {
   const [view, setView] = useState<AnalysisView>("synthesis");
+
+  // Quantitative observation form state
+  const [obsIndicatorId, setObsIndicatorId] = useState<string>("ind_compute_elasticity");
+  const [obsDate, setObsDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [obsValue, setObsValue] = useState("");
+  const [obsSourceName, setObsSourceName] = useState("");
+  const [obsSourceUrl, setObsSourceUrl] = useState("");
+  const [obsNote, setObsNote] = useState("");
+  const [savingObs, setSavingObs] = useState(false);
+  const [obsError, setObsError] = useState<string | null>(null);
+
+  // Foresight scorecard form state
+  const [scQuestion, setScQuestion] = useState("");
+  const [scDomain, setScDomain] = useState("alignment_and_control");
+  const [scTargetDate, setScTargetDate] = useState("2027-06-30");
+  const [scProb, setScProb] = useState("0.45");
+  const [savingSc, setSavingSc] = useState(false);
+  const [scError, setScError] = useState<string | null>(null);
 
   const views: Array<{ key: AnalysisView; label: string; icon: typeof Compass }> = [
     { key: "synthesis", label: "Comparative Synthesis", icon: Compass },
@@ -68,8 +118,185 @@ export function AnalysisTab({
   const specSummary = suite?.scenario_analysis.method_summary.speculative;
   const evSummary = suite?.scenario_analysis.method_summary.evidence_based;
   const genSummary = suite?.scenario_analysis.method_summary.genetic;
+  const multiAsiSummary = suite?.scenario_analysis.method_summary.multi_asi;
+  const cohortTiers = suite?.scenario_analysis.cohort_tiers;
   const sigSummary = suite?.signal_analysis.summary;
   const trendValAudit = suite?.signal_analysis.trend_validation;
+  const activeObservations =
+    quantitativeObservations ?? suite?.quantitative_observations ?? [];
+  const activeScorecards =
+    foresightScorecards ?? suite?.external_validity?.scorecards ?? [];
+
+  async function handleAddObservation(e: FormEvent) {
+    e.preventDefault();
+    const numericVal = Number(obsValue);
+    if (!Number.isFinite(numericVal) || !obsSourceName.trim()) {
+      setObsError("Enter a numeric value and source name.");
+      return;
+    }
+    setSavingObs(true);
+    setObsError(null);
+    const unit = INDICATOR_UNITS[obsIndicatorId] ?? "unit";
+    try {
+      if (user) {
+        const obs: QuantitativeObservation = {
+          id: `obs_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          indicator_id: obsIndicatorId,
+          observed_date: obsDate,
+          value: numericVal,
+          unit,
+          source_name: obsSourceName.trim(),
+          source_url: obsSourceUrl.trim() || null,
+          note: obsNote.trim(),
+          created_at: new Date().toISOString(),
+        };
+        await saveQuantitativeObservationDoc(user.uid, obs);
+      } else {
+        const res = await fetch("/api/empirical/observations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            indicator_id: obsIndicatorId,
+            observed_date: obsDate,
+            value: numericVal,
+            unit,
+            source_name: obsSourceName.trim(),
+            source_url: obsSourceUrl.trim() || null,
+            note: obsNote.trim(),
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || "Failed to save observation");
+      }
+      setObsValue("");
+      setObsNote("");
+      if (onRefresh) await onRefresh();
+    } catch (err) {
+      setObsError(err instanceof Error ? err.message : "Failed to save observation");
+    } finally {
+      setSavingObs(false);
+    }
+  }
+
+  async function handleDeleteObservation(obsId: string) {
+    setObsError(null);
+    try {
+      if (user) {
+        await deleteQuantitativeObservationDoc(user.uid, obsId);
+      } else {
+        const res = await fetch(`/api/empirical/observations/${obsId}`, {
+          method: "DELETE",
+        });
+        if (!res.ok) throw new Error("Failed to delete observation");
+      }
+      if (onRefresh) await onRefresh();
+    } catch (err) {
+      setObsError(err instanceof Error ? err.message : "Failed to delete observation");
+    }
+  }
+
+  async function handleAddScorecard(e: FormEvent) {
+    e.preventDefault();
+    const prob = Number(scProb);
+    if (scQuestion.trim().length < 10) {
+      setScError("Question must be at least 10 characters with a clear falsifiable condition.");
+      return;
+    }
+    if (!Number.isFinite(prob) || prob < 0.01 || prob > 0.99) {
+      setScError("Forecast probability must be between 0.01 and 0.99.");
+      return;
+    }
+    setSavingSc(true);
+    setScError(null);
+    const nowIso = new Date().toISOString();
+    try {
+      if (user) {
+        const card: ForesightScorecard = {
+          id: `scard_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          question: scQuestion.trim(),
+          domain: scDomain,
+          issued_date: nowIso.slice(0, 10),
+          target_date: scTargetDate,
+          forecast_prob: Math.round(prob * 1000) / 1000,
+          status: "open",
+          resolution_note: "",
+          brier_score: null,
+          created_at: nowIso,
+          updated_at: nowIso,
+        };
+        await saveForesightScorecardDoc(user.uid, card);
+      } else {
+        const res = await fetch("/api/validity/scorecards", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            question: scQuestion.trim(),
+            domain: scDomain,
+            target_date: scTargetDate,
+            forecast_prob: Math.round(prob * 1000) / 1000,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || "Failed to log scorecard");
+      }
+      setScQuestion("");
+      if (onRefresh) await onRefresh();
+    } catch (err) {
+      setScError(err instanceof Error ? err.message : "Failed to log scorecard");
+    } finally {
+      setSavingSc(false);
+    }
+  }
+
+  async function handleResolveScorecard(
+    card: ForesightScorecard,
+    nextStatus: ScorecardStatus
+  ) {
+    setScError(null);
+    const brier =
+      nextStatus === "resolved_yes"
+        ? Math.round((card.forecast_prob - 1) ** 2 * 10000) / 10000
+        : nextStatus === "resolved_no"
+        ? Math.round(card.forecast_prob ** 2 * 10000) / 10000
+        : null;
+    try {
+      if (user) {
+        await updateForesightScorecardDoc(user.uid, card.id, {
+          status: nextStatus,
+          resolution_note: card.resolution_note,
+          brier_score: brier,
+          updated_at: new Date().toISOString(),
+        });
+      } else {
+        const res = await fetch(`/api/validity/scorecards/${card.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: nextStatus }),
+        });
+        if (!res.ok) throw new Error("Failed to update scorecard status");
+      }
+      if (onRefresh) await onRefresh();
+    } catch (err) {
+      setScError(err instanceof Error ? err.message : "Failed to update scorecard");
+    }
+  }
+
+  async function handleDeleteScorecard(cardId: string) {
+    setScError(null);
+    try {
+      if (user) {
+        await deleteForesightScorecardDoc(user.uid, cardId);
+      } else {
+        const res = await fetch(`/api/validity/scorecards/${cardId}`, {
+          method: "DELETE",
+        });
+        if (!res.ok) throw new Error("Failed to delete scorecard");
+      }
+      if (onRefresh) await onRefresh();
+    } catch (err) {
+      setScError(err instanceof Error ? err.message : "Failed to delete scorecard");
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -82,7 +309,7 @@ export function AnalysisTab({
               OASIOS Analytical & Visualization Suite
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Multi-method comparative statistics (speculative, evidence-based, genetic), signal quality quadrants, 8D ontology profiles, Pearson correlations, trajectory phase space, and provenance impact.
+              Multi-method comparative statistics (speculative, evidence-based, genetic, multi-ASI), signal quality quadrants, 8D ontology profiles, Pearson correlations, trajectory phase space, and provenance impact.
             </p>
           </div>
 
@@ -127,7 +354,7 @@ export function AnalysisTab({
                 <div className="text-[11px] font-medium text-slate-500">
                   Population Dispersion (8D RMS)
                 </div>
-                <div className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900">
+                <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-slate-900">
                   S={specSummary.within_group_dispersion.toFixed(3)}{" "}
                   <span className="text-indigo-700">
                     · E={evSummary.within_group_dispersion.toFixed(3)}
@@ -135,9 +362,17 @@ export function AnalysisTab({
                   <span className="text-amber-700">
                     · G={genSummary && genSummary.count > 0 ? genSummary.within_group_dispersion.toFixed(3) : "—"}
                   </span>
+                  {multiAsiSummary && multiAsiSummary.count > 0 && (
+                    <>
+                      {" "}
+                      <span className="text-violet-700">
+                        · M={multiAsiSummary.within_group_dispersion.toFixed(3)}
+                      </span>
+                    </>
+                  )}
                 </div>
                 <div className="mt-1 text-[11px] text-slate-500">
-                  Speculative, Evidence-Based & Genetic spread
+                  Speculative, Evidence, Genetic & Multi-ASI spread
                 </div>
               </div>
 
@@ -145,7 +380,7 @@ export function AnalysisTab({
                 <div className="text-[11px] font-medium text-slate-500">
                   Alignment Maturity Mean
                 </div>
-                <div className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900">
+                <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-slate-900">
                   S={specSummary.avg_alignment_maturity.toFixed(2)}{" "}
                   <span className="text-indigo-700">
                     · E={evSummary.avg_alignment_maturity.toFixed(2)}
@@ -153,6 +388,14 @@ export function AnalysisTab({
                   <span className="text-amber-700">
                     · G={genSummary && genSummary.count > 0 ? genSummary.avg_alignment_maturity.toFixed(2) : "—"}
                   </span>
+                  {multiAsiSummary && multiAsiSummary.count > 0 && (
+                    <>
+                      {" "}
+                      <span className="text-violet-700">
+                        · M={multiAsiSummary.avg_alignment_maturity.toFixed(2)}
+                      </span>
+                    </>
+                  )}
                 </div>
                 <div className="mt-1 text-[11px] text-slate-500">
                   Mean alignment maturity by method
@@ -163,7 +406,7 @@ export function AnalysisTab({
                 <div className="text-[11px] font-medium text-slate-500">
                   Mean Emergence Horizon
                 </div>
-                <div className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900">
+                <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-slate-900">
                   S={specSummary.avg_horizon.toFixed(1)}y{" "}
                   <span className="text-indigo-700">
                     · E={evSummary.avg_horizon.toFixed(1)}y
@@ -171,6 +414,14 @@ export function AnalysisTab({
                   <span className="text-amber-700">
                     · G={genSummary && genSummary.count > 0 ? `${genSummary.avg_horizon.toFixed(1)}y` : "—"}
                   </span>
+                  {multiAsiSummary && multiAsiSummary.count > 0 && (
+                    <>
+                      {" "}
+                      <span className="text-violet-700">
+                        · M={multiAsiSummary.avg_horizon.toFixed(1)}y
+                      </span>
+                    </>
+                  )}
                 </div>
                 <div className="mt-1 text-[11px] text-slate-500">
                   Mean horizon years by method
@@ -191,9 +442,73 @@ export function AnalysisTab({
             </div>
           )}
 
+          {cohortTiers && (
+            <div className="rounded-lg border border-slate-200 bg-white p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Central Tendency vs. Optimizer Stress-Test Frontier
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {cohortTiers.selection_disclosure}
+                  </p>
+                </div>
+                <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                  {cohortTiers.central_tendency.count + cohortTiers.stress_test_frontier.count} total runs
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {[
+                  {
+                    tier: cohortTiers.central_tendency,
+                    accent: "border-slate-200 bg-slate-50",
+                    titleColor: "text-slate-900",
+                    subtitle: "Neutral Priors (Speculative + Evidence-Based)",
+                  },
+                  {
+                    tier: cohortTiers.stress_test_frontier,
+                    accent: "border-amber-200 bg-amber-50/50",
+                    titleColor: "text-amber-900",
+                    subtitle: "Optimizer & Equilibrium Stress-Tests (Genetic + Multi-ASI)",
+                  },
+                ].map(({ tier, accent, titleColor, subtitle }) => (
+                  <div key={tier.label} className={`rounded border p-4 ${accent}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className={`text-xs font-semibold ${titleColor}`}>{tier.label}</div>
+                        <div className="text-[11px] text-slate-500">{subtitle}</div>
+                      </div>
+                      <div className="font-mono text-xs font-semibold tabular-nums text-slate-800">
+                        n={tier.count} · n_eff={tier.n_eff.toFixed(1)} · div={tier.diversity_ratio.toFixed(2)}
+                      </div>
+                    </div>
+                    <div className="mt-3 grid grid-cols-4 gap-2 border-t border-slate-200/80 pt-2.5 font-mono text-[11px] tabular-nums">
+                      <div>
+                        <div className="text-[10px] text-slate-500">Horizon</div>
+                        <div className="font-semibold text-slate-900">{tier.avg_horizon.toFixed(1)}y</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-slate-500">Align</div>
+                        <div className="font-semibold text-slate-900">{tier.avg_alignment_maturity.toFixed(2)}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-slate-500">Deception</div>
+                        <div className="font-semibold text-slate-900">{tier.avg_deception_risk.toFixed(2)}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-slate-500">Decisive</div>
+                        <div className="font-semibold text-slate-900">{tier.avg_decisiveness.toFixed(2)}</div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="rounded-lg border border-slate-200 bg-white p-5">
             <h3 className="mb-4 text-sm font-semibold text-slate-900">
-              Ontology Radar Profile (Speculative · Evidence-Based · Genetic Means)
+              Ontology Radar Profile (Speculative · Evidence-Based · Genetic · Multi-ASI Means)
             </h3>
             {!suite ? (
               <div className="text-xs text-slate-500">Loading ontology profiles...</div>
@@ -204,6 +519,7 @@ export function AnalysisTab({
                   speculative: specSummary?.count ?? 0,
                   evidence_based: evSummary?.count ?? 0,
                   genetic: genSummary?.count ?? 0,
+                  multi_asi: multiAsiSummary?.count ?? 0,
                 }}
               />
             )}
@@ -221,8 +537,8 @@ export function AnalysisTab({
                   <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                     <tr>
                       <th className="px-4 py-2.5 font-medium">Method</th>
-                      <th className="px-4 py-2.5 font-medium">Scenarios</th>
-                      <th className="px-4 py-2.5 font-medium">Validated</th>
+                      <th className="px-4 py-2.5 font-medium">Scenarios (n_eff)</th>
+                      <th className="px-4 py-2.5 font-medium">Well-Formed</th>
                       <th className="px-4 py-2.5 font-medium">Distinct Regimes</th>
                       <th className="px-4 py-2.5 font-medium">8D Dispersion</th>
                       <th className="px-4 py-2.5 font-medium">Mean Horizon</th>
@@ -233,10 +549,12 @@ export function AnalysisTab({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-mono tabular-nums">
-                    {(["speculative", "evidence_based", "genetic"] as const).map((method) => {
+                    {(["speculative", "evidence_based", "genetic", "multi_asi"] as const).map((method) => {
                       const suiteRow = suite?.scenario_analysis.method_summary[method];
                       const compRow = comparative?.by_method[method];
                       const count = suiteRow?.count ?? compRow?.count ?? 0;
+                      const nEff = suiteRow?.n_eff ?? count;
+                      const lowSample = suiteRow?.low_sample_warning ?? (count > 0 && nEff < 10);
                       const empty = count === 0;
                       return (
                         <tr key={method} className="hover:bg-slate-50">
@@ -246,12 +564,31 @@ export function AnalysisTab({
                                 ? "text-indigo-700"
                                 : method === "genetic"
                                   ? "text-amber-700"
-                                  : "text-slate-900"
+                                  : method === "multi_asi"
+                                    ? "text-violet-700"
+                                    : "text-slate-900"
                             }`}
                           >
                             {method}
                           </td>
-                          <td className="px-4 py-3">{count}</td>
+                          <td className="px-4 py-3">
+                            {count}{" "}
+                            {!empty && (
+                              <span
+                                className={
+                                  lowSample
+                                    ? "font-semibold text-amber-700"
+                                    : "text-slate-500"
+                                }
+                              >
+                                (n_eff={nEff.toFixed(1)} · div=
+                                {(
+                                  suiteRow?.diversity_ratio ?? nEff / Math.max(1, count)
+                                ).toFixed(2)}
+                                {lowSample ? " <10" : ""})
+                              </span>
+                            )}
+                          </td>
                           <td className="px-4 py-3">
                             {suiteRow ? `${suiteRow.validated_count}/${count}` : "—"}
                           </td>
@@ -299,25 +636,37 @@ export function AnalysisTab({
 
           {suite && (
             <div className="rounded-lg border border-slate-200 bg-white p-5">
-              <h3 className="mb-4 text-sm font-semibold text-slate-900">
-                10-Dimension Distribution Statistics (Min / Median / Mean / StdDev / Max)
-              </h3>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  10-Dimension Distribution Statistics (Mean · ±95% CI · SD · Min–Max)
+                </h3>
+                <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                  Intervals computed from similarity-adjusted n_eff
+                </span>
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                     <tr>
                       <th className="px-3 py-2 font-medium">Dimension</th>
-                      <th className="px-3 py-2 font-medium">All Mean (SD)</th>
+                      <th className="px-3 py-2 font-medium">All Mean (SD · ±CI)</th>
                       <th className="px-3 py-2 font-medium">Speculative Mean (Min–Max)</th>
                       <th className="px-3 py-2 font-medium">Evidence Mean (Min–Max)</th>
                       <th className="px-3 py-2 font-medium">Genetic Mean (Min–Max)</th>
+                      {(multiAsiSummary?.count ?? 0) > 0 && (
+                        <th className="px-3 py-2 font-medium">Multi-ASI Mean (Min–Max)</th>
+                      )}
                       <th className="px-3 py-2 font-medium">Ev − Spec Shift</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-mono tabular-nums">
                     {suite.scenario_analysis.parameter_profiles.map((row) => {
                       const shift = row.evidence_based.mean - row.speculative.mean;
+                      const evN = Math.max(1, row.evidence_based.n_eff ?? evSummary?.n_eff ?? evSummary?.count ?? 1);
+                      const specN = Math.max(1, row.speculative.n_eff ?? specSummary?.n_eff ?? specSummary?.count ?? 1);
+                      const diffCi = 1.96 * Math.sqrt((row.evidence_based.std_dev ** 2) / evN + (row.speculative.std_dev ** 2) / specN);
                       const hasGen = (genSummary?.count ?? 0) > 0;
+                      const hasMultiAsi = (multiAsiSummary?.count ?? 0) > 0;
                       return (
                         <tr key={row.key} className="hover:bg-slate-50">
                           <td className="px-3 py-2 font-sans font-medium text-slate-900">
@@ -327,7 +676,11 @@ export function AnalysisTab({
                             </span>
                           </td>
                           <td className="px-3 py-2 text-slate-700">
-                            {row.all.mean.toFixed(2)} ({row.all.std_dev.toFixed(2)})
+                            {row.all.mean.toFixed(2)} ({row.all.std_dev.toFixed(2)}
+                            {typeof row.all.ci95_halfwidth === "number"
+                              ? ` · ±${row.all.ci95_halfwidth.toFixed(2)}`
+                              : ""}
+                            )
                           </td>
                           <td className="px-3 py-2 text-slate-700">
                             {row.speculative.mean.toFixed(2)} ({row.speculative.min.toFixed(2)}–
@@ -343,13 +696,20 @@ export function AnalysisTab({
                               ? `${row.genetic.mean.toFixed(2)} (${row.genetic.min.toFixed(2)}–${row.genetic.max.toFixed(2)})`
                               : "—"}
                           </td>
+                          {hasMultiAsi && (
+                            <td className="px-3 py-2 text-violet-700">
+                              {row.multi_asi
+                                ? `${row.multi_asi.mean.toFixed(2)} (${row.multi_asi.min.toFixed(2)}–${row.multi_asi.max.toFixed(2)})`
+                                : "—"}
+                            </td>
+                          )}
                           <td
                             className={`px-3 py-2 font-semibold ${
                               shift >= 0 ? "text-emerald-700" : "text-rose-700"
                             }`}
                           >
                             {shift >= 0 ? "+" : ""}
-                            {shift.toFixed(2)}
+                            {shift.toFixed(2)} ±{diffCi.toFixed(2)}
                           </td>
                         </tr>
                       );
@@ -359,6 +719,402 @@ export function AnalysisTab({
               </div>
             </div>
           )}
+
+          {suite?.empirical_layer && (
+            <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Empirical Grounding Layer Adequacy &amp; Quantitative Panel Ingestion
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {suite.empirical_layer.note}
+                  </p>
+                </div>
+                <span
+                  className={`border px-2.5 py-1 font-mono text-[11px] font-semibold ${
+                    suite.empirical_layer.summary_status === "adequate"
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                      : suite.empirical_layer.summary_status === "partial"
+                      ? "border-indigo-300 bg-indigo-50 text-indigo-800"
+                      : "border-amber-300 bg-amber-50 text-amber-800"
+                  }`}
+                >
+                  status={suite.empirical_layer.summary_status} ·{" "}
+                  {suite.empirical_layer.observations_count ?? activeObservations.length} obs
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+                {suite.empirical_layer.indicators.map((ind) => (
+                  <div
+                    key={ind.id}
+                    className="rounded border border-slate-200 bg-slate-50 p-3 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-medium text-slate-900">{ind.name}</span>
+                      <span
+                        className={`font-mono text-[10.5px] font-semibold shrink-0 ${
+                          ind.adequacy === "adequate"
+                            ? "text-emerald-700"
+                            : ind.adequacy === "partial"
+                            ? "text-indigo-700"
+                            : "text-amber-700"
+                        }`}
+                      >
+                        {ind.adequacy}
+                      </span>
+                    </div>
+                    <div className="mt-1 font-mono text-[11px] tabular-nums text-slate-700">
+                      n={ind.observation_count ?? 0} · dates={ind.distinct_dates ?? 0}
+                      {ind.latest_value !== null && ind.latest_value !== undefined
+                        ? ` · latest=${ind.latest_value} (${ind.latest_date})`
+                        : ""}
+                    </div>
+                    <div className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                      {ind.reason}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Log real quantitative observation */}
+              <form
+                onSubmit={handleAddObservation}
+                className="grid grid-cols-1 gap-2.5 rounded border border-slate-200 bg-slate-50 p-3 text-xs md:grid-cols-12"
+              >
+                <div className="md:col-span-3">
+                  <label className="mb-1 block text-[11px] font-medium text-slate-700">
+                    Indicator
+                  </label>
+                  <select
+                    value={obsIndicatorId}
+                    onChange={(e) => setObsIndicatorId(e.target.value)}
+                    className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                  >
+                    {suite.empirical_layer.indicators.map((ind) => (
+                      <option key={ind.id} value={ind.id}>
+                        {ind.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="md:col-span-2">
+                  <label className="mb-1 block text-[11px] font-medium text-slate-700">
+                    Date
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={obsDate}
+                    onChange={(e) => setObsDate(e.target.value)}
+                    className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 font-mono text-xs"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="mb-1 block text-[11px] font-medium text-slate-700">
+                    Value ({INDICATOR_UNITS[obsIndicatorId] ?? "unit"})
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    required
+                    value={obsValue}
+                    onChange={(e) => setObsValue(e.target.value)}
+                    placeholder="e.g. 0.42"
+                    className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 font-mono text-xs"
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <label className="mb-1 block text-[11px] font-medium text-slate-700">
+                    Source (e.g., Epoch / BLS / METR)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={obsSourceName}
+                    onChange={(e) => setObsSourceName(e.target.value)}
+                    placeholder="Citation or dataset"
+                    className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                  />
+                </div>
+                <div className="flex items-end md:col-span-2">
+                  <button
+                    type="submit"
+                    disabled={savingObs}
+                    className="inline-flex w-full items-center justify-center gap-1 rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    {savingObs ? "Saving..." : "Log Observation"}
+                  </button>
+                </div>
+                <div className="md:col-span-5">
+                  <input
+                    type="url"
+                    value={obsSourceUrl}
+                    onChange={(e) => setObsSourceUrl(e.target.value)}
+                    placeholder="Optional source URL (https://...)"
+                    className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-mono"
+                  />
+                </div>
+                <div className="md:col-span-7">
+                  <input
+                    type="text"
+                    value={obsNote}
+                    onChange={(e) => setObsNote(e.target.value)}
+                    placeholder="Optional measurement methodology or coverage note"
+                    className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
+                  />
+                </div>
+                {obsError && (
+                  <div className="md:col-span-12 text-[11px] text-rose-700">{obsError}</div>
+                )}
+              </form>
+
+              {activeObservations.length > 0 && (
+                <div className="overflow-x-auto rounded border border-slate-200">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                      <tr>
+                        <th className="px-3 py-2 font-medium">Date</th>
+                        <th className="px-3 py-2 font-medium">Indicator</th>
+                        <th className="px-3 py-2 font-medium">Value</th>
+                        <th className="px-3 py-2 font-medium">Source &amp; Note</th>
+                        <th className="px-3 py-2 text-right font-medium">Remove</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 font-mono text-[11px] tabular-nums">
+                      {activeObservations.map((obs) => (
+                        <tr key={obs.id} className="hover:bg-slate-50">
+                          <td className="px-3 py-2 whitespace-nowrap text-slate-600">
+                            {obs.observed_date}
+                          </td>
+                          <td className="px-3 py-2 font-sans font-medium text-slate-900">
+                            {obs.indicator_id}
+                          </td>
+                          <td className="px-3 py-2 font-semibold text-indigo-700">
+                            {obs.value} <span className="font-normal text-slate-500">{obs.unit}</span>
+                          </td>
+                          <td className="px-3 py-2 font-sans text-slate-600">
+                            <span className="font-medium text-slate-800">{obs.source_name}</span>
+                            {obs.note ? ` — ${obs.note}` : ""}
+                          </td>
+                          <td className="px-3 py-2 text-right">
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteObservation(obs.id)}
+                              className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                              title="Delete observation"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 text-[11px] text-slate-600 md:grid-cols-2">
+                <div>
+                  <span className="font-semibold text-slate-800">
+                    Quantitative Claims ({suite.empirical_layer.claims.length}):
+                  </span>{" "}
+                  {suite.empirical_layer.claims
+                    .map(
+                      (c) =>
+                        `${c.statement} [${c.adequacy}${
+                          typeof c.observation_support === "number"
+                            ? `, ${c.observation_support} obs`
+                            : ""
+                        }]`
+                    )
+                    .join(" · ")}
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-800">
+                    Falsifiable Signposts ({suite.empirical_layer.signposts.length}):
+                  </span>{" "}
+                  {suite.empirical_layer.signposts
+                    .map((sp) => `${sp.signpost} [${sp.status}]`)
+                    .join(" · ")}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Lightweight External Validity Layer: Foresight Scorecards & Brier Calibration */}
+          <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                  <CheckSquare className="h-4 w-4 text-indigo-600" />
+                  External Validity &amp; Foresight Scorecards (Brier Calibration)
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {suite?.external_validity?.note ??
+                    "Dated falsifiable predictions paired with binary outcomes to measure out-of-sample calibration without claiming generative predictive certainty."}
+                </p>
+              </div>
+              <div className="font-mono text-[11px] font-semibold tabular-nums text-slate-700 border border-slate-200 bg-slate-50 px-2.5 py-1">
+                {suite?.external_validity
+                  ? `${suite.external_validity.resolved_count} resolved · ${suite.external_validity.open_count} open · ${
+                      suite.external_validity.mean_brier_score !== null
+                        ? `Brier=${suite.external_validity.mean_brier_score.toFixed(4)}`
+                        : "unscored"
+                    }`
+                  : `${activeScorecards.filter((c) => c.status === "resolved_yes" || c.status === "resolved_no").length} resolved · ${activeScorecards.length} total`}
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleAddScorecard}
+              className="grid grid-cols-1 gap-2.5 rounded border border-slate-200 bg-slate-50 p-3 text-xs md:grid-cols-12"
+            >
+              <div className="md:col-span-5">
+                <label className="mb-1 block text-[11px] font-medium text-slate-700">
+                  Falsifiable Prediction Question
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={scQuestion}
+                  onChange={(e) => setScQuestion(e.target.value)}
+                  placeholder="e.g., By 2027-06, a frontier lab publishes verified weight-level deceptive eval benchmark?"
+                  className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="mb-1 block text-[11px] font-medium text-slate-700">
+                  Domain
+                </label>
+                <select
+                  value={scDomain}
+                  onChange={(e) => setScDomain(e.target.value)}
+                  className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                >
+                  <option value="alignment_and_control">alignment_and_control</option>
+                  <option value="ai_capability_progression">ai_capability_progression</option>
+                  <option value="technological_development">technological_development</option>
+                  <option value="governance_regime">governance_regime</option>
+                  <option value="economic_transformation">economic_transformation</option>
+                  <option value="geopolitical_competition">geopolitical_competition</option>
+                </select>
+              </div>
+              <div className="md:col-span-2">
+                <label className="mb-1 block text-[11px] font-medium text-slate-700">
+                  Target Date
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={scTargetDate}
+                  onChange={(e) => setScTargetDate(e.target.value)}
+                  className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 font-mono text-xs"
+                />
+              </div>
+              <div className="md:col-span-1">
+                <label className="mb-1 block text-[11px] font-medium text-slate-700">
+                  Prob
+                </label>
+                <input
+                  type="number"
+                  min="0.01"
+                  max="0.99"
+                  step="0.01"
+                  required
+                  value={scProb}
+                  onChange={(e) => setScProb(e.target.value)}
+                  className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 font-mono text-xs"
+                />
+              </div>
+              <div className="flex items-end md:col-span-2">
+                <button
+                  type="submit"
+                  disabled={savingSc}
+                  className="inline-flex w-full items-center justify-center gap-1 rounded bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {savingSc ? "Logging..." : "Log Prediction"}
+                </button>
+              </div>
+              {scError && (
+                <div className="md:col-span-12 text-[11px] text-rose-700">{scError}</div>
+              )}
+            </form>
+
+            {activeScorecards.length === 0 ? (
+              <div className="rounded border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
+                No foresight scorecards logged yet (0 resolved · uncalibrated_baseline). Add dated binary predictions above to build external calibration history over time.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded border border-slate-200">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Question &amp; Domain</th>
+                      <th className="px-3 py-2 font-medium">Issued / Target</th>
+                      <th className="px-3 py-2 font-medium">Forecast</th>
+                      <th className="px-3 py-2 font-medium">Resolution Status</th>
+                      <th className="px-3 py-2 font-medium">Brier</th>
+                      <th className="px-3 py-2 text-right font-medium">Remove</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-[11px]">
+                    {activeScorecards.map((card) => (
+                      <tr key={card.id} className="hover:bg-slate-50">
+                        <td className="px-3 py-2.5">
+                          <div className="font-medium text-slate-900">{card.question}</div>
+                          <div className="mt-0.5 font-mono text-[10px] text-slate-500">
+                            {card.domain}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 font-mono tabular-nums text-slate-600 whitespace-nowrap">
+                          {card.issued_date} → {card.target_date}
+                        </td>
+                        <td className="px-3 py-2.5 font-mono font-semibold tabular-nums text-indigo-700">
+                          {Math.round(card.forecast_prob * 100)}% ({card.forecast_prob.toFixed(2)})
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <select
+                            value={card.status}
+                            onChange={(e) =>
+                              void handleResolveScorecard(
+                                card,
+                                e.target.value as ScorecardStatus
+                              )
+                            }
+                            className="rounded border border-slate-300 bg-white px-2 py-1 font-mono text-[11px]"
+                          >
+                            <option value="open">open</option>
+                            <option value="resolved_yes">resolved_yes</option>
+                            <option value="resolved_no">resolved_no</option>
+                            <option value="ambiguous">ambiguous</option>
+                          </select>
+                        </td>
+                        <td className="px-3 py-2.5 font-mono tabular-nums text-slate-700">
+                          {typeof card.brier_score === "number"
+                            ? card.brier_score.toFixed(4)
+                            : "—"}
+                        </td>
+                        <td className="px-3 py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteScorecard(card.id)}
+                            className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            title="Delete scorecard"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -446,6 +1202,46 @@ export function AnalysisTab({
                 </div>
               </div>
 
+              {suite.signal_analysis.classifier_benchmark && (
+                <div className="rounded-lg border border-slate-200 bg-white p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Signal Classifier Audit Benchmark ({suite.signal_analysis.classifier_benchmark.benchmark_name})
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] tabular-nums text-slate-700">
+                      <span>
+                        Accuracy:{" "}
+                        <strong className="text-indigo-700">
+                          {suite.signal_analysis.classifier_benchmark.overall_accuracy_pct}%
+                        </strong>
+                      </span>
+                      <span>
+                        AI Domain Acc:{" "}
+                        <strong className="text-slate-900">
+                          {suite.signal_analysis.classifier_benchmark.ai_domain_accuracy_pct}%
+                        </strong>
+                      </span>
+                      <span>
+                        Noise Rejection:{" "}
+                        <strong className="text-emerald-700">
+                          {suite.signal_analysis.classifier_benchmark.noise_rejection_rate_pct}%
+                        </strong>
+                      </span>
+                      <span>
+                        Macro F1:{" "}
+                        <strong className="text-slate-900">
+                          {suite.signal_analysis.classifier_benchmark.macro_f1_pct}%
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mt-1.5 text-xs text-slate-500">
+                    Measured across {suite.signal_analysis.classifier_benchmark.total_cases} gold-labeled items. Off-topic HN/blog noise without AI context is routed into{" "}
+                    <span className="font-mono text-slate-700">general_weak_signal</span> (unclassified residual) and excluded from domain prior weighting.
+                  </p>
+                </div>
+              )}
+
               <div className="rounded-lg border border-slate-200 bg-white p-5">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-slate-900">
@@ -453,8 +1249,11 @@ export function AnalysisTab({
                   </h3>
                   {trendValAudit && (
                     <span className="font-mono text-[11px] tabular-nums text-slate-500">
-                      {trendValAudit.ontology_concepts_checked} ontology concepts checked ·{" "}
-                      {trendValAudit.rejected_candidate_count} rejected below threshold
+                      {trendValAudit.ontology_concepts_checked} concepts checked ·{" "}
+                      {trendValAudit.rejected_candidate_count} rejected ·{" "}
+                      {trendValAudit.is_overlapping
+                        ? `multi-label overlapping shares sum to ${trendValAudit.total_mention_share_pct ?? "?"}%`
+                        : "exclusive shares"}
                     </span>
                   )}
                 </div>
@@ -486,9 +1285,19 @@ export function AnalysisTab({
               </div>
 
               <div className="rounded-lg border border-slate-200 bg-white p-5">
-                <h3 className="mb-4 text-sm font-semibold text-slate-900">
-                  Source Diversity & Temporal Signal Velocity
-                </h3>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Source Diversity, Governance & Temporal Signal Velocity
+                  </h3>
+                  {suite.signal_analysis.source_governance && (
+                    <span className="font-mono text-[11px] tabular-nums text-slate-500">
+                      {suite.signal_analysis.source_governance.independence_group_count} independence groups ·{" "}
+                      {suite.signal_analysis.source_governance.reviewed_or_editorial_signals} editorial ·{" "}
+                      {suite.signal_analysis.source_governance.preprint_or_community_signals} preprint/forum ·{" "}
+                      {suite.signal_analysis.source_governance.unverified_or_crowd_signals} crowd
+                    </span>
+                  )}
+                </div>
                 <SignalSourceTimelineChart
                   sources={suite.signal_analysis.source_breakdown}
                   timeline={suite.signal_analysis.timeline}
@@ -538,10 +1347,10 @@ export function AnalysisTab({
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900">
-                  8×8 Parameter Pearson Correlation Matrix
+                  8×8 Generated Parameter Correlations (Pooled & Within-Method)
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Empirical linear coupling (r ∈ [−1.00, +1.00]) across generated scenarios. Indigo indicates positive correlation; rose indicates inverse coupling.
+                  Pearson linear correlations (r ∈ [−1.00, +1.00]) reflect generator constraints and selection pressures within and across methods, not universal causal laws.
                 </p>
               </div>
             </div>
@@ -550,6 +1359,7 @@ export function AnalysisTab({
             ) : (
               <CorrelationMatrixHeatmap
                 matrix={suite.scenario_analysis.correlation_matrix}
+                matrices={suite.scenario_analysis.correlation_matrices}
               />
             )}
           </div>
@@ -575,20 +1385,30 @@ export function AnalysisTab({
           {suite && (
             <div className="rounded-lg border border-slate-200 bg-white p-5">
               <h3 className="mb-4 text-sm font-semibold text-slate-900">
-                Signal Provenance Influence & Historical Calibration Benchmarks
+                Signal Provenance Concentration & Non-Mock Calibration Benchmarks
               </h3>
               <ProvenanceAndCalibrationCharts
                 provenanceImpact={suite.scenario_analysis.provenance_impact}
+                provenanceConcentration={suite.scenario_analysis.provenance_concentration}
                 calibrationSeries={suite.scenario_analysis.calibration_series}
+                calibrationSummary={suite.scenario_analysis.calibration_summary}
               />
             </div>
           )}
 
           {suite && (
             <div className="rounded-lg border border-slate-200 bg-white p-5">
-              <h3 className="mb-3 text-sm font-semibold text-slate-900">
-                Live 3-Stage Validation Pipeline Audit
-              </h3>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Live 3-Stage Schema & Consistency Well-Formedness Audit
+                </h3>
+                {suite.scenario_analysis.validation_disclosure && (
+                  <span className="font-mono text-[11px] tabular-nums text-slate-600">
+                    {suite.scenario_analysis.validation_disclosure.well_formed_rate_pct}% well-formed ·{" "}
+                    {suite.scenario_analysis.validation_disclosure.rejection_rate_pct}% rejected
+                  </span>
+                )}
+              </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 {suite.scenario_analysis.validation_stages.map((st) => (
                   <div
@@ -600,7 +1420,7 @@ export function AnalysisTab({
                         {st.stage}
                       </span>
                       <span className="font-mono font-semibold tabular-nums text-emerald-700">
-                        {st.pass_rate}% pass
+                        {st.pass_rate}% well-formed
                       </span>
                     </div>
                     <div className="mt-2 font-mono text-[11px] tabular-nums text-slate-600">
@@ -610,6 +1430,34 @@ export function AnalysisTab({
                   </div>
                 ))}
               </div>
+              {suite.scenario_analysis.validation_disclosure && (
+                <div className="mt-4 grid grid-cols-1 gap-4 border-t border-slate-100 pt-3 text-[11px] text-slate-600 md:grid-cols-2">
+                  <div>
+                    <div className="font-semibold text-slate-800">
+                      What Validators Enforce
+                    </div>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                      {suite.scenario_analysis.validation_disclosure.checks_enforced.map(
+                        (item) => (
+                          <li key={item}>{item}</li>
+                        )
+                      )}
+                    </ul>
+                  </div>
+                  <div>
+                    <div className="font-semibold text-slate-800">
+                      Known Blind Spots (Cannot Guarantee)
+                    </div>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                      {suite.scenario_analysis.validation_disclosure.blind_spots.map(
+                        (item) => (
+                          <li key={item}>{item}</li>
+                        )
+                      )}
+                    </ul>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -617,9 +1465,11 @@ export function AnalysisTab({
             <div className="mb-4 flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                 <FileCheck2 className="h-4 w-4 text-indigo-600" />
-                Historical Validation Calibration Reports ({reports.length})
+                Historical Calibration Reports ({reports.length})
               </h3>
-              <span className="text-xs text-slate-500">Loaded from reports/*.json</span>
+              <span className="text-xs text-slate-500">
+                Loaded from reports/*.json (mock fixture runs separated in weighted summary)
+              </span>
             </div>
 
             <div className="overflow-x-auto">

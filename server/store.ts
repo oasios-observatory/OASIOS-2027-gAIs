@@ -9,6 +9,10 @@ import {
   type RawFeedItem,
 } from "./feedConnectors.ts";
 import {
+  MULTI_ASI_PRESETS,
+  runMultiAsiPipeline,
+} from "./multiAsiEngine.ts";
+import {
   generateEvidenceParameters,
   generateSpeculativeParameters,
 } from "./parameterEngine.ts";
@@ -16,14 +20,17 @@ import {
   generateNarrativeWithOptionalOllama,
   synthesizeScenarioPayload,
 } from "./scenarioEngine.ts";
-import { processRawSignal } from "./signalEngine.ts";
+import { processRawSignal, reprocessSignalRecord } from "./signalEngine.ts";
 import type {
   ExperimentRecord,
+  ForesightScorecard,
   GenerationMethod,
   ParameterSetRecord,
   ParameterSetSignalLink,
+  QuantitativeObservation,
   ScenarioRecord,
   ScenarioSignalLink,
+  ScorecardStatus,
   SignalRecord,
   ValidationRecord,
 } from "./types.ts";
@@ -40,6 +47,8 @@ interface PersistedStoreSnapshot {
   scenarios: ScenarioRecord[];
   scenarioSignals: ScenarioSignalLink[];
   validationResults: ValidationRecord[];
+  quantitativeObservations?: QuantitativeObservation[];
+  foresightScorecards?: ForesightScorecard[];
 }
 
 const STORE_FILE_PATH = path.resolve(
@@ -58,7 +67,10 @@ class OasiosStore {
   readonly scenarios = new Map<string, ScenarioRecord>();
   readonly scenarioSignals: ScenarioSignalLink[] = [];
   readonly validationResults: ValidationRecord[] = [];
+  readonly quantitativeObservations: QuantitativeObservation[] = [];
+  readonly foresightScorecards = new Map<string, ForesightScorecard>();
   private seeded = false;
+  private multiAsiBaselineDone = false;
 
   ensureSeeded(): void {
     if (this.seeded) return;
@@ -77,6 +89,45 @@ class OasiosStore {
       setTimeout(() => {
         void this.syncEnabledFeeds({ limit: 2 }).catch(() => undefined);
       }, 300);
+    }
+    void this.ensureMultiAsiBaseline();
+  }
+
+  async ensureMultiAsiBaseline(): Promise<void> {
+    if (this.multiAsiBaselineDone) return;
+    this.multiAsiBaselineDone = true;
+    const hasMultiAsi = [...this.scenarios.values()].some(
+      (s) => s.generation_method === "multi_asi"
+    );
+    if (hasMultiAsi) return;
+
+    try {
+      const seeds = [450, 451];
+      for (let idx = 0; idx < 2; idx += 1) {
+        const preset = MULTI_ASI_PRESETS[idx];
+        if (!preset) continue;
+        const result = await runMultiAsiPipeline({
+          experiment_name: `multi_asi_${preset.id}`,
+          description: preset.subtitle,
+          preset_id: preset.id,
+          ecosystem_regime: preset.ecosystem_regime,
+          random_seed: seeds[idx],
+          use_ollama: false,
+        });
+        this.experiments.set(result.experiment.id, result.experiment);
+        for (const ps of result.parameterSets) {
+          this.parameterSets.set(ps.id, ps);
+        }
+        for (const sc of result.scenarios) {
+          this.scenarios.set(sc.id, sc);
+        }
+        for (const vr of result.validationRecords) {
+          this.validationResults.push(vr);
+        }
+      }
+      this.saveToDisk();
+    } catch (err) {
+      console.error("Failed to seed baseline Multi-ASI scenarios:", err);
     }
   }
 
@@ -100,8 +151,17 @@ class OasiosStore {
       }
 
       this.signals.clear();
+      let signalsUpdated = false;
       for (const sig of parsed.signals ?? []) {
-        this.signals.set(sig.id, sig);
+        const refreshed = reprocessSignalRecord(sig);
+        if (
+          refreshed.classification !== sig.classification ||
+          refreshed.relevance_score !== sig.relevance_score ||
+          refreshed.content !== sig.content
+        ) {
+          signalsUpdated = true;
+        }
+        this.signals.set(refreshed.id, refreshed);
       }
 
       this.feeds.clear();
@@ -122,6 +182,18 @@ class OasiosStore {
 
       this.validationResults.length = 0;
       this.validationResults.push(...(parsed.validationResults ?? []));
+
+      this.quantitativeObservations.length = 0;
+      this.quantitativeObservations.push(...(parsed.quantitativeObservations ?? []));
+
+      this.foresightScorecards.clear();
+      for (const sc of parsed.foresightScorecards ?? []) {
+        this.foresightScorecards.set(sc.id, sc);
+      }
+
+      if (signalsUpdated) {
+        this.saveToDisk();
+      }
 
       return true;
     } catch (err) {
@@ -147,6 +219,8 @@ class OasiosStore {
         scenarios: [...this.scenarios.values()],
         scenarioSignals: this.scenarioSignals,
         validationResults: this.validationResults,
+        quantitativeObservations: this.quantitativeObservations,
+        foresightScorecards: [...this.foresightScorecards.values()],
       };
       const tmpPath = `${STORE_FILE_PATH}.tmp`;
       fs.writeFileSync(tmpPath, JSON.stringify(snapshot, null, 2), "utf-8");
@@ -310,13 +384,17 @@ class OasiosStore {
     exp.updated_at = now;
 
     const baseSeed = exp.random_seed ?? 200;
-    const allSignals = [...this.signals.values()];
+    const allSignals = [...this.signals.values()].map(reprocessSignalRecord);
+    const signalUsageCounts = new Map<string, number>();
 
     for (let i = 0; i < count; i += 1) {
       const seed = baseSeed + i;
       const isEvidence = exp.generation_method === "evidence_based";
       const { parameters, selectedSignals } = isEvidence
-        ? generateEvidenceParameters(allSignals, seed)
+        ? generateEvidenceParameters(allSignals, seed, {
+            signal_usage_counts: signalUsageCounts,
+            max_signal_reuse: 3,
+          })
         : {
             parameters: generateSpeculativeParameters(seed),
             selectedSignals: [] as SignalRecord[],
@@ -392,6 +470,7 @@ class OasiosStore {
       min_relevance?: number | null;
       max_signals?: number | null;
       evidence_weight?: number | null;
+      exclude_unverified_sources?: boolean | null;
     }
   ): Promise<{
     experiment: ExperimentRecord;
@@ -406,6 +485,57 @@ class OasiosStore {
     if (exp.generation_method === "genetic") {
       throw new Error("Genetic generation method is not yet migrated.");
     }
+    if (exp.generation_method === "multi_asi") {
+      const startTime = new Date().toISOString();
+      exp.status = "running";
+      exp.started_at = startTime;
+      exp.updated_at = startTime;
+      const existingCount = [...this.parameterSets.values()].filter(
+        (p) => p.experiment_id === exp.id
+      ).length;
+      const baseSeed = exp.random_seed ?? 450;
+      const createdScenarios: ScenarioRecord[] = [];
+      let validated = 0;
+      let rejected = 0;
+      try {
+        for (let i = 0; i < options.count; i += 1) {
+          const preset = MULTI_ASI_PRESETS[(existingCount + i) % MULTI_ASI_PRESETS.length];
+          const out = await runMultiAsiPipeline({
+            experiment_id: exp.id,
+            experiment_name: exp.name,
+            description: exp.description,
+            preset_id: preset.id,
+            ecosystem_regime: preset.ecosystem_regime,
+            random_seed: baseSeed + existingCount + i,
+            use_ollama: Boolean(options.useOllama),
+            model: options.model,
+          });
+          for (const ps of out.parameterSets) {
+            this.parameterSets.set(ps.id, ps);
+          }
+          for (const sc of out.scenarios) {
+            this.scenarios.set(sc.id, sc);
+            createdScenarios.push(sc);
+          }
+          for (const vr of out.validationRecords) {
+            this.validationResults.push(vr);
+          }
+          validated += out.validated;
+          rejected += out.rejected;
+        }
+        const endTime = new Date().toISOString();
+        exp.status = "completed";
+        exp.completed_at = endTime;
+        exp.updated_at = endTime;
+        this.saveToDisk();
+        return { experiment: exp, scenarios: createdScenarios, validated, rejected };
+      } catch (err) {
+        exp.status = "failed";
+        exp.updated_at = new Date().toISOString();
+        this.saveToDisk();
+        throw err;
+      }
+    }
 
     const startTime = new Date().toISOString();
     exp.status = "running";
@@ -416,7 +546,12 @@ class OasiosStore {
       (p) => p.experiment_id === exp.id
     ).length;
     const baseSeed = exp.random_seed ?? 100;
-    const allSignals = [...this.signals.values()];
+    const allSignals = [...this.signals.values()].map(reprocessSignalRecord);
+    const signalUsageCounts = new Map<string, number>();
+    for (const link of this.scenarioSignals) {
+      signalUsageCounts.set(link.signal_id, (signalUsageCounts.get(link.signal_id) ?? 0) + 1);
+    }
+    const maxReuseCap = Math.max(2, Math.min(4, Math.ceil((existingCount + options.count) * 0.25)));
     const createdScenarios: ScenarioRecord[] = [];
     let validated = 0;
     let rejected = 0;
@@ -433,6 +568,9 @@ class OasiosStore {
               min_relevance: options.min_relevance ?? null,
               max_signals: options.max_signals ?? null,
               evidence_weight: options.evidence_weight ?? null,
+              exclude_unverified_sources: options.exclude_unverified_sources ?? true,
+              signal_usage_counts: signalUsageCounts,
+              max_signal_reuse: maxReuseCap,
             })
           : {
               parameters: generateSpeculativeParameters(seed),
@@ -813,6 +951,100 @@ class OasiosStore {
       total_ingested: settled.reduce((acc, r) => acc + r.ingested, 0),
       total_duplicates: settled.reduce((acc, r) => acc + r.duplicates, 0),
     };
+  }
+
+  addQuantitativeObservation(input: {
+    indicator_id: string;
+    observed_date: string;
+    value: number;
+    unit: string;
+    source_name: string;
+    source_url?: string | null;
+    note?: string | null;
+  }): QuantitativeObservation {
+    const record: QuantitativeObservation = {
+      id: crypto.randomUUID(),
+      indicator_id: input.indicator_id.trim(),
+      observed_date: input.observed_date.trim().slice(0, 10),
+      value: Math.round(input.value * 10000) / 10000,
+      unit: input.unit.trim(),
+      source_name: input.source_name.trim(),
+      source_url: input.source_url?.trim() || null,
+      note: input.note?.trim() || null,
+      created_at: new Date().toISOString(),
+    };
+    this.quantitativeObservations.push(record);
+    this.saveToDisk();
+    return record;
+  }
+
+  deleteQuantitativeObservation(observationId: string): boolean {
+    const idx = this.quantitativeObservations.findIndex((o) => o.id === observationId);
+    if (idx < 0) return false;
+    this.quantitativeObservations.splice(idx, 1);
+    this.saveToDisk();
+    return true;
+  }
+
+  addForesightScorecard(input: {
+    question: string;
+    domain: string;
+    issued_date?: string;
+    target_date: string;
+    forecast_prob: number;
+  }): ForesightScorecard {
+    const now = new Date().toISOString();
+    const prob = Math.max(0.01, Math.min(0.99, Math.round(input.forecast_prob * 1000) / 1000));
+    const record: ForesightScorecard = {
+      id: crypto.randomUUID(),
+      question: input.question.trim(),
+      domain: input.domain.trim() || "general",
+      issued_date: (input.issued_date?.trim() || now.slice(0, 10)).slice(0, 10),
+      target_date: input.target_date.trim().slice(0, 10),
+      forecast_prob: prob,
+      status: "open",
+      resolution_note: null,
+      brier_score: null,
+      created_at: now,
+      updated_at: now,
+    };
+    this.foresightScorecards.set(record.id, record);
+    this.saveToDisk();
+    return record;
+  }
+
+  updateForesightScorecard(
+    scorecardId: string,
+    patch: { status: ScorecardStatus; resolution_note?: string | null }
+  ): ForesightScorecard | null {
+    const existing = this.foresightScorecards.get(scorecardId);
+    if (!existing) return null;
+    let brierScore: number | null = null;
+    if (patch.status === "resolved_yes") {
+      brierScore = Math.round((existing.forecast_prob - 1) ** 2 * 10000) / 10000;
+    } else if (patch.status === "resolved_no") {
+      brierScore = Math.round((existing.forecast_prob - 0) ** 2 * 10000) / 10000;
+    }
+    const updated: ForesightScorecard = {
+      ...existing,
+      status: patch.status,
+      resolution_note:
+        patch.resolution_note !== undefined
+          ? patch.resolution_note?.trim() || null
+          : existing.resolution_note,
+      brier_score: brierScore,
+      updated_at: new Date().toISOString(),
+    };
+    this.foresightScorecards.set(scorecardId, updated);
+    this.saveToDisk();
+    return updated;
+  }
+
+  deleteForesightScorecard(scorecardId: string): boolean {
+    if (!this.foresightScorecards.has(scorecardId)) return false;
+    this.foresightScorecards.delete(scorecardId);
+    this.saveToDisk();
+    return true;
   }
 }
 

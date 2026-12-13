@@ -8,6 +8,7 @@ import {
   Sparkles,
   Wrench,
 } from "lucide-react";
+import { OllamaModelSelector } from "./OllamaModelSelector";
 import { saveExperimentExecution } from "../services/firestoreOasios";
 import type {
   BreedingMode,
@@ -264,6 +265,7 @@ export function EvolutionTab({
   const [mutationStrength, setMutationStrength] = useState("0.22");
   const [randomSeed, setRandomSeed] = useState("420");
   const [useOllama, setUseOllama] = useState(false);
+  const [ollamaModel, setOllamaModel] = useState("qwen2.5:3b");
 
   const [running, setRunning] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -388,6 +390,7 @@ export function EvolutionTab({
             mutation_strength: Number(mutationStrength) || 0.22,
             random_seed: Number(randomSeed) || 420,
             use_ollama: useOllama,
+            model: ollamaModel,
           }),
         });
         const data = await res.json();
@@ -429,6 +432,7 @@ export function EvolutionTab({
           mutation_strength: Number(mutationStrength) || 0.22,
           random_seed: Number(randomSeed) || 420,
           use_ollama: useOllama,
+          model: ollamaModel,
         }),
       });
       const data = await res.json();
@@ -536,6 +540,7 @@ export function EvolutionTab({
               <option value="speculative">speculative</option>
               <option value="evidence_based">evidence_based</option>
               <option value="genetic">genetic</option>
+              <option value="multi_asi">multi_asi</option>
             </select>
           </div>
 
@@ -768,16 +773,17 @@ export function EvolutionTab({
           </div>
 
           <div className="mt-5 space-y-3 border-t border-slate-100 pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="flex items-center gap-2 text-xs text-slate-600">
-                <input
-                  type="checkbox"
-                  checked={useOllama}
-                  onChange={(e) => setUseOllama(e.target.checked)}
-                  className="rounded border-slate-300"
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <OllamaModelSelector
+                  useOllama={useOllama}
+                  onToggleUseOllama={setUseOllama}
+                  selectedModel={ollamaModel}
+                  onSelectModel={setOllamaModel}
+                  checkboxLabel="Attempt local Ollama narrative synthesis (fallback: oasios-deterministic-template-v2)"
+                  accent="amber"
                 />
-                Attempt local Ollama narrative synthesis (deterministic fallback if offline)
-              </label>
+              </div>
 
               <button
                 type="submit"

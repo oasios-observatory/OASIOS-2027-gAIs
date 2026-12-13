@@ -535,6 +535,36 @@ export function runConsistencyValidation(
     }
   }
 
+  const arcs = payload.narrative_arcs as Record<string, unknown> | undefined;
+  if (arcs && typeof arcs.stabilization === "string") {
+    const regModel = parameters.governance_regime.regulatory_model;
+    if (
+      regModel === "laissez_faire" &&
+      /\b(institutionalize continuous auditing|mandatory auditing|statutory audit)\b/i.test(
+        arcs.stabilization
+      )
+    ) {
+      issues.push({
+        code: "TEXT_PARAMETER_CONFLICT",
+        message: "Stabilization text claims continuous/mandatory auditing despite regulatory_model='laissez_faire'.",
+        path: "narrative_arcs.stabilization",
+        severity: "warning",
+      });
+    }
+  }
+
+  if (
+    parameters.geopolitical_competition.polarity === "unipolar" &&
+    parameters.technological_concentration.frontier_actor_count > 6
+  ) {
+    issues.push({
+      code: "PARAMETER_CONSISTENCY_WARNING",
+      message: `Unipolar polarity paired with high frontier_actor_count (${parameters.technological_concentration.frontier_actor_count}).`,
+      path: "technological_concentration.frontier_actor_count",
+      severity: "warning",
+    });
+  }
+
   return {
     stage: "consistency",
     validator_name: "ConsistencyValidator",
@@ -544,6 +574,19 @@ export function runConsistencyValidation(
     duration_seconds: Math.round(((performance.now() - started) / 1000) * 10000) / 10000,
   };
 }
+
+export const VALIDATOR_CAPABILITY_DISCLOSURE = {
+  can_catch: [
+    "Draft-07 JSON structure, required sections/keys, and non-empty narrative arc fields (StructuralValidator).",
+    "Numeric domain bounds, enum membership, minimum word length, and cliché/meta-placeholder phrases (SemanticValidator).",
+    "Exact equality against generated horizon, takeoff/emergence mode, derived regime_tags, and explicit regex prose-parameter contradictions (ConsistencyValidator).",
+  ],
+  cannot_catch: [
+    "Real-world empirical truth, historical calibration validity, or physical/economic plausibility of synthetic trajectories.",
+    "Nuanced causal incoherence or subtle factual contradictions not covered by rule regexes (e.g., implicit macro assumptions).",
+    "Zero failures on deterministic template runs demonstrate schema/invariant conformance ('well-formedness'), NOT independent external validity.",
+  ],
+};
 
 export function validateScenarioWithRepair(
   payload: ScenarioPayload,

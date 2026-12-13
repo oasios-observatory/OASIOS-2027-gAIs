@@ -49,7 +49,7 @@
         },
         "generation_method": {
           "type": "string",
-          "enum": ["speculative", "evidence_based", "genetic"]
+          "enum": ["speculative", "evidence_based", "genetic", "multi_asi"]
         },
         "status": {
           "type": "string",
@@ -114,7 +114,7 @@
         },
         "generation_method": {
           "type": "string",
-          "enum": ["speculative", "evidence_based", "genetic"]
+          "enum": ["speculative", "evidence_based", "genetic", "multi_asi"]
         },
         "random_seed": {
           "type": "number"
@@ -190,7 +190,7 @@
         },
         "generation_method": {
           "type": "string",
-          "enum": ["speculative", "evidence_based", "genetic"]
+          "enum": ["speculative", "evidence_based", "genetic", "multi_asi"]
         },
         "model_name": {
           "type": "string",
@@ -508,6 +508,166 @@
         "last_duplicate_count",
         "updatedAt"
       ]
+    },
+    "EmpiricalObservation": {
+      "title": "EmpiricalObservation",
+      "description": "Quantitative baseline panel observation linked to a tracked OASIOS empirical indicator.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "indicator_id": {
+          "type": "string",
+          "enum": [
+            "ind_compute_elasticity",
+            "ind_alignment_eval_pass",
+            "ind_cognitive_labor_displacement",
+            "ind_compute_metering_verification"
+          ]
+        },
+        "observed_date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 32
+        },
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "source_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "source_url": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "created_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "indicator_id",
+        "observed_date",
+        "value",
+        "unit",
+        "source_name",
+        "source_url",
+        "note",
+        "created_at",
+        "createdAt"
+      ]
+    },
+    "ForesightScorecard": {
+      "title": "ForesightScorecard",
+      "description": "Dated external validity foresight question with probability forecast, resolution status, and Brier score.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "question": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 600
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "issued_date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 32
+        },
+        "target_date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 32
+        },
+        "forecast_prob": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "resolved_yes", "resolved_no", "ambiguous"]
+        },
+        "resolution_note": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "brier_score": {
+          "type": ["number", "null"]
+        },
+        "created_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updated_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "question",
+        "domain",
+        "issued_date",
+        "target_date",
+        "forecast_prob",
+        "status",
+        "resolution_note",
+        "brier_score",
+        "created_at",
+        "updated_at",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -538,6 +698,14 @@
     "/users/{userId}/feeds/{feedId}": {
       "schema": { "$ref": "#/entities/FeedConfig" },
       "description": "Signal feed preferences, sync states, and custom RSS/Atom feeds."
+    },
+    "/users/{userId}/empiricalObservations/{observationId}": {
+      "schema": { "$ref": "#/entities/EmpiricalObservation" },
+      "description": "Quantitative panel observations logged for empirical indicator calibration."
+    },
+    "/users/{userId}/scorecards/{scorecardId}": {
+      "schema": { "$ref": "#/entities/ForesightScorecard" },
+      "description": "External validity foresight scorecards with probability forecasts and Brier calibration."
     }
   }
 }

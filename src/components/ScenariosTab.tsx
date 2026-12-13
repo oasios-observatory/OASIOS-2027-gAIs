@@ -6,8 +6,10 @@ import {
   Dna,
   FileSearch,
   Link2,
+  Network,
   ShieldCheck,
 } from "lucide-react";
+import { MultiAsiTopology } from "./MultiAsiTopology";
 import type { ScenarioItem, SignalItem, ValidationRecord } from "../types";
 
 interface ScenarioDetailResponse {
@@ -118,6 +120,7 @@ export function ScenariosTab({
               <option value="speculative">speculative</option>
               <option value="evidence_based">evidence_based</option>
               <option value="genetic">genetic</option>
+              <option value="multi_asi">multi_asi</option>
             </select>
           </div>
           {experimentFilter && (
@@ -164,6 +167,7 @@ export function ScenariosTab({
                     <span>{sc.generation_method}</span>
                     <span>seed={sc.random_seed ?? "—"}</span>
                     <span>{sc.assembled_data.scenario.target_horizon_years}y</span>
+                    <span className="truncate">{sc.model_name}</span>
                   </div>
                 </button>
               );
@@ -187,7 +191,14 @@ export function ScenariosTab({
                     <span>•</span>
                     <span>seed={detail.scenario.random_seed ?? "none"}</span>
                     <span>•</span>
-                    <span>model={detail.scenario.model_name}</span>
+                    <span>
+                      generator/LLM={detail.scenario.model_name}
+                      {/deterministic|template|mock|synthesizer/i.test(
+                        detail.scenario.model_name
+                      )
+                        ? " (offline fallback — no LLM)"
+                        : " (Ollama LLM)"}
+                    </span>
                     <span>•</span>
                     <span>prompt={detail.scenario.prompt_version}</span>
                   </div>
@@ -400,6 +411,41 @@ export function ScenariosTab({
                   </div>
                 </div>
               )}
+
+            {detail.scenario.assembled_data.provenance?.multi_asi && (
+              <div className="rounded-lg border border-slate-200 bg-white p-5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <Network className="h-3.5 w-3.5 text-violet-600" />
+                    Multi-ASI Ecosystem & Interaction Topology
+                  </h3>
+                  {(detail.scenario.assembled_data.provenance.multi_asi.source_scenario_ids
+                    ?.length ?? 0) > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                      <span>Source scenarios:</span>
+                      {detail.scenario.assembled_data.provenance.multi_asi.source_scenario_ids?.map(
+                        (sid) => {
+                          const src = scenarios.find((s) => s.id === sid);
+                          return src ? (
+                            <button
+                              key={sid}
+                              type="button"
+                              onClick={() => onSelectScenario(sid)}
+                              className="font-medium text-indigo-700 hover:underline"
+                            >
+                              {src.title.slice(0, 32)}
+                            </button>
+                          ) : null;
+                        }
+                      )}
+                    </div>
+                  )}
+                </div>
+                <MultiAsiTopology
+                  composition={detail.scenario.assembled_data.provenance.multi_asi}
+                />
+              </div>
+            )}
 
             {detail.linked_signals.length > 0 && (
               <div className="rounded-lg border border-slate-200 bg-white p-5">

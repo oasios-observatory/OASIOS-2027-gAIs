@@ -14,6 +14,12 @@ import {
   type FeedSourceRecord,
 } from "./feedConnectors.ts";
 import {
+  MULTI_ASI_OPTIONS,
+  MULTI_ASI_PRESETS,
+  runMultiAsiPipeline,
+} from "./multiAsiEngine.ts";
+import { discoverInstalledOllamaModels } from "./ollamaClient.ts";
+import {
   buildReportDataPayload,
   executeExperimentStateless,
   syncFeedsStateless,
@@ -21,15 +27,22 @@ import {
 } from "./pipelineStateless.ts";
 import {
   detectValidatedTrendsReport,
+  evaluateClassifierBenchmark,
   processRawSignal,
+  reprocessSignalRecord,
 } from "./signalEngine.ts";
 import { store } from "./store.ts";
 import type {
+  AsiInstanceSpec,
   ExperimentRecord,
+  ForesightScorecard,
   GenerationMethod,
+  MultiAsiEcosystemRegime,
   ParameterSetRecord,
+  QuantitativeObservation,
   ScenarioPayload,
   ScenarioRecord,
+  ScorecardStatus,
   SignalRecord,
   ValidationRecord,
 } from "./types.ts";
@@ -52,6 +65,11 @@ export function createApiRouter(): express.Router {
     });
   });
 
+  router.get("/ollama/models", async (_req, res) => {
+    const status = await discoverInstalledOllamaModels(2500);
+    res.json(status);
+  });
+
   router.get("/overview", (_req, res) => {
     const experiments = [...store.experiments.values()];
     const scenarios = [...store.scenarios.values()];
@@ -64,6 +82,7 @@ export function createApiRouter(): express.Router {
       speculative: 0,
       evidence_based: 0,
       genetic: 0,
+      multi_asi: 0,
     };
     const tagCounts = new Map<string, number>();
 
@@ -149,7 +168,7 @@ export function createApiRouter(): express.Router {
 
     const experimentName = body?.name?.trim() || defaultTimestampName;
     const method = body?.generation_method ?? "speculative";
-    if (!["speculative", "evidence_based", "genetic"].includes(method)) {
+    if (!["speculative", "evidence_based", "genetic", "multi_asi"].includes(method)) {
       return res.status(400).json({ error: "Invalid generation_method." });
     }
 
@@ -176,6 +195,7 @@ export function createApiRouter(): express.Router {
       min_relevance?: number | null;
       max_signals?: number | null;
       evidence_weight?: number | null;
+      exclude_unverified_sources?: boolean | null;
       parent_scenario_ids?: string[];
     };
 
@@ -252,6 +272,7 @@ export function createApiRouter(): express.Router {
         min_relevance: body?.min_relevance ?? null,
         max_signals: body?.max_signals ?? null,
         evidence_weight: body?.evidence_weight ?? null,
+        exclude_unverified_sources: body?.exclude_unverified_sources ?? true,
       });
       return res.json(result);
     } catch (err) {
@@ -271,7 +292,7 @@ export function createApiRouter(): express.Router {
   // Scenarios & Validation
   router.get("/scenarios", (req, res) => {
     const experimentId = req.query.experiment_id as string | undefined;
-    const method = req.query.method as string | undefined;
+    const method = ((req.query.method ?? req.query.generation_method) as string | undefined);
     const status = req.query.status as string | undefined;
 
     let items = [...store.scenarios.values()];
@@ -350,13 +371,27 @@ export function createApiRouter(): express.Router {
   // Signals
   router.get("/signals", (req, res) => {
     const classification = req.query.classification as string | undefined;
-    let items = [...store.signals.values()];
+    let items = [...store.signals.values()].map(reprocessSignalRecord);
     if (classification && classification !== "all") {
       items = items.filter((s) => s.classification === classification);
     }
     items.sort((a, b) => b.relevance_score - a.relevance_score);
     const { trends, validation } = detectValidatedTrendsReport(items, 2, 12);
-    res.json({ signals: items, trends, trend_validation: validation });
+    const totalTrendMentionSharePct =
+      Math.round(
+        trends.reduce((acc, t) => acc + Number(t.share ?? 0) * 100, 0) * 10
+      ) / 10;
+    res.json({
+      signals: items,
+      trends,
+      trend_validation: {
+        ...validation,
+        is_overlapping: true,
+        total_mention_share_pct: totalTrendMentionSharePct,
+        overlap_note: `Multi-label thematic matching: individual signals frequently match multiple ontology themes, so share column sums to ${totalTrendMentionSharePct}% (>100%).`,
+      },
+      classifier_benchmark: evaluateClassifierBenchmark(),
+    });
   });
 
   router.post("/signals/ingest", (req, res) => {
@@ -531,7 +566,7 @@ export function createApiRouter(): express.Router {
       }
     > = {};
 
-    for (const method of ["speculative", "evidence_based", "genetic"] as const) {
+    for (const method of ["speculative", "evidence_based", "genetic", "multi_asi"] as const) {
       const group = scenarios.filter((s) => s.generation_method === method);
       const count = group.length;
       if (count === 0) {
@@ -594,6 +629,138 @@ export function createApiRouter(): express.Router {
     res.json({ by_method: byMethod });
   });
 
+  // Quantitative Empirical Panel Observations
+  router.get("/empirical/observations", (_req, res) => {
+    const items = [...store.quantitativeObservations].sort((a, b) =>
+      b.observed_date.localeCompare(a.observed_date)
+    );
+    res.json({ observations: items });
+  });
+
+  router.post("/empirical/observations", (req, res) => {
+    const body = req.body as {
+      indicator_id?: string;
+      observed_date?: string;
+      value?: number;
+      unit?: string;
+      source_name?: string;
+      source_url?: string | null;
+      note?: string | null;
+    };
+    const allowedIndicators = new Set([
+      "ind_compute_elasticity",
+      "ind_alignment_eval_pass",
+      "ind_cognitive_labor_displacement",
+      "ind_compute_metering_verification",
+    ]);
+    if (!body?.indicator_id || !allowedIndicators.has(body.indicator_id)) {
+      return res.status(400).json({ error: "Invalid or missing indicator_id." });
+    }
+    if (!body.observed_date || !/^\d{4}-\d{2}-\d{2}/.test(body.observed_date.trim())) {
+      return res.status(400).json({ error: "observed_date must be YYYY-MM-DD." });
+    }
+    if (typeof body.value !== "number" || !Number.isFinite(body.value)) {
+      return res.status(400).json({ error: "value must be a finite number." });
+    }
+    if (!body.source_name?.trim()) {
+      return res.status(400).json({ error: "source_name is required." });
+    }
+    let cleanUrl: string | null = null;
+    if (body.source_url && body.source_url.trim()) {
+      try {
+        const parsed = new URL(body.source_url.trim());
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          return res.status(400).json({ error: "source_url must use http:// or https://." });
+        }
+        cleanUrl = parsed.toString();
+      } catch {
+        return res.status(400).json({ error: "Invalid source_url." });
+      }
+    }
+    const created = store.addQuantitativeObservation({
+      indicator_id: body.indicator_id,
+      observed_date: body.observed_date,
+      value: body.value,
+      unit: body.unit?.trim() || "units",
+      source_name: body.source_name,
+      source_url: cleanUrl,
+      note: body.note ?? null,
+    });
+    return res.status(201).json({ observation: created });
+  });
+
+  router.delete("/empirical/observations/:id", (req, res) => {
+    const deleted = store.deleteQuantitativeObservation(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "Observation not found." });
+    }
+    return res.json({ deleted: true, id: req.params.id });
+  });
+
+  // External Validity Foresight Scorecards
+  router.get("/validity/scorecards", (_req, res) => {
+    const items = [...store.foresightScorecards.values()].sort((a, b) =>
+      b.issued_date.localeCompare(a.issued_date)
+    );
+    res.json({ scorecards: items });
+  });
+
+  router.post("/validity/scorecards", (req, res) => {
+    const body = req.body as {
+      question?: string;
+      domain?: string;
+      issued_date?: string;
+      target_date?: string;
+      forecast_prob?: number;
+    };
+    if (!body?.question?.trim() || body.question.trim().length < 10) {
+      return res.status(400).json({ error: "question must be at least 10 characters." });
+    }
+    if (!body.target_date || !/^\d{4}-\d{2}-\d{2}/.test(body.target_date.trim())) {
+      return res.status(400).json({ error: "target_date must be YYYY-MM-DD." });
+    }
+    if (
+      typeof body.forecast_prob !== "number" ||
+      !Number.isFinite(body.forecast_prob) ||
+      body.forecast_prob < 0.01 ||
+      body.forecast_prob > 0.99
+    ) {
+      return res.status(400).json({ error: "forecast_prob must be between 0.01 and 0.99." });
+    }
+    const created = store.addForesightScorecard({
+      question: body.question,
+      domain: body.domain || "alignment",
+      issued_date: body.issued_date,
+      target_date: body.target_date,
+      forecast_prob: body.forecast_prob,
+    });
+    return res.status(201).json({ scorecard: created });
+  });
+
+  router.patch("/validity/scorecards/:id", (req, res) => {
+    const body = req.body as { status?: ScorecardStatus; resolution_note?: string | null };
+    const allowed: ScorecardStatus[] = ["open", "resolved_yes", "resolved_no", "ambiguous"];
+    if (!body?.status || !allowed.includes(body.status)) {
+      return res.status(400).json({ error: "Invalid scorecard status." });
+    }
+    const updated = store.updateForesightScorecard(req.params.id, {
+      status: body.status,
+      resolution_note: body.resolution_note,
+    });
+    if (!updated) {
+      return res.status(404).json({ error: "Scorecard not found." });
+    }
+    return res.json({ scorecard: updated });
+  });
+
+  router.delete("/validity/scorecards/:id", (req, res) => {
+    const deleted = store.deleteForesightScorecard(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "Scorecard not found." });
+    }
+    return res.json({ deleted: true, id: req.params.id });
+  });
+
   // Full multi-type analytics & visualization suite
   router.get("/analysis/suite", (_req, res) => {
     const suite = buildAnalysisSuite({
@@ -608,6 +775,8 @@ export function createApiRouter(): express.Router {
       scenarioSignals: store.scenarioSignals,
       validationResults: store.validationResults,
       calibrationReports: store.getCalibrationReports(),
+      quantitativeObservations: [...store.quantitativeObservations],
+      foresightScorecards: [...store.foresightScorecards.values()],
     });
     res.json(suite);
   });
@@ -623,6 +792,8 @@ export function createApiRouter(): express.Router {
       scenarioSignals: [...store.scenarioSignals],
       parameterSetSignals: [...store.parameterSetSignals],
       calibrationReports: store.getCalibrationReports(),
+      quantitativeObservations: [...store.quantitativeObservations],
+      foresightScorecards: [...store.foresightScorecards.values()],
     });
     res.json(payload);
   });
@@ -631,7 +802,7 @@ export function createApiRouter(): express.Router {
   router.get("/pipeline/bootstrap-defaults", (_req, res) => {
     const experiments = [...store.experiments.values()];
     const parameterSets = [...store.parameterSets.values()];
-    const signals = [...store.signals.values()];
+    const signals = [...store.signals.values()].map(reprocessSignalRecord);
     const feeds = [...store.feeds.values()];
     const validationRecords = [...store.validationResults];
 
@@ -670,6 +841,8 @@ export function createApiRouter(): express.Router {
       validationRecords,
       signals,
       feeds,
+      quantitativeObservations: [...store.quantitativeObservations],
+      foresightScorecards: [...store.foresightScorecards.values()],
       calibrationReports: store.getCalibrationReports(),
     });
   });
@@ -691,10 +864,12 @@ export function createApiRouter(): express.Router {
       min_relevance?: number | null;
       max_signals?: number | null;
       evidence_weight?: number | null;
+      exclude_unverified_sources?: boolean | null;
+      existing_signal_usage?: Record<string, number> | null;
     };
 
     const method = body?.generation_method ?? "speculative";
-    if (!["speculative", "evidence_based", "genetic"].includes(method)) {
+    if (!["speculative", "evidence_based", "genetic", "multi_asi"].includes(method)) {
       return res.status(400).json({ error: "Invalid generation_method." });
     }
     if (method === "genetic") {
@@ -720,6 +895,8 @@ export function createApiRouter(): express.Router {
         min_relevance: body.min_relevance ?? null,
         max_signals: body.max_signals ?? null,
         evidence_weight: body.evidence_weight ?? null,
+        exclude_unverified_sources: body.exclude_unverified_sources ?? true,
+        existing_signal_usage: body.existing_signal_usage ?? null,
       });
       return res.json(result);
     } catch (err) {
@@ -879,6 +1056,8 @@ export function createApiRouter(): express.Router {
       signals?: SignalRecord[];
       validationRecords?: ValidationRecord[];
       parameterSets?: ParameterSetRecord[];
+      quantitativeObservations?: QuantitativeObservation[];
+      foresightScorecards?: ForesightScorecard[];
     };
 
     const experiments = Array.isArray(body?.experiments) ? body.experiments : [];
@@ -891,6 +1070,12 @@ export function createApiRouter(): express.Router {
     const validationRecords = Array.isArray(body?.validationRecords)
       ? body.validationRecords
       : [];
+    const quantitativeObservations = Array.isArray(body?.quantitativeObservations)
+      ? body.quantitativeObservations
+      : [];
+    const foresightScorecards = Array.isArray(body?.foresightScorecards)
+      ? body.foresightScorecards
+      : [];
     const calibrationReports = store.getCalibrationReports();
 
     const suite = buildAnalysisSuite({
@@ -901,6 +1086,8 @@ export function createApiRouter(): express.Router {
       scenarioSignals: [],
       validationResults: validationRecords,
       calibrationReports,
+      quantitativeObservations,
+      foresightScorecards,
     });
 
     const by_method = {
@@ -940,6 +1127,18 @@ export function createApiRouter(): express.Router {
         distinct_regimes:
           suite.scenario_analysis.method_summary.genetic.distinct_regimes,
       },
+      multi_asi: {
+        count: suite.scenario_analysis.method_summary.multi_asi.count,
+        avg_horizon: suite.scenario_analysis.method_summary.multi_asi.avg_horizon,
+        avg_decisiveness:
+          suite.scenario_analysis.method_summary.multi_asi.avg_decisiveness,
+        avg_productivity:
+          suite.scenario_analysis.method_summary.multi_asi.avg_productivity,
+        avg_alignment_maturity:
+          suite.scenario_analysis.method_summary.multi_asi.avg_alignment_maturity,
+        distinct_regimes:
+          suite.scenario_analysis.method_summary.multi_asi.distinct_regimes,
+      },
     };
 
     return res.json({
@@ -956,6 +1155,8 @@ export function createApiRouter(): express.Router {
       scenarios?: Array<ScenarioRecord & { linked_signals?: LinkedSignalPreview[] }>;
       signals?: SignalRecord[];
       validationRecords?: ValidationRecord[];
+      quantitativeObservations?: QuantitativeObservation[];
+      foresightScorecards?: ForesightScorecard[];
     };
 
     const payload = buildReportDataPayload({
@@ -969,6 +1170,12 @@ export function createApiRouter(): express.Router {
       scenarioSignals: [],
       parameterSetSignals: [],
       calibrationReports: store.getCalibrationReports(),
+      quantitativeObservations: Array.isArray(body?.quantitativeObservations)
+        ? body.quantitativeObservations
+        : [],
+      foresightScorecards: Array.isArray(body?.foresightScorecards)
+        ? body.foresightScorecards
+        : [],
     });
     return res.json(payload);
   });
@@ -1132,6 +1339,124 @@ export function createApiRouter(): express.Router {
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : "Evolution pipeline failed.";
+      return res.status(500).json({ error: msg });
+    }
+  });
+
+  // Multi-ASI Presets & Catalog
+  router.get("/multi-asi/presets", (_req, res) => {
+    res.json({
+      presets: MULTI_ASI_PRESETS,
+      options: MULTI_ASI_OPTIONS,
+    });
+  });
+
+  // Stateless Multi-ASI Pipeline (for durable Firestore client persistence)
+  router.post("/pipeline/multi-asi", async (req, res) => {
+    const body = req.body as {
+      experiment_name?: string;
+      description?: string | null;
+      ecosystem_regime?: MultiAsiEcosystemRegime | "auto";
+      asi_instances?: AsiInstanceSpec[];
+      source_scenarios?: ScenarioRecord[];
+      preset_id?: string;
+      random_seed?: number | null;
+      use_ollama?: boolean;
+      model?: string;
+    };
+
+    const hasRoster = Array.isArray(body?.asi_instances) && body.asi_instances.length >= 2;
+    const hasSources =
+      Array.isArray(body?.source_scenarios) && body.source_scenarios.length >= 2;
+    if (!hasRoster && !hasSources && !body?.preset_id) {
+      return res.status(400).json({
+        error:
+          "Provide at least 2 ASI instances, 2 source scenarios, or a preset_id.",
+      });
+    }
+
+    try {
+      const result = await runMultiAsiPipeline({
+        experiment_name: body?.experiment_name,
+        description: body?.description ?? null,
+        ecosystem_regime: body?.ecosystem_regime ?? "auto",
+        asi_instances: body?.asi_instances,
+        source_scenarios: body?.source_scenarios,
+        preset_id: body?.preset_id,
+        random_seed: body?.random_seed ?? null,
+        use_ollama: Boolean(body?.use_ollama),
+        model: body?.model,
+      });
+
+      return res.json({
+        ...result,
+        scenarios: result.scenarios.map((sc) => ({ ...sc, linked_signals: [] })),
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Multi-ASI pipeline execution failed.";
+      return res.status(500).json({ error: msg });
+    }
+  });
+
+  // Server-persisted Multi-ASI Run (used in signed-out preview mode)
+  router.post("/multi-asi/run", async (req, res) => {
+    const body = req.body as {
+      experiment_name?: string;
+      description?: string | null;
+      ecosystem_regime?: MultiAsiEcosystemRegime | "auto";
+      asi_instances?: AsiInstanceSpec[];
+      source_scenario_ids?: string[];
+      preset_id?: string;
+      random_seed?: number | null;
+      use_ollama?: boolean;
+      model?: string;
+    };
+
+    const sourceScenarios = Array.isArray(body?.source_scenario_ids)
+      ? body.source_scenario_ids
+          .map((id) => store.scenarios.get(id))
+          .filter((s): s is ScenarioRecord => Boolean(s))
+      : [];
+
+    const hasRoster = Array.isArray(body?.asi_instances) && body.asi_instances.length >= 2;
+    const hasSources = sourceScenarios.length >= 2;
+    if (!hasRoster && !hasSources && !body?.preset_id) {
+      return res.status(400).json({
+        error:
+          "Provide at least 2 ASI instances, 2 valid source_scenario_ids, or a preset_id.",
+      });
+    }
+
+    try {
+      const result = await runMultiAsiPipeline({
+        experiment_name: body?.experiment_name,
+        description: body?.description ?? null,
+        ecosystem_regime: body?.ecosystem_regime ?? "auto",
+        asi_instances: body?.asi_instances,
+        source_scenarios: sourceScenarios,
+        preset_id: body?.preset_id,
+        random_seed: body?.random_seed ?? null,
+        use_ollama: Boolean(body?.use_ollama),
+        model: body?.model,
+      });
+
+      store.experiments.set(result.experiment.id, result.experiment);
+      for (const ps of result.parameterSets) {
+        store.parameterSets.set(ps.id, ps);
+      }
+      for (const sc of result.scenarios) {
+        store.scenarios.set(sc.id, sc);
+      }
+      for (const vr of result.validationRecords) {
+        store.validationResults.push(vr);
+      }
+      store.saveToDisk();
+
+      return res.json(result);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Multi-ASI pipeline execution failed.";
       return res.status(500).json({ error: msg });
     }
   });

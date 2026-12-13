@@ -54,12 +54,14 @@ const SECTIONS: DocSectionMeta[] = [
   {
     id: "methodology",
     title: "2. Generation Methodology & Pipeline",
-    summary: "Speculative, Evidence-Based, and Genetic workflows plus end-to-end execution stages.",
+    summary: "Speculative, Evidence-Based, Genetic, and Multi-ASI workflows plus end-to-end execution stages.",
     icon: GitMerge,
     keywords: [
       "speculative",
       "evidence_based",
       "genetic",
+      "multi_asi",
+      "multi-asi",
       "seed",
       "prng",
       "mulberry32",
@@ -423,7 +425,7 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
 
             <div className="rounded border border-slate-200 bg-slate-900 p-4 font-mono text-[11px] leading-relaxed text-slate-100">
               <div>EXPERIMENT CONFIGURATION (method, base_seed, count, filters)</div>
-              <div className="text-indigo-400">  └─► PARAMETER GENERATION (Speculative | Evidence-Based | Genetic [planned])</div>
+              <div className="text-indigo-400">  └─► PARAMETER GENERATION (Speculative | Evidence-Based | Genetic | Multi-ASI)</div>
               <div className="text-indigo-400">  └─► PARAMETER VALIDATION (10-dimension bounds + cross-parameter invariants)</div>
               <div className="text-indigo-400">  └─► PARAMETER MAPPING (target_horizon_years, emergence_profile, regime_tags)</div>
               <div className="text-emerald-400">  └─► NARRATIVE SYNTHESIS (Optional Ollama OLLAMA_HOST or Deterministic Synthesizer)</div>
@@ -472,15 +474,33 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
 
               <div className="rounded border border-slate-200 p-4 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-900">3. Genetic Generation</span>
+                  <span className="font-semibold text-slate-900">3. Genetic Evolution Generation</span>
                   <span className="rounded bg-amber-50 px-2 py-0.5 font-mono text-[11px] text-amber-800">
-                    planned (501)
+                    genetic
                   </span>
                 </div>
                 <p className="mt-1.5 leading-relaxed text-slate-600">
-                  Designed to evolve parameter chromosomes via selection, crossover, and mutation over
-                  novelty, diversity, and consistency fitness objectives. Currently stubbed at{" "}
+                  Evolves 10-dimension parameter chromosomes via k=3 tournament selection, domain
+                  crossover, and bounded mutations optimizing composite novelty, diversity,
+                  consistency, and significance fitness via{" "}
                   <code className="rounded bg-slate-100 px-1">POST /api/evolution/run</code>.
+                </p>
+              </div>
+
+              <div className="rounded border border-slate-200 p-4 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-900">4. Multi-ASI Interaction Synthesis</span>
+                  <span className="rounded bg-violet-50 px-2 py-0.5 font-mono text-[11px] text-violet-700">
+                    multi_asi
+                  </span>
+                </div>
+                <p className="mt-1.5 leading-relaxed text-slate-600">
+                  Models 2–6 concurrent superintelligences spanning heterogeneous origins (engineered,
+                  emergent, hybrid, forked, recursive offspring), sponsors (sovereign states, frontier
+                  labs, open collectives, autonomous DAOs), hardware substrates, and cognitive
+                  architectures. Computes pairwise strategic interaction edges, capability concentration
+                  (HHI), coordination stability, and flashpoint risk, and supports promoting and
+                  combining existing OASIOS scenarios into unified multi-ASI ecosystems.
                 </p>
               </div>
             </div>
@@ -837,8 +857,12 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
                     ["POST /api/signals/ingest", "Extract, deduplicate, classify, and score a new weak signal"],
                     ["GET /api/reports", "Load historical validation calibration reports from reports/*.json"],
                     ["GET /api/schemas", "Return Draft-07 parameter_schema.json and scenario_schema.json"],
-                    ["GET /api/analysis/comparative", "Aggregate comparative metrics across speculative vs. evidence_based runs"],
-                    ["POST /api/evolution/run", "Planned Genetic Algorithm stub (returns HTTP 501)"],
+                    ["GET /api/analysis/comparative", "Aggregate comparative metrics across speculative, evidence_based, genetic, and multi_asi runs"],
+                    ["POST /api/evolution/run", "Execute genetic cross-breeding & mutation pipeline"],
+                    ["GET /api/multi-asi/presets", "List curated Multi-ASI roster templates and domain option catalogs"],
+                    ["POST /api/multi-asi/run", "Synthesize and persist a Multi-ASI scenario from presets, custom rosters, or existing scenarios"],
+                    ["POST /api/pipeline/multi-asi", "Stateless Multi-ASI synthesis for authenticated cloud-synced sessions"],
+                    ["GET /api/ollama/models", "Check local Ollama runtime availability and list installed models (/api/tags)"],
                   ].map(([endpoint, desc]) => (
                     <tr key={endpoint}>
                       <td className="px-3 py-2 font-mono font-medium text-indigo-700">{endpoint}</td>
@@ -849,20 +873,36 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
               </table>
             </div>
 
-            <div className="rounded border border-slate-200 bg-slate-50 p-4 text-xs">
-              <div className="font-semibold text-slate-900">Environment Variables (.env.example)</div>
-              <div className="mt-2 grid grid-cols-1 gap-2 font-mono text-[11px] sm:grid-cols-2">
-                <div>
-                  <span className="text-indigo-700">PORT</span>=3000 (Express + Vite server port)
-                </div>
-                <div>
-                  <span className="text-indigo-700">OLLAMA_HOST</span>=http://localhost:11434 (optional local LLM)
-                </div>
-                <div>
-                  <span className="text-indigo-700">LOG_LEVEL</span>=INFO
-                </div>
-                <div>
-                  <span className="text-indigo-700">DATABASE_PATH</span>=data/oasios.db
+            <div className="rounded border border-slate-200 bg-slate-50 p-4 text-xs space-y-3">
+              <div className="font-semibold text-slate-900">
+                Running Locally & Linux Installer
+              </div>
+              <div className="space-y-1.5 text-slate-600">
+                <p>
+                  Run locally on Linux, macOS, or Windows with <strong>Node.js 20+</strong> (<code>v22.6+</code> recommended) and optional <strong>Ollama</strong> (<code>qwen2.5:3b</code> / <code>llama3.1</code>). Without Ollama running, OASIOS executes deterministically via <code>oasios-deterministic-template-v2</code>.
+                </p>
+                <pre className="overflow-x-auto rounded border border-slate-200 bg-white p-2.5 font-mono text-[11px] text-slate-800">{`# Linux turnkey installer (with optional Ollama + systemd service):
+bash scripts/install-linux.sh
+bash scripts/install-linux.sh --with-ollama --model qwen2.5:3b --systemd
+
+# Manual local startup (all platforms):
+npm install && npm run build && NODE_ENV=production npm start`}</pre>
+              </div>
+              <div className="border-t border-slate-200 pt-2.5">
+                <div className="font-semibold text-slate-900">Environment Variables (.env.example)</div>
+                <div className="mt-1.5 grid grid-cols-1 gap-2 font-mono text-[11px] sm:grid-cols-2">
+                  <div>
+                    <span className="text-indigo-700">PORT</span>=3000 (Express + Vite server port)
+                  </div>
+                  <div>
+                    <span className="text-indigo-700">OLLAMA_HOST</span>=http://localhost:11434 (optional local LLM)
+                  </div>
+                  <div>
+                    <span className="text-indigo-700">LOG_LEVEL</span>=INFO
+                  </div>
+                  <div>
+                    <span className="text-indigo-700">DATABASE_PATH</span>=data/oasios.db
+                  </div>
                 </div>
               </div>
             </div>
