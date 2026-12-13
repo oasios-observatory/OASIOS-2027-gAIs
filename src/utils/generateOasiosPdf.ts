@@ -1958,18 +1958,24 @@ export function generateOasiosPdfReport(input: {
   filteredScenarios: EnrichedScenarioItem[];
   exemplarScenarios: ExemplarScenarioItem[];
   explanations: ReportExplanations;
+  logoDataUrl?: string | null;
 }): { filename: string; pageCount: number } {
-  const { data, config, filteredScenarios, exemplarScenarios, explanations } = input;
+  const { data, config, filteredScenarios, exemplarScenarios, explanations, logoDataUrl } = input;
   const c = createCursor();
   const { doc, margin, contentWidth } = c;
 
-  // Cover Masthead (dynamically sized & cleanly wrapped within contentWidth)
+  const logoSize = logoDataUrl ? 23 : 0;
+  const logoX = margin + contentWidth - logoSize;
+  const logoY = 8.5;
+  const headerTextWidth = logoDataUrl ? contentWidth - logoSize - 6 : contentWidth;
+
+  // Cover Masthead (dynamically sized & cleanly wrapped within headerTextWidth)
   doc.setFont("helvetica", "bold");
   doc.setFontSize(17.0);
   const titleLines = (
     doc.splitTextToSize(
       pdfSafe(config.title || "OASIOS Observatory Analytical Report"),
-      contentWidth
+      headerTextWidth
     ) as string[]
   ).slice(0, 2);
 
@@ -1978,7 +1984,7 @@ export function generateOasiosPdfReport(input: {
   const subtitleLines = (
     doc.splitTextToSize(
       pdfSafe(config.subtitle || ""),
-      contentWidth
+      headerTextWidth
     ) as string[]
   ).slice(0, 2);
 
@@ -2001,12 +2007,26 @@ export function generateOasiosPdfReport(input: {
 
   const titleStartY = 20.5;
   const subtitleStartY = titleStartY + titleLines.length * 6.4 + 0.5;
-  const dividerY = subtitleStartY + subtitleLines.length * 4.0 + 1.2;
+  const dividerY = Math.max(
+    subtitleStartY + subtitleLines.length * 4.0 + 1.2,
+    logoDataUrl ? logoY + logoSize + 2.5 : 0
+  );
   const metaY = dividerY + 4.8;
   const mastheadHeight = metaY + metaLines.length * 3.8 + 2.0;
 
   doc.setFillColor(15, 23, 42);
   doc.rect(0, 0, c.pageWidth, mastheadHeight, "F");
+
+  if (logoDataUrl) {
+    try {
+      doc.setDrawColor(51, 65, 85);
+      doc.setLineWidth(0.3);
+      doc.rect(logoX - 0.3, logoY - 0.3, logoSize + 0.6, logoSize + 0.6);
+      doc.addImage(logoDataUrl, "PNG", logoX, logoY, logoSize, logoSize);
+    } catch {
+      // Ignore image decode errors so PDF generation always succeeds
+    }
+  }
 
   doc.setFont("courier", "bold");
   doc.setFontSize(8.2);

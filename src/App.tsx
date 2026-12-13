@@ -339,18 +339,25 @@ export function App() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="no-print border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <span className="rounded bg-indigo-600 px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-white">
-                OASIOS
-              </span>
-              <h1 className="text-base font-semibold text-slate-900">
-                ASI Ontologies & Scenarios Observatory
-              </h1>
+          <div className="flex items-center gap-3">
+            <img
+              src="/assets/aistudio/oasios_logo1_544b16e4.png"
+              alt="OASIOS Observatory logo"
+              className="h-10 w-10 shrink-0 rounded-md border border-slate-200 bg-slate-950 object-cover"
+            />
+            <div>
+              <div className="flex items-center gap-2.5">
+                <span className="rounded bg-indigo-600 px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-white">
+                  OASIOS
+                </span>
+                <h1 className="text-base font-semibold text-slate-900">
+                  ASI Ontologies & Scenarios Observatory
+                </h1>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Speculative, evidence-based, and validated Artificial Superintelligence trajectory workbench
+              </p>
             </div>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Speculative, evidence-based, and validated Artificial Superintelligence trajectory workbench
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

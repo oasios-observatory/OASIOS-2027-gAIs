@@ -167,16 +167,33 @@ export function PdfReportTab({
     }));
   }, [data]);
 
-  function handleDownloadPdf() {
+  async function handleDownloadPdf() {
     if (!data || !explanations) return;
     setGeneratingPdf(true);
     try {
+      let logoDataUrl: string | null = null;
+      try {
+        const res = await fetch("/assets/aistudio/oasios_logo1_544b16e4.png");
+        if (res.ok) {
+          const blob = await res.blob();
+          logoDataUrl = await new Promise<string | null>((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () =>
+              resolve(typeof reader.result === "string" ? reader.result : null);
+            reader.onerror = () => resolve(null);
+            reader.readAsDataURL(blob);
+          });
+        }
+      } catch {
+        logoDataUrl = null;
+      }
       const result = generateOasiosPdfReport({
         data,
         config,
         filteredScenarios,
         exemplarScenarios,
         explanations,
+        logoDataUrl,
       });
       setLastExport(result);
     } finally {
@@ -624,15 +641,24 @@ export function PdfReportTab({
         <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
           {/* Masthead */}
           <div className="border-b border-slate-200 bg-slate-900 px-6 py-7 text-white sm:px-8">
-            <div className="font-mono text-[11px] font-medium tracking-widest text-indigo-300">
-              {config.reportMode === "executive_brief"
-                ? "OASIOS OBSERVATORY · EXECUTIVE BRIEF (1–2 PAGE SYNTHESIS)"
-                : "OASIOS OBSERVATORY · ANALYTICAL RESEARCH DOSSIER"}
+            <div className="flex items-start justify-between gap-5">
+              <div className="min-w-0 flex-1">
+                <div className="font-mono text-[11px] font-medium tracking-widest text-indigo-300">
+                  {config.reportMode === "executive_brief"
+                    ? "OASIOS OBSERVATORY · EXECUTIVE BRIEF (1–2 PAGE SYNTHESIS)"
+                    : "OASIOS OBSERVATORY · ANALYTICAL RESEARCH DOSSIER"}
+                </div>
+                <h1 className="mt-2 font-editorial text-2xl font-semibold leading-tight text-white text-balance sm:text-3xl">
+                  {config.title || "OASIOS Observatory Analytical Report"}
+                </h1>
+                <p className="mt-2 text-sm text-slate-300">{config.subtitle}</p>
+              </div>
+              <img
+                src="/assets/aistudio/oasios_logo1_544b16e4.png"
+                alt="OASIOS Observatory logo"
+                className="h-20 w-20 shrink-0 rounded-lg border border-slate-700/80 bg-black object-cover sm:h-24 sm:w-24"
+              />
             </div>
-            <h1 className="mt-2 font-editorial text-2xl font-semibold leading-tight text-white text-balance sm:text-3xl">
-              {config.title || "OASIOS Observatory Analytical Report"}
-            </h1>
-            <p className="mt-2 text-sm text-slate-300">{config.subtitle}</p>
             <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-800 pt-3 font-mono text-[11px] text-slate-300">
               <span>Author: {config.author}</span>
               <span aria-hidden="true">·</span>
