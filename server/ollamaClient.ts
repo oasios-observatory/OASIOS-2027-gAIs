@@ -2,13 +2,16 @@ import fs from "node:fs";
 import path from "node:path";
 
 export interface OllamaRuntimeConfig {
+  provider: string;
   host: string;
   pipeline_default_model: string;
   config_default_model: string;
   timeout_seconds: number;
+  retries: number;
   temperature: number;
   top_p: number;
   context_length: number;
+  config_source: string;
 }
 
 export interface OllamaInstalledModel {
@@ -32,6 +35,7 @@ export interface OllamaDiscoveryResult {
   configured_defaults: {
     pipeline_default: string;
     config_model: string;
+    config_source: string;
   };
   models: OllamaInstalledModel[];
 }
@@ -52,7 +56,9 @@ function readJsonFile(filePath: string): Record<string, unknown> {
 export function resolveOllamaConfig(): OllamaRuntimeConfig {
   const root = process.cwd();
   const ollamaCfg = readJsonFile(path.join(root, "config", "ollama.json"));
-  const modelsCfg = readJsonFile(path.join(root, "config", "models.json"));
+
+  const provider =
+    (typeof ollamaCfg.provider === "string" && ollamaCfg.provider.trim()) || "ollama";
 
   const rawHost =
     (typeof process.env.OLLAMA_HOST === "string" && process.env.OLLAMA_HOST.trim()) ||
@@ -61,27 +67,26 @@ export function resolveOllamaConfig(): OllamaRuntimeConfig {
 
   const host = rawHost.replace(/\/+$/, "");
 
-  const pipelineDefault =
-    (typeof ollamaCfg.model === "string" && ollamaCfg.model.trim()) || "qwen2.5:3b";
-  const configDefault =
-    (typeof modelsCfg.default_model === "string" && modelsCfg.default_model.trim()) ||
-    "llama3.1";
+  const unifiedModel =
+    (typeof ollamaCfg.model === "string" && ollamaCfg.model.trim()) ||
+    (typeof ollamaCfg.default_model === "string" && ollamaCfg.default_model.trim()) ||
+    "qwen2.5:3b";
 
   const timeoutSec =
     typeof ollamaCfg.timeout === "number" && Number.isFinite(ollamaCfg.timeout)
       ? Math.max(10, Math.min(600, Math.trunc(ollamaCfg.timeout)))
       : 300;
+  const retries =
+    typeof ollamaCfg.retries === "number" && Number.isFinite(ollamaCfg.retries)
+      ? Math.max(0, Math.min(10, Math.trunc(ollamaCfg.retries)))
+      : 3;
   const temperature =
     typeof ollamaCfg.temperature === "number" && Number.isFinite(ollamaCfg.temperature)
       ? ollamaCfg.temperature
-      : typeof modelsCfg.temperature === "number" && Number.isFinite(modelsCfg.temperature)
-      ? modelsCfg.temperature
       : 0.7;
   const topP =
     typeof ollamaCfg.top_p === "number" && Number.isFinite(ollamaCfg.top_p)
       ? ollamaCfg.top_p
-      : typeof modelsCfg.top_p === "number" && Number.isFinite(modelsCfg.top_p)
-      ? modelsCfg.top_p
       : 0.9;
   const contextLength =
     typeof ollamaCfg.context_length === "number" && Number.isFinite(ollamaCfg.context_length)
@@ -89,13 +94,16 @@ export function resolveOllamaConfig(): OllamaRuntimeConfig {
       : 4096;
 
   return {
+    provider,
     host,
-    pipeline_default_model: pipelineDefault,
-    config_default_model: configDefault,
+    pipeline_default_model: unifiedModel,
+    config_default_model: unifiedModel,
     timeout_seconds: timeoutSec,
+    retries,
     temperature,
     top_p: topP,
     context_length: contextLength,
+    config_source: "config/ollama.json",
   };
 }
 
@@ -151,6 +159,7 @@ export async function discoverInstalledOllamaModels(
         configured_defaults: {
           pipeline_default: cfg.pipeline_default_model,
           config_model: cfg.config_default_model,
+          config_source: cfg.config_source,
         },
         models: [],
       };
@@ -212,7 +221,7 @@ export async function discoverInstalledOllamaModels(
             : null,
         digest:
           typeof item?.digest === "string" && item.digest.trim()
-            ? item.digest.trim().slice(0, 19)
+            ? item.digest.trim()
             : null,
       });
     }
@@ -228,6 +237,7 @@ export async function discoverInstalledOllamaModels(
       configured_defaults: {
         pipeline_default: cfg.pipeline_default_model,
         config_model: cfg.config_default_model,
+        config_source: cfg.config_source,
       },
       models,
     };
@@ -247,8 +257,69 @@ export async function discoverInstalledOllamaModels(
       configured_defaults: {
         pipeline_default: cfg.pipeline_default_model,
         config_model: cfg.config_default_model,
+        config_source: cfg.config_source,
       },
       models: [],
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function getInstalledOllamaModelDigest(
+  modelName: string,
+  timeoutMs = 1500
+): Promise<{
+  reachable: boolean;
+  digest: string | null;
+  error: string | null;
+}> {
+  const cfg = resolveOllamaConfig();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${cfg.host}/api/tags`, {
+      method: "GET",
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      return {
+        reachable: false,
+        digest: null,
+        error: `Ollama /api/tags responded with HTTP ${res.status} at ${cfg.host}.`,
+      };
+    }
+    const json = (await res.json()) as { models?: RawOllamaTagItem[] };
+    const list = Array.isArray(json?.models) ? json.models : [];
+    const targetLower = modelName.trim().toLowerCase();
+    const matched = list.find((item) => {
+      const n = typeof item?.name === "string" ? item.name.trim().toLowerCase() : "";
+      const m = typeof item?.model === "string" ? item.model.trim().toLowerCase() : "";
+      return (
+        n === targetLower ||
+        m === targetLower ||
+        n === `${targetLower}:latest` ||
+        m === `${targetLower}:latest`
+      );
+    });
+    const digest =
+      typeof matched?.digest === "string" && matched.digest.trim()
+        ? matched.digest.trim()
+        : null;
+    return {
+      reachable: true,
+      digest,
+      error: null,
+    };
+  } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    const isAbort = err instanceof Error && err.name === "AbortError";
+    return {
+      reachable: false,
+      digest: null,
+      error: isAbort
+        ? `Timed out probing Ollama /api/tags at ${cfg.host} after ${timeoutMs}ms.`
+        : `Ollama unreachable at ${cfg.host}: ${rawMsg}`,
     };
   } finally {
     clearTimeout(timer);

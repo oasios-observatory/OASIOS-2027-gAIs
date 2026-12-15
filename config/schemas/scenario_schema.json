@@ -36,9 +36,23 @@
       "additionalProperties": false,
       "required": ["mode", "takeoff_speed", "capability_pace", "strategic_decisiveness"],
       "properties": {
-        "mode": { "type": "string" },
-        "takeoff_speed": { "type": "string" },
-        "capability_pace": { "type": "string" },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "single_system_breakout",
+            "distributed_collective_intelligence",
+            "institutional_cyborg_network",
+            "constrained_oracle_architecture"
+          ]
+        },
+        "takeoff_speed": {
+          "type": "string",
+          "enum": ["soft_multi_decade", "moderate_years", "hard_months", "acute_days"]
+        },
+        "capability_pace": {
+          "type": "string",
+          "enum": ["gradual", "steady", "rapid", "discontinuous"]
+        },
         "strategic_decisiveness": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
       }
     },

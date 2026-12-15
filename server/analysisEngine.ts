@@ -23,6 +23,11 @@ import type {
   SignalRecord,
   ValidationRecord,
 } from "./types.ts";
+import {
+  computeEffectiveSampleSize,
+  evaluateDiagnosticGate,
+  scenarioCoreVector,
+} from "./diagnosticGate.ts";
 import { VALIDATOR_CAPABILITY_DISCLOSURE } from "./validationEngine.ts";
 
 export interface DistributionStat {
@@ -41,22 +46,85 @@ const ROUND3 = (n: number) => Math.round(n * 1000) / 1000;
 const ROUND2 = (n: number) => Math.round(n * 100) / 100;
 const ROUND1 = (n: number) => Math.round(n * 10) / 10;
 
-let cachedGitCommit: string | null = null;
-function getGitCommitHash(): string {
-  if (cachedGitCommit) return cachedGitCommit;
+export interface GitManifest {
+  git_commit: string;
+  git_tracked: boolean;
+  git_dirty: boolean;
+  git_warning: string | null;
+}
+
+function hasGitRepoRoot(startDir: string): boolean {
+  let current = path.resolve(startDir);
+  for (let depth = 0; depth < 8; depth += 1) {
+    if (fs.existsSync(path.join(current, ".git"))) {
+      return true;
+    }
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return false;
+}
+
+let cachedGitManifest: GitManifest | null = null;
+export function getGitCommitManifest(forceRefresh = false): GitManifest {
+  if (cachedGitManifest && !forceRefresh) return cachedGitManifest;
+  if (!hasGitRepoRoot(process.cwd())) {
+    cachedGitManifest = {
+      git_commit: "snapshot-untracked",
+      git_tracked: false,
+      git_dirty: true,
+      git_warning:
+        "UNTRACKED SNAPSHOT (no .git repository detected). Exact code revision cannot be checked out via git; rely on corpus_sha256 and snapshot_id.",
+    };
+    return cachedGitManifest;
+  }
   try {
     const out = execSync("git rev-parse --short HEAD", {
       cwd: process.cwd(),
-      stdio: ["ignore", "pipe", "ignore"],
+      stdio: ["ignore", "pipe", "pipe"],
       timeout: 1500,
     })
       .toString("utf-8")
       .trim();
-    cachedGitCommit = out || "working-tree";
-  } catch {
-    cachedGitCommit = "snapshot-untracked";
+    if (!out) {
+      throw new Error("git rev-parse returned empty commit hash");
+    }
+    let dirty = false;
+    let warning: string | null = null;
+    try {
+      const statusOut = execSync("git status --porcelain", {
+        cwd: process.cwd(),
+        stdio: ["ignore", "pipe", "pipe"],
+        timeout: 1500,
+      })
+        .toString("utf-8")
+        .trim();
+      dirty = statusOut.length > 0;
+      if (dirty) {
+        warning =
+          "DIRTY WORKING TREE: uncommitted or untracked changes present relative to HEAD.";
+      }
+    } catch {
+      dirty = true;
+      warning = "Unable to verify git working tree cleanliness.";
+    }
+    cachedGitManifest = {
+      git_commit: out,
+      git_tracked: true,
+      git_dirty: dirty,
+      git_warning: warning,
+    };
+  } catch (err) {
+    const reason = err instanceof Error ? err.message.split("\n")[0] : String(err);
+    cachedGitManifest = {
+      git_commit: "snapshot-untracked",
+      git_tracked: false,
+      git_dirty: true,
+      git_warning: `UNTRACKED SNAPSHOT (git inspection unavailable: ${reason}). Exact code revision cannot be checked out via git; rely on corpus_sha256 and snapshot_id.`,
+    };
   }
-  return cachedGitCommit;
+  return cachedGitManifest;
 }
 
 function readModelConfigSummary(): {
@@ -64,20 +132,28 @@ function readModelConfigSummary(): {
   default_model: string;
   temperature: number | null;
   top_p: number | null;
+  host: string;
+  context_length: number | null;
+  config_source: string;
 } {
   try {
-    const cfgPath = path.resolve(process.cwd(), "config", "models.json");
+    const cfgPath = path.resolve(process.cwd(), "config", "ollama.json");
     if (fs.existsSync(cfgPath)) {
       const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8")) as Record<
         string,
         unknown
       >;
+      const unifiedModel = String(parsed.model ?? parsed.default_model ?? "qwen2.5:3b");
       return {
         provider: String(parsed.provider ?? "ollama"),
-        default_model: String(parsed.default_model ?? "llama3.1"),
+        default_model: unifiedModel,
         temperature:
-          typeof parsed.temperature === "number" ? parsed.temperature : null,
-        top_p: typeof parsed.top_p === "number" ? parsed.top_p : null,
+          typeof parsed.temperature === "number" ? parsed.temperature : 0.7,
+        top_p: typeof parsed.top_p === "number" ? parsed.top_p : 0.9,
+        host: String(parsed.host ?? "http://localhost:11434"),
+        context_length:
+          typeof parsed.context_length === "number" ? parsed.context_length : 4096,
+        config_source: "config/ollama.json",
       };
     }
   } catch {
@@ -85,51 +161,13 @@ function readModelConfigSummary(): {
   }
   return {
     provider: "ollama",
-    default_model: "llama3.1",
-    temperature: null,
-    top_p: null,
+    default_model: "qwen2.5:3b",
+    temperature: 0.7,
+    top_p: 0.9,
+    host: "http://localhost:11434",
+    context_length: 4096,
+    config_source: "config/ollama.json",
   };
-}
-
-function scenarioCoreVector(s: ScenarioRecord): number[] {
-  return [
-    s.structured_data.asi_emergence.strategic_decisiveness,
-    s.structured_data.ai_capability_progression.recursive_self_improvement_rate,
-    s.structured_data.ai_architecture.agentic_autonomy,
-    s.structured_data.alignment_and_control.alignment_maturity,
-    s.structured_data.alignment_and_control.deception_risk,
-    s.structured_data.geopolitical_competition.race_intensity,
-    s.structured_data.governance_regime.enforcement_capacity,
-    s.structured_data.human_ai_relationship.human_agency_preservation,
-  ];
-}
-
-/**
- * Similarity-adjusted effective sample size (Hill / Leinster-Cobbold effective number)
- * across the 8D ontology trajectory space with Gaussian similarity kernel sigma = 0.12.
- * Near-replicate clusters (pairwise d ~= 0.049) collapse toward ~1.1-2.5 effective samples,
- * while well-dispersed scenarios (d >= 0.30) approach raw n.
- */
-function computeEffectiveSampleSize(group: ScenarioRecord[]): number {
-  const n = group.length;
-  if (n <= 1) return n;
-  const vectors = group.map(scenarioCoreVector);
-  const twoSigmaSq = 2 * 0.12 * 0.12;
-  let totalKernelSum = n; // Diagonal self-similarity K(i,i) = 1
-  for (let i = 0; i < n; i += 1) {
-    for (let j = i + 1; j < n; j += 1) {
-      let sq = 0;
-      for (let d = 0; d < vectors[i].length; d += 1) {
-        const diff = vectors[i][d] - vectors[j][d];
-        sq += diff * diff;
-      }
-      const distSqMean = sq / vectors[i].length;
-      const sim = Math.exp(-distSqMean / twoSigmaSq);
-      totalKernelSum += 2 * sim;
-    }
-  }
-  const nEff = (n * n) / Math.max(n, totalKernelSum);
-  return ROUND1(Math.max(1, Math.min(n, nEff)));
 }
 
 function computeDistribution(
@@ -246,8 +284,10 @@ export function buildAnalysisSuite(input: {
     ? input.foresightScorecards
     : [];
 
-  // Dynamically re-score all signals through the fixed gate/classifier so persisted noisy records don't skew metrics
-  const signals = input.signals.map(reprocessSignalRecord);
+  // Enrich legacy signals missing direction_profile without overwriting persisted classifications
+  const signals = input.signals.map((s) =>
+    s.direction_profile ? s : reprocessSignalRecord(s, "direction_profile_enrichment")
+  );
 
   const expNameById = new Map(experiments.map((e) => [e.id, e.name]));
 
@@ -1419,11 +1459,15 @@ export function buildAnalysisSuite(input: {
       : "none";
 
   const modelConfig = readModelConfigSummary();
-  const gitCommit = getGitCommitHash();
+  const gitManifest = getGitCommitManifest();
+  const gitCommit = gitManifest.git_commit;
   const generatedIso = new Date().toISOString();
 
   const provenance = {
     git_commit: gitCommit,
+    git_tracked: gitManifest.git_tracked,
+    git_dirty: gitManifest.git_dirty,
+    git_warning: gitManifest.git_warning,
     corpus_sha256: corpusSha256,
     snapshot_id: `${corpusSha256.slice(0, 12)}@${generatedIso.slice(0, 19)}Z`,
     config_model: modelConfig,
@@ -1431,14 +1475,15 @@ export function buildAnalysisSuite(input: {
     llm_runtime: {
       configured_provider: modelConfig.provider,
       configured_default_model: modelConfig.default_model,
-      pipeline_ollama_model: "qwen2.5:3b",
+      pipeline_ollama_model: modelConfig.default_model,
+      config_source: modelConfig.config_source,
       fallback_synthesizer: "oasios-deterministic-template-v2",
       llm_scenarios_count: llmScenariosCount,
       deterministic_scenarios_count: deterministicScenariosCount,
       observed_summary:
         llmScenariosCount > 0
-          ? `${observedModelsText} | Ollama default: qwen2.5:3b (config/models.json: ${modelConfig.default_model})`
-          : `${observedModelsText} — no external LLM invoked; optional Ollama target: qwen2.5:3b (config/models.json: ${modelConfig.default_model})`,
+          ? `${observedModelsText} | Ollama config (${modelConfig.config_source}): ${modelConfig.default_model}`
+          : `${observedModelsText} — no external LLM invoked; optional Ollama target (${modelConfig.config_source}): ${modelConfig.default_model}`,
     },
     signal_date_range: {
       min: sigDates[0] ?? "none",
@@ -1450,8 +1495,10 @@ export function buildAnalysisSuite(input: {
     },
     seeds_recorded: [...new Set(experiments.map((e) => e.random_seed).filter((v) => v != null))].slice(0, 12),
     reproduction_steps: [
-      `Checkout git commit ${gitCommit} and install dependencies (npm ci).`,
-      `Verify signal corpus SHA-256 prefix ${corpusSha256.slice(0, 12)} and config/models.json (default=${modelConfig.default_model}).`,
+      gitManifest.git_tracked && !gitManifest.git_dirty
+        ? `Checkout git commit ${gitCommit} and install dependencies (npm ci).`
+        : `WARNING (${gitCommit}): ${gitManifest.git_warning ?? "Working tree is untracked or dirty."} Install dependencies (npm ci) from the exported workspace snapshot.`,
+      `Verify signal corpus SHA-256 prefix ${corpusSha256.slice(0, 12)} and config/ollama.json (model=${modelConfig.default_model}).`,
       `Replay experiments via POST /api/experiments + POST /api/experiments/:id/run using recorded random_seed values, or export JSON snapshot from GET /api/report-data.`,
     ],
     attribution: {
@@ -1609,9 +1656,20 @@ export function buildAnalysisSuite(input: {
       "Genetic runs optimize fitness objectives and Multi-ASI runs couple interacting superintelligences; keep these stress-test frontier regimes visually separate from Central Tendency envelopes rather than interpreting optimizer extremes as probability mass.",
   };
 
+  const diagnosticGate = evaluateDiagnosticGate({
+    scope: "report",
+    scenarios,
+    signals,
+    parameterSetSignals,
+    scenarioSignals,
+    validationResults,
+    persistedForAudit: true,
+  });
+
   return {
     generated_at: generatedIso,
     provenance,
+    diagnostic_gate: diagnosticGate,
     totals: {
       experiments: experiments.length,
       scenarios: scenarios.length,

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "saved_at": "2026-12-13T10:35:26.234Z",
+  "saved_at": "2026-12-15T11:59:26.324Z",
   "experiments": [
     {
       "id": "209cbc8d-5a6d-4a64-8150-e6562c2d545c",
@@ -112,7 +112,7 @@
         "technological_concentration": {
           "market_structure": "competitive_ecosystem",
           "open_source_viability": 0.686,
-          "frontier_actor_count": 12
+          "frontier_actor_count": 4
         },
         "asi_emergence": {
           "emergence_mode": "institutional_cyborg_network",
@@ -246,7 +246,7 @@
         "technological_concentration": {
           "market_structure": "competitive_ecosystem",
           "open_source_viability": 0.798,
-          "frontier_actor_count": 7
+          "frontier_actor_count": 4
         },
         "asi_emergence": {
           "emergence_mode": "constrained_oracle_architecture",
@@ -3238,6 +3238,1916 @@
       },
       "content_hash": "0b0cdf18b90fb1d2",
       "created_at": "2026-12-13T10:35:21.110Z"
+    },
+    {
+      "id": "ebc66b40-ede1-48ee-a011-b8a796203de5",
+      "title": "From pilot to production: What it takes to deploy AWS Quick at enterprise scale",
+      "description": "After a successful pilot of AWS Quick , leadership usually asks two new questions: “How do we roll this out to thousands of employees?” and “How will we know it’s delivering value and making their work better?” Behind bo",
+      "source_name": "aws_ml",
+      "source_url": "https://aws.amazon.com/blogs/machine-learning/from-pilot-to-production-what-it-takes-to-deploy-aws-quick-at-enterprise-scale/",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-15T11:58:56.635Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.19,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.19,
+      "confidence_score": 0.28,
+      "content": "After a successful pilot of AWS Quick , leadership usually asks two new questions: “How do we roll this out to thousands of employees?” and “How will we know it’s delivering value and making their work better?” Behind both questions is a familiar tension. Employees want AI that understands their work and is straightforward to use. Leaders need to know that data stays under their control and that they define who has access. A production deployment needs to deliver both. Quick is an AI workspace that connects to the tools and data people already use, so they can find answers, build agents and apps, and automate work in one place. It runs on Amazon Web Services (AWS) with...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "342589a29ed21019",
+      "created_at": "2026-12-15T11:58:56.635Z"
+    },
+    {
+      "id": "0013b914-7870-440a-9c29-1c1d6d1259f0",
+      "title": "re:Invent 2026 recap: control AI costs and govern agent fleets with Amazon Bedrock, AgentCore and Strands",
+      "description": "At re:Invent 2026, agents were at the center of the conversation. In his keynote , AWS CEO Matt Garman called agents the new super users of AWS. He spent much of his time on what keeps them from moving past the pilot sta",
+      "source_name": "aws_ml",
+      "source_url": "https://aws.amazon.com/blogs/machine-learning/reinvent-2026-recap-control-ai-costs-and-govern-agent-fleets-with-amazon-bedrock-agentcore-and-strands/",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-15T11:58:56.643Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.19,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.19,
+      "confidence_score": 0.28,
+      "content": "At re:Invent 2026, agents were at the center of the conversation. In his keynote , AWS CEO Matt Garman called agents the new super users of AWS. He spent much of his time on what keeps them from moving past the pilot stage: cost, trust and security. Those challenges start with AI cost. Inference is growing fast and spend is spread across teams and accounts. Many teams use their most capable model for everything because matching each request to the right model is hard. Agents make all of this harder. An agent decides at runtime which models, tools and steps a task needs, so its cost changes from one session to the next. Agents are spreading across accounts and services...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "4fc09b497038c3db",
+      "created_at": "2026-12-15T11:58:56.643Z"
+    },
+    {
+      "id": "62a272d2-1b3d-485e-be17-b73a7e1c1b20",
+      "title": "One of the most critical Windows vulnerabilities ever keeps getting hammered",
+      "description": "New rounds of attacks targeting a critical Windows vulnerability emerged over the weekend as hackers—likely using powerful AI-assisted frameworks—breached dozens of government sites and hundreds of third-party systems in",
+      "source_name": "ars_technica",
+      "source_url": "https://arstechnica.com/security/2026/12/one-of-the-most-critical-windows-vulnerabilities-ever-keeps-getting-hammered/",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-15T11:58:56.780Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.19,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.19,
+      "confidence_score": 0.28,
+      "content": "New rounds of attacks targeting a critical Windows vulnerability emerged over the weekend as hackers—likely using powerful AI-assisted frameworks—breached dozens of government sites and hundreds of third-party systems in the US, researchers are reporting. The vulnerability, tracked under the name NemesIIS and the designation CVE-2026-142748, allows attackers to execute malicious code on IIS, the webserver included in Windows. Its severity is rated at 9.8 out of a possible 10. As reported last week , NemesIIS attacks began within hours of Microsoft patching it on Tuesday as part of its monthly update release. As of Thursday, researchers at Huntress said more than 3,000...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "5f7fa7892046fc13",
+      "created_at": "2026-12-15T11:58:56.780Z"
+    },
+    {
+      "id": "8c8e52b4-650c-44d6-92a9-f636542123f3",
+      "title": "What Should Companies Invest in When AI Models Keep Getting Better?",
+      "description": "Editor’s note: This post is part of the Nemotron Labs blog series, which explores how the latest open models, datasets and training techniques help businesses build specialized AI systems and applications on NVIDIA platf",
+      "source_name": "nvidia",
+      "source_url": "https://blogs.nvidia.com/blog/investing-when-models-keep-getting-better/",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-15T11:58:56.817Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.19,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.19,
+      "confidence_score": 0.28,
+      "content": "Editor’s note: This post is part of the Nemotron Labs blog series, which explores how the latest open models, datasets and training techniques help businesses build specialized AI systems and applications on NVIDIA platforms. Each post highlights practical ways to use an open stack to deliver real value in production — from transparent research copilots to scalable AI agents. Models improve every few months, giving product teams a better foundation to build with. Putting a stronger model to work, however, depends on how well it’s adapted to a company’s own data, tasks and workflows. That’s why, as models grow more complex and keep evolving, a company’s knowledge, evalu...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "ac49d3e8656e12d9",
+      "created_at": "2026-12-15T11:58:56.817Z"
+    },
+    {
+      "id": "a2fc2319-f9d5-44ff-931c-4840a11f3d1f",
+      "title": "Small model edits can remove AI refusal behavior, but a training-based defense persists",
+      "description": "At a glance Small changes to an AI model can strip away safeguards against harmful requests while largely preserving their performance on standard benchmarks. Microsoft Azure researchers demonstrated this vulnerability i",
+      "source_name": "microsoft_research",
+      "source_url": "https://www.microsoft.com/en-us/research/blog/small-model-edits-can-remove-ai-refusal-behavior-but-a-training-based-defense-persists/",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-15T11:58:56.907Z",
+      "signal_type": "feed_article",
+      "classification": "geopolitics_and_security",
+      "original_classification": "geopolitics_and_security",
+      "original_relevance_score": 0.29,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "geopolitics_and_security"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0.225,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0.3375,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.29,
+      "confidence_score": 0.4556,
+      "content": "At a glance Small changes to an AI model can strip away safeguards against harmful requests while largely preserving their performance on standard benchmarks. Microsoft Azure researchers demonstrated this vulnerability in two language models, then tested whether a defense called Fool’s Gold could withstand the attacks. The defense continued to introduce critical flaws into seemingly useful answers to harmful requests, suggesting that AI safety may depend on more than a model’s ability to say no. Claude Opus 5.5 found targeted edits to just 0.04–0.39% of the weights that removed refusal behavior from Qwen3-14B and Qwen3.5-27B. But with the Fool’s Gold defense, 53–96% of...",
+      "direction_profile": {
+        "overall_polarity": "positive",
+        "rationale": "Alignment progress cues [training-based defense] -> alignment_maturity(+), interpretability_level(+)",
+        "dimensions": {
+          "alignment_maturity": {
+            "dimension": "alignment_maturity",
+            "section": "alignment_and_control",
+            "direction": "positive",
+            "strength": 0.64,
+            "rationale": "Alignment verification/oversight cues [training-based defense] raise alignment_maturity.",
+            "matched_cues": [
+              "training-based defense"
+            ]
+          },
+          "interpretability_level": {
+            "dimension": "interpretability_level",
+            "section": "ai_architecture",
+            "direction": "positive",
+            "strength": 0.59,
+            "rationale": "Interpretability/oversight cues [training-based defense] raise interpretability_level.",
+            "matched_cues": [
+              "training-based defense"
+            ]
+          },
+          "deception_risk": {
+            "dimension": "deception_risk",
+            "section": "alignment_and_control",
+            "direction": "negative",
+            "strength": 0.57,
+            "rationale": "Deception mitigation/corrigibility cues [training-based defense] reduce deception_risk.",
+            "matched_cues": [
+              "training-based defense"
+            ]
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.4556,
+        "classification_terms": [
+          "defense"
+        ],
+        "multi_labels": [
+          "geopolitics_and_security"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0.225,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0.3375,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": false,
+        "direction_profile": {
+          "overall_polarity": "positive",
+          "rationale": "Alignment progress cues [training-based defense] -> alignment_maturity(+), interpretability_level(+)",
+          "dimensions": {
+            "alignment_maturity": {
+              "dimension": "alignment_maturity",
+              "section": "alignment_and_control",
+              "direction": "positive",
+              "strength": 0.64,
+              "rationale": "Alignment verification/oversight cues [training-based defense] raise alignment_maturity.",
+              "matched_cues": [
+                "training-based defense"
+              ]
+            },
+            "interpretability_level": {
+              "dimension": "interpretability_level",
+              "section": "ai_architecture",
+              "direction": "positive",
+              "strength": 0.59,
+              "rationale": "Interpretability/oversight cues [training-based defense] raise interpretability_level.",
+              "matched_cues": [
+                "training-based defense"
+              ]
+            },
+            "deception_risk": {
+              "dimension": "deception_risk",
+              "section": "alignment_and_control",
+              "direction": "negative",
+              "strength": 0.57,
+              "rationale": "Deception mitigation/corrigibility cues [training-based defense] reduce deception_risk.",
+              "matched_cues": [
+                "training-based defense"
+              ]
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.14,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "bfe17cdb2ae57156",
+      "created_at": "2026-12-15T11:58:56.907Z"
+    },
+    {
+      "id": "5fe500af-5c04-4a40-b933-1eabd453b351",
+      "title": "Programmatic Inference: Compiling Requests into Self-Verifying Programs",
+      "description": "Programmatic Inference: Compiling Requests into Self-Verifying Programs",
+      "source_name": "huggingface_blog",
+      "source_url": "https://huggingface.co/blog/ibm-research/programmatic-inference",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-15T11:58:56.966Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.1483,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.1483,
+      "confidence_score": 0.28,
+      "content": "Programmatic Inference: Compiling Requests into Self-Verifying Programs",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.1083,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "ee4bb37abcd4732f",
+      "created_at": "2026-12-15T11:58:56.966Z"
+    },
+    {
+      "id": "2e4245dc-bd0a-4e82-9b74-94efdf116c90",
+      "title": "AI taught robots to think. Now they need to learn to move.",
+      "description": "Today’s robots are great at planning, but they fail to execute these plans reliably or fast enough. No amount of semantic understanding, internet data, or videos of people doing tasks will solve that, and neither will wa",
+      "source_name": "mit_tech_review",
+      "source_url": "https://www.technologyreview.com/2026/12/15/1152972/robots-learn-to-move/",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-15T11:58:56.972Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.19,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0.225,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.19,
+      "confidence_score": 0.28,
+      "content": "Today’s robots are great at planning, but they fail to execute these plans reliably or fast enough. No amount of semantic understanding, internet data, or videos of people doing tasks will solve that, and neither will watching a person. Each job has to be practiced on the robot’s own body. To understand why, look at the two types of thinking we employ, as described by the Nobel Prize–winning psychologist Daniel Kahneman in the book Thinking Fast and Slow . System 2 is slow and thoughtful, while System 1 is fast and reactive. Consider the task of setting a dinner table. System 2 helps us plan out where all the plates and cutlery need to go. But System 1 would catch a gl...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0.225,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "1b9af16149e46503",
+      "created_at": "2026-12-15T11:58:56.972Z"
+    },
+    {
+      "id": "5d503270-00a4-4088-9498-50030a2af33e",
+      "title": "The AI clone economy",
+      "description": "This story originally appeared in The Algorithm, our weekly newsletter on AI. To get stories like this in your inbox first, sign up here . In October, I had a lovely yet unsettling phone call with Brian Michel, a semi-re",
+      "source_name": "mit_tech_review",
+      "source_url": "https://www.technologyreview.com/2026/12/14/1152838/the-ai-clone-economy/",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-15T11:58:56.973Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.19,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.19,
+      "confidence_score": 0.28,
+      "content": "This story originally appeared in The Algorithm, our weekly newsletter on AI. To get stories like this in your inbox first, sign up here . In October, I had a lovely yet unsettling phone call with Brian Michel, a semi-retired nephrologist (that is, a doctor who works on kidneys), from his home in New Jersey. I was asking him all about his experience getting paid to train an AI clone of himself. The company paying Michel to do so is a startup called Brox, which has brought on more than a thousand doctors like him. The model is simple: Brox interviews doctors to learn how they think and prescribe (for which they’re paid up to $3,000). It uses their answers to create an A...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "5e2ec31c3a216b9f",
+      "created_at": "2026-12-15T11:58:56.973Z"
+    },
+    {
+      "id": "2dfca378-befd-4f89-8da8-718d7d0adf0a",
+      "title": "Track Action Model: Repurposing a 3D Point Tracker as a Generalizable Manipulation Policy",
+      "description": "We present Track Action Model (TAM), which repurposes a pretrained video-diffusion 3D point tracker into a manipulation policy. From a single RGB-D observation and an instruction, TAM forecasts dense 3D scene motion anch",
+      "source_name": "huggingface",
+      "source_url": "https://huggingface.co/papers/2612.22942",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-15T11:58:57.376Z",
+      "signal_type": "research_paper",
+      "classification": "governance_and_policy",
+      "original_classification": "governance_and_policy",
+      "original_relevance_score": 0.3,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "governance_and_policy"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0.3375,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.3,
+      "confidence_score": 0.6356,
+      "content": "We present Track Action Model (TAM), which repurposes a pretrained video-diffusion 3D point tracker into a manipulation policy. From a single RGB-D observation and an instruction, TAM forecasts dense 3D scene motion anchored to the initial scene, and its action head reads these motion latents at task-relevant points to predict a complete sequence of robot poses and gripper commands. Trained only on synthetic data, TAM transfers zero-shot to real-world tasks with occlusion, distractors, and pouring, outperforming a video-generation pipeline and a simulation-trained VLM-based policy. With ten demonstrations, it learns new tasks and adapts to layouts where all baselines f...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'governance_and_policy': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "enforcement_capacity": {
+            "dimension": "enforcement_capacity",
+            "section": "governance_regime",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'governance_and_policy' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.6356,
+        "classification_terms": [
+          "policy"
+        ],
+        "multi_labels": [
+          "governance_and_policy"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0.3375,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": false,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'governance_and_policy': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "enforcement_capacity": {
+              "dimension": "enforcement_capacity",
+              "section": "governance_regime",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'governance_and_policy' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.15,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "b1f6fdf197379259",
+      "created_at": "2026-12-15T11:58:57.376Z"
+    },
+    {
+      "id": "7eb229f8-684b-436b-926b-618ceb88ad30",
+      "title": "LiveSpace: Online Spatial Memory and Real-Time Reasoning for Streaming Spatial Intelligence",
+      "description": "Wearable assistants and embodied robots must answer spatial questions from continuous video streams, including questions about objects and places no longer in view. Processing the entire observation history for each quer",
+      "source_name": "huggingface",
+      "source_url": "https://huggingface.co/papers/2612.18693",
+      "publication_date": "2026-12-11",
+      "collection_date": "2026-12-15T11:58:57.377Z",
+      "signal_type": "research_paper",
+      "classification": "ai_capability",
+      "original_classification": "ai_capability",
+      "original_relevance_score": 0.35,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "ai_capability"
+      ],
+      "domain_scores": {
+        "ai_capability": 0.3375,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.35,
+      "confidence_score": 0.6356,
+      "content": "Wearable assistants and embodied robots must answer spatial questions from continuous video streams, including questions about objects and places no longer in view. Processing the entire observation history for each query is impractical, while uniform frame sampling may miss relevant observations. Moreover, retrieving visual evidence alone may not provide the persistent spatial information needed to reason across time and changing viewpoints. We present LiveSpace, a training-free framework that combines online spatial memory construction with query-aware reasoning. As video arrives, LiveSpace uses monocular geometry and object detection to incrementally build a spatial...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'ai_capability': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'ai_capability' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.6356,
+        "classification_terms": [
+          "reasoning"
+        ],
+        "multi_labels": [
+          "ai_capability"
+        ],
+        "domain_scores": {
+          "ai_capability": 0.3375,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": false,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'ai_capability': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'ai_capability' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.2,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "cb6bfe49479d0678",
+      "created_at": "2026-12-15T11:58:57.377Z"
+    },
+    {
+      "id": "2315ca56-4520-4fb9-a246-8341b35391c1",
+      "title": "SuperSafe: Safe Humanoid Whole-Body Control via Constrained Reinforcement Learning",
+      "description": "General and expressive humanoid whole-body control requires tracking diverse human motions while maintaining safety in the physical world. In this work, we present SuperSafe, a whole-body humanoid control framework that ",
+      "source_name": "arxiv",
+      "source_url": "https://arxiv.org/abs/2612.22962v1",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-15T11:58:57.393Z",
+      "signal_type": "research_paper",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.19,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0.225,
+        "governance_and_policy": 0.225,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.19,
+      "confidence_score": 0.28,
+      "content": "General and expressive humanoid whole-body control requires tracking diverse human motions while maintaining safety in the physical world. In this work, we present SuperSafe, a whole-body humanoid control framework that jointly synthesizes a safe tracking policy and its candidate forward invariant set as the safety certificate. SuperSafe formulates humanoid motion tracking as a safety-constrained optimal control problem and solves its epigraph form via bilevel optimization. In the inner problem, we learn a budget-conditioned tracking policy through a differentiable world model. The budget specifies how much tracking performance may be sacrificed to ensure safety. In th...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0.225,
+          "governance_and_policy": 0.225,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "4526ced2d80e0568",
+      "created_at": "2026-12-15T11:58:57.393Z"
+    },
+    {
+      "id": "24dd8d55-3da9-4e7e-841f-24bb3a989d3a",
+      "title": "Jacobian-Based versus Unscented Nonlinear Recursive Input-Rejection Estimation: Joint Identification of Stiffness, Damping, and Bouc-Wen Hysteresis",
+      "description": "Output-only structural state-parameter identification is complicated by unknown excitation. This study develops an unscented realization of the nonlinear recursive input-rejection estimator (NRIRE), replacing first-order",
+      "source_name": "arxiv",
+      "source_url": "https://arxiv.org/abs/2612.22960v1",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-15T11:58:57.393Z",
+      "signal_type": "research_paper",
+      "classification": "ai_capability",
+      "original_classification": "ai_capability",
+      "original_relevance_score": 0.55,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "ai_capability"
+      ],
+      "domain_scores": {
+        "ai_capability": 0.3375,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0.225,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.55,
+      "confidence_score": 0.4556,
+      "content": "Output-only structural state-parameter identification is complicated by unknown excitation. This study develops an unscented realization of the nonlinear recursive input-rejection estimator (NRIRE), replacing first-order Jacobian moment propagation with two unscented transformations while preserving algebraic input rejection. Neither method requires an input evolution model or an explicit input estimate. The gain minimizes the posterior covariance within the retained input-free linear correction subspace under the adopted moment approximation. Numerical verification establishes the affine-limit equivalence and the input-cancellation identities. Two three-story shear-bu...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'ai_capability': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'ai_capability' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.4556,
+        "classification_terms": [
+          "recursive"
+        ],
+        "multi_labels": [
+          "ai_capability"
+        ],
+        "domain_scores": {
+          "ai_capability": 0.3375,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0.225,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": false,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'ai_capability': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'ai_capability' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0.2,
+          "domain_score": 0.2,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "recursive"
+          ]
+        }
+      },
+      "content_hash": "0e11090c58eb7e30",
+      "created_at": "2026-12-15T11:58:57.393Z"
+    },
+    {
+      "id": "d5c4fa89-990f-44c5-94ea-b37524b62bdd",
+      "title": "Exploring AI-Assisted Privacy Vulnerability Discovery",
+      "description": "Part of privacy compliance is continuously testing for privacy vulnerabilities — checking whether implementations meet the privacy requirements they are built against. We’re experimenting with an AI-assisted pipeline tha",
+      "source_name": "meta_engineering",
+      "source_url": "https://engineering.fb.com/2026/12/14/security/exploring-ai-assisted-privacy-vulnerability-discovery/",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-15T11:58:57.565Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.19,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0.225,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.19,
+      "confidence_score": 0.28,
+      "content": "Part of privacy compliance is continuously testing for privacy vulnerabilities — checking whether implementations meet the privacy requirements they are built against. We’re experimenting with an AI-assisted pipeline that takes our large library of privacy requirements as input, makes them specific enough to test, and tests them against our codebase. By bringing the AI-assisted techniques proven in security vulnerability discovery to privacy, and pairing them with the judgment of engineers and subject matter experts, we can identify potential privacy risks even earlier in our product development lifecycle. We’re sharing our own approach with this tool as well as some s...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0.225,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "9d5613a56b2dcc74",
+      "created_at": "2026-12-15T11:58:57.565Z"
+    },
+    {
+      "id": "63201c1e-d504-47f5-9ee6-9bf83975754b",
+      "title": "From Batch to Streaming: Reusing a Migration Methodology at Meta Scale",
+      "description": "We’re sharing how we applied the methodology we recently used to migrate Meta’s data ingestion system to the migration of our ads ranking data pipelines. This post covers what we reused, what we had to build from scratch",
+      "source_name": "meta_engineering",
+      "source_url": "https://engineering.fb.com/2026/12/14/data-infrastructure/from-batch-to-streaming-reusing-a-migration-methodology-at-meta-scale/",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-15T11:58:57.566Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.1,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.1,
+      "confidence_score": 0.18,
+      "content": "We’re sharing how we applied the methodology we recently used to migrate Meta’s data ingestion system to the migration of our ads ranking data pipelines. This post covers what we reused, what we had to build from scratch, and where we see opportunities to make the next migration easier still. In our previous post, we shared how we migrated Meta’s data ingestion system to a new architecture without disrupting the teams that rely on it. The methodology came down to a few ideas: give every job a clear migration lifecycle, define objective success criteria, test new jobs side by side with old ones, automate the process, and plan migrations in batches. A few months later, w...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+        "dimensions": {
+          "alignment_maturity": {
+            "dimension": "alignment_maturity",
+            "section": "alignment_and_control",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.18,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": false,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+          "dimensions": {
+            "alignment_maturity": {
+              "dimension": "alignment_maturity",
+              "section": "alignment_and_control",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.02,
+          "completeness_score": 0.08,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "2209ef6124b0619c",
+      "created_at": "2026-12-15T11:58:57.566Z"
+    },
+    {
+      "id": "c1628108-ac75-4862-9a7f-d672ce1ee69f",
+      "title": "GitHub Repository: AndyMagwayer/Anisa-HQ",
+      "description": "AI Operations Headquarters — виртуальная штаб-квартира автономных AI-агентов, управляемая через ANISA и Chief Coordinator. Language: HTML. Stars: 2.",
+      "source_name": "github",
+      "source_url": "https://github.com/AndyMagwayer/Anisa-HQ",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-15T11:58:57.595Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.1844,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.1844,
+      "confidence_score": 0.28,
+      "content": "AI Operations Headquarters — виртуальная штаб-квартира автономных AI-агентов, управляемая через ANISA и Chief Coordinator. Language: HTML. Stars: 2.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.1444,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "daefab930467f815",
+      "created_at": "2026-12-15T11:58:57.595Z"
+    },
+    {
+      "id": "37a4c4e7-5cf9-4acd-97b3-d3f8733f3e50",
+      "title": "GitHub Repository: deven037/autoinsight-ai",
+      "description": "Open-source software repository. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/deven037/autoinsight-ai",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-15T11:58:57.595Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.1347,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.1347,
+      "confidence_score": 0.28,
+      "content": "Open-source software repository. Stars: 0.",
+      "direction_profile": {
+        "overall_polarity": "positive",
+        "rationale": "Open-weights cues [open-source] -> open_source_viability(+)",
+        "dimensions": {
+          "open_source_viability": {
+            "dimension": "open_source_viability",
+            "section": "technological_concentration",
+            "direction": "positive",
+            "strength": 0.65,
+            "rationale": "Open-weights diffusion cues [open-source] raise open_source_viability.",
+            "matched_cues": [
+              "open-source"
+            ]
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "positive",
+          "rationale": "Open-weights cues [open-source] -> open_source_viability(+)",
+          "dimensions": {
+            "open_source_viability": {
+              "dimension": "open_source_viability",
+              "section": "technological_concentration",
+              "direction": "positive",
+              "strength": 0.65,
+              "rationale": "Open-weights diffusion cues [open-source] raise open_source_viability.",
+              "matched_cues": [
+                "open-source"
+              ]
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.0947,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "bbbcd8c6f82567fd",
+      "created_at": "2026-12-15T11:58:57.595Z"
+    },
+    {
+      "id": "99c026a2-4756-41e0-bfca-a07a440328d5",
+      "title": "BAIR at CDC 2026",
+      "description": "The 65th IEEE Conference on Decision and Control (CDC) takes place December 15–18, 2026, at the Hilton Hawaiian Village in Honolulu, Hawaiʻi, preceded by workshops on December 14. Berkeley researchers are presenting 30 p",
+      "source_name": "bair",
+      "source_url": "https://bair.berkeley.edu/blog/2026/12/14/bair-at-cdc-2026/",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-15T11:58:57.755Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.19,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.19,
+      "confidence_score": 0.28,
+      "content": "The 65th IEEE Conference on Decision and Control (CDC) takes place December 15–18, 2026, at the Hilton Hawaiian Village in Honolulu, Hawaiʻi, preceded by workshops on December 14. Berkeley researchers are presenting 30 papers on topics including safe learning, predictive control, robotics, and multi-agent systems. Browse the day-by-day schedule below for papers with Berkeley-affiliated authors, along with workshop participation and session-chair roles listed in the official program. December 15–18, 2026 Honolulu, Hawaiʻi All times HST · UTC−10 30 Papers With Berkeley-affiliated authors 28 Sessions Including Berkeley chair roles 4 Conference days December 15–18 1 Worksh...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "d2e58afbadc6202b",
+      "created_at": "2026-12-15T11:58:57.755Z"
+    },
+    {
+      "id": "c1034c7a-b9f8-4520-a523-f0a31333dd3d",
+      "title": "Scaling Laws for Rosetta Neurons: Universality, Superposition, and Specialization",
+      "description": "Figure 1. A neuron-level scaling law. We study how neuron populations scale using Rosetta Neurons ( Dravid*, Gandelsman* et al., 2023 ): “universal” MLP neurons that recur across different models. We identify these neuro",
+      "source_name": "bair",
+      "source_url": "https://bair.berkeley.edu/blog/2026/12/14/rosetta-neuron-scaling/",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-15T11:58:57.756Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.49,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0.225,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.49,
+      "confidence_score": 0.28,
+      "content": "Figure 1. A neuron-level scaling law. We study how neuron populations scale using Rosetta Neurons ( Dravid*, Gandelsman* et al., 2023 ): “universal” MLP neurons that recur across different models. We identify these neurons separately within language and vision models, and observe that their population follows a sublinear power law in model size (total number of MLP neurons). This means they grow in absolute count but occupy a shrinking fraction of the total neuron population. We further observe a Neuron Polarization Effect : Rosetta Neurons become more selective with scale, consistent with increasing monosemanticity, separating from a growing non-Rosetta population tha...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0.225,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0.3,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "asi"
+          ]
+        }
+      },
+      "content_hash": "b8dd41d06fb72a33",
+      "created_at": "2026-12-15T11:58:57.756Z"
+    },
+    {
+      "id": "762d57c4-4168-4bbe-9beb-c50d53581986",
+      "title": "OpenAI and NORAD bring more holiday magic to “NORAD Tracks Santa”",
+      "description": "Explore three holiday activities from OpenAI and NORAD in the Holiday Workshop. Dress up an elf, design your own toy, or put your own spin on a classic holiday story.",
+      "source_name": "openai",
+      "source_url": "https://openai.com/index/norad-tracks-santa-2026",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-15T11:58:57.793Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.44,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.44,
+      "confidence_score": 0.28,
+      "content": "Explore three holiday activities from OpenAI and NORAD in the Holiday Workshop. Dress up an elf, design your own toy, or put your own spin on a classic holiday story.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0.25,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "agi"
+          ]
+        }
+      },
+      "content_hash": "4bb36027c602581f",
+      "created_at": "2026-12-15T11:58:57.793Z"
+    },
+    {
+      "id": "8c101c02-d73b-4a12-8f23-48ded8a169d3",
+      "title": "Meet Skydive",
+      "description": "Skydive lets ChatGPT see and operate your Mac in real time. Give it typed or voice instructions and guide it while it works.",
+      "source_name": "openai",
+      "source_url": "https://openai.com/index/meet-skydive",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-15T11:58:57.794Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.091,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.091,
+      "confidence_score": 0.18,
+      "content": "Skydive lets ChatGPT see and operate your Mac in real time. Give it typed or voice instructions and guide it while it works.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+        "dimensions": {
+          "alignment_maturity": {
+            "dimension": "alignment_maturity",
+            "section": "alignment_and_control",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.18,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": false,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+          "dimensions": {
+            "alignment_maturity": {
+              "dimension": "alignment_maturity",
+              "section": "alignment_and_control",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.02,
+          "completeness_score": 0.071,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "a042bcf38f1ceddd",
+      "created_at": "2026-12-15T11:58:57.794Z"
+    },
+    {
+      "id": "8ff5fc66-ff61-49f6-a9fe-a3e9d562723f",
+      "title": "GitHub Repository: fengzi5422/chatAI",
+      "description": "chatAI Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/fengzi5422/chatAI",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-15T11:59:25.968Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.064,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.064,
+      "confidence_score": 0.18,
+      "content": "chatAI Stars: 0.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+        "dimensions": {
+          "alignment_maturity": {
+            "dimension": "alignment_maturity",
+            "section": "alignment_and_control",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.18,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": false,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+          "dimensions": {
+            "alignment_maturity": {
+              "dimension": "alignment_maturity",
+              "section": "alignment_and_control",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.02,
+          "completeness_score": 0.044,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "b5c638e4e6978517",
+      "created_at": "2026-12-15T11:59:25.968Z"
+    },
+    {
+      "id": "4f5494b7-bfda-4337-bf0e-a87a5778ab02",
+      "title": "GitHub Repository: ankitanand1232/india-air-quality-forecast",
+      "description": "Live air quality forecasting for Indian cities: data pipeline, ML models and Streamlit app Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/ankitanand1232/india-air-quality-forecast",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-15T11:59:25.968Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.085,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.085,
+      "confidence_score": 0.18,
+      "content": "Live air quality forecasting for Indian cities: data pipeline, ML models and Streamlit app Stars: 0.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+        "dimensions": {
+          "alignment_maturity": {
+            "dimension": "alignment_maturity",
+            "section": "alignment_and_control",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.18,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": false,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+          "dimensions": {
+            "alignment_maturity": {
+              "dimension": "alignment_maturity",
+              "section": "alignment_and_control",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.02,
+          "completeness_score": 0.065,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "091100e55e566068",
+      "created_at": "2026-12-15T11:59:25.968Z"
     }
   ],
   "feeds": [
@@ -3251,7 +5161,7 @@
       "description": "Official OpenAI model releases, safety frameworks, and policy updates.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:20.003Z",
+      "last_synced_at": "2026-12-15T11:59:25.260Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3268,7 +5178,7 @@
       "description": "Frontier AI science, reasoning systems, and safety engineering from DeepMind.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:19.852Z",
+      "last_synced_at": "2026-12-15T11:59:25.049Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3285,7 +5195,7 @@
       "description": "Compute clusters, GPU architectures, sovereign AI factories, and scaling systems.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:19.920Z",
+      "last_synced_at": "2026-12-15T11:59:25.147Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3302,7 +5212,7 @@
       "description": "Large-scale distributed training, infrastructure, and open-weights engineering.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:19.976Z",
+      "last_synced_at": "2026-12-15T11:59:25.209Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3319,7 +5229,7 @@
       "description": "Enterprise AI infrastructure, agentic deployments, and cloud compute scaling.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:19.956Z",
+      "last_synced_at": "2026-12-15T11:59:25.161Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3336,7 +5246,7 @@
       "description": "Open-source model weights, training evaluations, and tooling releases.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:19.968Z",
+      "last_synced_at": "2026-12-15T11:59:25.190Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3353,7 +5263,7 @@
       "description": "Foundational machine learning, algorithms, and scientific discovery notes.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:20.272Z",
+      "last_synced_at": "2026-12-15T11:59:25.631Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3370,7 +5280,7 @@
       "description": "AI systems research, reasoning agents, interpretability, and societal impact.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:20.529Z",
+      "last_synced_at": "2026-12-15T11:59:25.463Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3387,7 +5297,7 @@
       "description": "UC Berkeley research blog on RL, robotics, foundation models, and alignment.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:20.519Z",
+      "last_synced_at": "2026-12-15T11:59:25.704Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3404,7 +5314,7 @@
       "description": "Technical alignment, interpretability, corrigibility, and oversight essays.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:20.088Z",
+      "last_synced_at": "2026-12-15T11:59:26.324Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3421,7 +5331,7 @@
       "description": "Reporting on AI governance, geopolitics, energy bottlenecks, and deployment.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:19.938Z",
+      "last_synced_at": "2026-12-15T11:59:25.170Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3438,7 +5348,7 @@
       "description": "Deep technical coverage of semiconductors, AI policy, and computing breakthroughs.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:20.031Z",
+      "last_synced_at": "2026-12-15T11:59:25.226Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3455,7 +5365,7 @@
       "description": "Weekly synthesis of frontier AI capability papers, policy shifts, and compute trends.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:20.105Z",
+      "last_synced_at": "2026-12-15T11:59:25.284Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3472,7 +5382,7 @@
       "description": "Real-time developer and research community discussions via HN Algolia.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:21.056Z",
+      "last_synced_at": "2026-12-15T11:59:26.192Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3489,7 +5399,7 @@
       "description": "Live Atom feed of newest cs.AI, cs.LG, and cs.CY preprints from arXiv.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:20.284Z",
+      "last_synced_at": "2026-12-15T11:59:25.479Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3506,7 +5416,7 @@
       "description": "Curated daily AI research papers and capability breakthroughs.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:20.364Z",
+      "last_synced_at": "2026-12-15T11:59:25.565Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3523,7 +5433,7 @@
       "description": "Recently updated open-source repositories across alignment and agents.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-13T10:35:21.110Z",
+      "last_synced_at": "2026-12-15T11:59:25.968Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -3657,7 +5567,7 @@
         "technological_concentration": {
           "market_structure": "competitive_ecosystem",
           "open_source_viability": 0.686,
-          "frontier_actor_count": 12
+          "frontier_actor_count": 4
         },
         "asi_emergence": {
           "emergence_mode": "institutional_cyborg_network",
@@ -3686,7 +5596,7 @@
             "economic": "Productivity expands by roughly 13.18x while automation reshapes cognitive labor markets across finance, logistics, and research. Policy makers rely on post scarcity commons channels to cushion displaced workers and sustain aggregate demand.",
             "geopolitical": "Strategic competition unfolds across a unipolar strategic landscape anchored by a single leading power, where states weigh open ecosystems against export restrictions and verification treaties. Cross-border model diffusion forces rivals to negotiate baseline incident-reporting protocols despite persistent mistrust.",
             "societal": "Public institutions adapt around cognitive augmentation norms as citizens debate meaningful human agency in civic and medical decisions. Educational and legal systems reorganize to certify human accountability alongside high-speed automated judgment.",
-            "alignment": "High assurance verification and transparent oversight allow engineers to audit internal goals reliably without hidden failure modes."
+            "alignment": "Formal behavioral invariants pair with independent red-teaming so novel non transformer objectives stay legible (0.78). Continuous monitor gating confirms conditionally stable responsiveness before widening institutional cyborg network privileges (0.92 maturity, 0.16 risk)."
           },
           "wildcards": [
             "An unexpected breakthrough in formal interpretability halves verification costs ahead of major capability milestones.",
@@ -3894,7 +5804,7 @@
         "technological_concentration": {
           "market_structure": "competitive_ecosystem",
           "open_source_viability": 0.798,
-          "frontier_actor_count": 7
+          "frontier_actor_count": 4
         },
         "asi_emergence": {
           "emergence_mode": "constrained_oracle_architecture",
@@ -3923,7 +5833,7 @@
             "economic": "Productivity expands by roughly 3.95x while automation reshapes cognitive labor markets across finance, logistics, and research. Policy makers rely on public compute dividends channels to cushion displaced workers and sustain aggregate demand.",
             "geopolitical": "Strategic competition unfolds across a unipolar strategic landscape anchored by a single leading power, where states weigh open ecosystems against export restrictions and verification treaties. Cross-border model diffusion forces rivals to negotiate baseline incident-reporting protocols despite persistent mistrust.",
             "societal": "Public institutions adapt around tool assistance norms as citizens debate meaningful human agency in civic and medical decisions. Educational and legal systems reorganize to certify human accountability alongside high-speed automated judgment.",
-            "alignment": "Alignment methods remain conditionally stable under careful supervision, though subtle specification gaps persist across autonomous tasks."
+            "alignment": "Diagnostic probes track verified corrigible behavior across world model agents systems (maturity 0.50), though subtle specification gaps linger. Runtime anomaly monitors police ambiguous instrumental strategies under constrained oracle architecture operations (0.43 deception pressure)."
           },
           "wildcards": [
             "An unexpected breakthrough in formal interpretability halves verification costs ahead of major capability milestones.",

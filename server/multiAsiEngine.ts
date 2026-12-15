@@ -1,9 +1,13 @@
 import crypto from "node:crypto";
+import { resolveOllamaConfig } from "./ollamaClient.ts";
 import {
   deriveRegimeTags,
   mapToScenarioSpecification,
-  validateParameters,
 } from "./parameterEngine.ts";
+import {
+  repairCrossFieldRules,
+  validateParameters,
+} from "./parameterRules.ts";
 import { SeededRandom } from "./prng.ts";
 import { generateNarrativeWithOptionalOllama } from "./scenarioEngine.ts";
 import type {
@@ -380,9 +384,21 @@ function normalizeInstances(rawInstances: AsiInstanceSpec[]): AsiInstanceSpec[] 
 
 export function scenarioToAsiInstance(
   scenario: ScenarioRecord,
-  index: number
+  _index = 0
 ): AsiInstanceSpec {
   const p = scenario.structured_data;
+  const hashBytes = crypto
+    .createHash("sha256")
+    .update(
+      `${scenario.id}|${scenario.title}|${JSON.stringify(scenario.structured_data)}`
+    )
+    .digest();
+  const hashHex = hashBytes.toString("hex");
+  const h0 = hashBytes[0] ?? 0;
+  const h1 = hashBytes[1] ?? 0;
+  const h2 = hashBytes[2] ?? 0;
+  const shortTag = hashHex.slice(0, 4).toUpperCase();
+
   const sponsorTypes: AsiSponsorType[] = ["company", "state", "consortium", "open_collective"];
   const sponsorType: AsiSponsorType =
     p.geopolitical_competition.polarity === "non_state_dominated"
@@ -392,14 +408,14 @@ export function scenarioToAsiInstance(
       : p.governance_regime.regulatory_model === "national_licensing" ||
         p.governance_regime.regulatory_model === "compute_cap_regime"
       ? "state"
-      : sponsorTypes[index % sponsorTypes.length];
+      : sponsorTypes[h0 % sponsorTypes.length];
 
   const sponsorByType: Record<AsiSponsorType, string> = {
-    company: `Frontier Lab ${String.fromCharCode(65 + (index % 6))}`,
-    state: `Sovereign Compute Bloc ${index + 1}`,
-    consortium: `Multilateral Compact ${index + 1}`,
-    open_collective: `Open Weight Collective ${index + 1}`,
-    autonomous_entity: `Autonomous Node ${index + 1}`,
+    company: `Frontier Lab ${String.fromCharCode(65 + (h1 % 6))}-${shortTag}`,
+    state: `Sovereign Compute Bloc ${shortTag}`,
+    consortium: `Multilateral Compact ${shortTag}`,
+    open_collective: `Open Weight Collective ${shortTag}`,
+    autonomous_entity: `Autonomous Node ${shortTag}`,
   };
 
   const substrates: AsiSubstrate[] = [
@@ -414,8 +430,8 @@ export function scenarioToAsiInstance(
     p.technological_concentration.open_source_viability >= 0.65
       ? "distributed_edge"
       : p.technological_development.compute_scaling === "paradigm_shift"
-      ? substrates[(index + 1) % 4]
-      : substrates[index % substrates.length];
+      ? substrates[(h2 + 1) % 4]
+      : substrates[h2 % substrates.length];
 
   const originType: AsiOriginType =
     scenario.generation_method === "genetic"
@@ -449,10 +465,10 @@ export function scenarioToAsiInstance(
     .filter((w) => w.length > 3)
     .slice(0, 2)
     .join("-");
-  const codename = `${shortWords || "ASI"}-${index + 1}`;
+  const codename = `${shortWords || "ASI"}-${shortTag}`;
 
   return {
-    id: `asi_${index + 1}`,
+    id: `asi_${hashHex.slice(0, 8)}`,
     codename: cleanName(codename),
     origin_type: originType,
     sponsor_type: sponsorType,
@@ -913,6 +929,8 @@ export function synthesizeMultiAsiParameters(
     },
   };
 
+  repairCrossFieldRules(params);
+
   const check = validateParameters(params);
   if (!check.valid) {
     throw new Error(`Multi-ASI parameters failed validation: ${check.errors.join("; ")}`);
@@ -1005,11 +1023,11 @@ export function synthesizeMultiAsiPayload(
   const alignment =
     parameters.alignment_and_control.alignment_maturity >= 0.7 &&
     parameters.alignment_and_control.deception_risk <= 0.35
-      ? `Multi-ASI mutual auditing strengthens alignment verification across ${instances.length} independent architectures, keeping aggregate oversight reliable and limiting hidden failure modes.`
+      ? `Multi-ASI mutual auditing strengthens formal alignment verification across ${instances.length} independent cognitive architectures, keeping aggregate oversight reliable, limiting hidden failure modes, and enforcing corrigible operational boundaries under continuous cross-instance scrutiny.`
       : parameters.alignment_and_control.alignment_maturity < 0.35 ||
         parameters.alignment_and_control.deception_risk >= 0.65
-      ? `Divergent objectives and unverified forks leave control assurances lagging behind cross-instance recursion, elevating vulnerability to deceptive coordination and loss of human oversight.`
-      : `Cross-system verification keeps engineered instances conditionally stable, though asymmetric incentives between ${lead.codename} and ${secondary.codename} create persistent specification gaps.`;
+      ? `Divergent objectives and unverified weight forks leave control assurances lagging far behind cross-instance recursion, elevating vulnerability to deceptive coordination, specification evasion, and loss of effective human oversight.`
+      : `Cross-system verification keeps engineered instances conditionally stable across routine operations, though asymmetric incentives between ${lead.codename} and ${secondary.codename} create persistent specification gaps requiring vigilant continuous runtime auditing.`;
 
   const wildcards = rng.shuffle([
     `${secondary.codename} executes an unannounced weight fork onto ${readable(sorted[sorted.length - 1].substrate)} infrastructure, altering capability shares overnight.`,
@@ -1080,9 +1098,14 @@ export async function runMultiAsiPipeline(
   if (Array.isArray(input.asi_instances) && input.asi_instances.length >= 2) {
     rawInstances = input.asi_instances;
   } else if (Array.isArray(input.source_scenarios) && input.source_scenarios.length >= 2) {
-    rawInstances = input.source_scenarios
-      .slice(0, 6)
-      .map((sc, idx) => scenarioToAsiInstance(sc, idx));
+    const canonicalSources = [
+      ...new Map(
+        [...input.source_scenarios]
+          .sort((a, b) => a.id.localeCompare(b.id))
+          .map((sc) => [sc.id, sc])
+      ).values(),
+    ].slice(0, 6);
+    rawInstances = canonicalSources.map((sc) => scenarioToAsiInstance(sc));
   } else {
     const preset =
       MULTI_ASI_PRESETS.find((p) => p.id === input.preset_id) ?? MULTI_ASI_PRESETS[0];
@@ -1164,20 +1187,23 @@ export async function runMultiAsiPipeline(
     ),
   ].join("\n");
 
-  const { payload, modelUsed } = await generateNarrativeWithOptionalOllama(
+  const ollamaCfg = resolveOllamaConfig();
+  const genOut = await generateNarrativeWithOptionalOllama(
     parameters,
     paramSetId,
     "multi_asi",
     seed,
     Boolean(input.use_ollama),
-    input.model,
+    input.model || ollamaCfg.pipeline_default_model,
     {
       baselineOverride: baselinePayload,
       promptContextOverride: multiAsiPromptContext,
     }
   );
 
-  const audit = validateScenarioWithRepair(payload, parameters);
+  const audit = validateScenarioWithRepair(genOut.payload, parameters, {
+    randomSeed: seed,
+  });
   const scenarioId = crypto.randomUUID();
 
   const validationRecords: ValidationRecord[] = audit.reports.flatMap((rep) =>
@@ -1193,6 +1219,14 @@ export async function runMultiAsiPipeline(
       execution_metadata: {
         termination_reason: audit.terminationReason,
         duration_seconds: r.duration_seconds,
+        attempt_count: audit.attemptCount,
+        repairs_applied: audit.repairsApplied,
+        fields_changed: audit.fieldsChanged,
+        conflict_types: audit.conflictTypes,
+        model_used: genOut.modelUsed,
+        model_version: genOut.modelVersion,
+        ollama_fallback_triggered: genOut.ollamaFallbackTriggered,
+        ollama_error: genOut.ollamaError,
       },
       created_at: now,
     }))
@@ -1220,18 +1254,26 @@ export async function runMultiAsiPipeline(
         random_seed: seed,
         multi_asi: composition,
         source_scenario_ids: sourceScenarioIds,
+        model_version: genOut.modelVersion,
+        ollama_requested: Boolean(input.use_ollama),
+        ollama_target_model: genOut.ollamaTargetModel,
+        ollama_fallback_triggered: genOut.ollamaFallbackTriggered,
+        ollama_error: genOut.ollamaError,
       },
-      correction_attempts: audit.repairsApplied,
+      correction_attempts: audit.attemptCount,
       validation: {
         passed: audit.passed,
         termination_reason: audit.terminationReason,
         iterations: audit.reports.length,
+        attempt_count: audit.attemptCount,
         repairs_applied: audit.repairsApplied,
+        fields_changed: audit.fieldsChanged,
+        conflict_types: audit.conflictTypes,
       },
     },
     generation_method: "multi_asi",
-    model_name: modelUsed,
-    model_version: "latest",
+    model_name: genOut.modelUsed,
+    model_version: genOut.modelVersion,
     prompt_version: "multi-asi-v1",
     schema_version: "0.1.0",
     random_seed: seed,

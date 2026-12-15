@@ -73,12 +73,11 @@ export function OllamaModelSelector({
   const installedSet = new Set(installedModels.map((m) => m.name));
   const fallbackPresets = [
     {
-      name: discovery?.configured_defaults.pipeline_default ?? "qwen2.5:3b",
-      note: "pipeline default",
-    },
-    {
-      name: discovery?.configured_defaults.config_model ?? "llama3.1",
-      note: "config/models.json",
+      name:
+        discovery?.configured_defaults.pipeline_default ??
+        discovery?.configured_defaults.config_model ??
+        "qwen2.5:3b",
+      note: discovery?.configured_defaults.config_source ?? "config/ollama.json",
     },
     { name: "Gemma3:4b", note: "calibrated" },
   ].filter(

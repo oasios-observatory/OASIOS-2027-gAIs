@@ -3,7 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import express from "express";
 import { buildAnalysisSuite } from "./analysisEngine.ts";
+import { evaluateDiagnosticGate } from "./diagnosticGate.ts";
 import {
+  resolveExperimentDefaults,
   runEvolutionPipeline,
   type BreedingMode,
   type CrossoverStrategy,
@@ -22,6 +24,7 @@ import { discoverInstalledOllamaModels } from "./ollamaClient.ts";
 import {
   buildReportDataPayload,
   executeExperimentStateless,
+  resampleBlockedEvidenceStateless,
   syncFeedsStateless,
   type LinkedSignalPreview,
 } from "./pipelineStateless.ts";
@@ -39,6 +42,7 @@ import type {
   GenerationMethod,
   MultiAsiEcosystemRegime,
   ParameterSetRecord,
+  PublicationState,
   QuantitativeObservation,
   ScenarioPayload,
   ScenarioRecord,
@@ -129,14 +133,32 @@ export function createApiRouter(): express.Router {
 
   // Experiments
   router.get("/experiments", (_req, res) => {
+    const allSignals = [...store.signals.values()];
     const items = [...store.experiments.values()]
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .map((exp) => {
         const expScenarios = [...store.scenarios.values()].filter(
           (s) => s.experiment_id === exp.id
         );
+        const expScenarioIds = new Set(expScenarios.map((s) => s.id));
+        const gate =
+          exp.diagnostic_gate ??
+          (expScenarios.length > 0
+            ? evaluateDiagnosticGate({
+                scope: "batch",
+                scenarios: expScenarios,
+                signals: allSignals,
+                parameterSetSignals: store.parameterSetSignals,
+                scenarioSignals: store.scenarioSignals,
+                validationResults: store.validationResults.filter((v) =>
+                  expScenarioIds.has(v.scenario_id)
+                ),
+                persistedForAudit: true,
+              })
+            : null);
         return {
           ...exp,
+          diagnostic_gate: gate,
           counts: {
             parameter_sets: [...store.parameterSets.values()].filter(
               (p) => p.experiment_id === exp.id
@@ -197,6 +219,7 @@ export function createApiRouter(): express.Router {
       evidence_weight?: number | null;
       exclude_unverified_sources?: boolean | null;
       parent_scenario_ids?: string[];
+      auto_resample?: boolean;
     };
 
     if (exp.generation_method === "genetic") {
@@ -220,41 +243,83 @@ export function createApiRouter(): express.Router {
           });
         }
 
+        const expDefaults = resolveExperimentDefaults();
+        const cfgGenerations =
+          typeof exp.configuration?.generations === "number"
+            ? exp.configuration.generations
+            : undefined;
+        const cfgPopSize =
+          typeof exp.configuration?.population_size === "number"
+            ? exp.configuration.population_size
+            : undefined;
+        const bodyReq = body as typeof body & {
+          generations?: number;
+          population_size?: number;
+        };
+
         const evoResult = await runEvolutionPipeline({
           experiment_name: exp.name,
           description: exp.description,
           parent_scenarios: parents,
           archive_scenarios: allScenarios,
-          generations: 3,
-          population_size: 8,
+          generations:
+            typeof bodyReq?.generations === "number"
+              ? bodyReq.generations
+              : cfgGenerations ?? expDefaults.default_generations,
+          population_size:
+            typeof bodyReq?.population_size === "number"
+              ? bodyReq.population_size
+              : cfgPopSize ?? expDefaults.default_population_size,
           offspring_count: Math.max(1, Math.min(8, Math.trunc(body?.count ?? 2))),
           breeding_mode: "crossover_and_mutation",
           crossover_strategy: "two_point_domain",
           objective: "balanced",
           mutation_rate: 0.35,
           mutation_strength: 0.22,
-          random_seed: exp.random_seed ?? 400,
+          random_seed: exp.random_seed ?? expDefaults.random_seed ?? 400,
           use_ollama: Boolean(body?.use_ollama),
           model: body?.model,
         });
 
         for (const ps of evoResult.parameterSets) {
-          store.parameterSets.set(ps.id, { ...ps, experiment_id: exp.id });
+          store.ingestParameterSet({ ...ps, experiment_id: exp.id });
         }
         for (const sc of evoResult.scenarios) {
-          store.scenarios.set(sc.id, { ...sc, experiment_id: exp.id });
+          store.ingestScenario({ ...sc, experiment_id: exp.id });
         }
         for (const vr of evoResult.validationRecords) {
           store.validationResults.push(vr);
         }
+        const expScenarios = [...store.scenarios.values()].filter(
+          (s) => s.experiment_id === exp.id
+        );
+        const expScenarioIds = new Set(expScenarios.map((s) => s.id));
+        const diagnosticGate = evaluateDiagnosticGate({
+          scope: "batch",
+          scenarios: expScenarios,
+          signals: [...store.signals.values()],
+          parameterSetSignals: store.parameterSetSignals,
+          scenarioSignals: store.scenarioSignals,
+          validationResults: store.validationResults.filter((v) =>
+            expScenarioIds.has(v.scenario_id)
+          ),
+          persistedForAudit: true,
+        });
         exp.status = "completed";
         exp.completed_at = new Date().toISOString();
         exp.updated_at = exp.completed_at;
+        exp.diagnostic_gate = diagnosticGate;
+        exp.configuration = {
+          ...(exp.configuration ?? {}),
+          diagnostic_gate: diagnosticGate,
+        };
         store.saveToDisk();
 
         return res.json({
           ...evoResult,
           experiment: exp,
+          diagnostic_gate: diagnosticGate,
+          publication_state: diagnosticGate.publication_state,
         });
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Genetic execution failed.";
@@ -273,10 +338,54 @@ export function createApiRouter(): express.Router {
         max_signals: body?.max_signals ?? null,
         evidence_weight: body?.evidence_weight ?? null,
         exclude_unverified_sources: body?.exclude_unverified_sources ?? true,
+        auto_resample: Boolean(body?.auto_resample),
       });
-      return res.json(result);
+      return res.json({
+        ...result,
+        publication_state: result.diagnostic_gate.publication_state,
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Execution failed.";
+      return res.status(500).json({ error: msg });
+    }
+  });
+
+  // Programmatic Diagnostic Gate Recovery Re-sampling (stateful store)
+  router.post("/experiments/:id/resample", async (req, res) => {
+    const exp = store.experiments.get(req.params.id);
+    if (!exp) {
+      return res.status(404).json({ error: "Experiment not found." });
+    }
+    if (exp.generation_method !== "evidence_based") {
+      return res.status(400).json({
+        error: "Programmatic re-sampling is only supported for evidence_based experiments.",
+      });
+    }
+    const body = req.body as {
+      count?: number;
+      use_ollama?: boolean;
+      model?: string;
+      evidence_weight?: number | null;
+      classification?: string | null;
+      min_relevance?: number | null;
+      exclude_unverified_sources?: boolean | null;
+    };
+    try {
+      const result = await store.resampleBlockedEvidenceBatch(exp.id, {
+        count: body?.count,
+        useOllama: Boolean(body?.use_ollama),
+        model: body?.model,
+        evidence_weight: body?.evidence_weight ?? null,
+        classification: body?.classification ?? null,
+        min_relevance: body?.min_relevance ?? null,
+        exclude_unverified_sources: body?.exclude_unverified_sources ?? true,
+      });
+      return res.json({
+        ...result,
+        publication_state: result.diagnostic_gate.publication_state,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Re-sampling failed.";
       return res.status(500).json({ error: msg });
     }
   });
@@ -333,14 +442,22 @@ export function createApiRouter(): express.Router {
     if (!scenario) {
       return res.status(404).json({ error: "Scenario not found." });
     }
+    const peerPayloads = [...store.scenarios.values()]
+      .filter((s) => s.id !== scenario.id && s.experiment_id === scenario.experiment_id)
+      .map((s) => s.assembled_data.scenario);
     const audit = validateScenarioWithRepair(
       scenario.assembled_data.scenario,
-      scenario.structured_data
+      scenario.structured_data,
+      { peerPayloads, randomSeed: scenario.random_seed }
     );
     return res.json({
       scenario_id: scenario.id,
       passed: audit.passed,
+      attempt_count: audit.attemptCount,
       repairs_applied: audit.repairsApplied,
+      fields_changed: audit.fieldsChanged,
+      conflict_types: audit.conflictTypes,
+      repair_history: audit.repairHistory,
       termination_reason: audit.terminationReason,
       reports: audit.reports,
     });
@@ -350,6 +467,7 @@ export function createApiRouter(): express.Router {
     const body = req.body as {
       payload?: ScenarioPayload;
       scenario_id?: string;
+      peer_payloads?: ScenarioPayload[];
     };
     if (!body?.payload) {
       return res.status(400).json({ error: "payload is required." });
@@ -363,7 +481,11 @@ export function createApiRouter(): express.Router {
 
     const result = validateScenarioWithRepair(
       body.payload,
-      refScenario.structured_data
+      refScenario.structured_data,
+      {
+        peerPayloads: Array.isArray(body.peer_payloads) ? body.peer_payloads : undefined,
+        randomSeed: refScenario.random_seed,
+      }
     );
     return res.json(result);
   });
@@ -371,7 +493,9 @@ export function createApiRouter(): express.Router {
   // Signals
   router.get("/signals", (req, res) => {
     const classification = req.query.classification as string | undefined;
-    let items = [...store.signals.values()].map(reprocessSignalRecord);
+    let items = [...store.signals.values()].map((s) =>
+      s.direction_profile ? s : reprocessSignalRecord(s, "direction_profile_enrichment")
+    );
     if (classification && classification !== "all") {
       items = items.filter((s) => s.classification === classification);
     }
@@ -802,7 +926,9 @@ export function createApiRouter(): express.Router {
   router.get("/pipeline/bootstrap-defaults", (_req, res) => {
     const experiments = [...store.experiments.values()];
     const parameterSets = [...store.parameterSets.values()];
-    const signals = [...store.signals.values()].map(reprocessSignalRecord);
+    const signals = [...store.signals.values()].map((s) =>
+      s.direction_profile ? s : reprocessSignalRecord(s, "direction_profile_enrichment")
+    );
     const feeds = [...store.feeds.values()];
     const validationRecords = [...store.validationResults];
 
@@ -866,6 +992,7 @@ export function createApiRouter(): express.Router {
       evidence_weight?: number | null;
       exclude_unverified_sources?: boolean | null;
       existing_signal_usage?: Record<string, number> | null;
+      auto_resample?: boolean;
     };
 
     const method = body?.generation_method ?? "speculative";
@@ -898,9 +1025,86 @@ export function createApiRouter(): express.Router {
         exclude_unverified_sources: body.exclude_unverified_sources ?? true,
         existing_signal_usage: body.existing_signal_usage ?? null,
       });
-      return res.json(result);
+      let resampledRecovery = null;
+      if (
+        body?.auto_resample &&
+        method === "evidence_based" &&
+        result.diagnostic_gate.publication_state === "blocked"
+      ) {
+        resampledRecovery = await resampleBlockedEvidenceStateless({
+          source_experiment_id: result.experiment.id,
+          source_experiment_name: result.experiment.name,
+          description: result.experiment.description,
+          random_seed: result.experiment.random_seed,
+          count: Math.max(1, Math.min(20, Math.trunc(body.count ?? 3))),
+          signals: Array.isArray(body.signals) ? body.signals : [],
+          use_ollama: Boolean(body.use_ollama),
+          model: body.model,
+          classification: body.classification ?? null,
+          min_relevance: body.min_relevance ?? null,
+          max_signals: body.max_signals ?? null,
+          evidence_weight: body.evidence_weight ?? null,
+          exclude_unverified_sources: body.exclude_unverified_sources ?? true,
+          previous_publication_state: result.diagnostic_gate.publication_state,
+        });
+      }
+      return res.json({
+        ...result,
+        publication_state: result.diagnostic_gate.publication_state,
+        resampled_recovery: resampledRecovery,
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Pipeline execution failed.";
+      return res.status(500).json({ error: msg });
+    }
+  });
+
+  // Programmatic Diagnostic Gate Recovery Re-sampling (stateless pipeline)
+  router.post("/pipeline/resample-experiment", async (req, res) => {
+    const body = req.body as {
+      source_experiment_id?: string | null;
+      source_experiment_name?: string | null;
+      description?: string | null;
+      random_seed?: number | null;
+      count?: number;
+      signals?: SignalRecord[];
+      use_ollama?: boolean;
+      model?: string;
+      classification?: string | null;
+      min_relevance?: number | null;
+      max_signals?: number | null;
+      evidence_weight?: number | null;
+      exclude_unverified_sources?: boolean | null;
+      previous_publication_state?: PublicationState | null;
+    };
+    if (!Array.isArray(body?.signals) || body.signals.length === 0) {
+      return res.status(400).json({
+        error: "signals array is required to perform evidence re-sampling.",
+      });
+    }
+    try {
+      const result = await resampleBlockedEvidenceStateless({
+        source_experiment_id: body.source_experiment_id ?? null,
+        source_experiment_name: body.source_experiment_name ?? null,
+        description: body.description ?? null,
+        random_seed: body.random_seed ?? 200,
+        count: body.count,
+        signals: body.signals,
+        use_ollama: Boolean(body.use_ollama),
+        model: body.model,
+        classification: body.classification ?? null,
+        min_relevance: body.min_relevance ?? null,
+        max_signals: body.max_signals ?? null,
+        evidence_weight: body.evidence_weight ?? null,
+        exclude_unverified_sources: body.exclude_unverified_sources ?? true,
+        previous_publication_state: body.previous_publication_state ?? "blocked",
+      });
+      return res.json({
+        ...result,
+        publication_state: result.diagnostic_gate.publication_state,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Stateless re-sampling failed.";
       return res.status(500).json({ error: msg });
     }
   });
@@ -1035,15 +1239,22 @@ export function createApiRouter(): express.Router {
       scenario_id?: string;
       payload?: ScenarioPayload;
       structured_data?: ScenarioRecord["structured_data"];
+      peer_payloads?: ScenarioPayload[];
     };
     if (!body?.payload || !body?.structured_data) {
       return res.status(400).json({ error: "payload and structured_data are required." });
     }
-    const audit = validateScenarioWithRepair(body.payload, body.structured_data);
+    const audit = validateScenarioWithRepair(body.payload, body.structured_data, {
+      peerPayloads: Array.isArray(body.peer_payloads) ? body.peer_payloads : undefined,
+    });
     return res.json({
       scenario_id: body.scenario_id ?? "",
       passed: audit.passed,
+      attempt_count: audit.attemptCount,
       repairs_applied: audit.repairsApplied,
+      fields_changed: audit.fieldsChanged,
+      conflict_types: audit.conflictTypes,
+      repair_history: audit.repairHistory,
       termination_reason: audit.terminationReason,
       reports: audit.reports,
     });
@@ -1237,7 +1448,22 @@ export function createApiRouter(): express.Router {
         use_ollama: Boolean(body?.use_ollama),
         model: body?.model,
       });
-      return res.json(result);
+      const diagnosticGate = evaluateDiagnosticGate({
+        scope: "batch",
+        scenarios: result.scenarios,
+        validationResults: result.validationRecords,
+        persistedForAudit: false,
+      });
+      result.experiment.diagnostic_gate = diagnosticGate;
+      result.experiment.configuration = {
+        ...result.experiment.configuration,
+        diagnostic_gate: diagnosticGate,
+      };
+      return res.json({
+        ...result,
+        diagnostic_gate: diagnosticGate,
+        publication_state: diagnosticGate.publication_state,
+      });
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : "Evolution pipeline failed.";
@@ -1323,19 +1549,34 @@ export function createApiRouter(): express.Router {
         model: body?.model,
       });
 
+      const diagnosticGate = evaluateDiagnosticGate({
+        scope: "batch",
+        scenarios: result.scenarios,
+        validationResults: result.validationRecords,
+        persistedForAudit: true,
+      });
+      result.experiment.diagnostic_gate = diagnosticGate;
+      result.experiment.configuration = {
+        ...result.experiment.configuration,
+        diagnostic_gate: diagnosticGate,
+      };
       store.experiments.set(result.experiment.id, result.experiment);
       for (const ps of result.parameterSets) {
-        store.parameterSets.set(ps.id, ps);
+        store.ingestParameterSet(ps);
       }
       for (const sc of result.scenarios) {
-        store.scenarios.set(sc.id, sc);
+        store.ingestScenario(sc);
       }
       for (const vr of result.validationRecords) {
         store.validationResults.push(vr);
       }
       store.saveToDisk();
 
-      return res.json(result);
+      return res.json({
+        ...result,
+        diagnostic_gate: diagnosticGate,
+        publication_state: diagnosticGate.publication_state,
+      });
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : "Evolution pipeline failed.";
@@ -1388,8 +1629,21 @@ export function createApiRouter(): express.Router {
         model: body?.model,
       });
 
+      const diagnosticGate = evaluateDiagnosticGate({
+        scope: "batch",
+        scenarios: result.scenarios,
+        validationResults: result.validationRecords,
+        persistedForAudit: false,
+      });
+      result.experiment.diagnostic_gate = diagnosticGate;
+      result.experiment.configuration = {
+        ...result.experiment.configuration,
+        diagnostic_gate: diagnosticGate,
+      };
       return res.json({
         ...result,
+        diagnostic_gate: diagnosticGate,
+        publication_state: diagnosticGate.publication_state,
         scenarios: result.scenarios.map((sc) => ({ ...sc, linked_signals: [] })),
       });
     } catch (err) {
@@ -1417,6 +1671,7 @@ export function createApiRouter(): express.Router {
       ? body.source_scenario_ids
           .map((id) => store.scenarios.get(id))
           .filter((s): s is ScenarioRecord => Boolean(s))
+          .sort((a, b) => a.id.localeCompare(b.id))
       : [];
 
     const hasRoster = Array.isArray(body?.asi_instances) && body.asi_instances.length >= 2;
@@ -1441,19 +1696,34 @@ export function createApiRouter(): express.Router {
         model: body?.model,
       });
 
+      const diagnosticGate = evaluateDiagnosticGate({
+        scope: "batch",
+        scenarios: result.scenarios,
+        validationResults: result.validationRecords,
+        persistedForAudit: true,
+      });
+      result.experiment.diagnostic_gate = diagnosticGate;
+      result.experiment.configuration = {
+        ...result.experiment.configuration,
+        diagnostic_gate: diagnosticGate,
+      };
       store.experiments.set(result.experiment.id, result.experiment);
       for (const ps of result.parameterSets) {
-        store.parameterSets.set(ps.id, ps);
+        store.ingestParameterSet(ps);
       }
       for (const sc of result.scenarios) {
-        store.scenarios.set(sc.id, sc);
+        store.ingestScenario(sc);
       }
       for (const vr of result.validationRecords) {
         store.validationResults.push(vr);
       }
       store.saveToDisk();
 
-      return res.json(result);
+      return res.json({
+        ...result,
+        diagnostic_gate: diagnosticGate,
+        publication_state: diagnosticGate.publication_state,
+      });
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : "Multi-ASI pipeline execution failed.";

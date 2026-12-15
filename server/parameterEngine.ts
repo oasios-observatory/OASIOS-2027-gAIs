@@ -1,11 +1,21 @@
 import { getSourceGovernance } from "./feedConnectors.ts";
+import {
+  repairCrossFieldRules,
+  validateParameters,
+} from "./parameterRules.ts";
 import { SeededRandom } from "./prng.ts";
+import { extractSignalDirectionProfile } from "./signalEngine.ts";
 import type {
+  AnchorSignalMetadata,
+  EvidencePolarity,
   GenerationMethod,
   ParameterConfig,
   ScenarioSpecification,
+  SignalDirectionProfile,
   SignalRecord,
 } from "./types.ts";
+
+export { validateParameters };
 
 function sampleFloat(rng: SeededRandom, low: number, high: number): number {
   return Math.round(rng.uniform(low, high) * 1000) / 1000;
@@ -15,51 +25,15 @@ function clampUnit(value: number): number {
   return Math.round(Math.max(0, Math.min(1, value)) * 10000) / 10000;
 }
 
-export function validateParameters(parameters: ParameterConfig): {
-  valid: boolean;
-  errors: string[];
-  warnings: string[];
-} {
-  const errors: string[] = [];
-  const warnings: string[] = [];
+function logit(p: number): number {
+  const safe = Math.max(0.01, Math.min(0.99, p));
+  return Math.log(safe / (1 - safe));
+}
 
-  if (
-    parameters.technological_concentration.market_structure === "monopoly" &&
-    parameters.technological_concentration.frontier_actor_count > 2
-  ) {
-    errors.push(
-      `Inconsistent market_structure='monopoly' with frontier_actor_count=${parameters.technological_concentration.frontier_actor_count}.`
-    );
-  }
-
-  if (
-    parameters.technological_concentration.market_structure === "decentralized_mesh" &&
-    parameters.technological_concentration.frontier_actor_count < 3
-  ) {
-    errors.push(
-      `Inconsistent market_structure='decentralized_mesh' with frontier_actor_count=${parameters.technological_concentration.frontier_actor_count}.`
-    );
-  }
-
-  if (
-    parameters.alignment_and_control.corrigibility === "verified_corrigible" &&
-    parameters.alignment_and_control.deception_risk > 0.5
-  ) {
-    errors.push(
-      "Inconsistent alignment_and_control: 'verified_corrigible' cannot coexist with deception_risk > 0.5."
-    );
-  }
-
-  if (
-    parameters.asi_emergence.takeoff_speed === "soft_multi_decade" &&
-    parameters.ai_capability_progression.horizon_years < 10
-  ) {
-    warnings.push(
-      "Short horizon_years (<10) paired with 'soft_multi_decade' takeoff_speed."
-    );
-  }
-
-  return { valid: errors.length === 0, errors, warnings };
+function logistic(x: number): number {
+  if (x >= 30) return 1;
+  if (x <= -30) return 0;
+  return 1 / (1 + Math.exp(-x));
 }
 
 export function generateSpeculativeParameters(
@@ -139,7 +113,7 @@ export function generateSpeculativeParameters(
   const alignmentMaturity = sampleFloat(rng, 0.05, 0.95);
   let corrigibility: ParameterConfig["alignment_and_control"]["corrigibility"];
   let deceptionRisk: number;
-  if (enforceCoherence && alignmentMaturity >= 0.75) {
+  if (enforceCoherence && alignmentMaturity >= 0.7) {
     corrigibility = rng.choice(["verified_corrigible", "conditionally_stable"] as const);
     deceptionRisk = sampleFloat(rng, 0.02, 0.35);
   } else if (enforceCoherence && alignmentMaturity < 0.3) {
@@ -277,6 +251,10 @@ export function generateSpeculativeParameters(
     },
   };
 
+  if (enforceCoherence) {
+    repairCrossFieldRules(params);
+  }
+
   const check = validateParameters(params);
   if (!check.valid) {
     throw new Error(`Generated speculative parameters failed validation: ${check.errors.join("; ")}`);
@@ -284,7 +262,11 @@ export function generateSpeculativeParameters(
   return params;
 }
 
-function createBaseParameters(): ParameterConfig {
+/**
+ * Documented Baseline Prior (theta_0) for Bounded Bayesian Log-Odds Updating.
+ * Neutral/moderate prior values across all dimensions before signal evidence is applied.
+ */
+export function createBaseParameters(): ParameterConfig {
   return {
     ai_capability_progression: {
       pace: "steady",
@@ -355,34 +337,15 @@ const UNIT_FLOAT_PATHS: Array<[keyof ParameterConfig, string]> = [
   ["asi_emergence", "strategic_decisiveness"],
 ];
 
-const CLASSIFICATION_DELTAS: Record<string, Array<[keyof ParameterConfig, string, number]>> = {
-  alignment: [
-    ["alignment_and_control", "alignment_maturity", 0.14],
-    ["alignment_and_control", "deception_risk", -0.08],
-    ["ai_architecture", "interpretability_level", 0.1],
-  ],
-  compute: [
-    ["ai_capability_progression", "recursive_self_improvement_rate", 0.1],
-    ["economic_transformation", "automation_displacement", 0.08],
-    ["technological_concentration", "open_source_viability", -0.06],
-  ],
-  governance: [
-    ["governance_regime", "enforcement_capacity", 0.14],
-    ["human_ai_relationship", "human_agency_preservation", 0.08],
-  ],
-  geopolitic: [
-    ["geopolitical_competition", "race_intensity", 0.14],
-    ["technological_concentration", "open_source_viability", -0.08],
-  ],
-  economic: [
-    ["economic_transformation", "automation_displacement", 0.14],
-    ["human_ai_relationship", "societal_trust", -0.05],
-  ],
-  ai_capability: [
-    ["ai_capability_progression", "recursive_self_improvement_rate", 0.12],
-    ["ai_architecture", "agentic_autonomy", 0.09],
-  ],
-};
+// Bounded Bayesian log-odds parameters:
+//   log_odds(theta_d) = logit(theta_{0,d}) + L_MAX * tanh(rawDelta_d / L_MAX) + weakPrior + contentNoise
+const BAYESIAN_LOG_ODDS_CAP = 2.6;
+const BAYESIAN_UNIT_GAIN = 1.85;
+const HORIZON_DELTA_CAP = 20.0;
+const HORIZON_GAIN = 11.5;
+const PRODUCTIVITY_DELTA_CAP = 11.5;
+const PRODUCTIVITY_GAIN = 4.4;
+const DEFAULT_MAX_CAPTURE_SHARE = 0.35;
 
 export interface EvidenceOptions {
   classification?: string | null;
@@ -392,8 +355,36 @@ export interface EvidenceOptions {
   evidence_weight?: number | null;
   random_seed?: number | null;
   signal_usage_counts?: Map<string, number>;
+  global_signal_usage_counts?: Map<string, number>;
   max_signal_reuse?: number | null;
+  batch_size?: number | null;
+  batch_index?: number | null;
+  max_capture_share?: number | null;
+  strict_reuse_cap?: boolean | null;
   exclude_unverified_sources?: boolean | null;
+  focal_stratum_mode?: "balanced" | "domain_stratified" | null;
+}
+
+export interface EvidenceAccumulationSummary {
+  scheme: "bounded_bayesian_log_odds_v1";
+  log_odds_cap: number;
+  evidence_weight: number;
+  selected_count: number;
+  distinct_classifications: number;
+  distinct_independence_groups: number;
+  dimension_summaries: Record<
+    string,
+    {
+      prior: number;
+      posterior: number;
+      raw_log_odds_delta: number;
+      bounded_log_odds_delta: number;
+      positive_mass: number;
+      negative_mass: number;
+      neutral_count: number;
+      disagreement: number;
+    }
+  >;
 }
 
 const UNVERIFIED_GOVERNANCE_STATUSES = new Set([
@@ -402,15 +393,172 @@ const UNVERIFIED_GOVERNANCE_STATUSES = new Set([
   "unverified_external",
 ]);
 
+function roundRobinStratifiedPick(
+  candidatePool: SignalRecord[],
+  cap: number,
+  usageCounts: Map<string, number> | undefined,
+  globalUsageCounts: Map<string, number> | undefined,
+  maxReuse: number,
+  batchIndex: number,
+  rng: SeededRandom,
+  focalStratumMode: "balanced" | "domain_stratified" = "balanced"
+): SignalRecord[] {
+  if (candidatePool.length === 0 || cap <= 0) return [];
+
+  const preferredPolarity =
+    batchIndex % 2 === 0 ? "positive" : "negative";
+
+  const scored = candidatePool.map((sig) => {
+    const base =
+      Math.max(0.05, sig.relevance_score ?? 0.3) *
+      (0.5 + 0.5 * Math.max(0.15, sig.confidence_score ?? 0.3));
+    const used = usageCounts?.get(sig.id) ?? 0;
+    const globalUsed = globalUsageCounts?.get(sig.id) ?? 0;
+    const batchFactor = 1 / (1 + 1.5 * used);
+    const globalFactor = 1 / (1 + 0.35 * globalUsed);
+    const jitter = 0.8 + rng.uniform(0, 0.4);
+    const gov = getSourceGovernance(sig.source_name);
+    const govBonus = UNVERIFIED_GOVERNANCE_STATUSES.has(gov.review_status) ? 0.65 : 1.05;
+    const sigPol = sig.direction_profile?.overall_polarity ?? "neutral";
+    const polarityBonus =
+      focalStratumMode === "domain_stratified" && sigPol === preferredPolarity
+        ? 1.35
+        : 1.0;
+    return {
+      sig,
+      used,
+      globalUsed,
+      sigPol,
+      independenceGroup: gov.independence_group,
+      weight: base * batchFactor * globalFactor * jitter * govBonus * polarityBonus,
+    };
+  });
+
+  // Sort least-used in current batch first, then globally least-used, then composite weight
+  scored.sort((a, b) => {
+    if (a.used !== b.used) return a.used - b.used;
+    if (a.globalUsed !== b.globalUsed) return a.globalUsed - b.globalUsed;
+    return b.weight - a.weight;
+  });
+
+  // Domain-stratified round-robin across classifications & independence groups
+  const byDomain = new Map<string, typeof scored>();
+  for (const item of scored) {
+    const arr = byDomain.get(item.sig.classification) ?? [];
+    arr.push(item);
+    byDomain.set(item.sig.classification, arr);
+  }
+  const sortedDomains = [...byDomain.keys()].sort();
+  const rot = sortedDomains.length > 0 ? Math.abs(batchIndex) % sortedDomains.length : 0;
+  const domains =
+    focalStratumMode === "domain_stratified"
+      ? [...sortedDomains.slice(rot), ...sortedDomains.slice(0, rot)]
+      : (() => {
+          const shuffled = rng.shuffle([...sortedDomains]);
+          const sRot = shuffled.length > 0 ? Math.abs(batchIndex) % shuffled.length : 0;
+          return [...shuffled.slice(sRot), ...shuffled.slice(0, sRot)];
+        })();
+
+  const chosen: SignalRecord[] = [];
+  const chosenIds = new Set<string>();
+  const groupCounts = new Map<string, number>();
+
+  const tryPickFromBucket = (
+    dom: string,
+    maxGroupPerScenario: number,
+    preferPolarityMatch = false
+  ): boolean => {
+    const bucket = byDomain.get(dom) ?? [];
+    const idx = bucket.findIndex(
+      (item) =>
+        !chosenIds.has(item.sig.id) &&
+        (usageCounts?.get(item.sig.id) ?? 0) < maxReuse &&
+        (groupCounts.get(item.independenceGroup) ?? 0) < maxGroupPerScenario &&
+        (!preferPolarityMatch || item.sigPol === preferredPolarity)
+    );
+    if (idx < 0) return false;
+    const picked = bucket[idx];
+    chosen.push(picked.sig);
+    chosenIds.add(picked.sig.id);
+    groupCounts.set(
+      picked.independenceGroup,
+      (groupCounts.get(picked.independenceGroup) ?? 0) + 1
+    );
+    return true;
+  };
+
+  if (focalStratumMode === "domain_stratified" && domains.length >= 2 && cap >= 2) {
+    const focalDomain = domains[0];
+    const focalTarget = Math.min(cap, Math.max(2, Math.ceil(cap * 0.65)));
+    while (chosen.length < focalTarget) {
+      const picked =
+        tryPickFromBucket(focalDomain, 2, true) ||
+        tryPickFromBucket(focalDomain, 2, false) ||
+        tryPickFromBucket(focalDomain, Number.POSITIVE_INFINITY, false);
+      if (!picked) break;
+    }
+  }
+
+  // Pass 1: domain round-robin prioritizing unseen / low-duplication independence groups
+  let progressed = true;
+  while (chosen.length < cap && progressed) {
+    progressed = false;
+    for (const dom of domains) {
+      if (chosen.length >= cap) break;
+      if (
+        (focalStratumMode === "domain_stratified" && tryPickFromBucket(dom, 1, true)) ||
+        tryPickFromBucket(dom, 1) ||
+        tryPickFromBucket(dom, 2)
+      ) {
+        progressed = true;
+      }
+    }
+  }
+
+  // Pass 2: still round-robin across domains, relaxing independence-group limit
+  progressed = true;
+  while (chosen.length < cap && progressed) {
+    progressed = false;
+    for (const dom of domains) {
+      if (chosen.length >= cap) break;
+      if (tryPickFromBucket(dom, Number.POSITIVE_INFINITY)) {
+        progressed = true;
+      }
+    }
+  }
+
+  return chosen;
+}
+
 export function selectEvidenceSignals(
   allSignals: SignalRecord[],
   options: EvidenceOptions = {}
 ): SignalRecord[] {
-  const floor = options.min_relevance ?? 0.0;
-  const cap = Math.min(20, Math.max(1, options.max_signals ?? 8));
-  if (cap <= 0 || allSignals.length === 0) return [];
+  const requestedCap = Math.min(20, Math.max(1, options.max_signals ?? 8));
+  if (requestedCap <= 0 || allSignals.length === 0) return [];
 
+  const floor = options.min_relevance ?? 0.0;
   const excludeUnverified = options.exclude_unverified_sources ?? true;
+  const maxCaptureShare = Math.min(
+    1,
+    Math.max(0.05, options.max_capture_share ?? DEFAULT_MAX_CAPTURE_SHARE)
+  );
+  const capFromBatch =
+    options.batch_size != null
+      ? Math.max(1, Math.floor(maxCaptureShare * Math.max(1, Math.trunc(options.batch_size))))
+      : null;
+
+  const maxReuse =
+    options.max_signal_reuse != null && capFromBatch != null
+      ? Math.min(Math.max(1, Math.trunc(options.max_signal_reuse)), capFromBatch)
+      : options.max_signal_reuse != null
+      ? Math.max(1, Math.trunc(options.max_signal_reuse))
+      : capFromBatch ?? 3;
+
+  const strictCap = options.strict_reuse_cap ?? true;
+  const usageCounts = options.signal_usage_counts;
+  const globalUsageCounts = options.global_signal_usage_counts;
+  const batchIndex = Math.max(0, Math.trunc(options.batch_index ?? 0));
 
   const baseFiltered = allSignals.filter((s) => {
     if (options.classification && s.classification !== options.classification) {
@@ -421,109 +569,101 @@ export function selectEvidenceSignals(
     }
     return (s.relevance_score ?? 0) >= floor;
   });
+  if (baseFiltered.length === 0) return [];
 
-  // Governance pass: exclude unreviewed code artifacts & crowd aggregators unless explicitly requested or corpus lacks verified signals
   const verifiedOnly =
     excludeUnverified && !options.source_name
       ? baseFiltered.filter(
           (s) => !UNVERIFIED_GOVERNANCE_STATUSES.has(getSourceGovernance(s.source_name).review_status)
         )
       : baseFiltered;
-  const govFiltered = verifiedOnly.length >= Math.max(3, Math.min(cap, 4)) ? verifiedOnly : baseFiltered;
-
-  // Exclude unclassified general_weak_signal residual whenever domain signals exist
+  const govFiltered = verifiedOnly.length > 0 ? verifiedOnly : baseFiltered;
   const domainOnly = govFiltered.filter((s) => s.classification !== "general_weak_signal");
-  const pool =
-    options.classification === "general_weak_signal" || domainOnly.length < Math.max(3, Math.min(cap, 4))
-      ? govFiltered
-      : domainOnly;
 
-  if (pool.length === 0) return [];
-
-  const usageCounts = options.signal_usage_counts;
-  const maxReuse = Math.max(1, options.max_signal_reuse ?? 3);
-  const rng = new SeededRandom((options.random_seed ?? 200) * 97 + pool.length);
-
-  // Hard reuse exclusion: prefer signals strictly under maxReuse whenever enough non-saturated signals exist
-  const nonSaturated = pool.filter((s) => (usageCounts?.get(s.id) ?? 0) < maxReuse);
-  const candidatePool = nonSaturated.length >= Math.min(cap, pool.length) ? nonSaturated : pool;
-
-  const scored = candidatePool.map((sig) => {
-    const base =
-      Math.max(0.05, sig.relevance_score ?? 0.3) *
-      (0.5 + 0.5 * Math.max(0.15, sig.confidence_score ?? 0.3));
-    const used = usageCounts?.get(sig.id) ?? 0;
-    const hardPenalty =
-      used >= maxReuse ? 0.02 / Math.pow(used - maxReuse + 1, 2) : 1 / (1 + 1.5 * used);
-    const jitter = 0.65 + rng.uniform(0, 0.7);
-    const gov = getSourceGovernance(sig.source_name);
-    const govBonus = UNVERIFIED_GOVERNANCE_STATUSES.has(gov.review_status) ? 0.65 : 1.05;
-    return {
-      sig,
-      used,
-      independenceGroup: gov.independence_group,
-      weight: base * hardPenalty * jitter * govBonus,
-    };
-  });
-
-  // Sort non-saturated and least-used signals first, then by stratified composite weight
-  scored.sort((a, b) => {
-    const aCap = a.used >= maxReuse ? 1 : 0;
-    const bCap = b.used >= maxReuse ? 1 : 0;
-    if (aCap !== bCap) return aCap - bCap;
-    if (a.used !== b.used) return a.used - b.used;
-    return b.weight - a.weight;
-  });
-
-  // Round-robin stratification across domain classifications AND source independence groups
-  const byDomain = new Map<string, typeof scored>();
-  for (const item of scored) {
-    const arr = byDomain.get(item.sig.classification) ?? [];
-    arr.push(item);
-    byDomain.set(item.sig.classification, arr);
+  // Ordered candidate tiers (strictly prefer verified domain signals, only broadening if unsaturated budget is exhausted)
+  const tiers: SignalRecord[][] = [];
+  if (options.classification !== "general_weak_signal" && domainOnly.length > 0) {
+    tiers.push(domainOnly);
   }
-  const domains = rng.shuffle([...byDomain.keys()]);
+  if (govFiltered.length > 0) {
+    tiers.push(govFiltered);
+  }
+  if (baseFiltered.length > 0) {
+    tiers.push(baseFiltered);
+  }
 
-  const chosen: SignalRecord[] = [];
-  const chosenIds = new Set<string>();
-  const groupCounts = new Map<string, number>();
+  const remainingSlotsInPool = (pool: SignalRecord[]) =>
+    pool.reduce((sum, s) => sum + Math.max(0, maxReuse - (usageCounts?.get(s.id) ?? 0)), 0);
 
-  // Pass 1: round-robin by classification, prioritizing unseen independence groups first
-  let progressed = true;
-  while (chosen.length < cap && progressed) {
-    progressed = false;
-    for (const dom of domains) {
-      if (chosen.length >= cap) break;
-      const bucket = byDomain.get(dom) ?? [];
-      const freshGroupIdx = bucket.findIndex(
-        (item) => !chosenIds.has(item.sig.id) && (groupCounts.get(item.independenceGroup) ?? 0) === 0
-      );
-      const fallbackIdx =
-        freshGroupIdx >= 0
-          ? freshGroupIdx
-          : bucket.findIndex(
-              (item) => !chosenIds.has(item.sig.id) && (groupCounts.get(item.independenceGroup) ?? 0) < 2
-            );
-      if (fallbackIdx >= 0) {
-        const picked = bucket[fallbackIdx];
-        chosen.push(picked.sig);
-        chosenIds.add(picked.sig.id);
-        groupCounts.set(
-          picked.independenceGroup,
-          (groupCounts.get(picked.independenceGroup) ?? 0) + 1
-        );
-        progressed = true;
-      }
+  const remainingInBatch =
+    options.batch_size != null
+      ? Math.max(1, Math.trunc(options.batch_size) - batchIndex)
+      : 1;
+
+  // Choose the highest-priority tier with sufficient remaining unsaturated budget for the rest of the batch
+  let activeTier = tiers[tiers.length - 1];
+  for (const tier of tiers) {
+    const unsaturated = tier.filter((s) => (usageCounts?.get(s.id) ?? 0) < maxReuse);
+    const budget = remainingSlotsInPool(unsaturated);
+    if (budget >= remainingInBatch) {
+      activeTier = unsaturated;
+      break;
+    }
+    if (unsaturated.length > 0 && activeTier === tiers[tiers.length - 1]) {
+      activeTier = unsaturated;
     }
   }
 
-  // Pass 2: fill any remaining slots up to cap from remaining scored pool
-  for (const item of scored) {
-    if (chosen.length >= cap) break;
-    if (!chosenIds.has(item.sig.id)) {
-      chosen.push(item.sig);
-      chosenIds.add(item.sig.id);
-    }
+  const nonSaturated = activeTier.filter((s) => (usageCounts?.get(s.id) ?? 0) < maxReuse);
+
+  let effectiveCap = requestedCap;
+  if (options.batch_size != null && nonSaturated.length > 0) {
+    const totalBudget = remainingSlotsInPool(nonSaturated);
+    const quotient = Math.floor(totalBudget / remainingInBatch);
+    const remainder = totalBudget % remainingInBatch;
+    const pacedBudget = Math.max(1, quotient + (remainder > 0 ? 1 : 0));
+    effectiveCap = Math.min(requestedCap, pacedBudget);
+  }
+
+  const rng = new SeededRandom((options.random_seed ?? 200) * 97 + activeTier.length + batchIndex * 13);
+
+  const distinctClasses = new Set(nonSaturated.map((s) => s.classification)).size;
+  const effectiveStratumMode: "balanced" | "domain_stratified" =
+    options.focal_stratum_mode ??
+    ((options.batch_size ?? 1) >= 3 && !options.classification && distinctClasses >= 2
+      ? "domain_stratified"
+      : "balanced");
+
+  if (effectiveStratumMode === "domain_stratified" && options.max_signals == null) {
+    effectiveCap = Math.min(effectiveCap, 5);
+  }
+
+  let chosen: SignalRecord[] = [];
+  if (nonSaturated.length > 0) {
+    chosen = roundRobinStratifiedPick(
+      nonSaturated,
+      effectiveCap,
+      usageCounts,
+      globalUsageCounts,
+      maxReuse,
+      batchIndex,
+      rng,
+      effectiveStratumMode
+    );
+  } else if (!strictCap) {
+    // Explicit non-strict caller fallback (least-used first)
+    const relaxedMax =
+      Math.min(...baseFiltered.map((s) => usageCounts?.get(s.id) ?? 0)) + 1;
+    chosen = roundRobinStratifiedPick(
+      baseFiltered,
+      Math.min(requestedCap, baseFiltered.length),
+      usageCounts,
+      globalUsageCounts,
+      relaxedMax,
+      batchIndex,
+      rng,
+      effectiveStratumMode
+    );
   }
 
   if (usageCounts) {
@@ -539,106 +679,334 @@ export function generateEvidenceParameters(
   allSignals: SignalRecord[],
   randomSeed: number | null = null,
   options: EvidenceOptions = {}
-): { parameters: ParameterConfig; selectedSignals: SignalRecord[] } {
+): {
+  parameters: ParameterConfig;
+  selectedSignals: SignalRecord[];
+  anchorMetadata: AnchorSignalMetadata[];
+  evidenceSummary: EvidenceAccumulationSummary;
+} {
   const rng = new SeededRandom(randomSeed);
-  const weightFactor = Math.max(0, Math.min(1, options.evidence_weight ?? 0.65));
+  const weightFactor = Math.max(0, Math.min(1.5, options.evidence_weight ?? 0.75));
   const selected = selectEvidenceSignals(allSignals, {
     ...options,
     random_seed: options.random_seed ?? randomSeed,
   });
+
+  const priorParams = createBaseParameters();
   const params = createBaseParameters();
 
-  // Sample realistic cross-regime dispersion around evidence priors so each seed explores a distinct state rather than clustering as near-replicates
-  const archetypeShift = rng.choice([
-    { rsi: 0.2, align: 0.18, dec: 0.16, race: -0.1, decep: -0.16, enf: 0.2 },
-    { rsi: 0.24, align: -0.22, dec: 0.22, race: 0.26, decep: 0.28, enf: -0.18 },
-    { rsi: -0.18, align: 0.14, dec: -0.18, race: -0.14, decep: -0.12, enf: 0.16 },
-    { rsi: 0.05, align: -0.08, dec: 0.1, race: 0.18, decep: 0.12, enf: -0.08 },
-    { rsi: -0.06, align: 0.04, dec: -0.04, race: 0.02, decep: -0.02, enf: 0.05 },
+  // Weak prior perturbation only (max ~0.08 in log-odds ≈ ±0.02 probability),
+  // replacing dominant hardcoded archetypeShift + uniform ±0.32 jitter.
+  const weakPriorArchetype = rng.choice([
+    { rsi: 0.04, align: 0.04, dec: 0.03, race: -0.03, decep: -0.04, enf: 0.04 },
+    { rsi: 0.05, align: -0.05, dec: 0.04, race: 0.05, decep: 0.05, enf: -0.04 },
+    { rsi: -0.04, align: 0.03, dec: -0.04, race: -0.04, decep: -0.03, enf: 0.03 },
+    { rsi: 0.0, align: 0.0, dec: 0.0, race: 0.0, decep: 0.0, enf: 0.0 },
   ] as const);
 
-  for (const [section, field] of UNIT_FLOAT_PATHS) {
-    const target = params[section] as Record<string, number | string>;
-    let bias = 0;
-    if (field === "recursive_self_improvement_rate") bias = archetypeShift.rsi;
-    else if (field === "alignment_maturity") bias = archetypeShift.align;
-    else if (field === "strategic_decisiveness") bias = archetypeShift.dec;
-    else if (field === "race_intensity") bias = archetypeShift.race;
-    else if (field === "deception_risk") bias = archetypeShift.decep;
-    else if (field === "enforcement_capacity") bias = archetypeShift.enf;
-    const jitter = rng.uniform(-0.32, 0.32);
-    target[field] = clampUnit(Number(target[field]) + bias + jitter);
+  // Per-dimension accumulators for Bounded Bayesian Log-Odds Updating
+  const rawLogOddsDelta = new Map<string, number>();
+  const posMass = new Map<string, number>();
+  const negMass = new Map<string, number>();
+  const neutralCount = new Map<string, number>();
+  const hitCount = new Map<string, number>();
+  const weightedSupport = new Map<string, number>();
+
+  let rawHorizonDelta = 0;
+  let horizonPosMass = 0;
+  let horizonNegMass = 0;
+  let horizonSupport = 0;
+
+  let rawProductivityDelta = 0;
+  let prodPosMass = 0;
+  let prodNegMass = 0;
+  let prodSupport = 0;
+
+  const anchorMetadata: AnchorSignalMetadata[] = [];
+  const independenceGroups = new Set<string>();
+  const distinctClasses = new Set<string>();
+
+  const cueTextParts: string[] = [];
+
+  for (const sig of selected) {
+    const gov = getSourceGovernance(sig.source_name);
+    independenceGroups.add(gov.independence_group);
+    distinctClasses.add(sig.classification);
+
+    const rel = sig.relevance_score ?? 0.35;
+    const conf = sig.confidence_score ?? 0.5;
+    const govFactor = UNVERIFIED_GOVERNANCE_STATUSES.has(gov.review_status) ? 0.65 : 1.05;
+    const sigWeight = Math.max(
+      0.08,
+      Math.min(1, rel * (0.5 + 0.5 * Math.max(0.15, conf)) * govFactor)
+    );
+    const influenceWeight = Math.round(sigWeight * 10000) / 10000;
+
+    // Small bootstrap sensitivity multiplier (0.85..1.15) within selected evidence pool
+    const bootstrapFactor = 0.85 + 0.3 * rng.uniform(0, 1);
+    const profile: SignalDirectionProfile =
+      sig.direction_profile ??
+      extractSignalDirectionProfile(
+        sig.title,
+        sig.content,
+        sig.classification,
+        sig.source_name
+      );
+
+    cueTextParts.push(`${sig.title} ${sig.content}`.toLowerCase());
+
+    const dimEntries = Object.values(profile.dimensions);
+    const isArmsControlSignal =
+      /\b(arms[- ]control|de[- ]escalation|moratorium|confidence[- ]building|verified pause|compute[- ]cap|non[- ]proliferation)\b/i.test(
+        `${sig.title} ${sig.content}`
+      );
+
+    for (const ann of dimEntries) {
+      let dir: EvidencePolarity = ann.direction;
+      // Defensive invariant: arms-control signals NEVER raise race_intensity
+      if (
+        isArmsControlSignal &&
+        ann.dimension === "race_intensity" &&
+        dir === "positive"
+      ) {
+        dir = "negative";
+      }
+
+      const sign = dir === "positive" ? 1 : dir === "negative" ? -1 : 0;
+      const effWeight = sigWeight * bootstrapFactor * Math.max(0.1, ann.strength) * weightFactor;
+
+      if (ann.dimension === "horizon_years") {
+        if (sign !== 0) {
+          rawHorizonDelta += sign * effWeight * HORIZON_GAIN;
+          if (sign > 0) horizonPosMass += effWeight;
+          else horizonNegMass += effWeight;
+          horizonSupport += sigWeight;
+        }
+        continue;
+      }
+
+      if (ann.dimension === "productivity_multiplier") {
+        if (sign !== 0) {
+          rawProductivityDelta += sign * effWeight * PRODUCTIVITY_GAIN;
+          if (sign > 0) prodPosMass += effWeight;
+          else prodNegMass += effWeight;
+          prodSupport += sigWeight;
+        }
+        continue;
+      }
+
+      const key = `${ann.section}.${ann.dimension}`;
+      hitCount.set(key, (hitCount.get(key) ?? 0) + 1);
+      if (sign === 0) {
+        neutralCount.set(key, (neutralCount.get(key) ?? 0) + 1);
+      } else {
+        rawLogOddsDelta.set(
+          key,
+          (rawLogOddsDelta.get(key) ?? 0) + sign * effWeight * BAYESIAN_UNIT_GAIN
+        );
+        if (sign > 0) {
+          posMass.set(key, (posMass.get(key) ?? 0) + effWeight);
+        } else {
+          negMass.set(key, (negMass.get(key) ?? 0) + effWeight);
+        }
+        weightedSupport.set(key, (weightedSupport.get(key) ?? 0) + sigWeight);
+      }
+    }
+
+    anchorMetadata.push({
+      signal_id: sig.id,
+      title: sig.title,
+      classification: sig.classification,
+      source_name: sig.source_name,
+      influence_weight: influenceWeight,
+      overall_polarity: profile.overall_polarity,
+      direction_rationale: profile.rationale,
+      dimension_directions: dimEntries.map((d) => ({
+        dimension: d.dimension,
+        section: d.section,
+        direction: d.direction,
+        strength: d.strength,
+        rationale: d.rationale,
+      })),
+    });
   }
 
-  params.economic_transformation.productivity_multiplier =
-    Math.round(Math.max(1.3, Math.min(18.5, 5.2 + rng.uniform(-3.6, 8.8))) * 100) / 100;
-  params.ai_capability_progression.horizon_years = Math.max(
-    3,
-    Math.min(44, 15 + rng.randint(-10, 22))
+  const dimensionSummaries: EvidenceAccumulationSummary["dimension_summaries"] = {};
+
+  // Update each unit-interval parameter via bounded Bayesian log-odds + content-derived dispersion
+  for (const [section, field] of UNIT_FLOAT_PATHS) {
+    const key = `${section}.${field}`;
+    const target = params[section] as Record<string, number | string>;
+    const priorVal = Number(
+      (priorParams[section] as Record<string, number | string>)[field]
+    );
+    const priorLogOdds = logit(priorVal);
+
+    const rawDelta = rawLogOddsDelta.get(key) ?? 0;
+    const boundedDelta =
+      BAYESIAN_LOG_ODDS_CAP * Math.tanh(rawDelta / BAYESIAN_LOG_ODDS_CAP);
+
+    const pMass = posMass.get(key) ?? 0;
+    const nMass = negMass.get(key) ?? 0;
+    const totalDirMass = pMass + nMass;
+    const disagreement =
+      totalDirMass > 0
+        ? Math.round((1 - Math.abs(pMass - nMass) / totalDirMass) * 10000) / 10000
+        : 0.35;
+    const support = weightedSupport.get(key) ?? 0;
+
+    let weakPrior = 0;
+    if (field === "recursive_self_improvement_rate") weakPrior = weakPriorArchetype.rsi;
+    else if (field === "alignment_maturity") weakPrior = weakPriorArchetype.align;
+    else if (field === "strategic_decisiveness") weakPrior = weakPriorArchetype.dec;
+    else if (field === "race_intensity") weakPrior = weakPriorArchetype.race;
+    else if (field === "deception_risk") weakPrior = weakPriorArchetype.decep;
+    else if (field === "enforcement_capacity") weakPrior = weakPriorArchetype.enf;
+
+    // Content-derived Bayesian posterior dispersion:
+    // - Cued dimensions shrink variance with agreeing evidence & stay monotone to polarity.
+    // - Uncued dimensions in multi-scenario batches draw from epistemic prior uncertainty
+    //   so unmeasured axes do not collapse to a single deterministic point mass.
+    const isCued = Math.abs(boundedDelta) > 0.25 && support >= 0.4;
+    const isMultiScenarioBatch = (options.batch_size ?? 1) >= 2;
+    const zUnit = rng.uniform(-1, 1) + rng.uniform(-1, 1); // approx N(0, 0.82^2), range [-2, 2]
+    const sigmaLogOdds = isCued
+      ? (0.28 + 0.5 * disagreement) / Math.sqrt(1 + 0.3 * support)
+      : isMultiScenarioBatch
+      ? 1.28
+      : 0.12;
+    const contentNoise = zUnit * sigmaLogOdds;
+
+    let posterior = clampUnit(
+      logistic(priorLogOdds + boundedDelta + weakPrior + contentNoise)
+    );
+    if (isCued) {
+      if (boundedDelta > 0 && posterior <= priorVal) {
+        posterior = clampUnit(Math.max(priorVal + 0.015, logistic(priorLogOdds + boundedDelta * 0.55)));
+      } else if (boundedDelta < 0 && posterior >= priorVal) {
+        posterior = clampUnit(Math.min(priorVal - 0.015, logistic(priorLogOdds + boundedDelta * 0.55)));
+      }
+    }
+    target[field] = posterior;
+
+    dimensionSummaries[key] = {
+      prior: priorVal,
+      posterior,
+      raw_log_odds_delta: Math.round(rawDelta * 10000) / 10000,
+      bounded_log_odds_delta: Math.round(boundedDelta * 10000) / 10000,
+      positive_mass: Math.round(pMass * 10000) / 10000,
+      negative_mass: Math.round(nMass * 10000) / 10000,
+      neutral_count: neutralCount.get(key) ?? 0,
+      disagreement,
+    };
+  }
+
+  // Update horizon_years via bounded directional accumulation
+  const horizonPrior = priorParams.ai_capability_progression.horizon_years;
+  const boundedHorizonDelta =
+    HORIZON_DELTA_CAP * Math.tanh(rawHorizonDelta / HORIZON_DELTA_CAP);
+  const horizonDisagree =
+    horizonPosMass + horizonNegMass > 0
+      ? 1 - Math.abs(horizonPosMass - horizonNegMass) / (horizonPosMass + horizonNegMass)
+      : 0.35;
+  const horizonJitter =
+    ((rng.uniform(-1, 1) + rng.uniform(-1, 1)) / 2) *
+    ((1.5 + 3.0 * horizonDisagree) / Math.sqrt(1 + 0.5 * horizonSupport));
+  params.ai_capability_progression.horizon_years = Math.round(
+    Math.max(2, Math.min(48, horizonPrior + boundedHorizonDelta + horizonJitter))
   );
 
-  params.technological_development.hardware_bottleneck = rng.choice([
-    "none",
-    "energy",
-    "semiconductor_supply",
-    "memory_bandwidth",
-  ] as const);
-  params.ai_architecture.paradigm = rng.choice([
-    "scaled_transformers",
-    "neuro_symbolic",
-    "world_model_agents",
-    "hybrid_collective",
-    "novel_non_transformer",
-  ] as const);
-  params.economic_transformation.distribution_model = rng.choice([
-    "market_concentrated",
-    "universal_basic_income",
-    "public_compute_dividends",
-    "post_scarcity_commons",
-  ] as const);
-  params.human_ai_relationship.integration_mode = rng.choice([
-    "tool_assistance",
-    "cognitive_augmentation",
-    "delegated_governance",
-    "symbiotic_coevolution",
-  ] as const);
-  params.asi_emergence.emergence_mode = rng.choice([
-    "single_system_breakout",
-    "distributed_collective_intelligence",
-    "institutional_cyborg_network",
-    "constrained_oracle_architecture",
-  ] as const);
+  // Update productivity_multiplier via bounded directional accumulation
+  const prodPrior = priorParams.economic_transformation.productivity_multiplier;
+  const boundedProdDelta =
+    PRODUCTIVITY_DELTA_CAP * Math.tanh(rawProductivityDelta / PRODUCTIVITY_DELTA_CAP);
+  const prodDisagree =
+    prodPosMass + prodNegMass > 0
+      ? 1 - Math.abs(prodPosMass - prodNegMass) / (prodPosMass + prodNegMass)
+      : 0.3;
+  const prodJitter =
+    ((rng.uniform(-1, 1) + rng.uniform(-1, 1)) / 2) *
+    ((0.4 + 0.8 * prodDisagree) / Math.sqrt(1 + 0.5 * prodSupport));
+  params.economic_transformation.productivity_multiplier =
+    Math.round(Math.max(1.1, Math.min(19.5, prodPrior + boundedProdDelta + prodJitter)) * 100) /
+    100;
 
-  if (selected.length > 0) {
-    const deltas = new Map<string, number>();
-    let totalWeight = 0;
+  // Content-informed categorical defaults (falling back cleanly to balanced draws when uncued)
+  const corpusCueText = cueTextParts.join(" ");
+  if (/\b(power grid|energy|electricity|gigawatt|interconnect)\b/i.test(corpusCueText)) {
+    params.technological_development.hardware_bottleneck = "energy";
+  } else if (/\b(semiconductor|wafer|tsmc|chip|euv|fab)\b/i.test(corpusCueText)) {
+    params.technological_development.hardware_bottleneck = "semiconductor_supply";
+  } else if (/\b(hbm|memory bandwidth|dram|sram)\b/i.test(corpusCueText)) {
+    params.technological_development.hardware_bottleneck = "memory_bandwidth";
+  } else {
+    params.technological_development.hardware_bottleneck = rng.choice([
+      "none",
+      "energy",
+      "semiconductor_supply",
+      "memory_bandwidth",
+    ] as const);
+  }
 
-    for (const sig of selected) {
-      const rel = sig.relevance_score ?? 0.5;
-      const conf = sig.confidence_score ?? 0.7;
-      const sigWeight = Math.max(0.05, rel * Math.max(0.1, conf));
-      totalWeight += sigWeight;
+  if (/\b(neuro[- ]symbolic|formal verification|symbolic)\b/i.test(corpusCueText)) {
+    params.ai_architecture.paradigm = "neuro_symbolic";
+  } else if (/\b(world model|embodied|spatial reasoning)\b/i.test(corpusCueText)) {
+    params.ai_architecture.paradigm = "world_model_agents";
+  } else if (/\b(multi[- ]agent|collective|swarm)\b/i.test(corpusCueText)) {
+    params.ai_architecture.paradigm = "hybrid_collective";
+  } else {
+    params.ai_architecture.paradigm = rng.choice([
+      "scaled_transformers",
+      "world_model_agents",
+      "hybrid_collective",
+      "novel_non_transformer",
+    ] as const);
+  }
 
-      const label = (sig.classification || "").toLowerCase();
-      for (const [domainKey, domainDeltas] of Object.entries(CLASSIFICATION_DELTAS)) {
-        if (label.includes(domainKey)) {
-          for (const [section, field, delta] of domainDeltas) {
-            const key = `${section}.${field}`;
-            deltas.set(key, (deltas.get(key) ?? 0) + delta * sigWeight);
-          }
-        }
-      }
-    }
+  if (/\b(universal basic income|ubi|dividend|commons|redistribut)\b/i.test(corpusCueText)) {
+    params.economic_transformation.distribution_model = rng.choice([
+      "universal_basic_income",
+      "public_compute_dividends",
+      "post_scarcity_commons",
+    ] as const);
+  } else if (params.technological_concentration.open_source_viability <= 0.38) {
+    params.economic_transformation.distribution_model = "market_concentrated";
+  } else {
+    params.economic_transformation.distribution_model = rng.choice([
+      "market_concentrated",
+      "universal_basic_income",
+      "public_compute_dividends",
+    ] as const);
+  }
 
-    if (totalWeight > 0) {
-      for (const [section, field] of UNIT_FLOAT_PATHS) {
-        const weightedDelta = deltas.get(`${section}.${field}`) ?? 0;
-        const target = params[section] as Record<string, number | string>;
-        const adjusted =
-          Number(target[field]) + (weightedDelta / totalWeight) * weightFactor;
-        target[field] = clampUnit(adjusted);
-      }
-    }
+  if (params.human_ai_relationship.human_agency_preservation >= 0.65) {
+    params.human_ai_relationship.integration_mode = rng.choice([
+      "cognitive_augmentation",
+      "symbiotic_coevolution",
+    ] as const);
+  } else if (params.human_ai_relationship.human_agency_preservation <= 0.35) {
+    params.human_ai_relationship.integration_mode = rng.choice([
+      "delegated_governance",
+      "marginalization",
+    ] as const);
+  } else {
+    params.human_ai_relationship.integration_mode = rng.choice([
+      "tool_assistance",
+      "cognitive_augmentation",
+      "delegated_governance",
+    ] as const);
+  }
+
+  if (params.asi_emergence.strategic_decisiveness >= 0.72) {
+    params.asi_emergence.emergence_mode = "single_system_breakout";
+  } else if (params.technological_concentration.open_source_viability >= 0.65) {
+    params.asi_emergence.emergence_mode = "distributed_collective_intelligence";
+  } else {
+    params.asi_emergence.emergence_mode = rng.choice([
+      "distributed_collective_intelligence",
+      "institutional_cyborg_network",
+      "constrained_oracle_architecture",
+    ] as const);
   }
 
   // Enforce consistency invariants across categorical and continuous dimensions
@@ -652,11 +1020,11 @@ export function generateEvidenceParameters(
 
   if (cap.recursive_self_improvement_rate >= 0.7) {
     cap.pace = "rapid";
-    emergence.takeoff_speed = rng.choice(["moderate_years", "hard_months"] as const);
+    emergence.takeoff_speed = cap.horizon_years <= 7 ? "hard_months" : "moderate_years";
   } else if (cap.recursive_self_improvement_rate <= 0.32) {
     cap.pace = "gradual";
     emergence.takeoff_speed = "soft_multi_decade";
-    if (cap.horizon_years < 12) cap.horizon_years = rng.randint(12, 26);
+    if (cap.horizon_years < 12) cap.horizon_years = rng.randint(12, 24);
   } else {
     cap.pace = "steady";
     emergence.takeoff_speed = "moderate_years";
@@ -670,22 +1038,35 @@ export function generateEvidenceParameters(
     tech.compute_scaling = rng.choice(["linear", "exponential", "paradigm_shift"] as const);
   }
 
-  if (gov.enforcement_capacity >= 0.72) {
-    gov.regulatory_model = rng.choice(["international_treaty", "compute_cap_regime", "national_licensing"] as const);
-    gov.international_coordination = rng.choice(["multilateral_partial", "global_consensus"] as const);
-  } else if (gov.enforcement_capacity <= 0.35) {
-    gov.regulatory_model = rng.choice(["laissez_faire", "industry_self_regulation"] as const);
+  if (gov.enforcement_capacity >= 0.68) {
+    gov.regulatory_model = rng.choice([
+      "international_treaty",
+      "compute_cap_regime",
+      "national_licensing",
+    ] as const);
+    gov.international_coordination = rng.choice([
+      "multilateral_partial",
+      "global_consensus",
+    ] as const);
+  } else if (gov.enforcement_capacity <= 0.36) {
+    gov.regulatory_model = rng.choice([
+      "laissez_faire",
+      "industry_self_regulation",
+    ] as const);
     gov.international_coordination = rng.choice(["fragmented", "bilateral"] as const);
   }
 
-  if (geo.race_intensity >= 0.72) {
+  if (geo.race_intensity >= 0.68) {
     geo.polarity = rng.choice(["bipolar", "multipolar"] as const);
-    geo.espionage_and_proliferation = rng.choice(["moderate_leakage", "uncontrolled"] as const);
+    geo.espionage_and_proliferation = rng.choice([
+      "moderate_leakage",
+      "uncontrolled",
+    ] as const);
   } else if (conc.open_source_viability >= 0.65) {
     geo.polarity = rng.choice(["multipolar", "non_state_dominated"] as const);
     geo.espionage_and_proliferation = "open_weights_diffusion";
-  } else if (geo.race_intensity <= 0.32 && conc.open_source_viability <= 0.45) {
-    geo.polarity = rng.choice(["unipolar", "bipolar", "multipolar"] as const);
+  } else if (geo.race_intensity <= 0.35) {
+    geo.espionage_and_proliferation = "contained";
   }
 
   if (conc.open_source_viability <= 0.28) {
@@ -706,28 +1087,35 @@ export function generateEvidenceParameters(
     conc.frontier_actor_count = rng.randint(1, 4);
   }
 
-  if (align.alignment_maturity >= 0.72 && align.deception_risk <= 0.45) {
+  if (align.alignment_maturity >= 0.68 && align.deception_risk <= 0.45) {
     align.corrigibility = "verified_corrigible";
-  } else if (align.alignment_maturity < 0.36 || align.deception_risk >= 0.65) {
+  } else if (align.alignment_maturity < 0.38 || align.deception_risk >= 0.62) {
     align.corrigibility = "fragile";
   } else {
     align.corrigibility = "conditionally_stable";
   }
 
-  if (align.corrigibility === "verified_corrigible" && align.deception_risk > 0.45) {
-    align.deception_risk = 0.42;
-  }
-
-  if (emergence.takeoff_speed === "soft_multi_decade" && cap.horizon_years < 10) {
-    cap.horizon_years = 10;
-  }
+  repairCrossFieldRules(params);
 
   const check = validateParameters(params);
   if (!check.valid) {
     throw new Error(`Evidence parameters failed validation: ${check.errors.join("; ")}`);
   }
 
-  return { parameters: params, selectedSignals: selected };
+  return {
+    parameters: params,
+    selectedSignals: selected,
+    anchorMetadata,
+    evidenceSummary: {
+      scheme: "bounded_bayesian_log_odds_v1",
+      log_odds_cap: BAYESIAN_LOG_ODDS_CAP,
+      evidence_weight: Math.round(weightFactor * 1000) / 1000,
+      selected_count: selected.length,
+      distinct_classifications: distinctClasses.size,
+      distinct_independence_groups: independenceGroups.size,
+      dimension_summaries: dimensionSummaries,
+    },
+  };
 }
 
 export function deriveRegimeTags(parameters: ParameterConfig): string[] {

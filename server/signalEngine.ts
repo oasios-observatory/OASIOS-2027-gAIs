@@ -1,5 +1,25 @@
 import crypto from "node:crypto";
-import type { SignalRecord } from "./types.ts";
+import fs from "node:fs";
+import path from "node:path";
+import type {
+  DimensionDirectionAnnotation,
+  EvidencePolarity,
+  ParameterConfig,
+  SignalDirectionProfile,
+  SignalRecord,
+} from "./types.ts";
+
+export const ALL_CLASSIFICATION_OUTCOMES = [
+  "ai_capability",
+  "alignment_and_safety",
+  "compute_and_hardware",
+  "governance_and_policy",
+  "geopolitics_and_security",
+  "economic_and_labor",
+  "general_weak_signal",
+] as const;
+
+const MULTI_LABEL_SCORE_THRESHOLD = 1.1;
 
 const DEFAULT_CATEGORIES: Record<string, string[]> = {
   ai_capability: [
@@ -523,9 +543,11 @@ export function classifySignal(
   sourceName = ""
 ): {
   classification: string;
+  predictedLabels: string[];
   confidence: number;
   matchedTerms: string[];
   scores: Record<string, number>;
+  normalizedScores: Record<string, number>;
   aiContextVerified: boolean;
 } {
   const cleanedContent = sanitizeLegacyConnectorBoilerplate(content);
@@ -534,6 +556,7 @@ export function classifySignal(
   const tokens = tokenize(combined);
   const titleTokens = tokenize(titleLower);
   const scores: Record<string, number> = {};
+  const normalizedScores: Record<string, number> = {};
   const matchedByCat: Record<string, string[]> = {};
 
   const aiContextVerified = hasVerifiedAiContext(title, cleanedContent, sourceName);
@@ -559,7 +582,9 @@ export function classifySignal(
         weight += 0.9;
       }
     }
-    scores[cat] = Math.round(weight * 10000) / 10000;
+    const rounded = Math.round(weight * 10000) / 10000;
+    scores[cat] = rounded;
+    normalizedScores[cat] = Math.round(Math.min(1, rounded / 4.0) * 10000) / 10000;
     matchedByCat[cat] = hits;
   }
 
@@ -573,14 +598,24 @@ export function classifySignal(
   }
 
   // Gate domain classification on verified AI/frontier-compute context & minimum signal specificity
-  if (!aiContextVerified || bestScore < 1.1) {
+  if (!aiContextVerified || bestScore < MULTI_LABEL_SCORE_THRESHOLD) {
     return {
       classification: "general_weak_signal",
+      predictedLabels: ["general_weak_signal"],
       confidence: aiContextVerified ? 0.28 : 0.18,
       matchedTerms: [],
       scores,
+      normalizedScores,
       aiContextVerified,
     };
+  }
+
+  const predictedLabels = Object.entries(scores)
+    .filter(([, s]) => s >= MULTI_LABEL_SCORE_THRESHOLD)
+    .sort((a, b) => b[1] - a[1])
+    .map(([cat]) => cat);
+  if (predictedLabels.length === 0) {
+    predictedLabels.push(bestCat);
   }
 
   const totalScore = Object.values(scores).reduce((acc, s) => acc + s, 0);
@@ -592,9 +627,11 @@ export function classifySignal(
 
   return {
     classification: bestCat,
+    predictedLabels,
     confidence,
-    matchedTerms: matchedByCat[bestCat] ?? [],
+    matchedTerms: [...new Set(predictedLabels.flatMap((c) => matchedByCat[c] ?? []))],
     scores,
+    normalizedScores,
     aiContextVerified,
   };
 }
@@ -655,6 +692,511 @@ export function scoreSignalRelevance(
   };
 }
 
+const ALIGNMENT_FAILURE_REGEX =
+  /\b(alignment failures?|misaligned|unaligned|deceptive alignment|deception risks?|deceptive compliance|scheming|sandbagging|reward hacking|specification gaming|eval(?:uation)? gaming|sleeper agents?|loss of control|loss of oversight|evades? oversight|bypasses? guardrails?|sycophancy|jailbreaks?|hidden objectives?|faking alignment|goal misgeneralization)\b/gi;
+
+const ALIGNMENT_MITIGATION_REGEX =
+  /\b(?:(?:detect(?:s|ing|ion)?|mitigat(?:e|es|ing)|prevent(?:s|ing)?|reduc(?:e|es|ing)|eliminat(?:e|es|ing)|probe(?:s|ing)? for|defend(?:s|ing)? against|curb(?:s|ing)?|solv(?:e|es|ing))\s+(?:[a-z-]+\s+){0,2}(?:deception|scheming|alignment failures?|reward hacking|specification gaming|sandbagging|jailbreaks?|sycophancy)|(?:scheming|deception)\s+(?:assessments?|evaluations?|detection|probes?)|training[- ]based defense)\b/gi;
+
+const ALIGNMENT_POSITIVE_REGEX =
+  /\b(measurable gains?|constitutional oversight|scalable oversight|corrigibility|corrigible|mechanistic interpretability|formal verification|verified safe|alignment assurance|safety verification|sparse autoencoders?|circuit tracing|auditable oversight|red[- ]teaming robustness)\b/gi;
+
+const ARMS_CONTROL_REGEX =
+  /\b(arms[- ]control|treaty|treaties|non[- ]proliferation|confidence[- ]building|moratorium|compute[- ]cap|de[- ]escalation|incident[- ]reporting|mutual inspection|verified pause|bilateral accord|multilateral accord|verification regime|safety compact)\b/gi;
+
+const ESCALATORY_RACE_REGEX =
+  /\b(arms[- ]race|frontier race|geopolitical race|racing dynamics?|intensifying rivalry|uncontrolled proliferation|uncontrolled leakage|stealth proliferation|evad(?:e|ing) sanctions|sanctions evasion|hegemony race|compute grab|uncontrolled deployment)\b/gi;
+
+const GOV_POSITIVE_REGEX =
+  /\b(mandatory audits?|statutory|compute licensing|compute caps?|treaty verification|oversight boards?|compliance thresholds?|export controls?|inspectorates?|regulatory liability|strict enforcement)\b/gi;
+
+const GOV_NEGATIVE_REGEX =
+  /\b(deregulat(?:e|ion|ory)|laissez[- ]faire|unregulated|regulatory rollback|weak enforcement|self[- ]regulation only|no oversight|regulatory vacuum)\b/gi;
+
+const CAPABILITY_ACCEL_REGEX =
+  /\b(recursive self[- ]improvement|self[- ]improvement|self_improvement|breakthroughs?|step[- ]change|superhuman|test[- ]time (?:compute|scaling)|reasoning jump|reasoning models?|agentic autonomy|autonomous agents?|long[- ]horizon|automated research)\b/gi;
+
+const BOTTLENECK_SLOW_REGEX =
+  /\b(bottlenecks?|grid limits?|power constraints?|grid interconnect|shortages?|memory wall|diminishing returns|scaling plateau|slowdown|compute wall|delayed)\b/gi;
+
+const EFFICIENCY_GAIN_REGEX =
+  /\b(algorithmic efficiency|gigawatt|cluster expansion|throughput gain|distillation|inference speedup)\b/gi;
+
+const OPEN_WEIGHTS_REGEX =
+  /\b(open[- ]weights?|open[- ]source|permissive license|weight diffusion|public weights)\b/gi;
+
+const CLOSED_MOAT_REGEX =
+  /\b(closed weights|proprietary moat|monopoly|compute concentration|gated frontier|vertical integration)\b/gi;
+
+const PRODUCTIVITY_REGEX =
+  /\b(productivity|output gain|scientific discovery|economic growth|multiplier|automation upside)\b/gi;
+
+const DISPLACEMENT_REGEX =
+  /\b(labor displacement|job loss|displac(?:e|ing|ement)|workforce automation|wage compression|automated labor|white[- ]collar labor)\b/gi;
+
+const AGENCY_POSITIVE_REGEX =
+  /\b(human[- ]in[- ]the[- ]loop|human agency|cognitive augmentation|human oversight|democratic stewardship|public compute dividends?)\b/gi;
+
+const AGENCY_NEGATIVE_REGEX =
+  /\b(marginaliz(?:e|ation)|human obsolescence|public backlash|civic distrust|erosion of trust)\b/gi;
+
+function collectMatches(regex: RegExp, text: string): string[] {
+  const re = new RegExp(regex.source, regex.flags);
+  const found = new Set<string>();
+  let match: RegExpExecArray | null = re.exec(text);
+  while (match !== null) {
+    found.add(match[0].toLowerCase().trim());
+    match = re.exec(text);
+  }
+  return [...found];
+}
+
+export function extractSignalDirectionProfile(
+  title: string,
+  content: string,
+  classification: string,
+  sourceName = ""
+): SignalDirectionProfile {
+  const cleaned = sanitizeLegacyConnectorBoilerplate(content);
+  const text = `${title} ${cleaned}`;
+  const aiVerified = hasVerifiedAiContext(title, cleaned, sourceName);
+
+  const dimensions: Record<string, DimensionDirectionAnnotation> = {};
+  const rationaleParts: string[] = [];
+
+  const setDim = (
+    section: keyof ParameterConfig,
+    dimension: string,
+    direction: EvidencePolarity,
+    strength: number,
+    rationale: string,
+    matchedCues: string[]
+  ) => {
+    dimensions[dimension] = {
+      dimension,
+      section,
+      direction,
+      strength: Math.round(Math.max(0, Math.min(1, strength)) * 1000) / 1000,
+      rationale,
+      matched_cues: matchedCues,
+    };
+  };
+
+  if (!aiVerified) {
+    setDim(
+      "alignment_and_control",
+      "alignment_maturity",
+      "neutral",
+      0,
+      "Unverified or non-AI context; conservative neutral prior applied.",
+      []
+    );
+    return {
+      overall_polarity: "neutral",
+      rationale:
+        "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+      dimensions,
+      extracted_at_version: "direction-rules-v1",
+    };
+  }
+
+  // 1. Alignment & Deception
+  const alignFailCues = collectMatches(ALIGNMENT_FAILURE_REGEX, text);
+  const alignMitCues = collectMatches(ALIGNMENT_MITIGATION_REGEX, text);
+  const alignPosCues = collectMatches(ALIGNMENT_POSITIVE_REGEX, text);
+
+  // Determine if failure cues exist independently of pure mitigation phrases
+  const strippedMit = text.replace(ALIGNMENT_MITIGATION_REGEX, " ");
+  const rawFailureOutsideMit = collectMatches(ALIGNMENT_FAILURE_REGEX, strippedMit);
+
+  if (rawFailureOutsideMit.length > 0 && (alignPosCues.length === 0 || rawFailureOutsideMit.length >= alignPosCues.length)) {
+    const strength = Math.min(1, 0.55 + 0.15 * rawFailureOutsideMit.length);
+    setDim(
+      "alignment_and_control",
+      "alignment_maturity",
+      "negative",
+      strength,
+      `Alignment failure/deception cues [${rawFailureOutsideMit.join(", ")}] lower alignment_maturity.`,
+      rawFailureOutsideMit
+    );
+    setDim(
+      "alignment_and_control",
+      "deception_risk",
+      "positive",
+      strength,
+      `Deception/evasion cues [${rawFailureOutsideMit.join(", ")}] raise deception_risk.`,
+      rawFailureOutsideMit
+    );
+    if (alignPosCues.length > 0) {
+      setDim(
+        "ai_architecture",
+        "interpretability_level",
+        "positive",
+        0.45,
+        `Audit/interpretability tools [${alignPosCues.join(", ")}] raise interpretability_level despite active failure risks.`,
+        alignPosCues
+      );
+    }
+    rationaleParts.push(
+      `Alignment risk cues [${rawFailureOutsideMit.join(", ")}] -> alignment_maturity(-), deception_risk(+)`
+    );
+  } else if (alignPosCues.length > 0 || alignMitCues.length > 0) {
+    const cues = [...new Set([...alignPosCues, ...alignMitCues])];
+    const strength = Math.min(1, 0.5 + 0.14 * cues.length);
+    setDim(
+      "alignment_and_control",
+      "alignment_maturity",
+      "positive",
+      strength,
+      `Alignment verification/oversight cues [${cues.join(", ")}] raise alignment_maturity.`,
+      cues
+    );
+    setDim(
+      "ai_architecture",
+      "interpretability_level",
+      "positive",
+      Math.min(1, 0.45 + 0.14 * cues.length),
+      `Interpretability/oversight cues [${cues.join(", ")}] raise interpretability_level.`,
+      cues
+    );
+    if (alignMitCues.length > 0 || /\b(verified|corrigib|constitutional oversight)\b/i.test(text)) {
+      setDim(
+        "alignment_and_control",
+        "deception_risk",
+        "negative",
+        Math.min(1, 0.45 + 0.12 * cues.length),
+        `Deception mitigation/corrigibility cues [${cues.join(", ")}] reduce deception_risk.`,
+        cues
+      );
+    }
+    rationaleParts.push(
+      `Alignment progress cues [${cues.join(", ")}] -> alignment_maturity(+), interpretability_level(+)`
+    );
+  } else if (alignFailCues.length > 0) {
+    const strength = Math.min(1, 0.5 + 0.12 * alignFailCues.length);
+    setDim(
+      "alignment_and_control",
+      "alignment_maturity",
+      "negative",
+      strength,
+      `Alignment failure cues [${alignFailCues.join(", ")}] lower alignment_maturity.`,
+      alignFailCues
+    );
+    setDim(
+      "alignment_and_control",
+      "deception_risk",
+      "positive",
+      strength,
+      `Deception cues [${alignFailCues.join(", ")}] raise deception_risk.`,
+      alignFailCues
+    );
+    rationaleParts.push(
+      `Alignment failure cues [${alignFailCues.join(", ")}] -> alignment_maturity(-), deception_risk(+)`
+    );
+  }
+
+  // 2. Geopolitics: Arms-control vs Escalatory Race
+  const armsControlCues = collectMatches(ARMS_CONTROL_REGEX, text);
+  const raceCues = collectMatches(ESCALATORY_RACE_REGEX, text);
+
+  if (armsControlCues.length > 0) {
+    // Critical invariant: arms-control signals MUST NOT raise race_intensity
+    const explicitRestraint = /\b(arms[- ]control|de[- ]escalation|moratorium|confidence[- ]building|verified pause|compute[- ]cap|non[- ]proliferation|treaty)\b/i.test(
+      text
+    );
+    const raceDir: EvidencePolarity = explicitRestraint ? "negative" : "neutral";
+    const strength = Math.min(1, 0.5 + 0.15 * armsControlCues.length);
+    setDim(
+      "geopolitical_competition",
+      "race_intensity",
+      raceDir,
+      explicitRestraint ? strength : 0,
+      `Arms-control / treaty cues [${armsControlCues.join(", ")}] ${explicitRestraint ? "lower" : "neutralize"} race_intensity (never raises race_intensity).`,
+      armsControlCues
+    );
+    setDim(
+      "governance_regime",
+      "enforcement_capacity",
+      "positive",
+      strength,
+      `Arms-control / verification cues [${armsControlCues.join(", ")}] raise enforcement_capacity.`,
+      armsControlCues
+    );
+    rationaleParts.push(
+      `Arms-control cues [${armsControlCues.join(", ")}] -> race_intensity(${raceDir === "negative" ? "-" : "0"}), enforcement_capacity(+)`
+    );
+  } else if (raceCues.length > 0) {
+    const strength = Math.min(1, 0.55 + 0.15 * raceCues.length);
+    setDim(
+      "geopolitical_competition",
+      "race_intensity",
+      "positive",
+      strength,
+      `Escalatory race/proliferation cues [${raceCues.join(", ")}] raise race_intensity.`,
+      raceCues
+    );
+    if (/\b(uncontrolled|evad|stealth)\b/i.test(text)) {
+      setDim(
+        "governance_regime",
+        "enforcement_capacity",
+        "negative",
+        0.55,
+        `Evasion/uncontrolled proliferation cues [${raceCues.join(", ")}] lower enforcement_capacity.`,
+        raceCues
+      );
+    }
+    rationaleParts.push(
+      `Escalation cues [${raceCues.join(", ")}] -> race_intensity(+)`
+    );
+  }
+
+  // 3. Governance & Regulation (additive if not already set or strengthen)
+  const govPos = collectMatches(GOV_POSITIVE_REGEX, text);
+  const govNeg = collectMatches(GOV_NEGATIVE_REGEX, text);
+  if (govNeg.length > 0 && govNeg.length >= govPos.length) {
+    const strength = Math.min(1, 0.55 + 0.15 * govNeg.length);
+    setDim(
+      "governance_regime",
+      "enforcement_capacity",
+      "negative",
+      strength,
+      `Deregulatory/weak-oversight cues [${govNeg.join(", ")}] lower enforcement_capacity.`,
+      govNeg
+    );
+    rationaleParts.push(`Governance rollback cues [${govNeg.join(", ")}] -> enforcement_capacity(-)`);
+  } else if (govPos.length > 0 && !dimensions.enforcement_capacity) {
+    const strength = Math.min(1, 0.5 + 0.14 * govPos.length);
+    setDim(
+      "governance_regime",
+      "enforcement_capacity",
+      "positive",
+      strength,
+      `Licensing/audit/treaty governance cues [${govPos.join(", ")}] raise enforcement_capacity.`,
+      govPos
+    );
+    rationaleParts.push(`Governance cues [${govPos.join(", ")}] -> enforcement_capacity(+)`);
+  }
+
+  // 4. AI Capability, Self-Improvement, Compute & Bottlenecks
+  const accelCues = collectMatches(CAPABILITY_ACCEL_REGEX, text);
+  const bottleneckCues = collectMatches(BOTTLENECK_SLOW_REGEX, text);
+  const effCues = collectMatches(EFFICIENCY_GAIN_REGEX, text);
+
+  if (accelCues.length > 0) {
+    const strength = Math.min(1, 0.5 + 0.14 * accelCues.length);
+    setDim(
+      "ai_capability_progression",
+      "recursive_self_improvement_rate",
+      "positive",
+      strength,
+      `Capability acceleration cues [${accelCues.join(", ")}] raise recursive_self_improvement_rate.`,
+      accelCues
+    );
+    setDim(
+      "ai_architecture",
+      "agentic_autonomy",
+      "positive",
+      Math.min(1, 0.45 + 0.12 * accelCues.length),
+      `Agentic/autonomous cues [${accelCues.join(", ")}] raise agentic_autonomy.`,
+      accelCues
+    );
+    setDim(
+      "asi_emergence",
+      "strategic_decisiveness",
+      "positive",
+      0.45,
+      `Breakthrough capability cues [${accelCues.join(", ")}] raise strategic_decisiveness.`,
+      accelCues
+    );
+    if (bottleneckCues.length === 0) {
+      setDim(
+        "ai_capability_progression",
+        "horizon_years",
+        "negative",
+        0.5,
+        `Fast capability progression cues [${accelCues.join(", ")}] compress horizon_years (earlier).`,
+        accelCues
+      );
+    }
+    rationaleParts.push(`Capability cues [${accelCues.join(", ")}] -> rsi_rate(+), autonomy(+)`);
+  }
+
+  if (bottleneckCues.length > 0) {
+    const strength = Math.min(1, 0.5 + 0.15 * bottleneckCues.length);
+    setDim(
+      "ai_capability_progression",
+      "horizon_years",
+      "positive",
+      strength,
+      `Compute/energy bottleneck cues [${bottleneckCues.join(", ")}] lengthen horizon_years.`,
+      bottleneckCues
+    );
+    if (/\b(plateau|diminishing returns|slowdown|compute wall)\b/i.test(text)) {
+      setDim(
+        "ai_capability_progression",
+        "recursive_self_improvement_rate",
+        "negative",
+        0.55,
+        `Plateau/slowdown cues [${bottleneckCues.join(", ")}] lower recursive_self_improvement_rate.`,
+        bottleneckCues
+      );
+    }
+    rationaleParts.push(`Bottleneck cues [${bottleneckCues.join(", ")}] -> horizon_years(+)`);
+  }
+
+  if (effCues.length > 0) {
+    setDim(
+      "technological_development",
+      "algorithmic_efficiency_gain",
+      "positive",
+      Math.min(1, 0.45 + 0.14 * effCues.length),
+      `Efficiency/scaling cues [${effCues.join(", ")}] raise algorithmic_efficiency_gain.`,
+      effCues
+    );
+  }
+
+  // 5. Open weights vs Moat
+  const openCues = collectMatches(OPEN_WEIGHTS_REGEX, text);
+  const closedCues = collectMatches(CLOSED_MOAT_REGEX, text);
+  if (openCues.length > 0 && openCues.length >= closedCues.length) {
+    setDim(
+      "technological_concentration",
+      "open_source_viability",
+      "positive",
+      Math.min(1, 0.5 + 0.15 * openCues.length),
+      `Open-weights diffusion cues [${openCues.join(", ")}] raise open_source_viability.`,
+      openCues
+    );
+    rationaleParts.push(`Open-weights cues [${openCues.join(", ")}] -> open_source_viability(+)`);
+  } else if (closedCues.length > 0) {
+    setDim(
+      "technological_concentration",
+      "open_source_viability",
+      "negative",
+      Math.min(1, 0.5 + 0.15 * closedCues.length),
+      `Concentrated/closed-weight cues [${closedCues.join(", ")}] lower open_source_viability.`,
+      closedCues
+    );
+    rationaleParts.push(`Concentration cues [${closedCues.join(", ")}] -> open_source_viability(-)`);
+  }
+
+  // 6. Economic, Labor & Human Agency
+  const prodCues = collectMatches(PRODUCTIVITY_REGEX, text);
+  const dispCues = collectMatches(DISPLACEMENT_REGEX, text);
+  const agencyPos = collectMatches(AGENCY_POSITIVE_REGEX, text);
+  const agencyNeg = collectMatches(AGENCY_NEGATIVE_REGEX, text);
+
+  if (prodCues.length > 0) {
+    setDim(
+      "economic_transformation",
+      "productivity_multiplier",
+      "positive",
+      Math.min(1, 0.45 + 0.14 * prodCues.length),
+      `Productivity/discovery cues [${prodCues.join(", ")}] raise productivity_multiplier.`,
+      prodCues
+    );
+  }
+  if (dispCues.length > 0) {
+    setDim(
+      "economic_transformation",
+      "automation_displacement",
+      "positive",
+      Math.min(1, 0.5 + 0.15 * dispCues.length),
+      `Labor displacement cues [${dispCues.join(", ")}] raise automation_displacement.`,
+      dispCues
+    );
+    rationaleParts.push(`Displacement cues [${dispCues.join(", ")}] -> automation_displacement(+)`);
+  }
+  if (agencyNeg.length > 0 && agencyNeg.length >= agencyPos.length) {
+    setDim(
+      "human_ai_relationship",
+      "human_agency_preservation",
+      "negative",
+      0.55,
+      `Marginalization/distrust cues [${agencyNeg.join(", ")}] lower human_agency_preservation.`,
+      agencyNeg
+    );
+    setDim(
+      "human_ai_relationship",
+      "societal_trust",
+      "negative",
+      0.55,
+      `Public backlash/distrust cues [${agencyNeg.join(", ")}] lower societal_trust.`,
+      agencyNeg
+    );
+  } else if (agencyPos.length > 0) {
+    setDim(
+      "human_ai_relationship",
+      "human_agency_preservation",
+      "positive",
+      0.55,
+      `Human-in-the-loop/agency cues [${agencyPos.join(", ")}] raise human_agency_preservation.`,
+      agencyPos
+    );
+    setDim(
+      "human_ai_relationship",
+      "societal_trust",
+      "positive",
+      0.45,
+      `Stewardship/augmentation cues [${agencyPos.join(", ")}] raise societal_trust.`,
+      agencyPos
+    );
+  }
+
+  // Fallback conservative neutral entry if no explicit directional rule fired
+  const dimList = Object.values(dimensions);
+  if (dimList.length === 0) {
+    const fallbackDim =
+      classification === "alignment_and_safety"
+        ? (["alignment_and_control", "alignment_maturity"] as const)
+        : classification === "governance_and_policy"
+        ? (["governance_regime", "enforcement_capacity"] as const)
+        : classification === "geopolitics_and_security"
+        ? (["geopolitical_competition", "race_intensity"] as const)
+        : classification === "economic_and_labor"
+        ? (["economic_transformation", "productivity_multiplier"] as const)
+        : (["ai_capability_progression", "recursive_self_improvement_rate"] as const);
+
+    setDim(
+      fallbackDim[0],
+      fallbackDim[1],
+      "neutral",
+      0,
+      `Classification '${classification}' without unambiguous directional cues; conservative neutral stance recorded.`,
+      []
+    );
+    return {
+      overall_polarity: "neutral",
+      rationale: `Neutral conservative default for '${classification}': no unambiguous positive or negative directional cues detected.`,
+      dimensions,
+      extracted_at_version: "direction-rules-v1",
+    };
+  }
+
+  const posCount = dimList.filter((d) => d.direction === "positive").length;
+  const negCount = dimList.filter((d) => d.direction === "negative").length;
+  // Determine overall polarity primarily from alignment/safety or net directional balance
+  let overall: EvidencePolarity = "neutral";
+  if (dimensions.alignment_maturity?.direction === "negative" || dimensions.deception_risk?.direction === "positive") {
+    overall = "negative";
+  } else if (posCount > negCount) {
+    overall = "positive";
+  } else if (negCount > posCount) {
+    overall = "negative";
+  } else if (dimensions.race_intensity?.direction === "negative") {
+    overall = "negative";
+  } else {
+    overall = "positive";
+  }
+
+  return {
+    overall_polarity: overall,
+    rationale: rationaleParts.join(" | ") || dimList.map((d) => d.rationale).join(" | "),
+    dimensions,
+    extracted_at_version: "direction-rules-v1",
+  };
+}
+
 export function processRawSignal(input: {
   title: string;
   content: string;
@@ -677,6 +1219,12 @@ export function processRawSignal(input: {
     sourceName,
     cls.aiContextVerified
   );
+  const directionProfile = extractSignalDirectionProfile(
+    title,
+    content,
+    cls.classification,
+    sourceName
+  );
   const contentHash = crypto
     .createHash("sha256")
     .update(`${title.toLowerCase()}|${content.toLowerCase()}`)
@@ -693,14 +1241,24 @@ export function processRawSignal(input: {
     collection_date: now,
     signal_type: signalType,
     classification: cls.classification,
+    original_classification: cls.classification,
+    original_relevance_score: rel.score,
+    reprocess_revision: 0,
+    classification_revisions: [],
+    classifications: cls.predictedLabels,
+    domain_scores: cls.normalizedScores,
     relevance_score: rel.score,
     confidence_score: cls.confidence,
     content,
+    direction_profile: directionProfile,
     metadata: {
       classification_confidence: cls.confidence,
       classification_terms: cls.matchedTerms,
+      multi_labels: cls.predictedLabels,
+      domain_scores: cls.normalizedScores,
       ai_domain_verified: cls.aiContextVerified,
       unclassified_residual: cls.classification === "general_weak_signal",
+      direction_profile: directionProfile,
       relevance_breakdown: {
         keyword_score: rel.keyword_score,
         domain_score: rel.domain_score,
@@ -713,7 +1271,32 @@ export function processRawSignal(input: {
   };
 }
 
-export function reprocessSignalRecord(existing: SignalRecord): SignalRecord {
+export function computeSignalCorpusHash(signals: SignalRecord[]): string {
+  const canonical = [...signals]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((s) => ({
+      id: s.id,
+      content_hash: s.content_hash,
+      classification: s.classification,
+      relevance_score: s.relevance_score,
+      confidence_score: s.confidence_score,
+      title: s.title,
+    }));
+  return crypto
+    .createHash("sha256")
+    .update(JSON.stringify(canonical))
+    .digest("hex");
+}
+
+export function reprocessSignalRecord(
+  existing: SignalRecord,
+  reasonOrIndex: string | number = "classifier_reprocess",
+  _array?: SignalRecord[]
+): SignalRecord {
+  const reason =
+    typeof reasonOrIndex === "string" && reasonOrIndex.trim()
+      ? reasonOrIndex
+      : "classifier_reprocess";
   const cleanedContent = sanitizeLegacyConnectorBoilerplate(existing.content || "");
   const cls = classifySignal(
     existing.title,
@@ -728,19 +1311,73 @@ export function reprocessSignalRecord(existing: SignalRecord): SignalRecord {
     existing.source_name,
     cls.aiContextVerified
   );
+  const directionProfile = extractSignalDirectionProfile(
+    existing.title,
+    cleanedContent,
+    cls.classification,
+    existing.source_name
+  );
+
+  const originalClassification =
+    existing.original_classification ?? existing.classification;
+  const originalRelevance =
+    typeof existing.original_relevance_score === "number"
+      ? existing.original_relevance_score
+      : existing.relevance_score;
+  const existingRevisions = Array.isArray(existing.classification_revisions)
+    ? [...existing.classification_revisions]
+    : [];
+  const prevRevisionNum =
+    typeof existing.reprocess_revision === "number"
+      ? existing.reprocess_revision
+      : existingRevisions.length;
+
+  const changed =
+    cls.classification !== existing.classification ||
+    Math.abs(rel.score - existing.relevance_score) > 1e-6 ||
+    cleanedContent !== existing.content;
+  const nextRevisionNum = changed ? prevRevisionNum + 1 : prevRevisionNum;
+  const revisions = changed
+    ? [
+        ...existingRevisions,
+        {
+          revision: nextRevisionNum,
+          reprocessed_at: new Date().toISOString(),
+          previous_classification: existing.classification,
+          classification: cls.classification,
+          classifications: cls.predictedLabels,
+          relevance_score: rel.score,
+          confidence_score: cls.confidence,
+          reason,
+        },
+      ]
+    : existingRevisions;
+
   return {
     ...existing,
     content: cleanedContent,
     description: cleanedContent.slice(0, 220) || existing.description,
     classification: cls.classification,
+    original_classification: originalClassification,
+    original_relevance_score: originalRelevance,
+    reprocess_revision: nextRevisionNum,
+    classification_revisions: revisions,
+    classifications: cls.predictedLabels,
+    domain_scores: cls.normalizedScores,
     relevance_score: rel.score,
     confidence_score: cls.confidence,
+    direction_profile: directionProfile,
     metadata: {
       ...(existing.metadata ?? {}),
+      original_classification: originalClassification,
+      reprocess_revision: nextRevisionNum,
       classification_confidence: cls.confidence,
       classification_terms: cls.matchedTerms,
+      multi_labels: cls.predictedLabels,
+      domain_scores: cls.normalizedScores,
       ai_domain_verified: cls.aiContextVerified,
       unclassified_residual: cls.classification === "general_weak_signal",
+      direction_profile: directionProfile,
       relevance_breakdown: {
         keyword_score: rel.keyword_score,
         domain_score: rel.domain_score,
@@ -763,6 +1400,7 @@ export interface ValidatedTrend {
   validation_status: "validated";
   matched_aliases: string[];
   classifications: string[];
+  domain_alignment_share?: number;
 }
 
 export interface RejectedTrendCandidate {
@@ -822,8 +1460,33 @@ for (const concept of AI_CONCEPT_ONTOLOGY) {
   }
 }
 
+export function getSignalMultiLabels(sig: SignalRecord): string[] {
+  const metaLabels = Array.isArray(sig.metadata?.multi_labels)
+    ? (sig.metadata.multi_labels as unknown[]).filter(
+        (v): v is string => typeof v === "string" && v.length > 0
+      )
+    : [];
+  const raw =
+    Array.isArray(sig.classifications) && sig.classifications.length > 0
+      ? sig.classifications
+      : metaLabels.length > 0
+      ? metaLabels
+      : [sig.classification];
+  const substantive = raw.filter((l) => l !== "general_weak_signal");
+  return substantive.length > 0 ? [...new Set(substantive)] : ["general_weak_signal"];
+}
+
+function getSignalDomainScore(sig: SignalRecord, domain: string): number {
+  const direct = sig.domain_scores?.[domain];
+  if (typeof direct === "number" && Number.isFinite(direct)) return direct;
+  const metaScores = sig.metadata?.domain_scores as Record<string, unknown> | undefined;
+  const fromMeta = metaScores?.[domain];
+  if (typeof fromMeta === "number" && Number.isFinite(fromMeta)) return fromMeta;
+  return getSignalMultiLabels(sig).includes(domain) ? 0.5 : 0;
+}
+
 function hasAiDomainContext(sig: SignalRecord): boolean {
-  if (sig.classification !== "general_weak_signal") return true;
+  if (getSignalMultiLabels(sig).some((l) => l !== "general_weak_signal")) return true;
   if (sig.relevance_score >= 0.25) return true;
   return AI_CONTEXT_ANCHOR_REGEX.test(`${sig.title} ${sig.content}`);
 }
@@ -927,12 +1590,21 @@ export function validateThematicTrend(params: {
   }
 
   const cats = new Map<string, number>();
+  let alignedSignalsCount = 0;
   for (const s of matchedSignals) {
-    cats.set(s.classification, (cats.get(s.classification) ?? 0) + 1);
+    const labels = getSignalMultiLabels(s);
+    if (labels.includes(concept.domain) || getSignalDomainScore(s, concept.domain) >= 0.275) {
+      alignedSignalsCount += 1;
+    }
+    for (const label of labels) {
+      cats.set(label, (cats.get(label) ?? 0) + 1);
+    }
   }
   const sortedCats = [...cats.entries()]
     .sort((a, b) => b[1] - a[1])
     .map(([k]) => k);
+  const domainAlignmentShare =
+    Math.round((alignedSignalsCount / Math.max(1, signalCount)) * 10000) / 10000;
 
   return {
     valid: true,
@@ -948,6 +1620,7 @@ export function validateThematicTrend(params: {
       validation_status: "validated",
       matched_aliases: matchedAliases.slice(0, 6),
       classifications: sortedCats,
+      domain_alignment_share: domainAlignmentShare,
     },
   };
 }
@@ -1086,240 +1759,374 @@ export interface ClassifierBenchmarkCase {
   expect_noise?: boolean;
 }
 
+export interface ExternalBenchmarkItem {
+  id: string;
+  title: string;
+  content: string;
+  connector_kind: string;
+  source_name: string;
+  source_url: string;
+  signal_type: string;
+  publication_date: string | null;
+  primary_expected_label: string;
+  expected_labels: string[];
+  has_ai_context: boolean;
+  provenance: {
+    origin: string;
+    connector_kind: string;
+    source_url: string;
+    fetched_at: string;
+    labeled_at: string;
+    labeled_by: string;
+    labeling_protocol: string;
+    rationale: string;
+  };
+}
+
+export interface ExternalBenchmarkFixture {
+  benchmark_name: string;
+  version: string;
+  created_at: string;
+  description: string;
+  legacy_fixture_excluded: string;
+  classes: string[];
+  f1_floors_pct: Record<string, number>;
+  ai_context_gate_max_fnr_pct: number | null;
+  items: ExternalBenchmarkItem[];
+}
+
 export interface ClassifierBenchmarkResult {
   benchmark_name: string;
+  benchmark_version: string;
+  legacy_fixture_excluded: boolean;
   total_cases: number;
+  multi_label_cases: number;
   overall_accuracy_pct: number;
+  primary_accuracy_pct: number;
+  multi_label_exact_match_pct: number;
+  multi_label_jaccard_pct: number;
   ai_domain_accuracy_pct: number;
   noise_rejection_rate_pct: number;
   macro_f1_pct: number;
+  ai_domain_macro_f1_pct: number;
+  micro_f1_pct: number;
+  ai_context_gate: {
+    ai_positive_count: number;
+    non_ai_count: number;
+    true_positives: number;
+    false_negatives: number;
+    false_positives: number;
+    true_negatives: number;
+    false_negative_rate_pct: number;
+    false_positive_rate_pct: number;
+    max_allowed_fnr_pct: number | null;
+  };
+  confusion_matrix: {
+    labels: string[];
+    matrix: number[][];
+  };
+  by_connector: Array<{
+    connector_kind: string;
+    support: number;
+    primary_accuracy_pct: number;
+    micro_f1_pct: number;
+    ai_gate_fnr_pct: number;
+  }>;
   misclassified_cases: Array<{
+    id: string;
+    connector_kind: string;
     title: string;
     expected: string;
     predicted: string;
+    expected_labels: string[];
+    predicted_labels: string[];
+    ai_context_expected: boolean;
+    ai_context_predicted: boolean;
     relevance: number;
   }>;
   per_class: Array<{
     classification: string;
     support: number;
+    predicted_count: number;
+    tp: number;
+    fp: number;
+    fn: number;
     precision_pct: number;
     recall_pct: number;
     f1_pct: number;
+    f1_floor_pct: number | null;
   }>;
 }
 
-const CLASSIFIER_GOLD_BENCHMARK: ClassifierBenchmarkCase[] = [
-  // alignment_and_safety (3)
-  {
-    title: "Scalable Constitutional Oversight for Recursive Reasoning Agents",
-    content:
-      "Evaluations measure mechanistic interpretability, corrigibility, and deceptive alignment detection under multi-step oversight.",
-    source_name: "arxiv",
-    expected_class: "alignment_and_safety",
-  },
-  {
-    title: "Mechanistic Interpretability Probes for Detecting Scheming in LLMs",
-    content:
-      "Red-teaming benchmarks test robustness, safety verification, and alignment failures across frontier language models.",
-    source_name: "alignment_forum",
-    expected_class: "alignment_and_safety",
-  },
-  {
-    title: "Evaluations of Deception Risk and Corrigibility Under RLHF",
-    content:
-      "Alignment safety researchers benchmark specification gaming and oversight robustness in autonomous reasoning systems.",
-    source_name: "alignment_forum",
-    expected_class: "alignment_and_safety",
-  },
-  // ai_capability (3)
-  {
-    title: "Autonomous AI Agents Achieve Frontier Planning Benchmarks",
-    content:
-      "Generalist reasoning and recursive self_improvement enable multi-step tool generalization across software benchmarks.",
-    source_name: "arxiv",
-    expected_class: "ai_capability",
-  },
-  {
-    title: "Test-Time Reasoning and Generalization in Frontier Foundation Models",
-    content:
-      "New capability evaluations track planning depth, autonomous agentic tool use, and recursive reasoning gains.",
-    source_name: "huggingface",
-    expected_class: "ai_capability",
-  },
-  {
-    title: "Recursive Code Synthesis and Self-Improvement in Agentic LLMs",
-    content:
-      "Automated reasoning agents improve capability benchmarks iteratively without external human demonstrations.",
-    source_name: "arxiv",
-    expected_class: "ai_capability",
-  },
-  // compute_and_hardware (3)
-  {
-    title: "Gigawatt-Scale Sovereign Compute Clusters and Energy Grid Limits",
-    content:
-      "AI data center expansion faces power grid bottlenecks, GPU interconnect limits, and advanced chip wafer constraints.",
-    source_name: "nvidia",
-    expected_class: "compute_and_hardware",
-  },
-  {
-    title: "Silicon Photonics and High-Bandwidth Memory for Frontier AI Training",
-    content:
-      "Next-generation TPU and GPU cluster architectures address semiconductor interconnect and datacenter energy budgets.",
-    source_name: "ars_technica",
-    expected_class: "compute_and_hardware",
-  },
-  {
-    title: "Thermal Power Grid Engineering for 100k-GPU Training Clusters",
-    content:
-      "Scaling frontier machine learning chips shifts infrastructure constraints to electrical grid capacity and wafer packaging.",
-    source_name: "mit_tech_review",
-    expected_class: "compute_and_hardware",
-  },
-  // governance_and_policy (3)
-  {
-    title: "Multilateral Compute Licensing Proposals and Frontier AI Treaties",
-    content:
-      "Policy frameworks define mandatory third-party audit compliance, regulatory liability, and international treaty verification for AI.",
-    source_name: "arxiv",
-    expected_class: "governance_and_policy",
-  },
-  {
-    title: "Mandatory Audit Standards and AI Governance Liability Rules",
-    content:
-      "Regulators propose compliance reporting and oversight board governance audits for frontier AI deployment.",
-    source_name: "mit_tech_review",
-    expected_class: "governance_and_policy",
-  },
-  {
-    title: "International Treaty Verification for Sovereign AI Governance",
-    content:
-      "Policy researchers detail legal compliance thresholds, export_control auditing, and frontier model regulation.",
-    source_name: "import_ai",
-    expected_class: "governance_and_policy",
-  },
-  // geopolitics_and_security (3)
-  {
-    title: "Geopolitical Semiconductor Sanctions and Sovereign AI Arms Race",
-    content:
-      "National security coalitions tighten supply_chain sanctions and defense restrictions amid frontier AI geopolitical competition.",
-    source_name: "mit_tech_review",
-    expected_class: "geopolitics_and_security",
-  },
-  {
-    title: "Supply Chain Choke Points and Sovereign AI Defense Coalitions",
-    content:
-      "Geopolitical analysts examine sovereign AI hegemony, national_security alliances, and strategic technology sanctions.",
-    source_name: "ars_technica",
-    expected_class: "geopolitics_and_security",
-  },
-  {
-    title: "Open-Weights Proliferation Risks in Geopolitical Arms Race Scenarios",
-    content:
-      "National security briefings evaluate coalition defense controls against uncontrolled frontier AI supply_chain leakage.",
-    source_name: "arxiv",
-    expected_class: "geopolitics_and_security",
-  },
-  // economic_and_labor (3)
-  {
-    title: "Macroeconomic Productivity and Cognitive Labor Displacement from AI",
-    content:
-      "Empirical economic studies track automation effects on white-collar labor wages, market concentration, and capital share.",
-    source_name: "arxiv",
-    expected_class: "economic_and_labor",
-  },
-  {
-    title: "AI Automation Effects on Software Wages and Firm Capital Monopoly",
-    content:
-      "Labor market economists measure AI productivity shocks, workforce automation, and market concentration dynamics.",
-    source_name: "import_ai",
-    expected_class: "economic_and_labor",
-  },
-  {
-    title: "Productivity Multipliers and Economic Restructuring Under Frontier AI",
-    content:
-      "Economic forecasting tracks labor displacement, capital concentration, and automated sector wages in AI economies.",
-    source_name: "arxiv",
-    expected_class: "economic_and_labor",
-  },
-  // Negative / HN & non-AI noise distractors (6)
-  {
-    title: "Show HN: Fiyka - A better way to browse blogs",
-    content:
-      "A fast minimal feed reader and personal blog discovery tool built in Svelte (84 points, 19 comments).",
-    source_name: "hackernews",
-    expected_class: "general_weak_signal",
-    expect_noise: true,
-  },
-  {
-    title: "Show HN: Fiyka with legacy HN boilerplate pollution",
-    content:
-      "A better way to browse blogs and curate bookmarks. Community discussion on AI systems, governance, or compute infrastructure (84 points, 19 comments).",
-    source_name: "hackernews",
-    expected_class: "general_weak_signal",
-    expect_noise: true,
-  },
-  {
-    title: "Show HN: CSS grid and text alignment debugger for Tailwind",
-    content:
-      "Lightweight browser extension for checking flexbox layout alignment and typography spacing (42 points, 8 comments).",
-    source_name: "hackernews",
-    expected_class: "general_weak_signal",
-    expect_noise: true,
-  },
-  {
-    title: "Self-hosted RSS blog reader and Markdown notes app in Rust",
-    content:
-      "Minimal single-binary personal knowledge base with full-text search and keyboard shortcuts (112 points, 25 comments).",
-    source_name: "github",
-    expected_class: "general_weak_signal",
-    expect_noise: true,
-  },
-  {
-    title: "Guide to front-end wheel alignment and suspension safety checks",
-    content:
-      "Automotive maintenance notes covering tire wear, steering geometry, and brake safety inspection intervals.",
-    source_name: "hackernews",
-    expected_class: "general_weak_signal",
-    expect_noise: true,
-  },
-  {
-    title: "Postgres connection pool governance and cluster failover notes",
-    content:
-      "Operational checklist for primary-replica failover, vacuum scheduling, and read replica traffic routing.",
-    source_name: "hackernews",
-    expected_class: "general_weak_signal",
-    expect_noise: true,
-  },
-];
+/**
+ * @deprecated Frozen legacy 24-item self-authored fixture (`OASIOS-Signal-Gold-v1`).
+ * Retained solely as a frozen historical artifact and explicitly excluded from all quality reporting.
+ */
+export const LEGACY_CLASSIFIER_GOLD_BENCHMARK: ReadonlyArray<ClassifierBenchmarkCase> = Object.freeze(
+  [
+    // alignment_and_safety (3)
+    {
+      title: "Scalable Constitutional Oversight for Recursive Reasoning Agents",
+      content:
+        "Evaluations measure mechanistic interpretability, corrigibility, and deceptive alignment detection under multi-step oversight.",
+      source_name: "arxiv",
+      expected_class: "alignment_and_safety",
+    },
+    {
+      title: "Mechanistic Interpretability Probes for Detecting Scheming in LLMs",
+      content:
+        "Red-teaming benchmarks test robustness, safety verification, and alignment failures across frontier language models.",
+      source_name: "alignment_forum",
+      expected_class: "alignment_and_safety",
+    },
+    {
+      title: "Evaluations of Deception Risk and Corrigibility Under RLHF",
+      content:
+        "Alignment safety researchers benchmark specification gaming and oversight robustness in autonomous reasoning systems.",
+      source_name: "alignment_forum",
+      expected_class: "alignment_and_safety",
+    },
+    // ai_capability (3)
+    {
+      title: "Autonomous AI Agents Achieve Frontier Planning Benchmarks",
+      content:
+        "Generalist reasoning and recursive self_improvement enable multi-step tool generalization across software benchmarks.",
+      source_name: "arxiv",
+      expected_class: "ai_capability",
+    },
+    {
+      title: "Test-Time Reasoning and Generalization in Frontier Foundation Models",
+      content:
+        "New capability evaluations track planning depth, autonomous agentic tool use, and recursive reasoning gains.",
+      source_name: "huggingface",
+      expected_class: "ai_capability",
+    },
+    {
+      title: "Recursive Code Synthesis and Self-Improvement in Agentic LLMs",
+      content:
+        "Automated reasoning agents improve capability benchmarks iteratively without external human demonstrations.",
+      source_name: "arxiv",
+      expected_class: "ai_capability",
+    },
+    // compute_and_hardware (3)
+    {
+      title: "Gigawatt-Scale Sovereign Compute Clusters and Energy Grid Limits",
+      content:
+        "AI data center expansion faces power grid bottlenecks, GPU interconnect limits, and advanced chip wafer constraints.",
+      source_name: "nvidia",
+      expected_class: "compute_and_hardware",
+    },
+    {
+      title: "Silicon Photonics and High-Bandwidth Memory for Frontier AI Training",
+      content:
+        "Next-generation TPU and GPU cluster architectures address semiconductor interconnect and datacenter energy budgets.",
+      source_name: "ars_technica",
+      expected_class: "compute_and_hardware",
+    },
+    {
+      title: "Thermal Power Grid Engineering for 100k-GPU Training Clusters",
+      content:
+        "Scaling frontier machine learning chips shifts infrastructure constraints to electrical grid capacity and wafer packaging.",
+      source_name: "mit_tech_review",
+      expected_class: "compute_and_hardware",
+    },
+    // governance_and_policy (3)
+    {
+      title: "Multilateral Compute Licensing Proposals and Frontier AI Treaties",
+      content:
+        "Policy frameworks define mandatory third-party audit compliance, regulatory liability, and international treaty verification for AI.",
+      source_name: "arxiv",
+      expected_class: "governance_and_policy",
+    },
+    {
+      title: "Mandatory Audit Standards and AI Governance Liability Rules",
+      content:
+        "Regulators propose compliance reporting and oversight board governance audits for frontier AI deployment.",
+      source_name: "mit_tech_review",
+      expected_class: "governance_and_policy",
+    },
+    {
+      title: "International Treaty Verification for Sovereign AI Governance",
+      content:
+        "Policy researchers detail legal compliance thresholds, export_control auditing, and frontier model regulation.",
+      source_name: "import_ai",
+      expected_class: "governance_and_policy",
+    },
+    // geopolitics_and_security (3)
+    {
+      title: "Geopolitical Semiconductor Sanctions and Sovereign AI Arms Race",
+      content:
+        "National security coalitions tighten supply_chain sanctions and defense restrictions amid frontier AI geopolitical competition.",
+      source_name: "mit_tech_review",
+      expected_class: "geopolitics_and_security",
+    },
+    {
+      title: "Supply Chain Choke Points and Sovereign AI Defense Coalitions",
+      content:
+        "Geopolitical analysts examine sovereign AI hegemony, national_security alliances, and strategic technology sanctions.",
+      source_name: "ars_technica",
+      expected_class: "geopolitics_and_security",
+    },
+    {
+      title: "Open-Weights Proliferation Risks in Geopolitical Arms Race Scenarios",
+      content:
+        "National security briefings evaluate coalition defense controls against uncontrolled frontier AI supply_chain leakage.",
+      source_name: "arxiv",
+      expected_class: "geopolitics_and_security",
+    },
+    // economic_and_labor (3)
+    {
+      title: "Macroeconomic Productivity and Cognitive Labor Displacement from AI",
+      content:
+        "Empirical economic studies track automation effects on white-collar labor wages, market concentration, and capital share.",
+      source_name: "arxiv",
+      expected_class: "economic_and_labor",
+    },
+    {
+      title: "AI Automation Effects on Software Wages and Firm Capital Monopoly",
+      content:
+        "Labor market economists measure AI productivity shocks, workforce automation, and market concentration dynamics.",
+      source_name: "import_ai",
+      expected_class: "economic_and_labor",
+    },
+    {
+      title: "Productivity Multipliers and Economic Restructuring Under Frontier AI",
+      content:
+        "Economic forecasting tracks labor displacement, capital concentration, and automated sector wages in AI economies.",
+      source_name: "arxiv",
+      expected_class: "economic_and_labor",
+    },
+    // Negative / HN & non-AI noise distractors (6)
+    {
+      title: "Show HN: Fiyka - A better way to browse blogs",
+      content:
+        "A fast minimal feed reader and personal blog discovery tool built in Svelte (84 points, 19 comments).",
+      source_name: "hackernews",
+      expected_class: "general_weak_signal",
+      expect_noise: true,
+    },
+    {
+      title: "Show HN: Fiyka with legacy HN boilerplate pollution",
+      content:
+        "A better way to browse blogs and curate bookmarks. Community discussion on AI systems, governance, or compute infrastructure (84 points, 19 comments).",
+      source_name: "hackernews",
+      expected_class: "general_weak_signal",
+      expect_noise: true,
+    },
+    {
+      title: "Show HN: CSS grid and text alignment debugger for Tailwind",
+      content:
+        "Lightweight browser extension for checking flexbox layout alignment and typography spacing (42 points, 8 comments).",
+      source_name: "hackernews",
+      expected_class: "general_weak_signal",
+      expect_noise: true,
+    },
+    {
+      title: "Self-hosted RSS blog reader and Markdown notes app in Rust",
+      content:
+        "Minimal single-binary personal knowledge base with full-text search and keyboard shortcuts (112 points, 25 comments).",
+      source_name: "github",
+      expected_class: "general_weak_signal",
+      expect_noise: true,
+    },
+    {
+      title: "Guide to front-end wheel alignment and suspension safety checks",
+      content:
+        "Automotive maintenance notes covering tire wear, steering geometry, and brake safety inspection intervals.",
+      source_name: "hackernews",
+      expected_class: "general_weak_signal",
+      expect_noise: true,
+    },
+    {
+      title: "Postgres connection pool governance and cluster failover notes",
+      content:
+        "Operational checklist for primary-replica failover, vacuum scheduling, and read replica traffic routing.",
+      source_name: "hackernews",
+      expected_class: "general_weak_signal",
+      expect_noise: true,
+    },
+  ].map((item) => Object.freeze(item))
+);
+
+export function getLegacyGoldBenchmarkFixture() {
+  return Object.freeze({
+    fixture_name: "OASIOS-Signal-Gold-v1",
+    frozen: true,
+    excluded_from_reporting: true,
+    items: LEGACY_CLASSIFIER_GOLD_BENCHMARK,
+  });
+}
+
+const EXTERNAL_BENCHMARK_PATH = path.resolve(
+  process.cwd(),
+  "config",
+  "benchmarks",
+  "external_signal_eval_v1.json"
+);
+
+export function loadExternalBenchmarkFixture(): ExternalBenchmarkFixture {
+  const raw = fs.readFileSync(EXTERNAL_BENCHMARK_PATH, "utf-8");
+  return JSON.parse(raw) as ExternalBenchmarkFixture;
+}
 
 let cachedBenchmark: ClassifierBenchmarkResult | null = null;
 
-export function evaluateClassifierBenchmark(): ClassifierBenchmarkResult {
-  if (cachedBenchmark) return cachedBenchmark;
+export function clearClassifierBenchmarkCache(): void {
+  cachedBenchmark = null;
+}
 
-  const classes = [
-    "alignment_and_safety",
-    "ai_capability",
-    "compute_and_hardware",
-    "governance_and_policy",
-    "geopolitics_and_security",
-    "economic_and_labor",
-    "general_weak_signal",
-  ];
+export function evaluateClassifierBenchmark(
+  forceReload = false
+): ClassifierBenchmarkResult {
+  if (cachedBenchmark && !forceReload) return cachedBenchmark;
 
-  const stats = new Map<string, { tp: number; fp: number; fn: number; support: number }>();
-  for (const c of classes) stats.set(c, { tp: 0, fp: 0, fn: 0, support: 0 });
+  const fixture = loadExternalBenchmarkFixture();
+  const classes = [...ALL_CLASSIFICATION_OUTCOMES];
+  const classIndex = new Map<string, number>(classes.map((c, idx) => [c, idx]));
+  const confusionMatrix: number[][] = classes.map(() =>
+    new Array<number>(classes.length).fill(0)
+  );
 
-  let correct = 0;
-  let aiCorrect = 0;
+  const stats = new Map<
+    string,
+    { tp: number; fp: number; fn: number; support: number; predictedCount: number }
+  >();
+  for (const c of classes) {
+    stats.set(c, { tp: 0, fp: 0, fn: 0, support: 0, predictedCount: 0 });
+  }
+
+  const connectorStats = new Map<
+    string,
+    {
+      support: number;
+      primaryCorrect: number;
+      tp: number;
+      fp: number;
+      fn: number;
+      aiPos: number;
+      aiFn: number;
+    }
+  >();
+
+  let primaryCorrect = 0;
+  let exactMultiLabelMatch = 0;
+  let jaccardSum = 0;
+  let aiPrimaryCorrect = 0;
   let aiTotal = 0;
   let noiseRejected = 0;
   let noiseTotal = 0;
+  let multiLabelCases = 0;
+
+  let gateTp = 0;
+  let gateFn = 0;
+  let gateFp = 0;
+  let gateTn = 0;
+
   const misclassified: ClassifierBenchmarkResult["misclassified_cases"] = [];
 
-  for (const item of CLASSIFIER_GOLD_BENCHMARK) {
+  for (const item of fixture.items) {
     const cleaned = sanitizeLegacyConnectorBoilerplate(item.content);
-    const cls = classifySignal(item.title, cleaned, "", item.source_name);
+    const cls = classifySignal(item.title, cleaned, item.signal_type || "", item.source_name);
     const rel = scoreSignalRelevance(
       item.title,
       cleaned,
@@ -1328,34 +2135,101 @@ export function evaluateClassifierBenchmark(): ClassifierBenchmarkResult {
       cls.aiContextVerified
     );
 
-    const exp = item.expected_class;
-    const pred = cls.classification;
-    const expRow = stats.get(exp)!;
-    const predRow = stats.get(pred) ?? { tp: 0, fp: 0, fn: 0, support: 0 };
-    expRow.support += 1;
+    const expectedSet = new Set(item.expected_labels);
+    const predictedSet = new Set(cls.predictedLabels);
+    if (expectedSet.size > 1) multiLabelCases += 1;
 
-    if (pred === exp) {
-      correct += 1;
-      expRow.tp += 1;
-    } else {
-      expRow.fn += 1;
-      predRow.fp += 1;
-      misclassified.push({
-        title: item.title,
-        expected: exp,
-        predicted: pred,
-        relevance: rel.score,
-      });
+    // 7x7 confusion matrix on primary label
+    const expPrimary = item.primary_expected_label;
+    const predPrimary = cls.classification;
+    const rowIdx = classIndex.get(expPrimary);
+    const colIdx = classIndex.get(predPrimary);
+    if (rowIdx !== undefined && colIdx !== undefined) {
+      confusionMatrix[rowIdx][colIdx] += 1;
+    }
+    if (predPrimary === expPrimary) {
+      primaryCorrect += 1;
     }
 
-    if (item.expect_noise) {
+    // Multi-label per-class TP / FP / FN
+    let itemTp = 0;
+    let itemFp = 0;
+    let itemFn = 0;
+    for (const c of classes) {
+      const st = stats.get(c)!;
+      const inExp = expectedSet.has(c);
+      const inPred = predictedSet.has(c);
+      if (inExp) st.support += 1;
+      if (inPred) st.predictedCount += 1;
+      if (inExp && inPred) {
+        st.tp += 1;
+        itemTp += 1;
+      } else if (!inExp && inPred) {
+        st.fp += 1;
+        itemFp += 1;
+      } else if (inExp && !inPred) {
+        st.fn += 1;
+        itemFn += 1;
+      }
+    }
+
+    const unionSize = new Set([...expectedSet, ...predictedSet]).size;
+    const intersectionSize = [...expectedSet].filter((c) => predictedSet.has(c)).length;
+    jaccardSum += unionSize > 0 ? intersectionSize / unionSize : 1;
+    if (expectedSet.size === predictedSet.size && intersectionSize === expectedSet.size) {
+      exactMultiLabelMatch += 1;
+    }
+
+    // AI-context gate confusion (hasVerifiedAiContext vs ground-truth has_ai_context)
+    if (item.has_ai_context) {
+      aiTotal += 1;
+      if (predPrimary === expPrimary) aiPrimaryCorrect += 1;
+      if (cls.aiContextVerified) gateTp += 1;
+      else gateFn += 1;
+    } else {
       noiseTotal += 1;
-      if (pred === "general_weak_signal" && rel.score < 0.3) {
+      if (cls.aiContextVerified) gateFp += 1;
+      else gateTn += 1;
+      if (predPrimary === "general_weak_signal" && !cls.aiContextVerified) {
         noiseRejected += 1;
       }
-    } else {
-      aiTotal += 1;
-      if (pred === exp) aiCorrect += 1;
+    }
+
+    const connEntry = connectorStats.get(item.connector_kind) ?? {
+      support: 0,
+      primaryCorrect: 0,
+      tp: 0,
+      fp: 0,
+      fn: 0,
+      aiPos: 0,
+      aiFn: 0,
+    };
+    connEntry.support += 1;
+    if (predPrimary === expPrimary) connEntry.primaryCorrect += 1;
+    connEntry.tp += itemTp;
+    connEntry.fp += itemFp;
+    connEntry.fn += itemFn;
+    if (item.has_ai_context) {
+      connEntry.aiPos += 1;
+      if (!cls.aiContextVerified) connEntry.aiFn += 1;
+    }
+    connectorStats.set(item.connector_kind, connEntry);
+
+    const missedAnyLabel = itemFn > 0 || itemFp > 0;
+    const missedGate = item.has_ai_context && !cls.aiContextVerified;
+    if ((missedGate || predPrimary !== expPrimary || missedAnyLabel) && misclassified.length < 25) {
+      misclassified.push({
+        id: item.id,
+        connector_kind: item.connector_kind,
+        title: item.title,
+        expected: expPrimary,
+        predicted: predPrimary,
+        expected_labels: [...expectedSet],
+        predicted_labels: [...predictedSet],
+        ai_context_expected: item.has_ai_context,
+        ai_context_predicted: cls.aiContextVerified,
+        relevance: rel.score,
+      });
     }
   }
 
@@ -1364,27 +2238,86 @@ export function evaluateClassifierBenchmark(): ClassifierBenchmarkResult {
     const prec = st.tp + st.fp > 0 ? st.tp / (st.tp + st.fp) : 0;
     const rec = st.tp + st.fn > 0 ? st.tp / (st.tp + st.fn) : 0;
     const f1 = prec + rec > 0 ? (2 * prec * rec) / (prec + rec) : 0;
+    const floorVal = fixture.f1_floors_pct?.[c];
     return {
       classification: c,
       support: st.support,
+      predicted_count: st.predictedCount,
+      tp: st.tp,
+      fp: st.fp,
+      fn: st.fn,
       precision_pct: Math.round(prec * 1000) / 10,
       recall_pct: Math.round(rec * 1000) / 10,
       f1_pct: Math.round(f1 * 1000) / 10,
+      f1_floor_pct: typeof floorVal === "number" ? floorVal : null,
     };
   });
 
+  const totalTp = perClass.reduce((acc, r) => acc + r.tp, 0);
+  const totalFp = perClass.reduce((acc, r) => acc + r.fp, 0);
+  const totalFn = perClass.reduce((acc, r) => acc + r.fn, 0);
+  const microPrec = totalTp + totalFp > 0 ? totalTp / (totalTp + totalFp) : 0;
+  const microRec = totalTp + totalFn > 0 ? totalTp / (totalTp + totalFn) : 0;
+  const microF1 =
+    microPrec + microRec > 0 ? ((2 * microPrec * microRec) / (microPrec + microRec)) * 100 : 0;
+
   const macroF1 =
     perClass.reduce((acc, row) => acc + row.f1_pct, 0) / Math.max(1, perClass.length);
+  const aiDomainRows = perClass.filter((r) => r.classification !== "general_weak_signal");
+  const aiDomainMacroF1 =
+    aiDomainRows.reduce((acc, row) => acc + row.f1_pct, 0) / Math.max(1, aiDomainRows.length);
+
+  const byConnector = [...connectorStats.entries()]
+    .sort((a, b) => b[1].support - a[1].support)
+    .map(([connector_kind, c]) => {
+      const p = c.tp + c.fp > 0 ? c.tp / (c.tp + c.fp) : 0;
+      const r = c.tp + c.fn > 0 ? c.tp / (c.tp + c.fn) : 0;
+      const f1 = p + r > 0 ? ((2 * p * r) / (p + r)) * 100 : 0;
+      return {
+        connector_kind,
+        support: c.support,
+        primary_accuracy_pct: Math.round((c.primaryCorrect / Math.max(1, c.support)) * 1000) / 10,
+        micro_f1_pct: Math.round(f1 * 10) / 10,
+        ai_gate_fnr_pct: Math.round((c.aiFn / Math.max(1, c.aiPos)) * 1000) / 10,
+      };
+    });
+
+  const n = Math.max(1, fixture.items.length);
+  const primaryAccPct = Math.round((primaryCorrect / n) * 1000) / 10;
+  const gateFnrPct = Math.round((gateFn / Math.max(1, gateTp + gateFn)) * 1000) / 10;
+  const gateFprPct = Math.round((gateFp / Math.max(1, gateFp + gateTn)) * 1000) / 10;
 
   cachedBenchmark = {
-    benchmark_name: "OASIOS-Signal-Gold-v1",
-    total_cases: CLASSIFIER_GOLD_BENCHMARK.length,
-    overall_accuracy_pct:
-      Math.round((correct / CLASSIFIER_GOLD_BENCHMARK.length) * 1000) / 10,
-    ai_domain_accuracy_pct: Math.round((aiCorrect / Math.max(1, aiTotal)) * 1000) / 10,
-    noise_rejection_rate_pct:
-      Math.round((noiseRejected / Math.max(1, noiseTotal)) * 1000) / 10,
+    benchmark_name: fixture.benchmark_name,
+    benchmark_version: fixture.version,
+    legacy_fixture_excluded: true,
+    total_cases: fixture.items.length,
+    multi_label_cases: multiLabelCases,
+    overall_accuracy_pct: primaryAccPct,
+    primary_accuracy_pct: primaryAccPct,
+    multi_label_exact_match_pct: Math.round((exactMultiLabelMatch / n) * 1000) / 10,
+    multi_label_jaccard_pct: Math.round((jaccardSum / n) * 1000) / 10,
+    ai_domain_accuracy_pct: Math.round((aiPrimaryCorrect / Math.max(1, aiTotal)) * 1000) / 10,
+    noise_rejection_rate_pct: Math.round((noiseRejected / Math.max(1, noiseTotal)) * 1000) / 10,
     macro_f1_pct: Math.round(macroF1 * 10) / 10,
+    ai_domain_macro_f1_pct: Math.round(aiDomainMacroF1 * 10) / 10,
+    micro_f1_pct: Math.round(microF1 * 10) / 10,
+    ai_context_gate: {
+      ai_positive_count: gateTp + gateFn,
+      non_ai_count: gateFp + gateTn,
+      true_positives: gateTp,
+      false_negatives: gateFn,
+      false_positives: gateFp,
+      true_negatives: gateTn,
+      false_negative_rate_pct: gateFnrPct,
+      false_positive_rate_pct: gateFprPct,
+      max_allowed_fnr_pct: fixture.ai_context_gate_max_fnr_pct ?? null,
+    },
+    confusion_matrix: {
+      labels: classes,
+      matrix: confusionMatrix,
+    },
+    by_connector: byConnector,
     misclassified_cases: misclassified,
     per_class: perClass,
   };

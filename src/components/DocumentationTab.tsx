@@ -879,7 +879,7 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
               </div>
               <div className="space-y-1.5 text-slate-600">
                 <p>
-                  Run locally on Linux, macOS, or Windows with <strong>Node.js 20+</strong> (<code>v22.6+</code> recommended) and optional <strong>Ollama</strong> (<code>qwen2.5:3b</code> / <code>llama3.1</code>). Without Ollama running, OASIOS executes deterministically via <code>oasios-deterministic-template-v2</code>.
+                  Run locally on Linux, macOS, or Windows with <strong>Node.js 20+</strong> (<code>v22.6+</code> recommended) and optional <strong>Ollama</strong> (<code>qwen2.5:3b</code> default in <code>config/ollama.json</code>). Without Ollama running, OASIOS executes deterministically via <code>oasios-deterministic-template-v2</code>.
                 </p>
                 <pre className="overflow-x-auto rounded border border-slate-200 bg-white p-2.5 font-mono text-[11px] text-slate-800">{`# Linux turnkey installer (with optional Ollama + systemd service):
 bash scripts/install-linux.sh

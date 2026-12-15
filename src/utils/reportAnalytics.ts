@@ -3,9 +3,11 @@ import type {
   CalibrationReport,
   CentralVsFrontierSummary,
   ClassifierBenchmarkSummary,
+  DiagnosticGateAssessment,
   DistributionStat,
   EmpiricalLayerData,
   ExternalValiditySummary,
+  PublicationState,
   QuantitativeObservation,
   ReportProvenanceManifest,
   ScenarioItem,
@@ -87,6 +89,7 @@ export interface ExemplarScenarioItem extends EnrichedScenarioItem {
 export interface ReportDataPayload {
   generated_at: string;
   provenance?: ReportProvenanceManifest;
+  diagnostic_gate?: DiagnosticGateAssessment;
   summary: {
     experiments: number;
     parameter_sets: number;
@@ -233,6 +236,8 @@ export interface PrioritizedActionItem {
 
 export interface ObservatoryHealthAssessment {
   overallStatus: "Nominal" | "Attention" | "Action Needed";
+  gateState: PublicationState;
+  gateAssessment?: DiagnosticGateAssessment;
   summaryText: string;
   toolDiagnostics: HealthMetricItem[];
   worldSignalCoverage: HealthMetricItem[];
@@ -303,11 +308,17 @@ export function summarizeScenarioGeneratorModels(
       : "none";
 
   const cfgModel = data.provenance?.config_model;
+  const cfgSource =
+    cfgModel?.config_source ??
+    data.provenance?.llm_runtime?.config_source ??
+    "config/ollama.json";
   const pipelineOllama =
-    data.provenance?.llm_runtime?.pipeline_ollama_model ?? "qwen2.5:3b";
+    data.provenance?.llm_runtime?.pipeline_ollama_model ??
+    cfgModel?.default_model ??
+    "qwen2.5:3b";
   const configuredTarget = cfgModel
-    ? `Ollama ${pipelineOllama} (config/models.json default: ${cfgModel.provider}:${cfgModel.default_model}, T=${cfgModel.temperature ?? 0.7}, top_p=${cfgModel.top_p ?? 0.9})`
-    : `Ollama ${pipelineOllama} (config/models.json default: ollama:llama3.1)`;
+    ? `Ollama ${pipelineOllama} (${cfgSource}: ${cfgModel.provider}:${cfgModel.default_model}, T=${cfgModel.temperature ?? 0.7}, top_p=${cfgModel.top_p ?? 0.9})`
+    : `Ollama ${pipelineOllama} (${cfgSource}: ollama:qwen2.5:3b)`;
 
   const byModel = data.scenario_analysis.calibration_summary?.by_model ?? [];
   const calibrationModels =
@@ -685,10 +696,14 @@ export function buildReportExplanations(
     .join(" ");
 
   const benchmark = sig.classifier_benchmark;
+  const gateFnrText =
+    benchmark?.ai_context_gate !== undefined
+      ? `; AI-context gate false-negative rate is ${benchmark.ai_context_gate.false_negative_rate_pct}% (${benchmark.ai_context_gate.false_negatives}/${benchmark.ai_context_gate.ai_positive_count} positive items missed)`
+      : "";
   const signalGraph = [
     `Figures 1A and 1B inspect all ${sig.summary.total_signals} signals across ${sig.classifications.length} classes (corpus mean relevance ${formatNum(avgSigRelevance, 3)}, mean confidence ${formatNum(avgSigConfidence, 3)}).`,
     benchmark
-      ? `On the ${benchmark.total_cases}-item labeled audit benchmark (${benchmark.benchmark_name}), keyword+context gating achieves ${benchmark.overall_accuracy_pct}% accuracy and ${benchmark.noise_rejection_rate_pct}% off-topic HackerNews/repo noise rejection.`
+      ? `On the ${benchmark.total_cases}-item external multi-label benchmark (${benchmark.benchmark_name}, across all 6 connectors; legacy 24-item self-authored gold set excluded), the rule classifier achieves Macro F1 ${benchmark.macro_f1_pct}%, Micro F1 ${benchmark.micro_f1_pct ?? benchmark.macro_f1_pct}%, and primary-class accuracy ${benchmark.primary_accuracy_pct ?? benchmark.overall_accuracy_pct}%${gateFnrText}.`
       : "",
     `${highImpactCount} signals fall inside the High-Impact Anchor quadrant (Relevance >= 0.50 and Confidence >= 0.55), while ${specWatchCount} sit in Speculative Watch.`,
     residualClass
@@ -1155,7 +1170,34 @@ export function buildObservatoryHealth(
       ? "Nominal"
       : "Attention";
 
+  const gate = data.diagnostic_gate;
+  const gateState: PublicationState = gate?.publication_state ?? "cleared";
+  const gateStatusLabel: HealthMetricItem["status"] =
+    gateState === "blocked"
+      ? "Critical"
+      : gateState === "flagged"
+      ? "Attention"
+      : "Nominal";
+
+  const gateMetricRow: HealthMetricItem[] = gate
+    ? [
+        {
+          label: "Automated Publication Gate",
+          value: `${gate.publication_state.toUpperCase()} (${gate.blocking_reasons.length} blk / ${gate.flag_reasons.length} flg)`,
+          benchmark: `n_eff>=${gate.thresholds.evidence_min_n_eff.toFixed(1)} · Top1<=${gate.thresholds.top1_provenance_capture_max_pct}%`,
+          status: gateStatusLabel,
+          note:
+            gate.blocking_reasons.length > 0
+              ? gate.blocking_reasons.map((r) => r.message).join(" | ")
+              : gate.flag_reasons.length > 0
+              ? gate.flag_reasons.map((r) => r.message).join(" | ")
+              : `Cleared all 4 publication rules (ev_n_eff=${gate.metrics.evidence_n_eff ?? "n/a"}, top1=${gate.metrics.top1_provenance_capture_pct}%, sem_warn=${gate.metrics.semantic_warnings_on_validated}, boilerplate=${gate.metrics.boilerplate_rate_pct}%).`,
+        },
+      ]
+    : [];
+
   const toolDiagnostics: HealthMetricItem[] = [
+    ...gateMetricRow,
     {
       label: "Schema & Coherence Well-Formedness",
       value: `${wellFormedRate}% (${rejectionRate}% rej.)`,
@@ -1200,8 +1242,11 @@ export function buildObservatoryHealth(
 
   // Group B: External Corpus & World-Signal Coverage
   const residualShare = sig.summary.residual_unclassified_share_pct ?? 0;
+  const gateFnr = benchmark?.ai_context_gate?.false_negative_rate_pct ?? 0;
   const signalClassifierStatus: HealthMetricItem["status"] =
-    (benchmark?.noise_rejection_rate_pct ?? 100) >= 85 && residualShare <= 65
+    (benchmark?.macro_f1_pct ?? 0) >= 60 &&
+    gateFnr <= 10 &&
+    residualShare <= 65
       ? "Nominal"
       : sig.summary.total_signals > 0
       ? "Attention"
@@ -1222,10 +1267,10 @@ export function buildObservatoryHealth(
       label: "External Signal Classification & Noise Gate",
       value: `${sig.summary.total_signals} signals (${highImpactShare}% high)`,
       benchmark: benchmark
-        ? `Bench ${benchmark.overall_accuracy_pct}% acc / ${benchmark.noise_rejection_rate_pct}% rej`
+        ? `Macro F1 ${benchmark.macro_f1_pct}% · Gate FNR ${gateFnr}%`
         : `${residualShare}% residual`,
       status: signalClassifierStatus,
-      note: `${sig.summary.high_impact_count} high-impact anchors; ${sig.summary.residual_unclassified_count ?? 0} (${residualShare}%) in general_weak_signal residual`,
+      note: `${sig.summary.high_impact_count} high-impact anchors; ${sig.summary.residual_unclassified_count ?? 0} (${residualShare}%) in general_weak_signal residual${benchmark ? ` · ${benchmark.benchmark_name} (n=${benchmark.total_cases})` : ""}`,
     },
     {
       label: "Source Governance & Independence",
@@ -1296,28 +1341,57 @@ export function buildObservatoryHealth(
     tradeOff: "Filtering out restrictive commercial feeds narrows headline breadth in exchange for clean MIT-license-compatible attribution and reproducibility.",
   });
 
-  if (actions.length < 4 && (benchmark?.overall_accuracy_pct ?? 100) < 95) {
+  if (actions.length < 4 && (benchmark?.macro_f1_pct ?? 100) < 70) {
     actions.push({
-      priority: "P3",
-      area: "Classifier Audit Expansion",
-      action: `Expand OASIOS-Signal-Gold-v1 labeled audit set beyond ${benchmark?.total_cases ?? 24} items`,
-      rationale: `Maintains out-of-sample check on precision and non-AI HN/GitHub noise rejection.`,
-      tradeOff: "Requires manual domain labeling effort on borderline frontier news.",
+      priority: "P2",
+      area: "Classifier Recall & Context-Gate Calibration",
+      action: `Raise domain recall and reduce AI-context gate FNR (currently Macro F1=${benchmark?.macro_f1_pct ?? "n/a"}%, Gate FNR=${benchmark?.ai_context_gate?.false_negative_rate_pct ?? "n/a"}% on ${benchmark?.benchmark_name ?? "external eval"})`,
+      rationale: `Honest external multi-label evaluation across all 6 connectors shows high precision but substantial residual spill into general_weak_signal.`,
+      tradeOff: "Broadening domain dictionaries or context rules improves recall at the risk of higher false-positive domain attribution on borderline tech news.",
     });
   }
 
-  const hasCritical = metrics.some((m) => m.status === "Critical");
-  const hasAttention = metrics.some((m) => m.status === "Attention");
+  if (gate && gate.publication_state === "blocked") {
+    for (const reason of gate.blocking_reasons.slice(0, 2)) {
+      actions.unshift({
+        priority: "P1",
+        area: `Publication Gate (${reason.code})`,
+        action:
+          gate.resample_recommended &&
+          (reason.metric === "evidence_n_eff" || reason.metric === "top1_provenance_capture_pct")
+            ? "Run programmatic Evidence Re-Sampling (domain-stratified with strict reuse cap) before clearing report"
+            : `Resolve blocking gate violation on ${reason.metric} (observed ${reason.observed}, threshold ${reason.operator === "<" ? ">=" : "<="} ${reason.threshold})`,
+        rationale: reason.message,
+        tradeOff:
+          "Blocking prevents untrustworthy batches from entering cleared reports; re-sampling preserves the blocked batch for audit while generating a fresh stratified cohort.",
+      });
+    }
+  }
+
+  const hasCritical = metrics.some((m) => m.status === "Critical") || gateState === "blocked";
+  const hasAttention = metrics.some((m) => m.status === "Attention") || gateState === "flagged";
   const overallStatus: ObservatoryHealthAssessment["overallStatus"] = hasCritical
     ? "Action Needed"
     : hasAttention
     ? "Attention"
     : "Nominal";
 
-  const summaryText = `Observatory health is ${overallStatus}: Section 02 separates Pipeline & Generator Diagnostics (${wellFormedCount}/${summary.scenarios} schema well-formed [${wellFormedRate}%, ${rejectionRate}% rejected], Evidence n_eff=${evNEff.toFixed(1)}, non-mock weighted calibration=${calSummary?.weighted_first_pass_pct ?? "n/a"}%) from External World-Signal Coverage (${sig.summary.total_signals} signals across ${gov?.independence_group_count ?? sig.summary.active_sources} independence groups; empirical indicators remain insufficient_data).`;
+  const gatePrefix = gate
+    ? `Publication Gate: ${gate.publication_state.toUpperCase()}${
+        gate.blocking_reasons.length > 0
+          ? ` (${gate.blocking_reasons.length} blocking violation(s))`
+          : gate.flag_reasons.length > 0
+          ? ` (${gate.flag_reasons.length} advisory flag(s))`
+          : ""
+      }. `
+    : "";
+
+  const summaryText = `${gatePrefix}Observatory health is ${overallStatus}: Section 02 separates Pipeline & Generator Diagnostics (${wellFormedCount}/${summary.scenarios} schema well-formed [${wellFormedRate}%, ${rejectionRate}% rejected], Evidence n_eff=${evNEff.toFixed(1)}, non-mock weighted calibration=${calSummary?.weighted_first_pass_pct ?? "n/a"}%) from External World-Signal Coverage (${sig.summary.total_signals} signals across ${gov?.independence_group_count ?? sig.summary.active_sources} independence groups; empirical indicators remain insufficient_data).`;
 
   return {
     overallStatus,
+    gateState,
+    gateAssessment: gate,
     summaryText,
     toolDiagnostics,
     worldSignalCoverage,

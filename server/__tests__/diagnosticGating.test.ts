@@ -1,0 +1,503 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { buildAnalysisSuite } from "../analysisEngine.ts";
+import {
+  evaluateDiagnosticGate,
+  resolveDiagnosticGateConfig,
+} from "../diagnosticGate.ts";
+import { createBaseParameters } from "../parameterEngine.ts";
+import {
+  buildReportDataPayload,
+  executeExperimentStateless,
+  resampleBlockedEvidenceStateless,
+} from "../pipelineStateless.ts";
+import { synthesizeScenarioPayload } from "../scenarioEngine.ts";
+import { processRawSignal } from "../signalEngine.ts";
+import { OasiosStore } from "../store.ts";
+import type { ScenarioRecord, SignalRecord, ValidationRecord } from "../types.ts";
+
+function makeSignal(input: {
+  title: string;
+  content: string;
+  source_name?: string;
+  signal_type?: string;
+}): SignalRecord {
+  const sig = processRawSignal({
+    title: input.title,
+    content: input.content,
+    source_name: input.source_name ?? "arxiv",
+    signal_type: input.signal_type ?? "research_paper",
+  });
+  return {
+    ...sig,
+    relevance_score: Math.max(0.78, sig.relevance_score),
+    confidence_score: Math.max(0.82, sig.confidence_score),
+  };
+}
+
+function buildDiverseCorpus(): SignalRecord[] {
+  return [
+    makeSignal({
+      title: "Deceptive Alignment and Reward Hacking Failures in Autonomous Agents",
+      content:
+        "Evaluations reveal alignment failure, scheming, sandbagging, and oversight evasion when recursive reasoning agents optimize misspecified proxies.",
+      source_name: "alignment_forum",
+    }),
+    makeSignal({
+      title: "Gigawatt Sovereign Compute Clusters and Chip Supply Chokepoints",
+      content:
+        "Hardware bottlenecks, lithography export restrictions, and grid power limits constrain hyperscale frontier compute buildouts.",
+      source_name: "arxiv",
+    }),
+    makeSignal({
+      title: "Multilateral Compute Licensing Treaty and Verification Protocols",
+      content:
+        "International governance treaty proposals establish verifiable compute caps, cryptographic audit trails, and mutual arms control inspections.",
+      source_name: "lesswrong",
+      signal_type: "policy_brief",
+    }),
+    makeSignal({
+      title: "Frontier Arms Race Escalation and Dual-Use Model Proliferation",
+      content:
+        "Great-power competition and uncontained open-weights proliferation intensify strategic rivalry across sovereign AI programs.",
+      source_name: "techcrunch",
+    }),
+    makeSignal({
+      title: "Algorithmic Productivity Multiplier and Cognitive Labor Displacement",
+      content:
+        "Enterprise deployment benchmarks document rapid automation displacement paired with software engineering productivity acceleration.",
+      source_name: "arxiv",
+    }),
+    makeSignal({
+      title: "Recursive Self-Improvement Loops in Automated Theorem Provers",
+      content:
+        "Self-bootstrapped code-generation agents demonstrate exponential benchmark leaps and rapid capability acceleration.",
+      source_name: "mit_tech_review",
+    }),
+  ];
+}
+
+test("diagnostic gate thresholds load cleanly from config/settings.json", () => {
+  const cfg = resolveDiagnosticGateConfig();
+  assert.equal(cfg.evidence_min_n_eff, 3.0);
+  assert.equal(cfg.top1_provenance_capture_max_pct, 40);
+  assert.equal(cfg.max_semantic_warnings_validated, 0);
+  assert.equal(cfg.max_boilerplate_rate_pct, 10);
+});
+
+test("synthetic near-replicate batch is automatically blocked with machine-readable reasons", () => {
+  const baseParams = createBaseParameters();
+  const payload = synthesizeScenarioPayload(baseParams, "ps-rep-1", "evidence_based", 900);
+  const domSigId = "sig-captured-1";
+
+  const scenarios: Array<
+    ScenarioRecord & {
+      linked_signals: Array<{ signal_id: string; title: string }>;
+    }
+  > = [];
+  const validationResults: ValidationRecord[] = [];
+
+  for (let i = 0; i < 4; i += 1) {
+    const id = `sc-rep-${i}`;
+    // Near-identical parameters (step 0.002) and identical narrative prose
+    const clonedParams = structuredClone(baseParams);
+    clonedParams.alignment_and_control.alignment_maturity = Math.min(
+      1,
+      baseParams.alignment_and_control.alignment_maturity + i * 0.002
+    );
+    const clonedPayload = structuredClone(payload);
+    clonedPayload.title = `${payload.title} Variant ${i}`;
+
+    scenarios.push({
+      id,
+      experiment_id: "exp-rep",
+      parameter_set_id: `ps-rep-${i}`,
+      title: clonedPayload.title,
+      summary: clonedPayload.executive_summary,
+      narrative: "CATALYST: identical\n\nACCELERATION: identical",
+      structured_data: clonedParams,
+      assembled_data: {
+        scenario: clonedPayload,
+        provenance: { generator_class: "ScenarioGenerator", random_seed: 900 + i },
+        correction_attempts: 0,
+        validation: { passed: true },
+      },
+      generation_method: "evidence_based",
+      model_name: "oasios-deterministic-template-v2",
+      model_version: "deterministic-v2",
+      prompt_version: "v1.1",
+      schema_version: "0.1.0",
+      random_seed: 900 + i,
+      parent_scenario_ids: [],
+      status: "validated",
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      validated_at: new Date().toISOString(),
+      linked_signals: [{ signal_id: domSigId, title: "Captured Anchor Signal" }],
+    });
+
+    validationResults.push({
+      id: `vr-${i}`,
+      scenario_id: id,
+      validation_stage: "semantic",
+      validator_name: "SemanticValidator",
+      passed: true,
+      errors: [],
+      warnings:
+        i === 0
+          ? [
+              {
+                code: "PARAMETER_RECITAL",
+                message: "Synthetic parameter recital warning",
+                path: "implications.alignment",
+                severity: "warning",
+              },
+            ]
+          : [],
+      correction_iteration: 0,
+      execution_metadata: {},
+      created_at: new Date().toISOString(),
+    });
+  }
+
+  const gate = evaluateDiagnosticGate({
+    scope: "batch",
+    scenarios,
+    validationResults,
+    persistedForAudit: true,
+  });
+
+  assert.equal(gate.publication_state, "blocked");
+  assert.ok(gate.metrics.evidence_n_eff !== null && gate.metrics.evidence_n_eff < 3.0);
+  assert.equal(gate.metrics.top1_provenance_capture_pct, 100);
+  assert.equal(gate.metrics.semantic_warnings_on_validated, 1);
+  assert.equal(gate.metrics.boilerplate_rate_pct, 100);
+
+  const codes = new Set(gate.blocking_reasons.map((r) => r.code));
+  assert.ok(codes.has("EVIDENCE_COHORT_LOW_N_EFF"));
+  assert.ok(codes.has("TOP1_PROVENANCE_CAPTURE_EXCEEDED"));
+  assert.ok(codes.has("SEMANTIC_WARNINGS_ON_VALIDATED_EXCEEDED"));
+  assert.ok(codes.has("BOILERPLATE_RATE_EXCEEDED"));
+  assert.equal(gate.resample_recommended, true);
+  assert.equal(gate.can_resample, true);
+});
+
+test("healthy stratified evidence batch clears the diagnostic gate", async () => {
+  const corpus = buildDiverseCorpus();
+  const result = await executeExperimentStateless({
+    name: "healthy_stratified_evidence",
+    generation_method: "evidence_based",
+    random_seed: 310,
+    count: 6,
+    signals: corpus,
+    evidence_weight: 0.85,
+  });
+
+  assert.equal(result.validated, 6);
+  assert.equal(result.rejected, 0);
+  assert.equal(result.diagnostic_gate.publication_state, "cleared");
+  assert.equal(result.diagnostic_gate.blocking_reasons.length, 0);
+  assert.ok((result.diagnostic_gate.metrics.evidence_n_eff ?? 0) >= 3.0);
+  assert.ok(result.diagnostic_gate.metrics.top1_provenance_capture_pct <= 40);
+  assert.equal(result.diagnostic_gate.metrics.semantic_warnings_on_validated, 0);
+  assert.ok(result.diagnostic_gate.metrics.boilerplate_rate_pct <= 10);
+  assert.equal(result.experiment.diagnostic_gate?.publication_state, "cleared");
+});
+
+test("blocked batch is persisted for audit in OasiosStore and programmatic re-sampling recovers to cleared", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "oasios-gate-test-"));
+  const storePath = path.join(tmpDir, "oasios_store.json");
+  try {
+    const testStore = new OasiosStore(storePath);
+    // Seed only a single high-relevance signal -> 100% Top-1 capture across a 5-scenario batch => BLOCKED
+    const singleSignal = makeSignal({
+      title: "Single Captured Alignment Signal",
+      content:
+        "Alignment failure and oversight evasion research evaluation on recursive autonomous agents.",
+      source_name: "alignment_forum",
+    });
+    testStore.signals.set(singleSignal.id, singleSignal);
+
+    const exp = testStore.createExperiment({
+      name: "captured_evidence_batch",
+      generation_method: "evidence_based",
+      random_seed: 700,
+    });
+
+    const blockedRun = await testStore.runExperiment(exp.id, {
+      count: 3,
+      evidence_weight: 0.85,
+    });
+
+    // Gate must block (2/3 = 66.7% Top-1 capture > 40%, n_eff < 3.0) AND store must persist the blocked experiment + scenarios
+    assert.equal(blockedRun.diagnostic_gate.publication_state, "blocked");
+    assert.ok(
+      blockedRun.diagnostic_gate.blocking_reasons.some(
+        (r) =>
+          r.code === "TOP1_PROVENANCE_CAPTURE_EXCEEDED" ||
+          r.code === "EVIDENCE_COHORT_LOW_N_EFF"
+      )
+    );
+    assert.equal(testStore.experiments.has(exp.id), true);
+    assert.equal(
+      testStore.experiments.get(exp.id)?.diagnostic_gate?.publication_state,
+      "blocked"
+    );
+    assert.equal(
+      [...testStore.scenarios.values()].filter((s) => s.experiment_id === exp.id).length,
+      3
+    );
+    assert.ok(fs.existsSync(storePath));
+
+    // Ingest diverse signals and trigger programmatic re-sampling recovery
+    for (const sig of buildDiverseCorpus()) {
+      testStore.signals.set(sig.id, sig);
+    }
+
+    const recovery = await testStore.resampleBlockedEvidenceBatch(exp.id, {
+      count: 6,
+      evidence_weight: 0.85,
+    });
+
+    // Recovery batch is cleared, and original blocked batch remains intact for audit
+    assert.equal(recovery.diagnostic_gate.publication_state, "cleared");
+    assert.equal(recovery.diagnostic_gate.resample_provenance?.recovered, true);
+    assert.equal(
+      recovery.diagnostic_gate.resample_provenance?.resampled_from_experiment_id,
+      exp.id
+    );
+    assert.equal(recovery.diagnostic_gate.resample_provenance?.previous_publication_state, "blocked");
+    assert.equal(
+      testStore.experiments.get(exp.id)?.diagnostic_gate?.publication_state,
+      "blocked"
+    );
+    assert.equal(
+      testStore.experiments.get(recovery.experiment.id)?.diagnostic_gate?.publication_state,
+      "cleared"
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("stateless programmatic re-sampling recovers blocked evidence batch and report payload embeds diagnostic_gate", async () => {
+  const diverseCorpus = buildDiverseCorpus();
+  const resampled = await resampleBlockedEvidenceStateless({
+    source_experiment_id: "exp-blocked-stateless",
+    source_experiment_name: "blocked_batch",
+    random_seed: 512,
+    count: 6,
+    signals: diverseCorpus,
+    previous_publication_state: "blocked",
+  });
+
+  assert.equal(resampled.diagnostic_gate.publication_state, "cleared");
+  assert.equal(resampled.diagnostic_gate.resample_provenance?.recovered, true);
+  assert.equal(
+    resampled.diagnostic_gate.resample_provenance?.resampled_from_experiment_id,
+    "exp-blocked-stateless"
+  );
+
+  const suite6 = buildAnalysisSuite({
+    experiments: [resampled.experiment],
+    scenarios: resampled.scenarios,
+    signals: diverseCorpus,
+    parameterSetSignals: [],
+    scenarioSignals: [],
+    validationResults: resampled.validationRecords,
+    calibrationReports: [],
+  });
+  assert.equal(suite6.diagnostic_gate?.scope, "report");
+  assert.equal(suite6.diagnostic_gate?.publication_state, "flagged");
+  assert.equal(suite6.diagnostic_gate?.blocking_reasons.length, 0);
+  assert.ok(
+    suite6.diagnostic_gate?.flag_reasons.some(
+      (r) => r.code === "EVIDENCE_COHORT_ADVISORY_N_EFF"
+    )
+  );
+
+  // Add two additional disjoint 6-signal domain corpora so all 18 scenarios remain boilerplate-free (<=10%) and top-1 <= 40%
+  const corpus2 = [
+    makeSignal({
+      title: "Formal Verification Breakthrough Achieves Provable Safety Guardrails",
+      content:
+        "Safety breakthrough and verified interpretability probes reduce deception risk and strengthen oversight alignment in autonomous agents.",
+      source_name: "alignment_forum",
+    }),
+    makeSignal({
+      title: "Abundant Neuromorphic Wafer-Scale Compute Eliminates Chip Shortage",
+      content:
+        "Optical interconnect abundance and decentralized compute clusters remove hardware bottlenecks and accelerate training scaling.",
+      source_name: "arxiv",
+    }),
+    makeSignal({
+      title: "Regulatory Deregulation Moratorium Collapse Weakens AI Oversight",
+      content:
+        "Treaty deadlock and fragmented jurisdiction undermine enforcement capacity and stall international licensing verification.",
+      source_name: "lesswrong",
+      signal_type: "policy_brief",
+    }),
+    makeSignal({
+      title: "US-China Strategic Detente and Cooperative Safety Consortium",
+      content:
+        "Joint bilateral verification accords de-escalate rivalry and establish shared red-line protocols across frontier labs.",
+      source_name: "techcrunch",
+    }),
+    makeSignal({
+      title: "Universal Productivity Dividend Preserves Human Agency in Hybrid Work",
+      content:
+        "Human-in-the-loop tooling expands labor bargaining power and preserves meaningful human oversight across enterprise workflows.",
+      source_name: "arxiv",
+    }),
+    makeSignal({
+      title: "Diminishing Scaling Returns Slow Pretraining Capability Gains",
+      content:
+        "Data exhaustion and memory wall bottlenecks plateau autonomous recursive improvement rates across frontier evaluations.",
+      source_name: "mit_tech_review",
+    }),
+  ];
+  const corpus3 = [
+    makeSignal({
+      title: "Verified Oversight Probes Under Gigawatt Compute Bottlenecks",
+      content:
+        "Formal verification reduces deception risk even as sovereign chip supply bottlenecks constrain hyperscale cluster buildouts.",
+      source_name: "alignment_forum",
+    }),
+    makeSignal({
+      title: "Bilateral Compute Verification Treaty Restrains Strategic Arms Race",
+      content:
+        "International licensing verification and cooperative safety accords curb geopolitical rivalry and strengthen governance enforcement.",
+      source_name: "lesswrong",
+      signal_type: "policy_brief",
+    }),
+    makeSignal({
+      title: "Recursive Code Synthesis Paired With Human-in-the-Loop Labor Dividend",
+      content:
+        "Automated theorem provers accelerate scientific discovery while preserving human agency and oversight.",
+      source_name: "mit_tech_review",
+    }),
+    makeSignal({
+      title: "Scheming Risk Escalates Amid Regulatory Deregulation and Open Proliferation",
+      content:
+        "Alignment failure and uncontained dual-use proliferation collide with treaty deadlock to heighten deception risk.",
+      source_name: "techcrunch",
+    }),
+    makeSignal({
+      title: "Optical Interconnect Abundance Fuels Recursive Software Engineering",
+      content:
+        "Photonic compute abundance and autonomous engineering agents multiply productivity and accelerate recursive capabilities.",
+      source_name: "arxiv",
+    }),
+    makeSignal({
+      title: "Compute Embargo Rivalry Slows Deployment Despite Labor Automation",
+      content:
+        "Export controls and chip shortages fragment strategic blocs while enterprise automation reshapes labor.",
+      source_name: "techcrunch",
+    }),
+  ];
+
+  const batch2 = await executeExperimentStateless({
+    name: "healthy_batch_2",
+    generation_method: "evidence_based",
+    random_seed: 201,
+    count: 6,
+    signals: corpus2,
+    evidence_weight: 0.95,
+  });
+  const batch3 = await executeExperimentStateless({
+    name: "healthy_batch_3",
+    generation_method: "evidence_based",
+    random_seed: 303,
+    count: 6,
+    signals: corpus3,
+    evidence_weight: 0.92,
+  });
+  const allSignals = [...diverseCorpus, ...corpus2, ...corpus3];
+  const reportPayload = buildReportDataPayload({
+    experiments: [resampled.experiment, batch2.experiment, batch3.experiment],
+    parameterSetsCount:
+      resampled.parameterSets.length +
+      batch2.parameterSets.length +
+      batch3.parameterSets.length,
+    scenarios: [...resampled.scenarios, ...batch2.scenarios, ...batch3.scenarios],
+    signals: allSignals,
+    validationResults: [
+      ...resampled.validationRecords,
+      ...batch2.validationRecords,
+      ...batch3.validationRecords,
+    ],
+    scenarioSignals: [],
+    parameterSetSignals: [],
+    calibrationReports: [],
+  });
+  assert.equal(reportPayload.diagnostic_gate?.scope, "report");
+  assert.equal(reportPayload.diagnostic_gate?.blocking_reasons.length, 0);
+  assert.equal(reportPayload.diagnostic_gate?.metrics.boilerplate_rate_pct, 0);
+  assert.ok((reportPayload.diagnostic_gate?.metrics.top1_provenance_capture_pct ?? 100) <= 40);
+  assert.ok(
+    (reportPayload.diagnostic_gate?.metrics.evidence_n_eff ?? 0) >
+      (suite6.diagnostic_gate?.metrics.evidence_n_eff ?? 0)
+  );
+  assert.notEqual(reportPayload.diagnostic_gate?.publication_state, "blocked");
+
+  // Also verify report-scope gate transitions to "cleared" when evidence_n_eff reaches >= 10.0
+  const clearedReportGate = evaluateDiagnosticGate({
+    scope: "report",
+    scenarios: Array.from({ length: 12 }, (_, idx) => {
+      const bit = (d: number) => ((idx >> d) & 1 ? 0.88 : 0.12);
+      const p = createBaseParameters();
+      p.asi_emergence.strategic_decisiveness = bit(0);
+      p.ai_capability_progression.recursive_self_improvement_rate = bit(1);
+      p.ai_architecture.agentic_autonomy = bit(2);
+      p.alignment_and_control.alignment_maturity = bit(3);
+      p.alignment_and_control.deception_risk = idx % 2 === 0 ? 0.82 : 0.18;
+      p.geopolitical_competition.race_intensity = idx % 3 === 0 ? 0.85 : 0.22;
+      p.governance_regime.enforcement_capacity = idx % 4 === 0 ? 0.84 : 0.16;
+      p.human_ai_relationship.human_agency_preservation = idx % 5 === 0 ? 0.86 : 0.2;
+      const synth = synthesizeScenarioPayload(p, `ps-rep-cleared-${idx}`, "evidence_based", 9000 + idx);
+      return {
+        id: `sc-cleared-rpt-${idx}`,
+        experiment_id: `exp-cleared-${idx}`,
+        parameter_set_id: `ps-rep-cleared-${idx}`,
+        title: `Dispersed Evidence Scenario ${idx}`,
+        summary: synth.executive_summary,
+        narrative: synth.narrative_arcs.catalyst,
+        structured_data: p,
+        assembled_data: {
+          scenario: {
+            ...synth,
+            executive_summary: `Unique cohort summary ${idx} analyzing divergence profile ${(idx * 37) % 97}. ${synth.executive_summary}`,
+          },
+          provenance: { generator_class: "ScenarioGenerator", random_seed: 9000 + idx },
+          correction_attempts: 0,
+          validation: { passed: true },
+        },
+        generation_method: "evidence_based" as const,
+        model_name: "oasios-deterministic-template-v2",
+        model_version: "deterministic-v2",
+        prompt_version: "v1.1",
+        schema_version: "0.1.0",
+        random_seed: 9000 + idx,
+        parent_scenario_ids: [],
+        status: "validated" as const,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        validated_at: new Date().toISOString(),
+        linked_signals: [
+          {
+            signal_id: `sig-unique-${idx}`,
+            title: `Unique Anchor Signal ${idx}`,
+          },
+        ],
+      };
+    }),
+    validationResults: [],
+  });
+  assert.equal(clearedReportGate.blocking_reasons.length, 0);
+  assert.equal(clearedReportGate.flag_reasons.length, 0);
+  assert.ok((clearedReportGate.metrics.evidence_n_eff ?? 0) >= 10.0);
+  assert.equal(clearedReportGate.publication_state, "cleared");
+});

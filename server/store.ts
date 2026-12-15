@@ -12,16 +12,31 @@ import {
   MULTI_ASI_PRESETS,
   runMultiAsiPipeline,
 } from "./multiAsiEngine.ts";
+import { resolveOllamaConfig } from "./ollamaClient.ts";
 import {
   generateEvidenceParameters,
   generateSpeculativeParameters,
 } from "./parameterEngine.ts";
 import {
+  repairCrossFieldRules,
+  validateParametersDetailed,
+  validateScenarioForIngestion,
+} from "./parameterRules.ts";
+import {
   generateNarrativeWithOptionalOllama,
   synthesizeScenarioPayload,
 } from "./scenarioEngine.ts";
-import { processRawSignal, reprocessSignalRecord } from "./signalEngine.ts";
+import {
+  computeSignalCorpusHash,
+  processRawSignal,
+  reprocessSignalRecord,
+} from "./signalEngine.ts";
+import {
+  evaluateDiagnosticGate,
+  resolveDiagnosticGateConfig,
+} from "./diagnosticGate.ts";
 import type {
+  DiagnosticGateAssessment,
   ExperimentRecord,
   ForesightScorecard,
   GenerationMethod,
@@ -58,7 +73,7 @@ const STORE_FILE_PATH = path.resolve(
   "oasios_store.json"
 );
 
-class OasiosStore {
+export class OasiosStore {
   readonly experiments = new Map<string, ExperimentRecord>();
   readonly parameterSets = new Map<string, ParameterSetRecord>();
   readonly signals = new Map<string, SignalRecord>();
@@ -69,8 +84,13 @@ class OasiosStore {
   readonly validationResults: ValidationRecord[] = [];
   readonly quantitativeObservations: QuantitativeObservation[] = [];
   readonly foresightScorecards = new Map<string, ForesightScorecard>();
+  private readonly storeFilePath: string;
   private seeded = false;
   private multiAsiBaselineDone = false;
+
+  constructor(storeFilePath = STORE_FILE_PATH) {
+    this.storeFilePath = storeFilePath;
+  }
 
   ensureSeeded(): void {
     if (this.seeded) return;
@@ -116,10 +136,10 @@ class OasiosStore {
         });
         this.experiments.set(result.experiment.id, result.experiment);
         for (const ps of result.parameterSets) {
-          this.parameterSets.set(ps.id, ps);
+          this.ingestParameterSet(ps);
         }
         for (const sc of result.scenarios) {
-          this.scenarios.set(sc.id, sc);
+          this.ingestScenario(sc);
         }
         for (const vr of result.validationRecords) {
           this.validationResults.push(vr);
@@ -131,10 +151,32 @@ class OasiosStore {
     }
   }
 
-  private loadFromDisk(): boolean {
+  ingestParameterSet(paramSet: ParameterSetRecord): ParameterSetRecord {
+    const check = validateParametersDetailed(paramSet.parameters);
+    if (!check.valid) {
+      throw new Error(
+        `ParameterSet ingestion rejected (${paramSet.id}): ${check.errors.join("; ")}`
+      );
+    }
+    this.parameterSets.set(paramSet.id, paramSet);
+    return paramSet;
+  }
+
+  ingestScenario(scenario: ScenarioRecord): ScenarioRecord {
+    const check = validateScenarioForIngestion(scenario);
+    if (!check.valid) {
+      throw new Error(
+        `Scenario ingestion rejected (${scenario.id}): ${check.errors.join("; ")}`
+      );
+    }
+    this.scenarios.set(scenario.id, scenario);
+    return scenario;
+  }
+
+  loadFromDisk(): boolean {
     try {
-      if (!fs.existsSync(STORE_FILE_PATH)) return false;
-      const raw = fs.readFileSync(STORE_FILE_PATH, "utf-8");
+      if (!fs.existsSync(this.storeFilePath)) return false;
+      const raw = fs.readFileSync(this.storeFilePath, "utf-8");
       const parsed = JSON.parse(raw) as Partial<PersistedStoreSnapshot>;
       if (!Array.isArray(parsed.experiments) || parsed.experiments.length === 0) {
         return false;
@@ -145,23 +187,29 @@ class OasiosStore {
         this.experiments.set(exp.id, exp);
       }
 
+      let legacyMigrated = false;
+
       this.parameterSets.clear();
       for (const ps of parsed.parameterSets ?? []) {
-        this.parameterSets.set(ps.id, ps);
+        const check = validateParametersDetailed(ps.parameters);
+        if (check.valid) {
+          this.ingestParameterSet(ps);
+        } else if (check.schemaIssues.length === 0 && check.crossFieldIssues.length > 0) {
+          const repaired = JSON.parse(JSON.stringify(ps.parameters)) as ParameterSetRecord["parameters"];
+          repairCrossFieldRules(repaired);
+          this.ingestParameterSet({ ...ps, parameters: repaired });
+          legacyMigrated = true;
+        } else {
+          console.error(
+            `Skipped persisted ParameterSet ${ps.id} failing schema check: ${check.errors.join("; ")}`
+          );
+        }
       }
 
+      // Preserve persisted signal classifications verbatim on load (never mutate in place).
       this.signals.clear();
-      let signalsUpdated = false;
       for (const sig of parsed.signals ?? []) {
-        const refreshed = reprocessSignalRecord(sig);
-        if (
-          refreshed.classification !== sig.classification ||
-          refreshed.relevance_score !== sig.relevance_score ||
-          refreshed.content !== sig.content
-        ) {
-          signalsUpdated = true;
-        }
-        this.signals.set(refreshed.id, refreshed);
+        this.signals.set(sig.id, sig);
       }
 
       this.feeds.clear();
@@ -174,7 +222,33 @@ class OasiosStore {
 
       this.scenarios.clear();
       for (const sc of parsed.scenarios ?? []) {
-        this.scenarios.set(sc.id, sc);
+        const check = validateScenarioForIngestion(sc);
+        if (check.valid) {
+          this.ingestScenario(sc);
+        } else {
+          const paramCheck = validateParametersDetailed(sc.structured_data);
+          if (paramCheck.schemaIssues.length === 0 && paramCheck.crossFieldIssues.length > 0) {
+            const repairedParams = JSON.parse(JSON.stringify(sc.structured_data)) as ScenarioRecord["structured_data"];
+            repairCrossFieldRules(repairedParams);
+            const revalidated = validateScenarioWithRepair(
+              sc.assembled_data.scenario,
+              repairedParams
+            );
+            this.ingestScenario({
+              ...sc,
+              structured_data: repairedParams,
+              assembled_data: {
+                ...sc.assembled_data,
+                scenario: revalidated.finalPayload,
+              },
+            });
+            legacyMigrated = true;
+          } else {
+            console.error(
+              `Skipped persisted Scenario ${sc.id} failing schema check: ${check.errors.join("; ")}`
+            );
+          }
+        }
       }
 
       this.scenarioSignals.length = 0;
@@ -191,7 +265,7 @@ class OasiosStore {
         this.foresightScorecards.set(sc.id, sc);
       }
 
-      if (signalsUpdated) {
+      if (legacyMigrated) {
         this.saveToDisk();
       }
 
@@ -202,9 +276,27 @@ class OasiosStore {
     }
   }
 
+  reprocessSignalsVersioned(reason = "manual_reprocess"): {
+    updated: number;
+    total: number;
+  } {
+    let updated = 0;
+    for (const [id, sig] of this.signals.entries()) {
+      const next = reprocessSignalRecord(sig, reason);
+      if ((next.reprocess_revision ?? 0) > (sig.reprocess_revision ?? 0)) {
+        updated += 1;
+      }
+      this.signals.set(id, next);
+    }
+    if (updated > 0) {
+      this.saveToDisk();
+    }
+    return { updated, total: this.signals.size };
+  }
+
   saveToDisk(): void {
     try {
-      const dir = path.dirname(STORE_FILE_PATH);
+      const dir = path.dirname(this.storeFilePath);
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
@@ -222,9 +314,9 @@ class OasiosStore {
         quantitativeObservations: this.quantitativeObservations,
         foresightScorecards: [...this.foresightScorecards.values()],
       };
-      const tmpPath = `${STORE_FILE_PATH}.tmp`;
+      const tmpPath = `${this.storeFilePath}.tmp`;
       fs.writeFileSync(tmpPath, JSON.stringify(snapshot, null, 2), "utf-8");
-      fs.renameSync(tmpPath, STORE_FILE_PATH);
+      fs.renameSync(tmpPath, this.storeFilePath);
     } catch (err) {
       console.error("Failed to persist OASIOS store to disk:", err);
     }
@@ -384,21 +476,32 @@ class OasiosStore {
     exp.updated_at = now;
 
     const baseSeed = exp.random_seed ?? 200;
-    const allSignals = [...this.signals.values()].map(reprocessSignalRecord);
+    const allSignals = [...this.signals.values()].map((s) =>
+      s.direction_profile ? s : reprocessSignalRecord(s, "direction_profile_enrichment")
+    );
+    const corpusSha256 = computeSignalCorpusHash(allSignals);
+    const corpusSnapshotAt = new Date().toISOString();
     const signalUsageCounts = new Map<string, number>();
+    const batchPayloads: ScenarioRecord["assembled_data"]["scenario"][] = [];
 
     for (let i = 0; i < count; i += 1) {
       const seed = baseSeed + i;
       const isEvidence = exp.generation_method === "evidence_based";
-      const { parameters, selectedSignals } = isEvidence
+      const evResult = isEvidence
         ? generateEvidenceParameters(allSignals, seed, {
             signal_usage_counts: signalUsageCounts,
-            max_signal_reuse: 3,
+            batch_size: count,
+            batch_index: i,
+            max_capture_share: 0.35,
+            strict_reuse_cap: true,
           })
-        : {
-            parameters: generateSpeculativeParameters(seed),
-            selectedSignals: [] as SignalRecord[],
-          };
+        : null;
+      const parameters = evResult
+        ? evResult.parameters
+        : generateSpeculativeParameters(seed);
+      const selectedSignals = evResult ? evResult.selectedSignals : ([] as SignalRecord[]);
+      const anchorMetadata = evResult ? evResult.anchorMetadata : [];
+      const anchorSignalSnapshots = selectedSignals.map((sig) => structuredClone(sig));
 
       const paramSetId = crypto.randomUUID();
       const paramSet: ParameterSetRecord = {
@@ -410,27 +513,41 @@ class OasiosStore {
           generator_class: isEvidence
             ? "EvidenceParameterGenerator"
             : "SpeculativeParameterGenerator",
-          generator_version: "0.1.0",
+          generator_version: "0.2.0",
+          accumulation_scheme: evResult?.evidenceSummary.scheme ?? null,
           random_seed: seed,
           index: i,
+          corpus_sha256: corpusSha256,
+          corpus_signal_count: allSignals.length,
+          corpus_snapshot_at: corpusSnapshotAt,
           influencing_signal_ids: selectedSignals.map((s) => s.id),
           signal_count: selectedSignals.length,
+          anchor_signals: anchorMetadata,
+          anchor_signal_snapshots: anchorSignalSnapshots,
+          evidence_summary: evResult?.evidenceSummary ?? null,
         },
         random_seed: seed,
         created_at: new Date().toISOString(),
       };
-      this.parameterSets.set(paramSetId, paramSet);
+      this.ingestParameterSet(paramSet);
 
       if (isEvidence) {
+        const weightById = new Map(
+          anchorMetadata.map((a) => [a.signal_id, a.influence_weight])
+        );
         for (const sig of selectedSignals) {
-          const weight = Math.round(
-            Math.max(0.05, Math.min(1, sig.relevance_score * Math.max(0.1, sig.confidence_score))) *
-              10000
-          ) / 10000;
+          const weight =
+            weightById.get(sig.id) ??
+            Math.round(
+              Math.max(0.08, Math.min(1, sig.relevance_score * Math.max(0.15, sig.confidence_score))) *
+                10000
+            ) / 10000;
+          const dir =
+            anchorMetadata.find((a) => a.signal_id === sig.id)?.overall_polarity ?? "neutral";
           this.parameterSetSignals.push({
             parameter_set_id: paramSetId,
             signal_id: sig.id,
-            influence_description: `Evidence signal (${sig.classification}) applied during EvidenceParameterGenerator`,
+            influence_description: `Evidence signal (${sig.classification}, polarity=${dir}) applied during EvidenceParameterGenerator`,
             influence_weight: weight,
           });
         }
@@ -442,22 +559,50 @@ class OasiosStore {
         exp.generation_method,
         seed
       );
-      this.persistScenarioAndValidate({
+      const persistedScenario = this.persistScenarioAndValidate({
         experimentId: exp.id,
         parameterSetId: paramSetId,
         method: exp.generation_method,
         parameters,
         payload,
-        modelUsed: "oasios-deterministic-synthesizer",
+        modelUsed: "oasios-deterministic-template-v2",
+        modelVersion: "deterministic-v2",
+        ollamaRequested: false,
+        ollamaTargetModel: null,
+        ollamaFallbackTriggered: false,
+        ollamaError: null,
+        corpusSha256,
         seed,
         selectedSignals,
+        peerPayloads: batchPayloads,
       });
+      batchPayloads.push(persistedScenario.assembled_data.scenario);
     }
 
+    const expScenarios = [...this.scenarios.values()].filter(
+      (s) => s.experiment_id === exp.id
+    );
+    const expScenarioIds = new Set(expScenarios.map((s) => s.id));
+    const gate = evaluateDiagnosticGate({
+      scope: "batch",
+      scenarios: expScenarios,
+      signals: allSignals,
+      parameterSetSignals: this.parameterSetSignals,
+      scenarioSignals: this.scenarioSignals,
+      validationResults: this.validationResults.filter((v) =>
+        expScenarioIds.has(v.scenario_id)
+      ),
+      persistedForAudit: true,
+    });
     const done = new Date().toISOString();
     exp.status = "completed";
     exp.completed_at = done;
     exp.updated_at = done;
+    exp.diagnostic_gate = gate;
+    exp.configuration = {
+      ...(exp.configuration ?? {}),
+      diagnostic_gate: gate,
+    };
   }
 
   async runExperiment(
@@ -471,12 +616,22 @@ class OasiosStore {
       max_signals?: number | null;
       evidence_weight?: number | null;
       exclude_unverified_sources?: boolean | null;
+      focal_stratum_mode?: "balanced" | "domain_stratified" | null;
+      auto_resample?: boolean;
     }
   ): Promise<{
     experiment: ExperimentRecord;
     scenarios: ScenarioRecord[];
     validated: number;
     rejected: number;
+    diagnostic_gate: DiagnosticGateAssessment;
+    resampled_recovery?: {
+      experiment: ExperimentRecord;
+      scenarios: ScenarioRecord[];
+      validated: number;
+      rejected: number;
+      diagnostic_gate: DiagnosticGateAssessment;
+    } | null;
   }> {
     const exp = this.experiments.get(experimentId);
     if (!exp) {
@@ -511,10 +666,10 @@ class OasiosStore {
             model: options.model,
           });
           for (const ps of out.parameterSets) {
-            this.parameterSets.set(ps.id, ps);
+            this.ingestParameterSet(ps);
           }
           for (const sc of out.scenarios) {
-            this.scenarios.set(sc.id, sc);
+            this.ingestScenario(sc);
             createdScenarios.push(sc);
           }
           for (const vr of out.validationRecords) {
@@ -523,12 +678,38 @@ class OasiosStore {
           validated += out.validated;
           rejected += out.rejected;
         }
+        const expScenarios = [...this.scenarios.values()].filter(
+          (s) => s.experiment_id === exp.id
+        );
+        const expScenarioIds = new Set(expScenarios.map((s) => s.id));
+        const gate = evaluateDiagnosticGate({
+          scope: "batch",
+          scenarios: expScenarios,
+          signals: [...this.signals.values()],
+          parameterSetSignals: this.parameterSetSignals,
+          scenarioSignals: this.scenarioSignals,
+          validationResults: this.validationResults.filter((v) =>
+            expScenarioIds.has(v.scenario_id)
+          ),
+          persistedForAudit: true,
+        });
         const endTime = new Date().toISOString();
         exp.status = "completed";
         exp.completed_at = endTime;
         exp.updated_at = endTime;
+        exp.diagnostic_gate = gate;
+        exp.configuration = {
+          ...(exp.configuration ?? {}),
+          diagnostic_gate: gate,
+        };
         this.saveToDisk();
-        return { experiment: exp, scenarios: createdScenarios, validated, rejected };
+        return {
+          experiment: exp,
+          scenarios: createdScenarios,
+          validated,
+          rejected,
+          diagnostic_gate: gate,
+        };
       } catch (err) {
         exp.status = "failed";
         exp.updated_at = new Date().toISOString();
@@ -546,13 +727,22 @@ class OasiosStore {
       (p) => p.experiment_id === exp.id
     ).length;
     const baseSeed = exp.random_seed ?? 100;
-    const allSignals = [...this.signals.values()].map(reprocessSignalRecord);
-    const signalUsageCounts = new Map<string, number>();
+    const allSignals = [...this.signals.values()].map((s) =>
+      s.direction_profile ? s : reprocessSignalRecord(s, "direction_profile_enrichment")
+    );
+    const corpusSha256 = computeSignalCorpusHash(allSignals);
+    const corpusSnapshotAt = new Date().toISOString();
+    const ollamaCfg = resolveOllamaConfig();
+    const globalSignalUsageCounts = new Map<string, number>();
     for (const link of this.scenarioSignals) {
-      signalUsageCounts.set(link.signal_id, (signalUsageCounts.get(link.signal_id) ?? 0) + 1);
+      globalSignalUsageCounts.set(
+        link.signal_id,
+        (globalSignalUsageCounts.get(link.signal_id) ?? 0) + 1
+      );
     }
-    const maxReuseCap = Math.max(2, Math.min(4, Math.ceil((existingCount + options.count) * 0.25)));
+    const batchSignalUsageCounts = new Map<string, number>();
     const createdScenarios: ScenarioRecord[] = [];
+    const batchPayloads: ScenarioRecord["assembled_data"]["scenario"][] = [];
     let validated = 0;
     let rejected = 0;
 
@@ -562,20 +752,28 @@ class OasiosStore {
         const seed = baseSeed + index;
         const isEvidence = exp.generation_method === "evidence_based";
 
-        const { parameters, selectedSignals } = isEvidence
+        const evResult = isEvidence
           ? generateEvidenceParameters(allSignals, seed, {
               classification: options.classification ?? null,
               min_relevance: options.min_relevance ?? null,
               max_signals: options.max_signals ?? null,
               evidence_weight: options.evidence_weight ?? null,
               exclude_unverified_sources: options.exclude_unverified_sources ?? true,
-              signal_usage_counts: signalUsageCounts,
-              max_signal_reuse: maxReuseCap,
+              signal_usage_counts: batchSignalUsageCounts,
+              global_signal_usage_counts: globalSignalUsageCounts,
+              batch_size: options.count,
+              batch_index: i,
+              max_capture_share: 0.35,
+              strict_reuse_cap: true,
+              focal_stratum_mode: options.focal_stratum_mode ?? undefined,
             })
-          : {
-              parameters: generateSpeculativeParameters(seed),
-              selectedSignals: [] as SignalRecord[],
-            };
+          : null;
+        const parameters = evResult
+          ? evResult.parameters
+          : generateSpeculativeParameters(seed);
+        const selectedSignals = evResult ? evResult.selectedSignals : ([] as SignalRecord[]);
+        const anchorMetadata = evResult ? evResult.anchorMetadata : [];
+        const anchorSignalSnapshots = selectedSignals.map((sig) => structuredClone(sig));
 
         const paramSetId = crypto.randomUUID();
         const paramSet: ParameterSetRecord = {
@@ -587,42 +785,55 @@ class OasiosStore {
             generator_class: isEvidence
               ? "EvidenceParameterGenerator"
               : "SpeculativeParameterGenerator",
-            generator_version: "0.1.0",
+            generator_version: "0.2.0",
+            accumulation_scheme: evResult?.evidenceSummary.scheme ?? null,
             random_seed: seed,
             index,
+            corpus_sha256: corpusSha256,
+            corpus_signal_count: allSignals.length,
+            corpus_snapshot_at: corpusSnapshotAt,
             influencing_signal_ids: selectedSignals.map((s) => s.id),
             signal_count: selectedSignals.length,
+            anchor_signals: anchorMetadata,
+            anchor_signal_snapshots: anchorSignalSnapshots,
+            evidence_summary: evResult?.evidenceSummary ?? null,
           },
           random_seed: seed,
           created_at: new Date().toISOString(),
         };
-        this.parameterSets.set(paramSetId, paramSet);
+        this.ingestParameterSet(paramSet);
 
         if (isEvidence) {
+          const weightById = new Map(
+            anchorMetadata.map((a) => [a.signal_id, a.influence_weight])
+          );
           for (const sig of selectedSignals) {
             const weight =
+              weightById.get(sig.id) ??
               Math.round(
                 Math.max(
-                  0.05,
-                  Math.min(1, sig.relevance_score * Math.max(0.1, sig.confidence_score))
+                  0.08,
+                  Math.min(1, sig.relevance_score * Math.max(0.15, sig.confidence_score))
                 ) * 10000
               ) / 10000;
+            const dir =
+              anchorMetadata.find((a) => a.signal_id === sig.id)?.overall_polarity ?? "neutral";
             this.parameterSetSignals.push({
               parameter_set_id: paramSetId,
               signal_id: sig.id,
-              influence_description: `Evidence signal (${sig.classification}) applied during EvidenceParameterGenerator`,
+              influence_description: `Evidence signal (${sig.classification}, polarity=${dir}) applied during EvidenceParameterGenerator`,
               influence_weight: weight,
             });
           }
         }
 
-        const { payload, modelUsed } = await generateNarrativeWithOptionalOllama(
+        const genOut = await generateNarrativeWithOptionalOllama(
           parameters,
           paramSetId,
           exp.generation_method,
           seed,
           Boolean(options.useOllama),
-          options.model || "qwen2.5:3b"
+          options.model || ollamaCfg.pipeline_default_model
         );
 
         const scenario = this.persistScenarioAndValidate({
@@ -630,29 +841,230 @@ class OasiosStore {
           parameterSetId: paramSetId,
           method: exp.generation_method,
           parameters,
-          payload,
-          modelUsed,
+          payload: genOut.payload,
+          modelUsed: genOut.modelUsed,
+          modelVersion: genOut.modelVersion,
+          ollamaRequested: Boolean(options.useOllama),
+          ollamaTargetModel: genOut.ollamaTargetModel,
+          ollamaFallbackTriggered: genOut.ollamaFallbackTriggered,
+          ollamaError: genOut.ollamaError,
+          corpusSha256,
           seed,
           selectedSignals,
+          peerPayloads: batchPayloads,
         });
+        batchPayloads.push(scenario.assembled_data.scenario);
         createdScenarios.push(scenario);
         if (scenario.status === "validated") validated += 1;
         else rejected += 1;
       }
 
+      const expScenarios = [...this.scenarios.values()].filter(
+        (s) => s.experiment_id === exp.id
+      );
+      const expScenarioIds = new Set(expScenarios.map((s) => s.id));
+      const diagnosticGate = evaluateDiagnosticGate({
+        scope: "batch",
+        scenarios: expScenarios,
+        signals: allSignals,
+        parameterSetSignals: this.parameterSetSignals,
+        scenarioSignals: this.scenarioSignals,
+        validationResults: this.validationResults.filter((v) =>
+          expScenarioIds.has(v.scenario_id)
+        ),
+        persistedForAudit: true,
+      });
+
       const endTime = new Date().toISOString();
       exp.status = "completed";
       exp.completed_at = endTime;
       exp.updated_at = endTime;
+      exp.diagnostic_gate = diagnosticGate;
+      exp.configuration = {
+        ...(exp.configuration ?? {}),
+        diagnostic_gate: diagnosticGate,
+      };
+      // Persist even when publication_state === "blocked" so blocking reasons remain auditable.
       this.saveToDisk();
+
+      let resampledRecovery: {
+        experiment: ExperimentRecord;
+        scenarios: ScenarioRecord[];
+        validated: number;
+        rejected: number;
+        diagnostic_gate: DiagnosticGateAssessment;
+      } | null = null;
+
+      if (
+        options.auto_resample &&
+        exp.generation_method === "evidence_based" &&
+        diagnosticGate.publication_state === "blocked"
+      ) {
+        const rec = await this.resampleBlockedEvidenceBatch(exp.id, {
+          count: options.count,
+          useOllama: options.useOllama,
+          model: options.model,
+          evidence_weight: options.evidence_weight ?? 0.85,
+        });
+        resampledRecovery = {
+          experiment: rec.experiment,
+          scenarios: rec.scenarios,
+          validated: rec.validated,
+          rejected: rec.rejected,
+          diagnostic_gate: rec.diagnostic_gate,
+        };
+      }
+
+      return {
+        experiment: exp,
+        scenarios: createdScenarios,
+        validated,
+        rejected,
+        diagnostic_gate: diagnosticGate,
+        resampled_recovery: resampledRecovery,
+      };
     } catch (err) {
       exp.status = "failed";
       exp.updated_at = new Date().toISOString();
       this.saveToDisk();
       throw err;
     }
+  }
 
-    return { experiment: exp, scenarios: createdScenarios, validated, rejected };
+  async resampleBlockedEvidenceBatch(
+    experimentId: string,
+    options?: {
+      count?: number;
+      useOllama?: boolean;
+      model?: string;
+      evidence_weight?: number | null;
+      classification?: string | null;
+      min_relevance?: number | null;
+      exclude_unverified_sources?: boolean | null;
+    }
+  ): Promise<{
+    original_experiment: ExperimentRecord;
+    experiment: ExperimentRecord;
+    scenarios: ScenarioRecord[];
+    validated: number;
+    rejected: number;
+    diagnostic_gate: DiagnosticGateAssessment;
+  }> {
+    const originalExp = this.experiments.get(experimentId);
+    if (!originalExp) {
+      throw new Error(`Experiment '${experimentId}' not found.`);
+    }
+    if (originalExp.generation_method !== "evidence_based") {
+      throw new Error(
+        `Programmatic re-sampling is only supported for evidence_based experiments (got '${originalExp.generation_method}').`
+      );
+    }
+
+    const origScenarios = [...this.scenarios.values()].filter(
+      (s) => s.experiment_id === originalExp.id
+    );
+    const origScenarioIds = new Set(origScenarios.map((s) => s.id));
+    const priorGate =
+      originalExp.diagnostic_gate ??
+      evaluateDiagnosticGate({
+        scope: "batch",
+        scenarios: origScenarios,
+        signals: [...this.signals.values()],
+        parameterSetSignals: this.parameterSetSignals,
+        scenarioSignals: this.scenarioSignals,
+        validationResults: this.validationResults.filter((v) =>
+          origScenarioIds.has(v.scenario_id)
+        ),
+        persistedForAudit: true,
+      });
+
+    // Ensure the blocked original batch stays persisted with its blocking reasons intact.
+    if (!originalExp.diagnostic_gate) {
+      originalExp.diagnostic_gate = priorGate;
+      originalExp.configuration = {
+        ...(originalExp.configuration ?? {}),
+        diagnostic_gate: priorGate,
+      };
+      this.saveToDisk();
+    }
+
+    const gateCfg = resolveDiagnosticGateConfig();
+    const targetCount = Math.max(
+      gateCfg.min_resample_batch_count,
+      Math.min(20, Math.trunc(options?.count ?? origScenarios.length ?? gateCfg.min_resample_batch_count))
+    );
+    const baseSeed = originalExp.random_seed ?? 200;
+    const maxAttempts = gateCfg.max_resample_attempts;
+
+    let finalExp: ExperimentRecord | null = null;
+    let finalOut: Awaited<ReturnType<OasiosStore["runExperiment"]>> | null = null;
+    let attemptsRun = 0;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      attemptsRun = attempt;
+      const saltedSeed = baseSeed + attempt * 101;
+      const attemptExp = this.createExperiment({
+        name: `${originalExp.name.replace(/\s+\[resampled\]$/i, "")} [resampled]`,
+        description:
+          originalExp.description ??
+          `Programmatic gate recovery re-sample of ${originalExp.name}`,
+        generation_method: "evidence_based",
+        random_seed: saltedSeed,
+        configuration: {
+          resampled_from_experiment_id: originalExp.id,
+          resample_attempt: attempt,
+        },
+      });
+      const out = await this.runExperiment(attemptExp.id, {
+        count: targetCount,
+        useOllama: Boolean(options?.useOllama),
+        model: options?.model,
+        classification: attempt === 1 ? options?.classification ?? null : null,
+        min_relevance: options?.min_relevance ?? 0.15,
+        evidence_weight: options?.evidence_weight ?? 0.85,
+        exclude_unverified_sources: options?.exclude_unverified_sources ?? true,
+        focal_stratum_mode: "domain_stratified",
+      });
+      if (out.diagnostic_gate.publication_state === "cleared" || attempt === maxAttempts) {
+        finalExp = out.experiment;
+        finalOut = out;
+        break;
+      }
+      // Clean up unsuccessful intermediate attempt before trying relaxed stratification
+      this.deleteExperiment(attemptExp.id);
+    }
+
+    if (!finalExp || !finalOut) {
+      throw new Error("Programmatic re-sampling produced no recovery experiment.");
+    }
+
+    const provenance: NonNullable<DiagnosticGateAssessment["resample_provenance"]> = {
+      resampled_from_experiment_id: originalExp.id,
+      attempt_count: attemptsRun,
+      previous_publication_state: priorGate.publication_state,
+      recovered: finalOut.diagnostic_gate.publication_state === "cleared",
+    };
+
+    const enrichedGate: DiagnosticGateAssessment = {
+      ...finalOut.diagnostic_gate,
+      resample_provenance: provenance,
+    };
+    finalExp.diagnostic_gate = enrichedGate;
+    finalExp.configuration = {
+      ...(finalExp.configuration ?? {}),
+      diagnostic_gate: enrichedGate,
+      resample_provenance: provenance,
+    };
+    this.saveToDisk();
+
+    return {
+      original_experiment: originalExp,
+      experiment: finalExp,
+      scenarios: finalOut.scenarios,
+      validated: finalOut.validated,
+      rejected: finalOut.rejected,
+      diagnostic_gate: enrichedGate,
+    };
   }
 
   private persistScenarioAndValidate(input: {
@@ -662,10 +1074,20 @@ class OasiosStore {
     parameters: ParameterSetRecord["parameters"];
     payload: ScenarioRecord["assembled_data"]["scenario"];
     modelUsed: string;
+    modelVersion: string;
+    ollamaRequested: boolean;
+    ollamaTargetModel: string | null;
+    ollamaFallbackTriggered: boolean;
+    ollamaError: string | null;
+    corpusSha256?: string;
     seed: number | null;
     selectedSignals: SignalRecord[];
+    peerPayloads?: ScenarioRecord["assembled_data"]["scenario"][];
   }): ScenarioRecord {
-    const validation = validateScenarioWithRepair(input.payload, input.parameters);
+    const validation = validateScenarioWithRepair(input.payload, input.parameters, {
+      peerPayloads: input.peerPayloads,
+      randomSeed: input.seed,
+    });
     const finalScenario = validation.finalPayload;
     const now = new Date().toISOString();
     const scenarioId = crypto.randomUUID();
@@ -691,18 +1113,27 @@ class OasiosStore {
           generator_class: "ScenarioGenerator",
           generator_version: "0.1.0",
           random_seed: input.seed,
+          corpus_sha256: input.corpusSha256 ?? null,
+          model_version: input.modelVersion,
+          ollama_requested: input.ollamaRequested,
+          ollama_target_model: input.ollamaTargetModel,
+          ollama_fallback_triggered: input.ollamaFallbackTriggered,
+          ollama_error: input.ollamaError,
         },
-        correction_attempts: 0,
+        correction_attempts: validation.attemptCount,
         validation: {
           passed: validation.passed,
           termination_reason: validation.terminationReason,
           iterations: validation.reports.length,
+          attempt_count: validation.attemptCount,
           repairs_applied: validation.repairsApplied,
+          fields_changed: validation.fieldsChanged,
+          conflict_types: validation.conflictTypes,
         },
       },
       generation_method: input.method,
       model_name: input.modelUsed,
-      model_version: "latest",
+      model_version: input.modelVersion,
       prompt_version: "v1.1",
       schema_version: "0.1.0",
       random_seed: input.seed,
@@ -713,7 +1144,7 @@ class OasiosStore {
       validated_at: validation.passed ? now : null,
     };
 
-    this.scenarios.set(scenarioId, record);
+    this.ingestScenario(record);
 
     for (const report of validation.reports) {
       for (const vr of report.results) {
@@ -728,6 +1159,15 @@ class OasiosStore {
           correction_iteration: report.iteration,
           execution_metadata: {
             duration_seconds: vr.duration_seconds,
+            attempt_count: validation.attemptCount,
+            repairs_applied: validation.repairsApplied,
+            fields_changed: validation.fieldsChanged,
+            conflict_types: validation.conflictTypes,
+            termination_reason: validation.terminationReason,
+            model_used: input.modelUsed,
+            model_version: input.modelVersion,
+            ollama_fallback_triggered: input.ollamaFallbackTriggered,
+            ollama_error: input.ollamaError,
           },
           created_at: now,
         });

@@ -207,6 +207,7 @@ export function PdfReportTab({
       report_config: config,
       generated_at: data.generated_at,
       provenance: data.provenance,
+      diagnostic_gate: data.diagnostic_gate,
       explanations,
       cross_method_insight: crossMethod,
       observatory_health: observatoryHealth,
@@ -1017,21 +1018,151 @@ export function PdfReportTab({
                       Pipeline Diagnostics, External Signal Coverage & Actions
                     </h2>
                   </div>
-                  <div className="font-mono text-xs font-semibold text-slate-700">
-                    Overall Status:{" "}
-                    <span
-                      className={
-                        observatoryHealth.overallStatus === "Nominal"
-                          ? "text-emerald-700"
-                          : observatoryHealth.overallStatus === "Attention"
-                          ? "text-amber-700"
-                          : "text-rose-700"
-                      }
-                    >
-                      {observatoryHealth.overallStatus}
+                  <div className="flex items-center gap-3 font-mono text-xs font-semibold text-slate-700">
+                    {data.diagnostic_gate && (
+                      <span
+                        className={`rounded border px-2 py-0.5 text-[11px] font-bold tracking-wide ${
+                          data.diagnostic_gate.publication_state === "blocked"
+                            ? "border-rose-500 bg-rose-100 text-rose-800"
+                            : data.diagnostic_gate.publication_state === "flagged"
+                            ? "border-amber-400 bg-amber-100 text-amber-800"
+                            : "border-emerald-400 bg-emerald-100 text-emerald-800"
+                        }`}
+                      >
+                        GATE: {data.diagnostic_gate.publication_state.toUpperCase()}
+                      </span>
+                    )}
+                    <span>
+                      Overall Status:{" "}
+                      <span
+                        className={
+                          observatoryHealth.overallStatus === "Nominal"
+                            ? "text-emerald-700"
+                            : observatoryHealth.overallStatus === "Attention"
+                            ? "text-amber-700"
+                            : "text-rose-700"
+                        }
+                      >
+                        {observatoryHealth.overallStatus}
+                      </span>
                     </span>
                   </div>
                 </div>
+
+                {data.diagnostic_gate && (
+                  <div
+                    className={`rounded-md p-4 ${
+                      data.diagnostic_gate.publication_state === "blocked"
+                        ? "border-2 border-rose-500 bg-rose-50/90"
+                        : data.diagnostic_gate.publication_state === "flagged"
+                        ? "border-2 border-amber-400 bg-amber-50/80"
+                        : "border border-emerald-300 bg-emerald-50/70"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded px-2 py-0.5 font-mono text-[11px] font-bold text-white ${
+                            data.diagnostic_gate.publication_state === "blocked"
+                              ? "bg-rose-700"
+                              : data.diagnostic_gate.publication_state === "flagged"
+                              ? "bg-amber-700"
+                              : "bg-emerald-700"
+                          }`}
+                        >
+                          PUBLICATION GATE:{" "}
+                          {data.diagnostic_gate.publication_state.toUpperCase()}
+                        </span>
+                        <span className="text-xs font-semibold text-slate-900">
+                          {data.diagnostic_gate.publication_state === "blocked"
+                            ? "Batch/corpus blocked from cleared publication due to active diagnostic gate violations"
+                            : data.diagnostic_gate.publication_state === "flagged"
+                            ? "Advisory gate flags present — review caveats before publication"
+                            : "All automated diagnostic gate thresholds satisfied"}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[10px] text-slate-600">
+                        Evaluated {new Date(data.diagnostic_gate.evaluated_at).toLocaleString()}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4 font-mono text-xs">
+                      <div className="rounded border border-slate-200 bg-white/90 px-3 py-2">
+                        <div className="font-sans text-[10px] font-medium text-slate-500">
+                          Evidence n_eff (min {data.diagnostic_gate.thresholds.evidence_min_n_eff.toFixed(1)})
+                        </div>
+                        <div className="mt-0.5 font-bold text-slate-900 tabular-nums">
+                          {data.diagnostic_gate.metrics.evidence_n_eff !== null
+                            ? data.diagnostic_gate.metrics.evidence_n_eff.toFixed(1)
+                            : "n/a"}
+                        </div>
+                      </div>
+                      <div className="rounded border border-slate-200 bg-white/90 px-3 py-2">
+                        <div className="font-sans text-[10px] font-medium text-slate-500">
+                          Top-1 Capture (max {data.diagnostic_gate.thresholds.top1_provenance_capture_max_pct}%)
+                        </div>
+                        <div className="mt-0.5 font-bold text-slate-900 tabular-nums">
+                          {data.diagnostic_gate.metrics.top1_provenance_capture_pct.toFixed(1)}%
+                        </div>
+                      </div>
+                      <div className="rounded border border-slate-200 bg-white/90 px-3 py-2">
+                        <div className="font-sans text-[10px] font-medium text-slate-500">
+                          Sem. Warn Validated (max {data.diagnostic_gate.thresholds.max_semantic_warnings_validated})
+                        </div>
+                        <div className="mt-0.5 font-bold text-slate-900 tabular-nums">
+                          {data.diagnostic_gate.metrics.semantic_warnings_on_validated}
+                        </div>
+                      </div>
+                      <div className="rounded border border-slate-200 bg-white/90 px-3 py-2">
+                        <div className="font-sans text-[10px] font-medium text-slate-500">
+                          Boilerplate Rate (max {data.diagnostic_gate.thresholds.max_boilerplate_rate_pct}%)
+                        </div>
+                        <div className="mt-0.5 font-bold text-slate-900 tabular-nums">
+                          {data.diagnostic_gate.metrics.boilerplate_rate_pct.toFixed(1)}%
+                        </div>
+                      </div>
+                    </div>
+
+                    {data.diagnostic_gate.blocking_reasons.length > 0 && (
+                      <div className="mt-3 space-y-1.5 border-t border-rose-200 pt-2.5 text-xs text-rose-900">
+                        <div className="font-semibold">
+                          Blocking Reasons ({data.diagnostic_gate.blocking_reasons.length}):
+                        </div>
+                        <ul className="list-disc space-y-1 pl-4">
+                          {data.diagnostic_gate.blocking_reasons.map((r) => (
+                            <li key={r.code}>
+                              <span className="font-mono text-[11px] font-bold">
+                                [{r.code}]
+                              </span>{" "}
+                              {r.message}
+                            </li>
+                          ))}
+                        </ul>
+                        {data.diagnostic_gate.resample_recommended && (
+                          <div className="pt-1 font-medium text-rose-950">
+                            Recovery path: Use &ldquo;Re-sample&rdquo; on blocked evidence experiments in the Experiments tab (preserves blocked batches for audit while generating a stratified batch).
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {data.diagnostic_gate.flag_reasons.length > 0 && (
+                      <div className="mt-2.5 space-y-1 border-t border-amber-200/80 pt-2 text-[11px] text-amber-900">
+                        <div className="font-semibold">
+                          Advisory Flags ({data.diagnostic_gate.flag_reasons.length}):
+                        </div>
+                        <ul className="list-disc space-y-0.5 pl-4">
+                          {data.diagnostic_gate.flag_reasons.map((r) => (
+                            <li key={r.code}>
+                              <span className="font-mono font-semibold">[{r.code}]</span>{" "}
+                              {r.message}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <p className="text-xs leading-relaxed text-slate-700">
                   {observatoryHealth.summaryText}
@@ -1514,17 +1645,56 @@ export function PdfReportTab({
                     </div>
                   )}
 
-                  {/* Classifier Audit & Table 1C: Source Governance */}
-                  {data.signal_analysis.classifier_benchmark && (
-                    <div className="rounded border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
-                      <span className="font-semibold text-slate-900">
-                        Classifier Audit Benchmark ({data.signal_analysis.classifier_benchmark.benchmark_name}, n={data.signal_analysis.classifier_benchmark.total_cases}):{" "}
-                      </span>
-                      <span className="font-mono text-[11px] tabular-nums text-slate-700">
-                        Accuracy={data.signal_analysis.classifier_benchmark.overall_accuracy_pct}% · AI Domain={data.signal_analysis.classifier_benchmark.ai_domain_accuracy_pct}% · Noise Rejection={data.signal_analysis.classifier_benchmark.noise_rejection_rate_pct}% · Macro F1={data.signal_analysis.classifier_benchmark.macro_f1_pct}%
-                      </span>
-                    </div>
-                  )}
+                  {/* External Classifier Evaluation & Table 1C: Source Governance */}
+                  {data.signal_analysis.classifier_benchmark && (() => {
+                    const cb = data.signal_analysis.classifier_benchmark;
+                    const gate = cb.ai_context_gate;
+                    return (
+                      <div className="space-y-2.5 rounded border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+                        <div>
+                          <span className="font-semibold text-slate-900">
+                            External Multi-Label Classifier Evaluation ({cb.benchmark_name}, n={cb.total_cases}):{" "}
+                          </span>
+                          <span className="font-mono text-[11px] tabular-nums text-slate-700">
+                            Macro F1={cb.macro_f1_pct}% · Micro F1={cb.micro_f1_pct ?? cb.macro_f1_pct}% · Primary Acc={cb.primary_accuracy_pct ?? cb.overall_accuracy_pct}%
+                            {gate
+                              ? ` · AI-Gate FNR=${gate.false_negative_rate_pct}% (${gate.false_negatives}/${gate.ai_positive_count}) · Gate FPR=${gate.false_positive_rate_pct}%`
+                              : ""}
+                          </span>
+                        </div>
+                        {cb.per_class && cb.per_class.length > 0 && (
+                          <div className="overflow-x-auto rounded border border-slate-200 bg-white">
+                            <table className="w-full text-left text-[10px]">
+                              <thead className="bg-slate-100 font-mono text-slate-500 uppercase">
+                                <tr>
+                                  <th className="px-2 py-1">Outcome Class</th>
+                                  <th className="px-2 py-1 text-right">Supp</th>
+                                  <th className="px-2 py-1 text-right">Prec %</th>
+                                  <th className="px-2 py-1 text-right">Recall %</th>
+                                  <th className="px-2 py-1 text-right">F1 %</th>
+                                  <th className="px-2 py-1 text-right">Floor</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100 font-mono tabular-nums">
+                                {cb.per_class.map((row) => (
+                                  <tr key={row.classification}>
+                                    <td className="px-2 py-1 font-sans text-slate-800">{row.classification}</td>
+                                    <td className="px-2 py-1 text-right">{row.support}</td>
+                                    <td className="px-2 py-1 text-right">{row.precision_pct}%</td>
+                                    <td className="px-2 py-1 text-right">{row.recall_pct}%</td>
+                                    <td className="px-2 py-1 text-right font-semibold text-indigo-700">{row.f1_pct}%</td>
+                                    <td className="px-2 py-1 text-right text-slate-500">
+                                      {row.f1_floor_pct != null ? `${row.f1_floor_pct}%` : "—"}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {data.signal_analysis.source_governance &&
                     data.signal_analysis.source_governance.sources.length > 0 && (
@@ -2913,6 +3083,11 @@ export function PdfReportTab({
                         <dt className="text-slate-500">Git Commit / Snapshot</dt>
                         <dd>
                           {data.provenance.git_commit} · {data.provenance.snapshot_id}
+                          {data.provenance.git_warning ? (
+                            <span className="mt-0.5 block text-[10.5px] text-amber-700">
+                              {data.provenance.git_warning}
+                            </span>
+                          ) : null}
                         </dd>
                       </div>
                       <div>
@@ -2922,7 +3097,8 @@ export function PdfReportTab({
                       <div>
                         <dt className="text-slate-500">Scenario Generator / LLM Config</dt>
                         <dd>
-                          config/models.json={data.provenance.config_model.provider}:{data.provenance.config_model.default_model} (T={data.provenance.config_model.temperature}, top_p={data.provenance.config_model.top_p}) · pipeline default=qwen2.5:3b ·{" "}
+                          {data.provenance.config_model.config_source ?? "config/ollama.json"}=
+                          {data.provenance.config_model.provider}:{data.provenance.config_model.default_model} (T={data.provenance.config_model.temperature}, top_p={data.provenance.config_model.top_p}) ·{" "}
                           {data.provenance.llm_runtime?.observed_summary ??
                             `observed: ${data.provenance.observed_models
                               .map((m) => `${m.model} (${m.scenarios_count})`)

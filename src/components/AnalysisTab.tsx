@@ -1202,45 +1202,139 @@ export function AnalysisTab({
                 </div>
               </div>
 
-              {suite.signal_analysis.classifier_benchmark && (
-                <div className="rounded-lg border border-slate-200 bg-white p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      Signal Classifier Audit Benchmark ({suite.signal_analysis.classifier_benchmark.benchmark_name})
-                    </h3>
-                    <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] tabular-nums text-slate-700">
-                      <span>
-                        Accuracy:{" "}
-                        <strong className="text-indigo-700">
-                          {suite.signal_analysis.classifier_benchmark.overall_accuracy_pct}%
-                        </strong>
-                      </span>
-                      <span>
-                        AI Domain Acc:{" "}
-                        <strong className="text-slate-900">
-                          {suite.signal_analysis.classifier_benchmark.ai_domain_accuracy_pct}%
-                        </strong>
-                      </span>
-                      <span>
-                        Noise Rejection:{" "}
-                        <strong className="text-emerald-700">
-                          {suite.signal_analysis.classifier_benchmark.noise_rejection_rate_pct}%
-                        </strong>
-                      </span>
-                      <span>
-                        Macro F1:{" "}
-                        <strong className="text-slate-900">
-                          {suite.signal_analysis.classifier_benchmark.macro_f1_pct}%
-                        </strong>
-                      </span>
+              {suite.signal_analysis.classifier_benchmark && (() => {
+                const cb = suite.signal_analysis.classifier_benchmark;
+                const gate = cb.ai_context_gate;
+                const shortCol = (l: string) =>
+                  l === "ai_capability"
+                    ? "Cap"
+                    : l === "alignment_and_safety"
+                    ? "Align"
+                    : l === "compute_and_hardware"
+                    ? "Comp"
+                    : l === "governance_and_policy"
+                    ? "Gov"
+                    : l === "geopolitics_and_security"
+                    ? "Geo"
+                    : l === "economic_and_labor"
+                    ? "Econ"
+                    : "Resid";
+                return (
+                  <div className="space-y-4 rounded-lg border border-slate-200 bg-white p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-slate-900">
+                        External Multi-Label Classifier Evaluation ({cb.benchmark_name}, n={cb.total_cases})
+                      </h3>
+                      <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] tabular-nums text-slate-700">
+                        <span>
+                          Macro F1:{" "}
+                          <strong className="text-indigo-700">{cb.macro_f1_pct}%</strong>
+                        </span>
+                        <span>
+                          Micro F1:{" "}
+                          <strong className="text-slate-900">{cb.micro_f1_pct ?? cb.macro_f1_pct}%</strong>
+                        </span>
+                        <span>
+                          Primary Acc:{" "}
+                          <strong className="text-slate-900">
+                            {cb.primary_accuracy_pct ?? cb.overall_accuracy_pct}%
+                          </strong>
+                        </span>
+                        {gate && (
+                          <span>
+                            AI-Gate FNR:{" "}
+                            <strong className="text-amber-700">{gate.false_negative_rate_pct}%</strong>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      Evaluated across {cb.total_cases} externally curated items ({cb.multi_label_cases ?? 0} multi-label) sampled from all 6 feed connectors. Legacy 24-item self-authored gold fixture is frozen and excluded from reporting.
+                      {gate
+                        ? ` AI-context gate: ${gate.true_positives}/${gate.ai_positive_count} AI items admitted (${gate.false_negatives} missed, FNR=${gate.false_negative_rate_pct}%); ${gate.true_negatives}/${gate.non_ai_count} non-AI items rejected (FPR=${gate.false_positive_rate_pct}%).`
+                        : ""}
+                    </p>
+
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                      <div className="overflow-x-auto rounded border border-slate-200">
+                        <table className="w-full text-left text-[11px]">
+                          <thead className="bg-slate-50 font-mono text-[10px] uppercase text-slate-500">
+                            <tr>
+                              <th className="px-2.5 py-1.5">Class</th>
+                              <th className="px-2 py-1.5 text-right">Supp</th>
+                              <th className="px-2 py-1.5 text-right">Prec</th>
+                              <th className="px-2 py-1.5 text-right">Rec</th>
+                              <th className="px-2 py-1.5 text-right">F1</th>
+                              <th className="px-2 py-1.5 text-right">Floor</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 font-mono tabular-nums">
+                            {cb.per_class.map((row) => (
+                              <tr key={row.classification}>
+                                <td className="px-2.5 py-1 font-sans text-slate-800">
+                                  {row.classification}
+                                </td>
+                                <td className="px-2 py-1 text-right text-slate-600">{row.support}</td>
+                                <td className="px-2 py-1 text-right text-slate-700">{row.precision_pct}%</td>
+                                <td className="px-2 py-1 text-right text-slate-700">{row.recall_pct}%</td>
+                                <td className="px-2 py-1 text-right font-semibold text-indigo-700">
+                                  {row.f1_pct}%
+                                </td>
+                                <td className="px-2 py-1 text-right text-slate-500">
+                                  {row.f1_floor_pct != null ? `${row.f1_floor_pct}%` : "—"}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {cb.confusion_matrix && (
+                        <div className="overflow-x-auto rounded border border-slate-200">
+                          <table className="w-full text-right font-mono text-[10px] tabular-nums">
+                            <thead className="bg-slate-50 text-slate-500">
+                              <tr>
+                                <th className="px-2 py-1.5 text-left">Exp \ Pred</th>
+                                {cb.confusion_matrix.labels.map((l) => (
+                                  <th key={l} className="px-1.5 py-1.5">
+                                    {shortCol(l)}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {cb.confusion_matrix.matrix.map((row, rIdx) => {
+                                const lbl = cb.confusion_matrix!.labels[rIdx];
+                                return (
+                                  <tr key={lbl}>
+                                    <td className="px-2 py-1 text-left font-medium text-slate-700">
+                                      {shortCol(lbl)}
+                                    </td>
+                                    {row.map((val, cIdx) => (
+                                      <td
+                                        key={cIdx}
+                                        className={`px-1.5 py-1 ${
+                                          rIdx === cIdx && val > 0
+                                            ? "bg-indigo-50 font-semibold text-indigo-800"
+                                            : val > 0
+                                            ? "text-amber-700"
+                                            : "text-slate-300"
+                                        }`}
+                                      >
+                                        {val}
+                                      </td>
+                                    ))}
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
                     </div>
                   </div>
-                  <p className="mt-1.5 text-xs text-slate-500">
-                    Measured across {suite.signal_analysis.classifier_benchmark.total_cases} gold-labeled items. Off-topic HN/blog noise without AI context is routed into{" "}
-                    <span className="font-mono text-slate-700">general_weak_signal</span> (unclassified residual) and excluded from domain prior weighting.
-                  </p>
-                </div>
-              )}
+                );
+              })()}
 
               <div className="rounded-lg border border-slate-200 bg-white p-5">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

@@ -166,6 +166,8 @@ export interface EvolutionLineageRecord {
   crossover_strategy: CrossoverStrategy;
   parent_ids: string[];
   parent_titles: string[];
+  root_ancestor_ids?: string[];
+  root_ancestor_titles?: string[];
   inherited_from_parent_a: string[];
   inherited_from_parent_b: string[];
   blended_domains: string[];
@@ -185,6 +187,8 @@ export interface EvolutionProvenance {
   objective?: EvolutionObjective;
   parent_scenario_ids?: string[];
   parent_titles?: string[];
+  root_ancestor_ids?: string[];
+  root_ancestor_titles?: string[];
   inherited_from_parent_a?: string[];
   inherited_from_parent_b?: string[];
   blended_domains?: string[];
@@ -192,6 +196,69 @@ export interface EvolutionProvenance {
   parameter_repairs?: string[];
   fitness?: FitnessBreakdown;
   multi_asi?: MultiAsiComposition;
+  ollama_requested?: boolean;
+  ollama_target_model?: string | null;
+  ollama_fallback_triggered?: boolean;
+  ollama_error?: string | null;
+  model_version?: string;
+  corpus_sha256?: string;
+}
+
+export type PublicationState = "cleared" | "flagged" | "blocked";
+
+export interface DiagnosticGateReason {
+  code: string;
+  metric:
+    | "evidence_n_eff"
+    | "cohort_n_eff"
+    | "top1_provenance_capture_pct"
+    | "semantic_warnings_validated"
+    | "boilerplate_rate_pct"
+    | "batch_sample_size"
+    | "rejected_scenarios";
+  severity: "blocking" | "advisory";
+  observed: number;
+  threshold: number;
+  operator: "<" | ">";
+  message: string;
+}
+
+export interface DiagnosticGateAssessment {
+  scope: "batch" | "report";
+  publication_state: PublicationState;
+  evaluated_at: string;
+  thresholds: {
+    evidence_min_n_eff: number;
+    top1_provenance_capture_max_pct: number;
+    max_semantic_warnings_validated: number;
+    max_boilerplate_rate_pct: number;
+    advisory_min_n_eff: number;
+  };
+  metrics: {
+    total_scenarios: number;
+    validated_scenarios: number;
+    rejected_scenarios: number;
+    evidence_scenarios: number;
+    evidence_n_eff: number | null;
+    batch_n_eff: number;
+    top1_provenance_capture_pct: number;
+    top1_signal_id: string | null;
+    top1_signal_title: string | null;
+    semantic_warnings_on_validated: number;
+    boilerplate_scenarios: number;
+    boilerplate_rate_pct: number;
+  };
+  blocking_reasons: DiagnosticGateReason[];
+  flag_reasons: DiagnosticGateReason[];
+  can_resample: boolean;
+  resample_recommended: boolean;
+  persisted_for_audit: boolean;
+  resample_provenance?: {
+    resampled_from_experiment_id?: string | null;
+    attempt_count?: number;
+    previous_publication_state?: PublicationState | null;
+    recovered?: boolean;
+  } | null;
 }
 
 export interface ExperimentSummary {
@@ -203,6 +270,8 @@ export interface ExperimentSummary {
   random_seed: number | null;
   created_at: string;
   completed_at: string | null;
+  diagnostic_gate?: DiagnosticGateAssessment | null;
+  configuration?: Record<string, unknown>;
   counts?: {
     parameter_sets: number;
     scenarios_total: number;
@@ -447,23 +516,64 @@ export interface SourceGovernanceEntry {
 
 export interface ClassifierBenchmarkSummary {
   benchmark_name: string;
+  benchmark_version?: string;
+  legacy_fixture_excluded?: boolean;
   total_cases: number;
+  multi_label_cases?: number;
   overall_accuracy_pct: number;
+  primary_accuracy_pct?: number;
+  multi_label_exact_match_pct?: number;
+  multi_label_jaccard_pct?: number;
   ai_domain_accuracy_pct: number;
   noise_rejection_rate_pct: number;
   macro_f1_pct: number;
+  ai_domain_macro_f1_pct?: number;
+  micro_f1_pct?: number;
+  ai_context_gate?: {
+    ai_positive_count: number;
+    non_ai_count: number;
+    true_positives: number;
+    false_negatives: number;
+    false_positives: number;
+    true_negatives: number;
+    false_negative_rate_pct: number;
+    false_positive_rate_pct: number;
+    max_allowed_fnr_pct: number | null;
+  };
+  confusion_matrix?: {
+    labels: string[];
+    matrix: number[][];
+  };
+  by_connector?: Array<{
+    connector_kind: string;
+    support: number;
+    primary_accuracy_pct: number;
+    micro_f1_pct: number;
+    ai_gate_fnr_pct: number;
+  }>;
   misclassified_cases: Array<{
+    id?: string;
+    connector_kind?: string;
     title: string;
     expected: string;
     predicted: string;
+    expected_labels?: string[];
+    predicted_labels?: string[];
+    ai_context_expected?: boolean;
+    ai_context_predicted?: boolean;
     relevance: number;
   }>;
   per_class: Array<{
     classification: string;
     support: number;
+    predicted_count?: number;
+    tp?: number;
+    fp?: number;
+    fn?: number;
     precision_pct: number;
     recall_pct: number;
     f1_pct: number;
+    f1_floor_pct?: number | null;
   }>;
 }
 
@@ -570,6 +680,9 @@ export interface EmpiricalLayerData {
 
 export interface ReportProvenanceManifest {
   git_commit: string;
+  git_tracked?: boolean;
+  git_dirty?: boolean;
+  git_warning?: string | null;
   corpus_sha256: string;
   snapshot_id: string;
   config_model: {
@@ -577,12 +690,14 @@ export interface ReportProvenanceManifest {
     default_model: string;
     temperature: number | null;
     top_p: number | null;
+    config_source?: string;
   };
   observed_models: Array<{ model: string; scenarios_count: number; is_llm?: boolean }>;
   llm_runtime?: {
     configured_provider: string;
     configured_default_model: string;
     pipeline_ollama_model: string;
+    config_source?: string;
     fallback_synthesizer: string;
     llm_scenarios_count: number;
     deterministic_scenarios_count: number;
@@ -598,6 +713,7 @@ export interface ReportProvenanceManifest {
 export interface AnalysisSuiteData {
   generated_at: string;
   provenance?: ReportProvenanceManifest;
+  diagnostic_gate?: DiagnosticGateAssessment;
   totals: {
     experiments: number;
     scenarios: number;
@@ -876,6 +992,7 @@ export interface OllamaDiscoveryResult {
   configured_defaults: {
     pipeline_default: string;
     config_model: string;
+    config_source?: string;
   };
   models: OllamaInstalledModel[];
 }

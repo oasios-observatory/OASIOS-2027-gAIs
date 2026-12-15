@@ -869,11 +869,13 @@ export function SignalsTab({
               {signalAnalysis.classifier_benchmark && (
                 <div className="rounded border border-slate-200 bg-slate-50 px-3 py-2 font-mono tabular-nums text-slate-700">
                   <span className="font-sans font-semibold text-slate-900">
-                    Classifier Audit ({signalAnalysis.classifier_benchmark.benchmark_name}):{" "}
+                    External Eval ({signalAnalysis.classifier_benchmark.benchmark_name}, n={signalAnalysis.classifier_benchmark.total_cases}):{" "}
                   </span>
-                  {signalAnalysis.classifier_benchmark.overall_accuracy_pct}% acc ·{" "}
-                  {signalAnalysis.classifier_benchmark.noise_rejection_rate_pct}% noise rejected ·{" "}
-                  {signalAnalysis.classifier_benchmark.macro_f1_pct}% F1
+                  {signalAnalysis.classifier_benchmark.macro_f1_pct}% macro F1 ·{" "}
+                  {signalAnalysis.classifier_benchmark.micro_f1_pct ?? signalAnalysis.classifier_benchmark.macro_f1_pct}% micro F1 ·{" "}
+                  {signalAnalysis.classifier_benchmark.ai_context_gate
+                    ? `${signalAnalysis.classifier_benchmark.ai_context_gate.false_negative_rate_pct}% gate FNR`
+                    : `${signalAnalysis.classifier_benchmark.primary_accuracy_pct ?? signalAnalysis.classifier_benchmark.overall_accuracy_pct}% acc`}
                 </div>
               )}
               {signalAnalysis.source_governance && (

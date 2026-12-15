@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import type { DiagnosticGateAssessment } from "../types";
 import {
   buildCrossMethodInsight,
   buildLimitationsGuide,
@@ -1491,16 +1492,148 @@ function drawCrossMethodTradeOffBox(
   c.y += boxH + 4;
 }
 
+function drawDiagnosticGateBanner(
+  c: PdfCursor,
+  gate: DiagnosticGateAssessment
+): void {
+  const { doc, margin, contentWidth } = c;
+  const state = gate.publication_state;
+  const palette =
+    state === "blocked"
+      ? {
+          headerBg: [185, 28, 28] as [number, number, number],
+          bodyBg: [254, 242, 242] as [number, number, number],
+          border: [225, 29, 72] as [number, number, number],
+          titleText: "PUBLICATION GATE: BLOCKED -- DO NOT PUBLISH WITHOUT REMEDIATION",
+        }
+      : state === "flagged"
+      ? {
+          headerBg: [180, 83, 9] as [number, number, number],
+          bodyBg: [255, 251, 235] as [number, number, number],
+          border: [217, 119, 6] as [number, number, number],
+          titleText: "PUBLICATION GATE: FLAGGED -- ADVISORY CAVEATS ACTIVE",
+        }
+      : {
+          headerBg: [4, 120, 87] as [number, number, number],
+          bodyBg: [236, 253, 245] as [number, number, number],
+          border: [16, 185, 129] as [number, number, number],
+          titleText: "PUBLICATION GATE: CLEARED -- ALL DIAGNOSTIC FLOORS MET",
+        };
+
+  const detailLines: string[] = [];
+  if (gate.blocking_reasons.length > 0) {
+    for (const r of gate.blocking_reasons) {
+      detailLines.push(`[BLOCK: ${r.code}] ${r.message}`);
+    }
+    if (gate.resample_recommended) {
+      detailLines.push(
+        "Recovery path: Re-sample evidence cohort with domain stratification and reuse cap (blocked batch kept for audit)."
+      );
+    }
+  } else if (gate.flag_reasons.length > 0) {
+    for (const r of gate.flag_reasons) {
+      detailLines.push(`[FLAG: ${r.code}] ${r.message}`);
+    }
+  } else {
+    detailLines.push(
+      `Cleared: ev_n_eff=${gate.metrics.evidence_n_eff ?? "n/a"} (min ${gate.thresholds.evidence_min_n_eff.toFixed(1)}), Top-1 capture=${gate.metrics.top1_provenance_capture_pct.toFixed(1)}% (max ${gate.thresholds.top1_provenance_capture_max_pct}%), Semantic warnings=${gate.metrics.semantic_warnings_on_validated} (max ${gate.thresholds.max_semantic_warnings_validated}), Boilerplate=${gate.metrics.boilerplate_rate_pct.toFixed(1)}% (max ${gate.thresholds.max_boilerplate_rate_pct}%).`
+    );
+  }
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.8);
+  const wrapped = detailLines.flatMap(
+    (line) => doc.splitTextToSize(pdfSafe(line), contentWidth - 8) as string[]
+  );
+  const boxH = 12 + wrapped.length * 3.7;
+  ensureSpace(c, boxH + 5);
+
+  doc.setFillColor(...palette.bodyBg);
+  doc.setDrawColor(...palette.border);
+  doc.setLineWidth(state === "blocked" ? 0.6 : 0.35);
+  doc.roundedRect(margin, c.y, contentWidth, boxH, 1.5, 1.5, "FD");
+
+  doc.setFillColor(...palette.headerBg);
+  doc.rect(margin, c.y, contentWidth, 7.2, "F");
+  doc.setFont("courier", "bold");
+  doc.setFontSize(8.0);
+  doc.setTextColor(255, 255, 255);
+  doc.text(pdfSafe(palette.titleText), margin + 3.5, c.y + 4.9);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.8);
+  doc.setTextColor(30, 41, 59);
+  doc.text(wrapped, margin + 4, c.y + 11.4);
+
+  c.y += boxH + 4.5;
+}
+
 function drawObservatoryHealthSection(
   c: PdfCursor,
   health: ObservatoryHealthAssessment,
   data: ReportDataPayload
 ): void {
+  const gateBadge = data.diagnostic_gate
+    ? ` | Gate: ${data.diagnostic_gate.publication_state.toUpperCase()}`
+    : "";
   drawSectionHeading(
     c,
     "Section 02",
-    `Data Quality & Observatory Health (Status: ${health.overallStatus})`
+    `Data Quality & Observatory Health (Status: ${health.overallStatus}${gateBadge})`
   );
+  if (data.diagnostic_gate) {
+    drawDiagnosticGateBanner(c, data.diagnostic_gate);
+    const g = data.diagnostic_gate;
+    drawTable(
+      c,
+      `Table 0G: Automated Publication Gate Thresholds (${g.publication_state.toUpperCase()})`,
+      [
+        { header: "Gate Rule", width: 58 },
+        { header: "Observed", width: 32, align: "right", mono: true },
+        { header: "Threshold", width: 32, align: "right", mono: true },
+        { header: "Result", width: 22, align: "right", mono: true },
+        { header: "Scope", width: 34, align: "right", mono: true },
+      ],
+      [
+        [
+          "Evidence Cohort n_eff",
+          g.metrics.evidence_n_eff !== null ? g.metrics.evidence_n_eff.toFixed(1) : "n/a",
+          `>= ${g.thresholds.evidence_min_n_eff.toFixed(1)}`,
+          g.blocking_reasons.some((r) => r.metric === "evidence_n_eff" || r.metric === "cohort_n_eff")
+            ? "BLOCKED"
+            : "PASS",
+          g.scope,
+        ],
+        [
+          "Top-1 Provenance Capture",
+          `${g.metrics.top1_provenance_capture_pct.toFixed(1)}%`,
+          `<= ${g.thresholds.top1_provenance_capture_max_pct}%`,
+          g.blocking_reasons.some((r) => r.metric === "top1_provenance_capture_pct")
+            ? "BLOCKED"
+            : "PASS",
+          g.scope,
+        ],
+        [
+          "Semantic Warnings (Validated)",
+          String(g.metrics.semantic_warnings_on_validated),
+          `<= ${g.thresholds.max_semantic_warnings_validated}`,
+          g.blocking_reasons.some((r) => r.metric === "semantic_warnings_validated")
+            ? "BLOCKED"
+            : "PASS",
+          g.scope,
+        ],
+        [
+          "Cross-Scenario Boilerplate Rate",
+          `${g.metrics.boilerplate_rate_pct.toFixed(1)}%`,
+          `<= ${g.thresholds.max_boilerplate_rate_pct}%`,
+          g.blocking_reasons.some((r) => r.metric === "boilerplate_rate_pct")
+            ? "BLOCKED"
+            : "PASS",
+          g.scope,
+        ],
+      ]
+    );
+  }
   drawExplanationBox(c, "Observatory Integrity Summary", health.summaryText);
 
   drawTable(
@@ -1941,10 +2074,11 @@ function drawEmpiricalAndProvenanceSection(
       prov.attribution.license === "MIT"
         ? "MIT License"
         : prov.attribution.license || "MIT License";
+    const cfgSource = prov.config_model.config_source ?? "config/ollama.json";
     const provText = [
       `Attribution: Author=${prov.attribution.author} | Software License=${licenseText}`,
-      `Commit & Snapshot: git=${prov.git_commit} | snapshot=${prov.snapshot_id} | corpus_sha256=${prov.corpus_sha256}`,
-      `Scenario Generator / LLM: config=${prov.config_model.provider}:${prov.config_model.default_model} (T=${prov.config_model.temperature}, top_p=${prov.config_model.top_p}) | pipeline_default=qwen2.5:3b | ${prov.llm_runtime?.observed_summary ?? prov.observed_models.map((m) => `${m.model} (${m.scenarios_count})`).join(", ")}`,
+      `Commit & Snapshot: git=${prov.git_commit}${prov.git_warning ? ` (${prov.git_warning})` : ""} | snapshot=${prov.snapshot_id} | corpus_sha256=${prov.corpus_sha256}`,
+      `Scenario Generator / LLM: ${cfgSource}=${prov.config_model.provider}:${prov.config_model.default_model} (T=${prov.config_model.temperature}, top_p=${prov.config_model.top_p}) | ${prov.llm_runtime?.observed_summary ?? prov.observed_models.map((m) => `${m.model} (${m.scenarios_count})`).join(", ")}`,
       `Date Ranges: signals=${prov.signal_date_range.min ?? "--"} to ${prov.signal_date_range.max ?? "--"} | scenarios=${prov.scenario_date_range.min?.slice(0, 10) ?? "--"} to ${prov.scenario_date_range.max?.slice(0, 10) ?? "--"}`,
       `Reproducibility: ${prov.reproduction_steps.join(" -> ")}`,
     ].join("\n");
@@ -2332,11 +2466,79 @@ export function generateOasiosPdfReport(input: {
 
     if (data.signal_analysis.classifier_benchmark) {
       const cb = data.signal_analysis.classifier_benchmark;
+      const gate = cb.ai_context_gate;
+      const gatePart = gate
+        ? ` | AI-Context Gate FNR: ${gate.false_negative_rate_pct}% (${gate.false_negatives}/${gate.ai_positive_count} missed), FPR: ${gate.false_positive_rate_pct}% (${gate.false_positives}/${gate.non_ai_count})`
+        : "";
       drawExplanationBox(
         c,
-        `Classifier Audit Benchmark (${cb.benchmark_name}, n=${cb.total_cases})`,
-        `Overall Accuracy: ${cb.overall_accuracy_pct}% | AI Domain Accuracy: ${cb.ai_domain_accuracy_pct}% | Off-Topic HN/Blog Noise Rejection: ${cb.noise_rejection_rate_pct}% | Macro F1: ${cb.macro_f1_pct}%. Non-AI noise is routed into general_weak_signal (residual) and excluded from empirical parameter anchoring.`
+        `External Multi-Label Classifier Evaluation (${cb.benchmark_name}, n=${cb.total_cases})`,
+        `Macro F1: ${cb.macro_f1_pct}% | Micro F1: ${cb.micro_f1_pct ?? cb.macro_f1_pct}% | Primary Acc: ${cb.primary_accuracy_pct ?? cb.overall_accuracy_pct}% | Multi-Label Jaccard: ${cb.multi_label_jaccard_pct ?? "n/a"}%${gatePart}. Sampled across all 6 feed connectors; frozen legacy 24-item self-authored fixture excluded.`
       );
+
+      if (cb.per_class && cb.per_class.length > 0) {
+        drawTable(
+          c,
+          `Table 1B-Eval: External Classifier Per-Class Multi-Label Precision, Recall & F1 (${cb.benchmark_name})`,
+          [
+            { header: "Outcome Class", width: 52, mono: true },
+            { header: "Support", width: 22, align: "right", mono: true },
+            { header: "Pred.", width: 20, align: "right", mono: true },
+            { header: "Prec %", width: 22, align: "right", mono: true },
+            { header: "Recall %", width: 24, align: "right", mono: true },
+            { header: "F1 %", width: 20, align: "right", mono: true },
+            { header: "Floor", width: 18, align: "right", mono: true },
+          ],
+          cb.per_class.map((row) => [
+            formatReadableToken(row.classification),
+            String(row.support),
+            String(row.predicted_count ?? "-"),
+            `${row.precision_pct}%`,
+            `${row.recall_pct}%`,
+            `${row.f1_pct}%`,
+            row.f1_floor_pct != null ? `${row.f1_floor_pct}%` : "-",
+          ])
+        );
+      }
+
+      if (cb.confusion_matrix && cb.confusion_matrix.labels.length > 0) {
+        const shortTag = (l: string) => {
+          switch (l) {
+            case "ai_capability":
+              return "Cap";
+            case "alignment_and_safety":
+              return "Align";
+            case "compute_and_hardware":
+              return "Comp";
+            case "governance_and_policy":
+              return "Gov";
+            case "geopolitics_and_security":
+              return "Geo";
+            case "economic_and_labor":
+              return "Econ";
+            default:
+              return "Resid";
+          }
+        };
+        const labels = cb.confusion_matrix.labels;
+        drawTable(
+          c,
+          `Table 1B-CM: Primary-Class Confusion Matrix (Rows=Expected, Cols=Predicted, n=${cb.total_cases})`,
+          [
+            { header: "Expected \\ Pred", width: 42, mono: true },
+            ...labels.map((l) => ({
+              header: shortTag(l),
+              width: 19,
+              align: "right" as const,
+              mono: true,
+            })),
+          ],
+          cb.confusion_matrix.matrix.map((row, rIdx) => [
+            shortTag(labels[rIdx] ?? String(rIdx)),
+            ...row.map((v) => String(v)),
+          ])
+        );
+      }
     }
 
     if (

@@ -214,9 +214,9 @@ export interface ScenarioSpecification {
   random_seed: number | null;
   target_horizon_years: number;
   emergence_profile: {
-    mode: string;
-    takeoff_speed: string;
-    capability_pace: string;
+    mode: ParameterConfig["asi_emergence"]["emergence_mode"];
+    takeoff_speed: ParameterConfig["asi_emergence"]["takeoff_speed"];
+    capability_pace: ParameterConfig["ai_capability_progression"]["pace"];
     strategic_decisiveness: number;
   };
   regime_tags: string[];
@@ -229,9 +229,9 @@ export interface ScenarioPayload {
   executive_summary: string;
   target_horizon_years: number;
   emergence_profile: {
-    mode: string;
-    takeoff_speed: string;
-    capability_pace: string;
+    mode: ParameterConfig["asi_emergence"]["emergence_mode"];
+    takeoff_speed: ParameterConfig["asi_emergence"]["takeoff_speed"];
+    capability_pace: ParameterConfig["ai_capability_progression"]["pace"];
     strategic_decisiveness: number;
   };
   narrative_arcs: {
@@ -286,6 +286,52 @@ export interface ValidationRecord {
   created_at: string;
 }
 
+export type EvidencePolarity = "positive" | "negative" | "neutral";
+
+export interface DimensionDirectionAnnotation {
+  dimension: string;
+  section: keyof ParameterConfig;
+  direction: EvidencePolarity;
+  strength: number;
+  rationale: string;
+  matched_cues: string[];
+}
+
+export interface SignalDirectionProfile {
+  overall_polarity: EvidencePolarity;
+  rationale: string;
+  dimensions: Record<string, DimensionDirectionAnnotation>;
+  extracted_at_version: string;
+}
+
+export interface AnchorSignalMetadata {
+  signal_id: string;
+  title: string;
+  classification: string;
+  source_name: string;
+  influence_weight: number;
+  overall_polarity: EvidencePolarity;
+  direction_rationale: string;
+  dimension_directions: Array<{
+    dimension: string;
+    section: keyof ParameterConfig;
+    direction: EvidencePolarity;
+    strength: number;
+    rationale: string;
+  }>;
+}
+
+export interface SignalReprocessRevision {
+  revision: number;
+  reprocessed_at: string;
+  previous_classification: string;
+  classification: string;
+  classifications: string[];
+  relevance_score: number;
+  confidence_score: number;
+  reason: string;
+}
+
 export interface SignalRecord {
   id: string;
   title: string;
@@ -296,12 +342,76 @@ export interface SignalRecord {
   collection_date: string;
   signal_type: string;
   classification: string;
+  original_classification?: string;
+  original_relevance_score?: number;
+  reprocess_revision?: number;
+  classification_revisions?: SignalReprocessRevision[];
+  classifications?: string[];
+  domain_scores?: Record<string, number>;
   relevance_score: number;
   confidence_score: number;
   content: string;
+  direction_profile?: SignalDirectionProfile;
   metadata: Record<string, unknown>;
   content_hash: string;
   created_at: string;
+}
+
+export type PublicationState = "cleared" | "flagged" | "blocked";
+
+export interface DiagnosticGateReason {
+  code: string;
+  metric:
+    | "evidence_n_eff"
+    | "cohort_n_eff"
+    | "top1_provenance_capture_pct"
+    | "semantic_warnings_validated"
+    | "boilerplate_rate_pct"
+    | "batch_sample_size"
+    | "rejected_scenarios";
+  severity: "blocking" | "advisory";
+  observed: number;
+  threshold: number;
+  operator: "<" | ">";
+  message: string;
+}
+
+export interface DiagnosticGateAssessment {
+  scope: "batch" | "report";
+  publication_state: PublicationState;
+  evaluated_at: string;
+  thresholds: {
+    evidence_min_n_eff: number;
+    top1_provenance_capture_max_pct: number;
+    max_semantic_warnings_validated: number;
+    max_boilerplate_rate_pct: number;
+    advisory_min_n_eff: number;
+  };
+  metrics: {
+    total_scenarios: number;
+    validated_scenarios: number;
+    rejected_scenarios: number;
+    evidence_scenarios: number;
+    evidence_n_eff: number | null;
+    batch_n_eff: number;
+    top1_provenance_capture_pct: number;
+    top1_signal_id: string | null;
+    top1_signal_title: string | null;
+    semantic_warnings_on_validated: number;
+    boilerplate_scenarios: number;
+    boilerplate_rate_pct: number;
+  };
+  blocking_reasons: DiagnosticGateReason[];
+  flag_reasons: DiagnosticGateReason[];
+  can_resample: boolean;
+  resample_recommended: boolean;
+  persisted_for_audit: boolean;
+  resample_provenance?: {
+    resampled_from_experiment_id?: string | null;
+    attempt_count?: number;
+    previous_publication_state?: PublicationState | null;
+    recovered?: boolean;
+  } | null;
 }
 
 export interface ExperimentRecord {
@@ -311,6 +421,7 @@ export interface ExperimentRecord {
   generation_method: GenerationMethod;
   status: ExperimentStatus;
   configuration: Record<string, unknown>;
+  diagnostic_gate?: DiagnosticGateAssessment | null;
   random_seed: number | null;
   created_at: string;
   updated_at: string;

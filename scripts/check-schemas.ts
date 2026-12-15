@@ -1,0 +1,299 @@
+import fs from "node:fs";
+import path from "node:path";
+
+interface JsonSchemaNode {
+  $schema?: string;
+  type?: string;
+  additionalProperties?: boolean;
+  required?: string[];
+  properties?: Record<string, JsonSchemaNode>;
+  enum?: unknown[];
+  items?: JsonSchemaNode;
+}
+
+type TsFieldSpec =
+  | { kind: "string" }
+  | { kind: "number" }
+  | { kind: "string_array" }
+  | { kind: "enum"; values: string[] }
+  | { kind: "object"; fields: Record<string, TsFieldSpec> };
+
+const ROOT = process.cwd();
+const TYPES_FILE = path.resolve(ROOT, "server", "types.ts");
+const PARAM_SCHEMA_FILE = path.resolve(ROOT, "config", "schemas", "parameter_schema.json");
+const SCENARIO_SCHEMA_FILE = path.resolve(ROOT, "config", "schemas", "scenario_schema.json");
+
+function extractInterfaceBody(source: string, interfaceName: string): string {
+  const marker = `export interface ${interfaceName}`;
+  const idx = source.indexOf(marker);
+  if (idx < 0) {
+    throw new Error(`Could not find interface '${interfaceName}' in ${TYPES_FILE}`);
+  }
+  const openIdx = source.indexOf("{", idx);
+  if (openIdx < 0) {
+    throw new Error(`Malformed interface '${interfaceName}'`);
+  }
+  let depth = 0;
+  for (let i = openIdx; i < source.length; i += 1) {
+    if (source[i] === "{") depth += 1;
+    else if (source[i] === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return source.slice(openIdx + 1, i);
+      }
+    }
+  }
+  throw new Error(`Unclosed interface '${interfaceName}'`);
+}
+
+function splitTopLevelFields(body: string): Array<{ name: string; typeText: string }> {
+  const fields: Array<{ name: string; typeText: string }> = [];
+  let i = 0;
+  while (i < body.length) {
+    while (i < body.length && /\s/.test(body[i])) i += 1;
+    if (i >= body.length) break;
+
+    const nameMatch = /^([a-zA-Z0-9_]+)\s*:/.exec(body.slice(i));
+    if (!nameMatch) {
+      throw new Error(`Unexpected token near: ${body.slice(i, i + 40)}`);
+    }
+    const name = nameMatch[1];
+    i += nameMatch[0].length;
+
+    let braceDepth = 0;
+    const start = i;
+    while (i < body.length) {
+      const ch = body[i];
+      if (ch === "{") braceDepth += 1;
+      else if (ch === "}") braceDepth -= 1;
+      else if (ch === ";" && braceDepth === 0) {
+        fields.push({ name, typeText: body.slice(start, i).trim() });
+        i += 1;
+        break;
+      }
+      i += 1;
+    }
+  }
+  return fields;
+}
+
+function parseFieldSpec(
+  typeText: string,
+  resolvedInterfaces: Map<string, Record<string, TsFieldSpec>>
+): TsFieldSpec {
+  const clean = typeText.replace(/\/\/[^\n]*/g, "").trim();
+
+  if (clean.startsWith("{") && clean.endsWith("}")) {
+    return {
+      kind: "object",
+      fields: parseInterfaceFields(clean.slice(1, -1), resolvedInterfaces),
+    };
+  }
+
+  // Indexed access lookup e.g. ParameterConfig["asi_emergence"]["emergence_mode"]
+  const idxMatch = /^([A-Za-z0-9_]+)((?:\["[A-Za-z0-9_]+"])+)(\s*)$/.exec(clean);
+  if (idxMatch) {
+    const rootName = idxMatch[1];
+    const rootFields = resolvedInterfaces.get(rootName);
+    if (!rootFields) {
+      throw new Error(`Cannot resolve indexed access root '${rootName}' in ${clean}`);
+    }
+    const keys = [...idxMatch[2].matchAll(/\["([A-Za-z0-9_]+)"\]/g)].map((m) => m[1]);
+    let current: TsFieldSpec = { kind: "object", fields: rootFields };
+    for (const key of keys) {
+      if (current.kind !== "object" || !current.fields[key]) {
+        throw new Error(`Cannot resolve indexed access path '${clean}' at key '${key}'`);
+      }
+      current = current.fields[key];
+    }
+    return current;
+  }
+
+  if (clean === "string") return { kind: "string" };
+  if (clean === "number") return { kind: "number" };
+  if (clean === "string[]") return { kind: "string_array" };
+
+  // String literal union: "a" | "b" | ...
+  const normalized = clean.replace(/^\|\s*/, "");
+  const parts = normalized.split("|").map((p) => p.trim()).filter(Boolean);
+  if (parts.length > 0 && parts.every((p) => /^"[^"]+"$/.test(p))) {
+    return {
+      kind: "enum",
+      values: parts.map((p) => p.slice(1, -1)),
+    };
+  }
+
+  throw new Error(`Unsupported TypeScript field type expression in schema parity check: ${clean}`);
+}
+
+function parseInterfaceFields(
+  body: string,
+  resolvedInterfaces: Map<string, Record<string, TsFieldSpec>>
+): Record<string, TsFieldSpec> {
+  const out: Record<string, TsFieldSpec> = {};
+  for (const { name, typeText } of splitTopLevelFields(body)) {
+    out[name] = parseFieldSpec(typeText, resolvedInterfaces);
+  }
+  return out;
+}
+
+function checkSpecAgainstSchema(
+  spec: TsFieldSpec,
+  schema: JsonSchemaNode,
+  nodePath: string,
+  errors: string[],
+  stats: { enumsChecked: number; objectsChecked: number }
+): void {
+  if (spec.kind === "enum") {
+    stats.enumsChecked += 1;
+    if (schema.type !== "string") {
+      errors.push(`${nodePath}: TS string-literal union requires JSON schema type="string", found "${String(schema.type)}"`);
+      return;
+    }
+    if (!Array.isArray(schema.enum) || schema.enum.length === 0) {
+      errors.push(`${nodePath}: JSON schema missing "enum" constraint matching [${spec.values.join(", ")}]`);
+      return;
+    }
+    const tsSet = new Set(spec.values);
+    const schemaSet = new Set(schema.enum.map(String));
+    for (const val of tsSet) {
+      if (!schemaSet.has(val)) {
+        errors.push(`${nodePath}: TS enum member "${val}" missing from JSON schema enum`);
+      }
+    }
+    for (const val of schemaSet) {
+      if (!tsSet.has(val)) {
+        errors.push(`${nodePath}: JSON schema enum member "${val}" missing from TypeScript type`);
+      }
+    }
+    return;
+  }
+
+  if (spec.kind === "string") {
+    if (schema.type !== "string") {
+      errors.push(`${nodePath}: TS string does not match JSON schema type="${String(schema.type)}"`);
+    }
+    return;
+  }
+
+  if (spec.kind === "number") {
+    if (schema.type !== "number" && schema.type !== "integer") {
+      errors.push(`${nodePath}: TS number does not match JSON schema type="${String(schema.type)}"`);
+    }
+    return;
+  }
+
+  if (spec.kind === "string_array") {
+    if (schema.type !== "array" || schema.items?.type !== "string") {
+      errors.push(`${nodePath}: TS string[] does not match JSON schema string array`);
+    }
+    return;
+  }
+
+  // Object
+  stats.objectsChecked += 1;
+  if (schema.type !== "object") {
+    errors.push(`${nodePath}: TS object does not match JSON schema type="${String(schema.type)}"`);
+    return;
+  }
+  if (schema.additionalProperties !== false) {
+    errors.push(`${nodePath}: JSON schema object must declare "additionalProperties": false`);
+  }
+
+  const schemaProps = schema.properties ?? {};
+  const schemaRequired = new Set(schema.required ?? []);
+  const tsPropNames = new Set(Object.keys(spec.fields));
+  const schemaPropNames = new Set(Object.keys(schemaProps));
+
+  for (const name of tsPropNames) {
+    if (!schemaPropNames.has(name)) {
+      errors.push(`${nodePath}: TS property "${name}" missing from JSON schema properties`);
+    }
+    if (!schemaRequired.has(name)) {
+      errors.push(`${nodePath}: TS property "${name}" missing from JSON schema required[]`);
+    }
+  }
+  for (const name of schemaPropNames) {
+    if (!tsPropNames.has(name)) {
+      errors.push(`${nodePath}: JSON schema property "${name}" missing from TypeScript interface`);
+    }
+  }
+
+  for (const [name, childSpec] of Object.entries(spec.fields)) {
+    const childSchema = schemaProps[name];
+    if (!childSchema) continue;
+    checkSpecAgainstSchema(childSpec, childSchema, `${nodePath}.${name}`, errors, stats);
+  }
+}
+
+export function verifySchemaTypeParity(): {
+  ok: boolean;
+  errors: string[];
+  parameterEnums: number;
+  scenarioEnums: number;
+} {
+  const source = fs.readFileSync(TYPES_FILE, "utf-8");
+  const resolved = new Map<string, Record<string, TsFieldSpec>>();
+
+  const paramFields = parseInterfaceFields(extractInterfaceBody(source, "ParameterConfig"), resolved);
+  resolved.set("ParameterConfig", paramFields);
+  const scenarioFields = parseInterfaceFields(extractInterfaceBody(source, "ScenarioPayload"), resolved);
+  resolved.set("ScenarioPayload", scenarioFields);
+
+  const paramSchema = JSON.parse(fs.readFileSync(PARAM_SCHEMA_FILE, "utf-8")) as JsonSchemaNode;
+  const scenarioSchema = JSON.parse(fs.readFileSync(SCENARIO_SCHEMA_FILE, "utf-8")) as JsonSchemaNode;
+
+  const errors: string[] = [];
+  if (paramSchema.$schema !== "http://json-schema.org/draft-07/schema#") {
+    errors.push("parameter_schema.json must declare Draft-07 $schema");
+  }
+  if (scenarioSchema.$schema !== "http://json-schema.org/draft-07/schema#") {
+    errors.push("scenario_schema.json must declare Draft-07 $schema");
+  }
+
+  const paramStats = { enumsChecked: 0, objectsChecked: 0 };
+  const scenarioStats = { enumsChecked: 0, objectsChecked: 0 };
+
+  checkSpecAgainstSchema(
+    { kind: "object", fields: paramFields },
+    paramSchema,
+    "ParameterConfig",
+    errors,
+    paramStats
+  );
+  if (paramStats.enumsChecked !== 14) {
+    errors.push(`Expected 14 categorical enum fields in ParameterConfig, checked ${paramStats.enumsChecked}`);
+  }
+
+  checkSpecAgainstSchema(
+    { kind: "object", fields: scenarioFields },
+    scenarioSchema,
+    "ScenarioPayload",
+    errors,
+    scenarioStats
+  );
+  if (scenarioStats.enumsChecked !== 3) {
+    errors.push(`Expected 3 categorical enum fields in ScenarioPayload.emergence_profile, checked ${scenarioStats.enumsChecked}`);
+  }
+
+  return {
+    ok: errors.length === 0,
+    errors,
+    parameterEnums: paramStats.enumsChecked,
+    scenarioEnums: scenarioStats.enumsChecked,
+  };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const result = verifySchemaTypeParity();
+  if (!result.ok) {
+    console.error("Schema <-> TypeScript parity check FAILED:");
+    for (const err of result.errors) {
+      console.error(`  - ${err}`);
+    }
+    process.exit(1);
+  }
+  console.log(
+    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified).`
+  );
+}

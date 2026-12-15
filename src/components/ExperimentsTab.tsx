@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { User } from "firebase/auth";
-import { Play, Plus, Trash2 } from "lucide-react";
+import { Play, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { OllamaModelSelector } from "./OllamaModelSelector";
 import {
   deleteExperimentCascade,
@@ -8,8 +8,10 @@ import {
   type ParameterSetDoc,
 } from "../services/firestoreOasios";
 import type {
+  DiagnosticGateAssessment,
   ExperimentSummary,
   GenerationMethod,
+  PublicationState,
   ScenarioItem,
   SignalItem,
   ValidationRecord,
@@ -64,10 +66,122 @@ export function ExperimentsTab({
     return counts;
   }
 
+  const [gateOverrides, setGateOverrides] = useState<
+    Record<string, DiagnosticGateAssessment>
+  >({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  function deriveExperimentGate(exp: ExperimentSummary): {
+    state: PublicationState | null;
+    summary: string;
+    canResample: boolean;
+    fullGate: DiagnosticGateAssessment | null;
+  } {
+    const gate = gateOverrides[exp.id] ?? exp.diagnostic_gate ?? null;
+    if (gate) {
+      const reasonMsg =
+        gate.blocking_reasons[0]?.message ??
+        gate.flag_reasons[0]?.message ??
+        `n_eff=${gate.metrics.evidence_n_eff ?? gate.metrics.batch_n_eff}, top1=${gate.metrics.top1_provenance_capture_pct}%`;
+      return {
+        state: gate.publication_state,
+        summary: reasonMsg,
+        canResample: gate.can_resample && exp.generation_method === "evidence_based",
+        fullGate: gate,
+      };
+    }
+
+    const expScenarios = scenarios.filter((s) => s.experiment_id === exp.id);
+    if (expScenarios.length === 0) {
+      return { state: null, summary: "No scenarios yet", canResample: false, fullGate: null };
+    }
+
+    const validatedIds = new Set(
+      expScenarios.filter((s) => s.status === "validated").map((s) => s.id)
+    );
+    const latestSemBySc = new Map<string, ValidationRecord>();
+    for (const vr of validationRecords) {
+      if (!validatedIds.has(vr.scenario_id) || vr.validation_stage !== "semantic") continue;
+      const prev = latestSemBySc.get(vr.scenario_id);
+      if (!prev || vr.correction_iteration >= prev.correction_iteration) {
+        latestSemBySc.set(vr.scenario_id, vr);
+      }
+    }
+    let semWarnings = 0;
+    for (const vr of latestSemBySc.values()) {
+      semWarnings += vr.warnings.length;
+    }
+
+    const evSc = expScenarios.filter((s) => s.generation_method === "evidence_based");
+    let top1Pct = 0;
+    if (evSc.length > 0) {
+      const counts = new Map<string, number>();
+      for (const sc of evSc) {
+        const uniq = new Set((sc.linked_signals ?? []).map((l) => l.signal_id));
+        for (const sigId of uniq) {
+          counts.set(sigId, (counts.get(sigId) ?? 0) + 1);
+        }
+      }
+      const maxHits = Math.max(0, ...counts.values());
+      if (evSc.length >= 3 || maxHits >= 2) {
+        top1Pct = Math.round((maxHits / evSc.length) * 1000) / 10;
+      }
+    }
+
+    if (semWarnings > 0) {
+      return {
+        state: "blocked",
+        summary: `${semWarnings} semantic warning(s) on validated scenarios`,
+        canResample: exp.generation_method === "evidence_based",
+        fullGate: null,
+      };
+    }
+    if (top1Pct > 40) {
+      return {
+        state: "blocked",
+        summary: `Top-1 provenance capture ${top1Pct}% (> 40%)`,
+        canResample: exp.generation_method === "evidence_based",
+        fullGate: null,
+      };
+    }
+    if (expScenarios.some((s) => s.status === "rejected")) {
+      return {
+        state: "flagged",
+        summary: "Contains rejected scenario(s)",
+        canResample: exp.generation_method === "evidence_based",
+        fullGate: null,
+      };
+    }
+    if (evSc.length > 0 && evSc.length < 3) {
+      return {
+        state: "flagged",
+        summary: `Evidence sample count ${evSc.length} < 3`,
+        canResample: true,
+        fullGate: null,
+      };
+    }
+    return {
+      state: "cleared",
+      summary: "Gate cleared",
+      canResample: false,
+      fullGate: null,
+    };
+  }
+
+  function formatGateFeedbackSuffix(gate?: DiagnosticGateAssessment | null): string {
+    if (!gate) return "";
+    if (gate.publication_state === "blocked") {
+      const reasons = gate.blocking_reasons.map((r) => r.code).join(", ");
+      return ` Gate: BLOCKED (${reasons}) — persisted for audit.`;
+    }
+    if (gate.publication_state === "flagged") {
+      return ` Gate: FLAGGED (${gate.flag_reasons.map((r) => r.code).join(", ")}).`;
+    }
+    return " Gate: CLEARED.";
+  }
 
   async function handleCreateAndRun(e: FormEvent) {
     e.preventDefault();
@@ -118,8 +232,15 @@ export function ExperimentsTab({
             isNewExperiment: true,
           });
 
+          if (evoJson.diagnostic_gate && evoJson.experiment?.id) {
+            setGateOverrides((prev) => ({
+              ...prev,
+              [evoJson.experiment.id]: evoJson.diagnostic_gate as DiagnosticGateAssessment,
+            }));
+          }
+
           setFeedback(
-            `Saved evolution '${effectiveName}' to cloud database: ${evoJson.validated} validated, ${evoJson.rejected} rejected.`
+            `Saved evolution '${effectiveName}' to cloud database: ${evoJson.validated} validated, ${evoJson.rejected} rejected.${formatGateFeedbackSuffix(evoJson.diagnostic_gate)}`
           );
           setName(formatTimestampName());
           setDescription("");
@@ -159,8 +280,15 @@ export function ExperimentsTab({
           isNewExperiment: true,
         });
 
+        if (runJson.diagnostic_gate && runJson.experiment?.id) {
+          setGateOverrides((prev) => ({
+            ...prev,
+            [runJson.experiment.id]: runJson.diagnostic_gate as DiagnosticGateAssessment,
+          }));
+        }
+
         setFeedback(
-          `Saved '${effectiveName}' to cloud database: ${runJson.validated} validated, ${runJson.rejected} rejected.`
+          `Saved '${effectiveName}' to cloud database: ${runJson.validated} validated, ${runJson.rejected} rejected.${formatGateFeedbackSuffix(runJson.diagnostic_gate)}`
         );
         setName(formatTimestampName());
         setDescription("");
@@ -194,7 +322,7 @@ export function ExperimentsTab({
           throw new Error(evoJson.error || "Genetic evolution failed");
         }
         setFeedback(
-          `Evolved '${effectiveName}': ${evoJson.validated} validated, ${evoJson.rejected} rejected (preview memory only).`
+          `Evolved '${effectiveName}': ${evoJson.validated} validated, ${evoJson.rejected} rejected (preview memory only).${formatGateFeedbackSuffix(evoJson.diagnostic_gate)}`
         );
         setName(formatTimestampName());
         setDescription("");
@@ -237,7 +365,7 @@ export function ExperimentsTab({
         throw new Error(runJson.error || "Experiment run failed");
       }
       setFeedback(
-        `Executed '${effectiveName}': ${runJson.validated} validated, ${runJson.rejected} rejected (preview memory only).`
+        `Executed '${effectiveName}': ${runJson.validated} validated, ${runJson.rejected} rejected (preview memory only).${formatGateFeedbackSuffix(runJson.diagnostic_gate)}`
       );
 
       setName(formatTimestampName());
@@ -345,8 +473,14 @@ export function ExperimentsTab({
           validationRecords: json.validationRecords,
           isNewExperiment: false,
         });
+        if (json.diagnostic_gate) {
+          setGateOverrides((prev) => ({
+            ...prev,
+            [exp.id]: json.diagnostic_gate as DiagnosticGateAssessment,
+          }));
+        }
         setFeedback(
-          `Generated and saved 2 more scenarios for '${exp.name}' (${json.validated} validated, ${json.rejected} rejected).`
+          `Generated and saved 2 more scenarios for '${exp.name}' (${json.validated} validated, ${json.rejected} rejected).${formatGateFeedbackSuffix(json.diagnostic_gate)}`
         );
         await onRefresh();
         return;
@@ -367,11 +501,82 @@ export function ExperimentsTab({
         throw new Error(json.error || `HTTP ${res.status}`);
       }
       setFeedback(
-        `Generated 2 more scenarios for '${exp.name}' (${json.validated} validated, ${json.rejected} rejected).`
+        `Generated 2 more scenarios for '${exp.name}' (${json.validated} validated, ${json.rejected} rejected).${formatGateFeedbackSuffix(json.diagnostic_gate)}`
       );
       await onRefresh();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to run experiment");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleResampleBlocked(exp: ExperimentSummary, currentGateState: PublicationState | null) {
+    setBusyId(exp.id);
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      if (user) {
+        const res = await fetch("/api/pipeline/resample-experiment", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            source_experiment_id: exp.id,
+            source_experiment_name: exp.name,
+            description: exp.description,
+            random_seed: exp.random_seed ?? 200,
+            count: Math.max(5, exp.counts?.scenarios_total ?? 5),
+            signals,
+            use_ollama: useOllama,
+            model: ollamaModel,
+            exclude_unverified_sources: excludeUnverifiedSources,
+            previous_publication_state: currentGateState ?? "blocked",
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          throw new Error(json.error || `HTTP ${res.status}`);
+        }
+        await saveExperimentExecution(user.uid, {
+          experiment: json.experiment,
+          parameterSets: json.parameterSets,
+          scenarios: json.scenarios,
+          validationRecords: json.validationRecords,
+          isNewExperiment: true,
+        });
+        if (json.diagnostic_gate && json.experiment?.id) {
+          setGateOverrides((prev) => ({
+            ...prev,
+            [json.experiment.id]: json.diagnostic_gate as DiagnosticGateAssessment,
+          }));
+        }
+        setFeedback(
+          `Re-sampled '${exp.name}' into recovery batch '${json.experiment.name}' (original kept for audit).${formatGateFeedbackSuffix(json.diagnostic_gate)}`
+        );
+        await onRefresh();
+        return;
+      }
+
+      const res = await fetch(`/api/experiments/${exp.id}/resample`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          count: Math.max(5, exp.counts?.scenarios_total ?? 5),
+          use_ollama: useOllama,
+          model: ollamaModel,
+          exclude_unverified_sources: excludeUnverifiedSources,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || `HTTP ${res.status}`);
+      }
+      setFeedback(
+        `Programmatic re-sampling created '${json.experiment.name}' (original blocked batch preserved for audit).${formatGateFeedbackSuffix(json.diagnostic_gate)}`
+      );
+      await onRefresh();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Re-sampling failed");
     } finally {
       setBusyId(null);
     }
@@ -614,6 +819,7 @@ export function ExperimentsTab({
                 <th className="px-4 py-2.5 font-medium">Seed</th>
                 <th className="px-4 py-2.5 font-medium">Created</th>
                 <th className="px-4 py-2.5 font-medium">Status</th>
+                <th className="px-4 py-2.5 font-medium">Gate</th>
                 <th className="px-4 py-2.5 font-medium">Scenarios</th>
                 <th className="px-4 py-2.5 font-medium text-right">Actions</th>
               </tr>
@@ -628,8 +834,16 @@ export function ExperimentsTab({
                       .filter(Boolean)
                   ),
                 ];
+                const gateInfo = deriveExperimentGate(exp);
                 return (
-                <tr key={exp.id} className="hover:bg-slate-50">
+                <tr
+                  key={exp.id}
+                  className={
+                    gateInfo.state === "blocked"
+                      ? "bg-rose-50/40 hover:bg-rose-50/70"
+                      : "hover:bg-slate-50"
+                  }
+                >
                   <td className="px-4 py-3">
                     <div className="font-medium text-slate-900">{exp.name}</div>
                     {exp.description && (
@@ -655,6 +869,30 @@ export function ExperimentsTab({
                       {exp.status}
                     </span>
                   </td>
+                  <td className="px-4 py-3">
+                    {gateInfo.state ? (
+                      <div title={gateInfo.summary} className="space-y-0.5">
+                        <span
+                          className={`inline-block rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide ${
+                            gateInfo.state === "blocked"
+                              ? "border-rose-400 bg-rose-100 text-rose-800"
+                              : gateInfo.state === "flagged"
+                              ? "border-amber-400 bg-amber-100 text-amber-800"
+                              : "border-emerald-300 bg-emerald-50 text-emerald-700"
+                          }`}
+                        >
+                          {gateInfo.state.toUpperCase()}
+                        </span>
+                        {gateInfo.state !== "cleared" && (
+                          <div className="max-w-[180px] truncate text-[10px] text-slate-600">
+                            {gateInfo.summary}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="font-mono text-[11px] text-slate-400">—</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 font-mono">
                     <button
                       type="button"
@@ -667,6 +905,18 @@ export function ExperimentsTab({
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="inline-flex items-center gap-2">
+                      {gateInfo.canResample && (
+                        <button
+                          type="button"
+                          disabled={busyId === exp.id}
+                          onClick={() => handleResampleBlocked(exp, gateInfo.state)}
+                          className="inline-flex items-center gap-1 rounded border border-rose-300 bg-rose-50 px-2 py-1 text-[11px] font-medium text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+                          title="Programmatic recovery: generate a fresh stratified batch while preserving this batch for audit"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          Re-sample
+                        </button>
+                      )}
                       <button
                         type="button"
                         disabled={busyId === exp.id}

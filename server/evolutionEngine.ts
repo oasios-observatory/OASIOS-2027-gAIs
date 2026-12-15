@@ -1,8 +1,12 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { resolveOllamaConfig } from "./ollamaClient.ts";
+import { deriveRegimeTags } from "./parameterEngine.ts";
 import {
-  deriveRegimeTags,
+  repairCrossFieldRules,
   validateParameters,
-} from "./parameterEngine.ts";
+} from "./parameterRules.ts";
 import { SeededRandom } from "./prng.ts";
 import { generateNarrativeWithOptionalOllama } from "./scenarioEngine.ts";
 import type {
@@ -13,6 +17,50 @@ import type {
   ValidationRecord,
 } from "./types.ts";
 import { validateScenarioWithRepair } from "./validationEngine.ts";
+
+export interface ExperimentDefaultsConfig {
+  default_population_size: number;
+  default_generations: number;
+  random_seed: number | null;
+}
+
+export function resolveExperimentDefaults(): ExperimentDefaultsConfig {
+  try {
+    const cfgPath = path.resolve(process.cwd(), "config", "experiments.json");
+    if (fs.existsSync(cfgPath)) {
+      const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8")) as Record<
+        string,
+        unknown
+      >;
+      const pop =
+        typeof parsed.default_population_size === "number" &&
+        Number.isFinite(parsed.default_population_size)
+          ? Math.max(4, Math.min(50, Math.trunc(parsed.default_population_size)))
+          : 20;
+      const gens =
+        typeof parsed.default_generations === "number" &&
+        Number.isFinite(parsed.default_generations)
+          ? Math.max(1, Math.min(25, Math.trunc(parsed.default_generations)))
+          : 10;
+      const seed =
+        typeof parsed.random_seed === "number" && Number.isFinite(parsed.random_seed)
+          ? Math.trunc(parsed.random_seed)
+          : null;
+      return {
+        default_population_size: pop,
+        default_generations: gens,
+        random_seed: seed,
+      };
+    }
+  } catch {
+    // Fall back to canonical experiment defaults
+  }
+  return {
+    default_population_size: 20,
+    default_generations: 10,
+    random_seed: null,
+  };
+}
 
 export type BreedingMode = "crossover_and_mutation" | "crossover_only" | "mutation_only";
 export type CrossoverStrategy = "two_point_domain" | "uniform_domain" | "arithmetic_blend";
@@ -55,6 +103,9 @@ export interface EvolutionLineageRecord {
   crossover_strategy: CrossoverStrategy;
   parent_ids: string[];
   parent_titles: string[];
+  parent_generations?: number[];
+  root_ancestor_ids: string[];
+  root_ancestor_titles: string[];
   inherited_from_parent_a: string[];
   inherited_from_parent_b: string[];
   blended_domains: string[];
@@ -63,6 +114,19 @@ export interface EvolutionLineageRecord {
   fitness: FitnessBreakdown;
   regime_tags: string[];
   status: "validated" | "rejected";
+}
+
+export interface EvolutionLineageNode {
+  candidate_id: string;
+  title: string;
+  generation: number;
+  operator: CandidateIndividual["operator"];
+  parent_ids: string[];
+  parent_titles: string[];
+  parent_generations: number[];
+  root_ancestor_ids: string[];
+  root_ancestor_titles: string[];
+  fitness: FitnessBreakdown;
 }
 
 export interface EvolvedScenarioRecord extends ScenarioRecord {
@@ -245,39 +309,7 @@ function chromosomeDistance(a: ParameterConfig, b: ParameterConfig): number {
 }
 
 export function repairEvolvedParameters(params: ParameterConfig): string[] {
-  const repairs: string[] = [];
-  const conc = params.technological_concentration;
-  const align = params.alignment_and_control;
-  const cap = params.ai_capability_progression;
-  const emg = params.asi_emergence;
-  const gov = params.governance_regime;
-
-  if (conc.market_structure === "monopoly" && conc.frontier_actor_count > 2) {
-    conc.frontier_actor_count = 2;
-    repairs.push("Clamped frontier_actor_count <= 2 for monopoly market_structure");
-  }
-  if (conc.market_structure === "decentralized_mesh" && conc.frontier_actor_count < 3) {
-    conc.frontier_actor_count = 3;
-    repairs.push("Raised frontier_actor_count >= 3 for decentralized_mesh");
-  }
-  if (align.corrigibility === "verified_corrigible" && align.deception_risk > 0.5) {
-    align.deception_risk = 0.42;
-    repairs.push("Bounded deception_risk <= 0.42 for verified_corrigible");
-  }
-  if (emg.takeoff_speed === "soft_multi_decade" && cap.horizon_years < 10) {
-    cap.horizon_years = 10;
-    repairs.push("Extended horizon_years >= 10 for soft_multi_decade takeoff");
-  }
-  if (gov.regulatory_model === "laissez_faire" && gov.enforcement_capacity > 0.55) {
-    gov.enforcement_capacity = 0.45;
-    repairs.push("Bounded enforcement_capacity <= 0.45 under laissez_faire");
-  }
-  if (cap.pace === "discontinuous" && cap.horizon_years > 20) {
-    cap.horizon_years = 14;
-    repairs.push("Aligned horizon_years <= 14 with discontinuous pace");
-  }
-
-  return repairs;
+  return repairCrossFieldRules(params);
 }
 
 export interface EvolutionObjectiveSpec {
@@ -642,12 +674,17 @@ export function mutateChromosome(
 }
 
 interface CandidateIndividual {
+  candidateId: string;
+  title: string;
   parameters: ParameterConfig;
   generation: number;
   seed: number;
   operator: "elite" | "cross_bred_and_mutated" | "cross_bred" | "mutated";
   parentIds: string[];
   parentTitles: string[];
+  parentGenerations: number[];
+  rootAncestorIds: string[];
+  rootAncestorTitles: string[];
   inheritedFromA: string[];
   inheritedFromB: string[];
   blendedDomains: string[];
@@ -679,6 +716,7 @@ export async function runEvolutionPipeline(input: {
   validationRecords: ValidationRecord[];
   generation_history: GenerationMetric[];
   lineage: EvolutionLineageRecord[];
+  lineage_nodes: EvolutionLineageNode[];
   validated: number;
   rejected: number;
 }> {
@@ -691,13 +729,18 @@ export async function runEvolutionPipeline(input: {
     throw new Error("Cross-breeding requires at least 2 parent scenarios.");
   }
 
+  const expDefaults = resolveExperimentDefaults();
+  const ollamaCfg = resolveOllamaConfig();
   const crossoverStrategy: CrossoverStrategy =
     input.crossover_strategy ?? "two_point_domain";
   const objective: EvolutionObjective = input.objective ?? "balanced";
-  const generations = Math.max(1, Math.min(5, Math.trunc(input.generations ?? 3)));
+  const generations = Math.max(
+    1,
+    Math.min(25, Math.trunc(input.generations ?? expDefaults.default_generations))
+  );
   const populationSize = Math.max(
     4,
-    Math.min(12, Math.trunc(input.population_size ?? 8))
+    Math.min(50, Math.trunc(input.population_size ?? expDefaults.default_population_size))
   );
   const offspringCount = Math.max(
     1,
@@ -709,7 +752,9 @@ export async function runEvolutionPipeline(input: {
     Math.min(0.45, input.mutation_strength ?? 0.18)
   );
   const baseSeed =
-    typeof input.random_seed === "number" ? Math.trunc(input.random_seed) : 700;
+    typeof input.random_seed === "number"
+      ? Math.trunc(input.random_seed)
+      : expDefaults.random_seed ?? 700;
 
   const rng = new SeededRandom(baseSeed);
   const now = new Date();
@@ -734,12 +779,17 @@ export async function runEvolutionPipeline(input: {
   let population: CandidateIndividual[] = input.parent_scenarios.map((sc, idx) => {
     const params = cloneParams(sc.structured_data);
     return {
+      candidateId: sc.id,
+      title: sc.title,
       parameters: params,
       generation: 0,
       seed: baseSeed + idx,
       operator: "elite",
-      parentIds: [sc.id],
-      parentTitles: [sc.title],
+      parentIds: [],
+      parentTitles: [],
+      parentGenerations: [],
+      rootAncestorIds: [sc.id],
+      rootAncestorTitles: [sc.title],
       inheritedFromA: DOMAIN_ORDER.map(String),
       inheritedFromB: [],
       blendedDomains: [],
@@ -751,6 +801,18 @@ export async function runEvolutionPipeline(input: {
 
   const generationHistory: GenerationMetric[] = [];
   const allOffspringArchive: CandidateIndividual[] = [];
+  const lineageNodes: EvolutionLineageNode[] = population.map((c) => ({
+    candidate_id: c.candidateId,
+    title: c.title,
+    generation: c.generation,
+    operator: c.operator,
+    parent_ids: c.parentIds,
+    parent_titles: c.parentTitles,
+    parent_generations: c.parentGenerations,
+    root_ancestor_ids: c.rootAncestorIds,
+    root_ancestor_titles: c.rootAncestorTitles,
+    fitness: c.fitness,
+  }));
 
   const tournamentPick = (pool: CandidateIndividual[]): CandidateIndividual => {
     const k = Math.min(3, pool.length);
@@ -768,9 +830,18 @@ export async function runEvolutionPipeline(input: {
     const sortedPrev = [...population].sort(
       (a, b) => b.fitness.composite - a.fitness.composite
     );
+    const prevGenOffspring = sortedPrev.filter((c) => c.generation === gen - 1);
+    const breedingPool =
+      gen >= 2 &&
+      (breedingMode === "mutation_only"
+        ? prevGenOffspring.length >= 1
+        : prevGenOffspring.length >= 2)
+        ? prevGenOffspring
+        : sortedPrev;
+
     const nextPop: CandidateIndividual[] = [];
 
-    // Keep top 2 elites in working pool (unless Gen 1 needs strictly new children later)
+    // Keep top 2 elites in working pool for fitness pressure across generations
     const eliteKeep = Math.min(2, sortedPrev.length);
     for (let e = 0; e < eliteKeep && nextPop.length < populationSize; e += 1) {
       nextPop.push(sortedPrev[e]);
@@ -781,24 +852,29 @@ export async function runEvolutionPipeline(input: {
       const childSeed = baseSeed + gen * 100 + slotIdx;
       slotIdx += 1;
 
-      const parentA = tournamentPick(sortedPrev);
+      const parentA = tournamentPick(breedingPool);
       let candidateParams: ParameterConfig;
-      let parentIds = [parentA.parentIds[0] ?? "seed"];
-      let parentTitles = [parentA.parentTitles[0] ?? "Parent"];
+      let parentIds = [parentA.candidateId];
+      let parentTitles = [parentA.title];
+      let parentGenerations = [parentA.generation];
+      let rootAncestorIds = [...parentA.rootAncestorIds];
+      let rootAncestorTitles = [...parentA.rootAncestorTitles];
       let inheritedFromA: string[] = [];
       let inheritedFromB: string[] = [];
       let blendedDomains: string[] = [];
       let operator: CandidateIndividual["operator"] = "mutated";
 
-      if (breedingMode !== "mutation_only" && sortedPrev.length >= 2) {
-        let parentB = tournamentPick(sortedPrev);
+      if (breedingMode !== "mutation_only" && breedingPool.length >= 2) {
+        let parentB = tournamentPick(breedingPool);
         let tries = 0;
-        while (parentB === parentA && tries < 6) {
-          parentB = sortedPrev[rng.randint(0, sortedPrev.length - 1)];
+        while (parentB.candidateId === parentA.candidateId && tries < 6) {
+          parentB = breedingPool[rng.randint(0, breedingPool.length - 1)];
           tries += 1;
         }
-        if (parentB === parentA) {
-          parentB = sortedPrev.find((p) => p !== parentA) ?? sortedPrev[0];
+        if (parentB.candidateId === parentA.candidateId) {
+          parentB =
+            breedingPool.find((p) => p.candidateId !== parentA.candidateId) ??
+            breedingPool[0];
         }
 
         const cross = crossoverChromosomes(
@@ -811,16 +887,25 @@ export async function runEvolutionPipeline(input: {
         inheritedFromA = cross.inheritedFromA;
         inheritedFromB = cross.inheritedFromB;
         blendedDomains = cross.blendedDomains;
-        parentIds = [
-          ...new Set([
-            ...(parentA.parentIds.slice(0, 1)),
-            ...(parentB.parentIds.slice(0, 1)),
-          ]),
+        parentIds =
+          parentA.candidateId === parentB.candidateId
+            ? [parentA.candidateId]
+            : [parentA.candidateId, parentB.candidateId];
+        parentTitles =
+          parentA.candidateId === parentB.candidateId
+            ? [parentA.title]
+            : [parentA.title, parentB.title];
+        parentGenerations =
+          parentA.candidateId === parentB.candidateId
+            ? [parentA.generation]
+            : [parentA.generation, parentB.generation];
+        rootAncestorIds = [
+          ...new Set([...parentA.rootAncestorIds, ...parentB.rootAncestorIds]),
         ];
-        parentTitles = [
+        rootAncestorTitles = [
           ...new Set([
-            ...(parentA.parentTitles.slice(0, 1)),
-            ...(parentB.parentTitles.slice(0, 1)),
+            ...parentA.rootAncestorTitles,
+            ...parentB.rootAncestorTitles,
           ]),
         ];
         operator =
@@ -852,13 +937,21 @@ export async function runEvolutionPipeline(input: {
         objective
       );
 
+      const candidateId = crypto.randomUUID();
+      const childTag = deriveRegimeTags(candidateParams)[0] ?? "evolved";
+      const childTitle = `Gen-${gen} ${childTag} (#${slotIdx})`;
       const child: CandidateIndividual = {
+        candidateId,
+        title: childTitle,
         parameters: candidateParams,
         generation: gen,
         seed: childSeed,
         operator,
         parentIds,
         parentTitles,
+        parentGenerations,
+        rootAncestorIds,
+        rootAncestorTitles,
         inheritedFromA,
         inheritedFromB,
         blendedDomains,
@@ -868,6 +961,18 @@ export async function runEvolutionPipeline(input: {
       };
       nextPop.push(child);
       allOffspringArchive.push(child);
+      lineageNodes.push({
+        candidate_id: candidateId,
+        title: childTitle,
+        generation: gen,
+        operator,
+        parent_ids: parentIds,
+        parent_titles: parentTitles,
+        parent_generations: parentGenerations,
+        root_ancestor_ids: rootAncestorIds,
+        root_ancestor_titles: rootAncestorTitles,
+        fitness,
+      });
     }
 
     population = nextPop;
@@ -917,6 +1022,7 @@ export async function runEvolutionPipeline(input: {
   const scenarios: EvolvedScenarioRecord[] = [];
   const validationRecords: ValidationRecord[] = [];
   const lineage: EvolutionLineageRecord[] = [];
+  const batchPayloads: ScenarioRecord["assembled_data"]["scenario"][] = [];
   let validated = 0;
   let rejected = 0;
 
@@ -932,7 +1038,7 @@ export async function runEvolutionPipeline(input: {
       parameters: child.parameters,
       generation_metadata: {
         generator_class: "GeneticEvolutionEngine",
-        generator_version: "1.0.0",
+        generator_version: "1.1.0",
         generation: child.generation,
         operator: child.operator,
         breeding_mode: breedingMode,
@@ -940,6 +1046,9 @@ export async function runEvolutionPipeline(input: {
         objective,
         parent_scenario_ids: child.parentIds,
         parent_titles: child.parentTitles,
+        parent_generations: child.parentGenerations,
+        root_ancestor_ids: child.rootAncestorIds,
+        root_ancestor_titles: child.rootAncestorTitles,
         inherited_from_parent_a: child.inheritedFromA,
         inherited_from_parent_b: child.inheritedFromB,
         blended_domains: child.blendedDomains,
@@ -954,19 +1063,23 @@ export async function runEvolutionPipeline(input: {
     };
     parameterSets.push(paramSet);
 
-    const { payload, modelUsed } = await generateNarrativeWithOptionalOllama(
+    const genOut = await generateNarrativeWithOptionalOllama(
       child.parameters,
       paramSetId,
       "genetic",
       child.seed,
       Boolean(input.use_ollama),
-      input.model || "qwen2.5:3b"
+      input.model || ollamaCfg.pipeline_default_model
     );
 
-    const validation = validateScenarioWithRepair(payload, child.parameters);
+    const validation = validateScenarioWithRepair(genOut.payload, child.parameters, {
+      peerPayloads: batchPayloads,
+      randomSeed: child.seed,
+    });
     const finalScenario = validation.finalPayload;
+    batchPayloads.push(finalScenario);
     const scNow = new Date().toISOString();
-    const scenarioId = crypto.randomUUID();
+    const scenarioId = child.candidateId;
 
     const narrativeText = [
       `CATALYST: ${finalScenario.narrative_arcs.catalyst}`,
@@ -991,7 +1104,7 @@ export async function runEvolutionPipeline(input: {
         scenario: finalScenario,
         provenance: {
           generator_class: "GeneticEvolutionEngine",
-          generator_version: "1.0.0",
+          generator_version: "1.1.0",
           random_seed: child.seed,
           generation: child.generation,
           operator: child.operator,
@@ -1000,24 +1113,35 @@ export async function runEvolutionPipeline(input: {
           objective,
           parent_scenario_ids: child.parentIds,
           parent_titles: child.parentTitles,
+          parent_generations: child.parentGenerations,
+          root_ancestor_ids: child.rootAncestorIds,
+          root_ancestor_titles: child.rootAncestorTitles,
           inherited_from_parent_a: child.inheritedFromA,
           inherited_from_parent_b: child.inheritedFromB,
           blended_domains: child.blendedDomains,
           mutations_applied: child.mutationsApplied,
           parameter_repairs: child.repairsApplied,
           fitness: child.fitness,
+          model_version: genOut.modelVersion,
+          ollama_requested: Boolean(input.use_ollama),
+          ollama_target_model: genOut.ollamaTargetModel,
+          ollama_fallback_triggered: genOut.ollamaFallbackTriggered,
+          ollama_error: genOut.ollamaError,
         },
-        correction_attempts: 0,
+        correction_attempts: validation.attemptCount,
         validation: {
           passed: validation.passed,
           termination_reason: validation.terminationReason,
           iterations: validation.reports.length,
+          attempt_count: validation.attemptCount,
           repairs_applied: validation.repairsApplied,
+          fields_changed: validation.fieldsChanged,
+          conflict_types: validation.conflictTypes,
         },
       },
       generation_method: "genetic",
-      model_name: modelUsed,
-      model_version: "latest",
+      model_name: genOut.modelUsed,
+      model_version: genOut.modelVersion,
       prompt_version: "v1.1",
       schema_version: "0.1.0",
       random_seed: child.seed,
@@ -1038,6 +1162,9 @@ export async function runEvolutionPipeline(input: {
       crossover_strategy: crossoverStrategy,
       parent_ids: child.parentIds,
       parent_titles: child.parentTitles,
+      parent_generations: child.parentGenerations,
+      root_ancestor_ids: child.rootAncestorIds,
+      root_ancestor_titles: child.rootAncestorTitles,
       inherited_from_parent_a: child.inheritedFromA,
       inherited_from_parent_b: child.inheritedFromB,
       blended_domains: child.blendedDomains,
@@ -1061,6 +1188,15 @@ export async function runEvolutionPipeline(input: {
           correction_iteration: report.iteration,
           execution_metadata: {
             duration_seconds: vr.duration_seconds,
+            attempt_count: validation.attemptCount,
+            repairs_applied: validation.repairsApplied,
+            fields_changed: validation.fieldsChanged,
+            conflict_types: validation.conflictTypes,
+            termination_reason: validation.terminationReason,
+            model_used: genOut.modelUsed,
+            model_version: genOut.modelVersion,
+            ollama_fallback_triggered: genOut.ollamaFallbackTriggered,
+            ollama_error: genOut.ollamaError,
           },
           created_at: scNow,
         });
@@ -1102,6 +1238,7 @@ export async function runEvolutionPipeline(input: {
     validationRecords,
     generation_history: generationHistory,
     lineage,
+    lineage_nodes: lineageNodes,
     validated,
     rejected,
   };
