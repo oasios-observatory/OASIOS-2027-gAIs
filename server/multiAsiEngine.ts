@@ -663,7 +663,7 @@ function computeEcosystemMetrics(
 export function synthesizeMultiAsiParameters(
   instances: AsiInstanceSpec[],
   edges: AsiInteractionEdge[],
-  regime: MultiAsiEcosystemRegime,
+  _regime: MultiAsiEcosystemRegime,
   metrics: MultiAsiEcosystemMetrics,
   seed: number
 ): ParameterConfig {
@@ -680,13 +680,91 @@ export function synthesizeMultiAsiParameters(
     unaligned: { align: 0.14, dec: 0.9 },
   };
 
+  // Alignment posture distribution (capability-share weighted)
+  const corrigibleShare = instances
+    .filter(
+      (i) =>
+        i.alignment_posture === "verified_corrigible" ||
+        i.alignment_posture === "conditionally_stable"
+    )
+    .reduce((acc, i) => acc + i.capability_share, 0);
+  const riskyShare = instances
+    .filter(
+      (i) =>
+        i.alignment_posture === "unaligned" ||
+        i.alignment_posture === "deceptive_compliant"
+    )
+    .reduce((acc, i) => acc + i.capability_share, 0);
+  const verifierShare = instances
+    .filter((i) => i.strategic_objective === "treaty_verification")
+    .reduce((acc, i) => acc + i.capability_share, 0);
+
+  // Continuous interaction-edge properties: coupling strength, trust, coalition balance
+  const edgeCount = edges.length;
+  const avgCoupling =
+    edgeCount > 0
+      ? edges.reduce((acc, e) => acc + e.coupling_strength, 0) / edgeCount
+      : 0.5;
+  const avgTrust =
+    edgeCount > 0
+      ? edges.reduce((acc, e) => acc + e.trust_level, 0) / edgeCount
+      : 0;
+  const trustNorm = CLAMP((avgTrust + 1) / 2, 0, 1);
+  const distrust = CLAMP(1 - trustNorm, 0, 1);
+
+  const isCoopEdge = (e: AsiInteractionEdge) =>
+    e.relation_type === "alliance" ||
+    e.relation_type === "treaty_verification" ||
+    e.relation_type === "cognitive_trade";
+  const isRivalEdge = (e: AsiInteractionEdge) =>
+    e.relation_type === "adversarial_probe" ||
+    e.relation_type === "compute_rivalry";
+
+  const coopWeightSum = edges
+    .filter(isCoopEdge)
+    .reduce((acc, e) => acc + e.coupling_strength, 0);
+  const rivalWeightSum = edges
+    .filter(isRivalEdge)
+    .reduce((acc, e) => acc + e.coupling_strength, 0);
+  const totalCouplingMass = Math.max(
+    1e-6,
+    edges.reduce((acc, e) => acc + e.coupling_strength, 0)
+  );
+  const coopCoupling = edgeCount > 0 ? CLAMP(coopWeightSum / totalCouplingMass, 0, 1) : 0.5;
+  const rivalryCoupling = edgeCount > 0 ? CLAMP(rivalWeightSum / totalCouplingMass, 0, 1) : 0.3;
+
+  // Coalition balance: how evenly capability & edge trust are balanced across sponsors/blocs (0 = asymmetric, 1 = balanced polycentric)
+  const sponsorMass = new Map<string, number>();
+  for (const inst of instances) {
+    sponsorMass.set(
+      inst.sponsor_name,
+      (sponsorMass.get(inst.sponsor_name) ?? 0) + inst.capability_share
+    );
+  }
+  const sponsorShares = [...sponsorMass.values()];
+  const sponsorHhi = sponsorShares.reduce((acc, s) => acc + s * s, 0);
+  const coalitionEntropy =
+    sponsorShares.length > 1
+      ? -sponsorShares.reduce((acc, s) => (s > 0 ? acc + s * Math.log(s) : acc), 0) /
+        Math.log(sponsorShares.length)
+      : 0;
+  const coalitionBalance = CLAMP(
+    0.55 * coalitionEntropy + 0.45 * (1 - sponsorHhi),
+    0,
+    1
+  );
+
   const avgAlign = CLAMP(
-    shareWeighted((i) => postureScore[i.alignment_posture].align) + rng.uniform(-0.04, 0.04),
+    shareWeighted((i) => postureScore[i.alignment_posture].align) +
+      (trustNorm - 0.5) * 0.08 +
+      rng.uniform(-0.04, 0.04),
     0.08,
     0.96
   );
   const avgDec = CLAMP(
-    shareWeighted((i) => postureScore[i.alignment_posture].dec) + rng.uniform(-0.04, 0.04),
+    shareWeighted((i) => postureScore[i.alignment_posture].dec) +
+      (distrust - 0.5) * 0.08 +
+      rng.uniform(-0.04, 0.04),
     0.06,
     0.96
   );
@@ -710,12 +788,15 @@ export function synthesizeMultiAsiParameters(
     )
     .reduce((acc, i) => acc + i.capability_share, 0);
 
+  // Continuous edge- and share-driven geopolitical polarity (no regime lookup)
   const polarity: ParameterConfig["geopolitical_competition"]["polarity"] =
     maxShare >= 0.58
       ? "unipolar"
-      : instances.length >= 2 && topTwoSum >= 0.72 && regime === "competitive_deterrence"
+      : instances.length >= 2 &&
+        topTwoSum >= 0.72 &&
+        (rivalryCoupling >= coopCoupling || distrust >= 0.48)
       ? "bipolar"
-      : nonStateShare >= 0.65 && regime !== "competitive_deterrence"
+      : nonStateShare >= 0.65 && coalitionBalance >= 0.35 && rivalryCoupling < 0.62
       ? "non_state_dominated"
       : "multipolar";
 
@@ -728,30 +809,27 @@ export function synthesizeMultiAsiParameters(
       ? "decentralized_mesh"
       : "competitive_ecosystem";
 
+  // Continuous functions of interaction-edge properties + alignment posture distribution
   const raceIntensity = CLAMP(
-    regime === "recursive_conflict"
-      ? 0.84
-      : regime === "competitive_deterrence"
-      ? 0.68
-      : regime === "asymmetric_hegemony"
-      ? 0.54
-      : regime === "cognitive_ecology"
-      ? 0.34
-      : 0.28,
+    0.18 +
+      distrust * 0.36 +
+      rivalryCoupling * 0.28 +
+      coalitionBalance * 0.12 +
+      riskyShare * 0.14 -
+      coopCoupling * 0.12 +
+      rng.uniform(-0.04, 0.04),
     0.1,
     0.96
   );
 
   const enforcement = CLAMP(
-    regime === "cooperative_federation"
-      ? 0.82
-      : regime === "cognitive_ecology"
-      ? 0.68
-      : regime === "asymmetric_hegemony"
-      ? 0.62
-      : regime === "competitive_deterrence"
-      ? 0.48
-      : 0.24,
+    0.14 +
+      trustNorm * 0.34 +
+      coopCoupling * 0.22 +
+      verifierShare * 0.2 +
+      corrigibleShare * 0.14 -
+      rivalryCoupling * 0.14 +
+      rng.uniform(-0.04, 0.04),
     0.08,
     0.96
   );
@@ -766,11 +844,11 @@ export function synthesizeMultiAsiParameters(
       : "laissez_faire";
 
   const coord: ParameterConfig["governance_regime"]["international_coordination"] =
-    regime === "cooperative_federation"
+    enforcement >= 0.72 && trustNorm >= 0.65 && coopCoupling >= 0.55
       ? "global_consensus"
-      : regime === "cognitive_ecology"
+      : enforcement >= 0.54 && (coopCoupling >= 0.4 || coalitionBalance >= 0.55)
       ? "multilateral_partial"
-      : regime === "competitive_deterrence" || regime === "asymmetric_hegemony"
+      : trustNorm >= 0.38 || verifierShare >= 0.2
       ? "bilateral"
       : "fragmented";
 
@@ -780,16 +858,20 @@ export function synthesizeMultiAsiParameters(
     .reduce((acc, i) => acc + i.capability_share, 0);
 
   const emergenceMode: ParameterConfig["asi_emergence"]["emergence_mode"] =
-    regime === "asymmetric_hegemony" && maxShare >= 0.5
+    maxShare >= 0.5 && coalitionBalance < 0.55
       ? "single_system_breakout"
-      : regime === "cooperative_federation" || regime === "cognitive_ecology"
+      : coopCoupling >= 0.52 && trustNorm >= 0.55 && coalitionBalance >= 0.45
       ? "distributed_collective_intelligence"
-      : instances.some((i) => i.strategic_objective === "treaty_verification")
+      : verifierShare >= 0.25 || enforcement >= 0.62
       ? "institutional_cyborg_network"
       : "constrained_oracle_architecture";
 
   const rsiRate = CLAMP(
-    0.42 + emergentWeight * 0.26 + avgAutonomy * 0.24 + rng.uniform(-0.04, 0.04),
+    0.36 +
+      emergentWeight * 0.24 +
+      avgAutonomy * 0.2 +
+      avgCoupling * 0.14 +
+      rng.uniform(-0.06, 0.06),
     0.2,
     0.96
   );
@@ -812,12 +894,15 @@ export function synthesizeMultiAsiParameters(
       : "soft_multi_decade";
 
   const humanAgency = CLAMP(
-    avgAlign * 0.55 + (1 - avgAutonomy) * 0.3 + metrics.coordination_stability * 0.15,
+    avgAlign * 0.52 +
+      (1 - avgAutonomy) * 0.28 +
+      trustNorm * 0.12 +
+      corrigibleShare * 0.08,
     0.1,
     0.95
   );
   const societalTrust = CLAMP(
-    metrics.coordination_stability * 0.6 + avgAlign * 0.4,
+    trustNorm * 0.52 + avgAlign * 0.38 + coalitionBalance * 0.1,
     0.1,
     0.94
   );
@@ -829,18 +914,18 @@ export function synthesizeMultiAsiParameters(
         i.instance_lineage === "forked_instance" ||
         i.substrate === "distributed_edge"
     )
-      ? 0.72
-      : 0.34,
+      ? 0.58 + coalitionBalance * 0.22 + avgCoupling * 0.1
+      : 0.26 + coalitionBalance * 0.16,
     0.1,
     0.95
   );
 
   const proliferation: ParameterConfig["geopolitical_competition"]["espionage_and_proliferation"] =
-    regime === "recursive_conflict"
+    rivalryCoupling >= 0.6 && (distrust >= 0.58 || riskyShare >= 0.3)
       ? "uncontrolled"
       : openViability >= 0.65
       ? "open_weights_diffusion"
-      : metrics.coordination_stability >= 0.68
+      : trustNorm >= 0.62 && enforcement >= 0.6
       ? "contained"
       : "moderate_leakage";
 
@@ -858,6 +943,27 @@ export function synthesizeMultiAsiParameters(
       ? "fragile"
       : "conditionally_stable";
 
+  // Continuous Multi-ASI productivity: responds directly to edge coupling, trust synergy vs adversarial friction,
+  // coalition balance, alignment posture distribution, and seed-conditioned interaction efficiency.
+  const synergyBoost =
+    coopCoupling *
+    trustNorm *
+    (1 + 0.35 * coalitionBalance) *
+    (0.7 + 0.5 * corrigibleShare) *
+    4.8;
+  const frictionDrag =
+    rivalryCoupling * distrust * (0.6 + 0.8 * riskyShare) * 3.1;
+  const edgeThroughputVariance =
+    avgCoupling * (trustNorm - 0.35) * 2.4 + rng.uniform(-0.75, 0.75);
+  const rawProductivity =
+    1.9 +
+    instances.length * 0.95 +
+    metrics.distinct_substrates * 0.45 +
+    rsiRate * 4.1 +
+    synergyBoost -
+    frictionDrag +
+    edgeThroughputVariance;
+
   const params: ParameterConfig = {
     ai_capability_progression: {
       pace,
@@ -871,7 +977,9 @@ export function synthesizeMultiAsiParameters(
           : rsiRate >= 0.65
           ? "exponential"
           : "linear",
-      algorithmic_efficiency_gain: ROUND3(CLAMP(0.4 + metrics.distinct_architectures * 0.12, 0.25, 0.94)),
+      algorithmic_efficiency_gain: ROUND3(
+        CLAMP(0.36 + metrics.distinct_architectures * 0.1 + avgCoupling * 0.14, 0.25, 0.94)
+      ),
       hardware_bottleneck: bottleneck,
     },
     ai_architecture: {
@@ -880,14 +988,12 @@ export function synthesizeMultiAsiParameters(
       interpretability_level: ROUND3(CLAMP(avgAlign * 0.85, 0.12, 0.92)),
     },
     economic_transformation: {
-      automation_displacement: ROUND3(CLAMP(0.35 + avgAutonomy * 0.5, 0.2, 0.95)),
-      productivity_multiplier: ROUND2(
-        CLAMP(2.5 + instances.length * 1.4 + rsiRate * 5.2, 1.8, 15.0)
-      ),
+      automation_displacement: ROUND3(CLAMP(0.32 + avgAutonomy * 0.45 + avgCoupling * 0.1, 0.2, 0.95)),
+      productivity_multiplier: ROUND2(CLAMP(rawProductivity, 1.4, 18.0)),
       distribution_model:
-        regime === "cooperative_federation" || regime === "cognitive_ecology"
+        coopCoupling >= 0.55 && trustNorm >= 0.58 && enforcement >= 0.55
           ? "public_compute_dividends"
-          : nonStateShare >= 0.6
+          : nonStateShare >= 0.6 && coalitionBalance < 0.65
           ? "market_concentrated"
           : "universal_basic_income",
     },
@@ -925,7 +1031,9 @@ export function synthesizeMultiAsiParameters(
     asi_emergence: {
       emergence_mode: emergenceMode,
       takeoff_speed: takeoff,
-      strategic_decisiveness: ROUND3(CLAMP(0.35 + maxShare * 0.45 + rsiRate * 0.2, 0.2, 0.95)),
+      strategic_decisiveness: ROUND3(
+        CLAMP(0.32 + maxShare * 0.42 + rsiRate * 0.18 + avgCoupling * 0.08, 0.2, 0.95)
+      ),
     },
   };
 

@@ -83,6 +83,27 @@ export interface FitnessBreakdown {
   diversity: number;
   consistency: number;
   significance: number;
+  raw_composite?: number;
+  normalization?: "rank_based" | "single_candidate";
+  rank_normalized?: {
+    novelty: number;
+    diversity: number;
+    consistency: number;
+    significance: number;
+  };
+}
+
+export interface EvolutionCohortQuality {
+  rank_normalization_applied: boolean;
+  clone_distance_epsilon: number;
+  clones_filtered_count: number;
+  selected_count: number;
+  mean_pairwise_distance: number;
+  min_pairwise_distance: number;
+  distinct_regimes: number;
+  pareto_non_dominated_count: number;
+  nsga2_warranted: boolean;
+  nsga2_assessment: string;
 }
 
 export interface GenerationMetric {
@@ -274,7 +295,9 @@ function cloneParams(params: ParameterConfig): ParameterConfig {
   return JSON.parse(JSON.stringify(params)) as ParameterConfig;
 }
 
-function chromosomeDistance(a: ParameterConfig, b: ParameterConfig): number {
+export const DEFAULT_CLONE_DISTANCE_EPSILON = 0.08;
+
+export function chromosomeDistance(a: ParameterConfig, b: ParameterConfig): number {
   let sq = 0;
   let dims = 0;
   for (const [section, field] of UNIT_GENES) {
@@ -367,13 +390,22 @@ export const EVOLUTION_OBJECTIVE_SPECS: Record<
   },
 };
 
-export function evaluateChromosomeFitness(
+interface RawFitnessComponents {
+  novelty: number;
+  diversity: number;
+  consistency: number;
+  significance: number;
+  rawComposite: number;
+  weights: EvolutionObjectiveSpec["weights"];
+}
+
+function evaluateRawFitnessComponents(
   candidate: ParameterConfig,
   archive: ParameterConfig[],
   regimeCounts: Map<string, number>,
   objective: EvolutionObjective
-): FitnessBreakdown {
-  // 1. Novelty: mean distance to 3 nearest neighbors in archive
+): RawFitnessComponents {
+  // 1. Novelty: mean distance to 3 nearest neighbors in archive (excluding exact self if present)
   let novelty = 0.72;
   if (archive.length > 0) {
     const distances = archive
@@ -441,20 +473,135 @@ export function evaluateChromosomeFitness(
     weights = EVOLUTION_OBJECTIVE_SPECS.tail_risk.weights;
   }
 
-  const composite = ROUND3(
+  const clampedSignificance = CLAMP01(significance);
+  const rawComposite = ROUND3(
     novelty * weights.novelty +
       diversity * weights.diversity +
       consistency * weights.consistency +
-      significance * weights.significance
+      clampedSignificance * weights.significance
   );
 
   return {
-    composite,
     novelty: ROUND3(novelty),
     diversity: ROUND3(diversity),
     consistency: ROUND3(consistency),
-    significance: ROUND3(CLAMP01(significance)),
+    significance: ROUND3(clampedSignificance),
+    rawComposite,
+    weights,
   };
+}
+
+/**
+ * Assigns fractional mid-ranks normalized to [0, 1] across a cohort so that
+ * tied values receive the exact same normalized rank and narrow-variance
+ * objectives cannot be dominated by wider-variance objectives.
+ */
+export function fractionalRankNormalize(values: number[]): number[] {
+  const n = values.length;
+  if (n === 0) return [];
+  if (n === 1) return [CLAMP01(values[0])];
+
+  const indexed = values
+    .map((val, idx) => ({ val, idx }))
+    .sort((a, b) => a.val - b.val);
+  const out = new Array<number>(n);
+
+  let i = 0;
+  while (i < n) {
+    let j = i;
+    while (j + 1 < n && Math.abs(indexed[j + 1].val - indexed[i].val) <= 1e-12) {
+      j += 1;
+    }
+    const avgRank = (i + j) / 2;
+    const norm = ROUND3(avgRank / (n - 1));
+    for (let k = i; k <= j; k += 1) {
+      out[indexed[k].idx] = norm;
+    }
+    i = j + 1;
+  }
+  return out;
+}
+
+function rankNormalizeRawCohort(rawList: RawFitnessComponents[]): FitnessBreakdown[] {
+  if (rawList.length === 0) return [];
+  if (rawList.length === 1) {
+    const r = rawList[0];
+    return [
+      {
+        composite: r.rawComposite,
+        novelty: r.novelty,
+        diversity: r.diversity,
+        consistency: r.consistency,
+        significance: r.significance,
+        raw_composite: r.rawComposite,
+        normalization: "single_candidate",
+        rank_normalized: {
+          novelty: r.novelty,
+          diversity: r.diversity,
+          consistency: r.consistency,
+          significance: r.significance,
+        },
+      },
+    ];
+  }
+
+  const rNov = fractionalRankNormalize(rawList.map((x) => x.novelty));
+  const rDiv = fractionalRankNormalize(rawList.map((x) => x.diversity));
+  const rCons = fractionalRankNormalize(rawList.map((x) => x.consistency));
+  const rSig = fractionalRankNormalize(rawList.map((x) => x.significance));
+
+  return rawList.map((raw, idx) => {
+    const w = raw.weights;
+    const composite = ROUND3(
+      rNov[idx] * w.novelty +
+        rDiv[idx] * w.diversity +
+        rCons[idx] * w.consistency +
+        rSig[idx] * w.significance
+    );
+    return {
+      composite,
+      novelty: raw.novelty,
+      diversity: raw.diversity,
+      consistency: raw.consistency,
+      significance: raw.significance,
+      raw_composite: raw.rawComposite,
+      normalization: "rank_based",
+      rank_normalized: {
+        novelty: rNov[idx],
+        diversity: rDiv[idx],
+        consistency: rCons[idx],
+        significance: rSig[idx],
+      },
+    };
+  });
+}
+
+export function evaluateChromosomeFitness(
+  candidate: ParameterConfig,
+  archive: ParameterConfig[],
+  regimeCounts: Map<string, number>,
+  objective: EvolutionObjective,
+  peerCohort?: ParameterConfig[]
+): FitnessBreakdown {
+  const candidateRaw = evaluateRawFitnessComponents(
+    candidate,
+    archive,
+    regimeCounts,
+    objective
+  );
+  const peers =
+    Array.isArray(peerCohort) && peerCohort.length > 0 ? peerCohort : archive;
+  if (peers.length === 0) {
+    return rankNormalizeRawCohort([candidateRaw])[0];
+  }
+  const peerRaw = peers.map((p, idx) => {
+    const leaveOneArchive =
+      peers === archive
+        ? archive.filter((_, aIdx) => aIdx !== idx)
+        : archive;
+    return evaluateRawFitnessComponents(p, leaveOneArchive, regimeCounts, objective);
+  });
+  return rankNormalizeRawCohort([candidateRaw, ...peerRaw])[0];
 }
 
 export function crossoverChromosomes(
@@ -694,6 +841,7 @@ interface CandidateIndividual {
 }
 
 export async function runEvolutionPipeline(input: {
+  experiment_id?: string;
   experiment_name?: string;
   description?: string | null;
   parent_scenarios: ScenarioRecord[];
@@ -706,6 +854,7 @@ export async function runEvolutionPipeline(input: {
   objective?: EvolutionObjective;
   mutation_rate?: number;
   mutation_strength?: number;
+  clone_distance_epsilon?: number;
   random_seed?: number | null;
   use_ollama?: boolean;
   model?: string;
@@ -717,6 +866,7 @@ export async function runEvolutionPipeline(input: {
   generation_history: GenerationMetric[];
   lineage: EvolutionLineageRecord[];
   lineage_nodes: EvolutionLineageNode[];
+  cohort_quality: EvolutionCohortQuality;
   validated: number;
   rejected: number;
 }> {
@@ -763,8 +913,12 @@ export async function runEvolutionPipeline(input: {
     now.getDate()
   )} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 
-  const experimentId = crypto.randomUUID();
+  const experimentId = input.experiment_id || crypto.randomUUID();
   const startedAt = now.toISOString();
+  const cloneDistanceEpsilon = Math.max(
+    0.01,
+    Math.min(0.4, input.clone_distance_epsilon ?? DEFAULT_CLONE_DISTANCE_EPSILON)
+  );
 
   const archivePool = (input.archive_scenarios ?? input.parent_scenarios).map(
     (s) => s.structured_data
@@ -775,7 +929,11 @@ export async function runEvolutionPipeline(input: {
     regimeCounts.set(key, (regimeCounts.get(key) ?? 0) + 1);
   }
 
-  // Initialize Gen 0 from user-selected parent scenarios
+  // Initialize Gen 0 from user-selected parent scenarios and rank-normalize across Gen 0 cohort
+  const gen0Raw = input.parent_scenarios.map((sc) =>
+    evaluateRawFitnessComponents(sc.structured_data, archivePool, regimeCounts, objective)
+  );
+  const gen0Norm = rankNormalizeRawCohort(gen0Raw);
   let population: CandidateIndividual[] = input.parent_scenarios.map((sc, idx) => {
     const params = cloneParams(sc.structured_data);
     return {
@@ -795,7 +953,7 @@ export async function runEvolutionPipeline(input: {
       blendedDomains: [],
       mutationsApplied: [],
       repairsApplied: [],
-      fitness: evaluateChromosomeFitness(params, archivePool, regimeCounts, objective),
+      fitness: gen0Norm[idx],
     };
   });
 
@@ -930,11 +1088,13 @@ export async function runEvolutionPipeline(input: {
       }
 
       const repairsApplied = repairEvolvedParameters(candidateParams);
+      const currentArchive = [...archivePool, ...nextPop.map((x) => x.parameters)];
       const fitness = evaluateChromosomeFitness(
         candidateParams,
-        [...archivePool, ...nextPop.map((x) => x.parameters)],
+        currentArchive,
         regimeCounts,
-        objective
+        objective,
+        nextPop.map((x) => x.parameters)
       );
 
       const candidateId = crypto.randomUUID();
@@ -975,6 +1135,21 @@ export async function runEvolutionPipeline(input: {
       });
     }
 
+    // Re-evaluate & rank-normalize fitness across the full assembled generation cohort
+    const genPopParams = nextPop.map((x) => x.parameters);
+    const genRaw = nextPop.map((ind, idx) =>
+      evaluateRawFitnessComponents(
+        ind.parameters,
+        [...archivePool, ...genPopParams.filter((_, j) => j !== idx)],
+        regimeCounts,
+        objective
+      )
+    );
+    const genNorm = rankNormalizeRawCohort(genRaw);
+    for (let idx = 0; idx < nextPop.length; idx += 1) {
+      nextPop[idx].fitness = genNorm[idx];
+    }
+
     population = nextPop;
 
     const genOnly = population.filter((c) => c.generation === gen);
@@ -1002,7 +1177,27 @@ export async function runEvolutionPipeline(input: {
     });
   }
 
+  // Rank-normalize the offspring archive globally before final selection
+  if (allOffspringArchive.length >= 2) {
+    const offRaw = allOffspringArchive.map((ind, idx) =>
+      evaluateRawFitnessComponents(
+        ind.parameters,
+        [
+          ...archivePool,
+          ...allOffspringArchive.filter((_, j) => j !== idx).map((x) => x.parameters),
+        ],
+        regimeCounts,
+        objective
+      )
+    );
+    const offNorm = rankNormalizeRawCohort(offRaw);
+    for (let idx = 0; idx < allOffspringArchive.length; idx += 1) {
+      allOffspringArchive[idx].fitness = offNorm[idx];
+    }
+  }
+
   // Pick top distinct evolved offspring (prefer latest generation, fill from archive if needed)
+  // Enforce exact-signature deduplication AND epsilon minimum distance in novelty-archive metric space.
   const sortedOffspring = [...allOffspringArchive].sort((a, b) => {
     if (b.generation !== a.generation) return b.generation - a.generation;
     return b.fitness.composite - a.fitness.composite;
@@ -1010,13 +1205,92 @@ export async function runEvolutionPipeline(input: {
 
   const selectedOffspring: CandidateIndividual[] = [];
   const seenSignatures = new Set<string>();
+  let clonesFilteredCount = 0;
+
   for (const cand of sortedOffspring) {
     if (selectedOffspring.length >= offspringCount) break;
     const sig = JSON.stringify(cand.parameters);
-    if (seenSignatures.has(sig)) continue;
+    if (seenSignatures.has(sig)) {
+      clonesFilteredCount += 1;
+      continue;
+    }
+    const tooClose = selectedOffspring.some(
+      (sel) => chromosomeDistance(cand.parameters, sel.parameters) < cloneDistanceEpsilon
+    );
+    if (tooClose) {
+      clonesFilteredCount += 1;
+      continue;
+    }
     seenSignatures.add(sig);
     selectedOffspring.push(cand);
   }
+
+  // Fallback pass only if strict epsilon left fewer than offspringCount slots; still enforces half-epsilon floor
+  if (selectedOffspring.length < offspringCount) {
+    const relaxedEpsilon = cloneDistanceEpsilon * 0.5;
+    for (const cand of sortedOffspring) {
+      if (selectedOffspring.length >= offspringCount) break;
+      const sig = JSON.stringify(cand.parameters);
+      if (seenSignatures.has(sig)) continue;
+      const tooClose = selectedOffspring.some(
+        (sel) => chromosomeDistance(cand.parameters, sel.parameters) < relaxedEpsilon
+      );
+      if (tooClose) continue;
+      seenSignatures.add(sig);
+      selectedOffspring.push(cand);
+    }
+  }
+
+  // Measure post-rank-normalization cohort quality and Pareto front coverage
+  const selectedPairs: number[] = [];
+  for (let i = 0; i < selectedOffspring.length; i += 1) {
+    for (let j = i + 1; j < selectedOffspring.length; j += 1) {
+      selectedPairs.push(
+        chromosomeDistance(selectedOffspring[i].parameters, selectedOffspring[j].parameters)
+      );
+    }
+  }
+  const meanPairDist =
+    selectedPairs.length > 0
+      ? ROUND3(selectedPairs.reduce((a, b) => a + b, 0) / selectedPairs.length)
+      : 0;
+  const minPairDist =
+    selectedPairs.length > 0 ? ROUND3(Math.min(...selectedPairs)) : 0;
+  const distinctRegimes = new Set(
+    selectedOffspring.map((c) => deriveRegimeTags(c.parameters).join("|"))
+  ).size;
+  const dominates = (a: FitnessBreakdown, b: FitnessBreakdown) =>
+    a.novelty >= b.novelty &&
+    a.diversity >= b.diversity &&
+    a.consistency >= b.consistency &&
+    a.significance >= b.significance &&
+    (a.novelty > b.novelty ||
+      a.diversity > b.diversity ||
+      a.consistency > b.consistency ||
+      a.significance > b.significance);
+  const nonDominatedCount = selectedOffspring.filter(
+    (c, idx) =>
+      !selectedOffspring.some(
+        (other, jdx) => idx !== jdx && dominates(other.fitness, c.fitness)
+      )
+  ).length;
+  const nsga2Warranted =
+    selectedOffspring.length >= 3 &&
+    (distinctRegimes < Math.min(selectedOffspring.length, 2) || minPairDist < 0.06);
+  const cohortQuality: EvolutionCohortQuality = {
+    rank_normalization_applied: true,
+    clone_distance_epsilon: cloneDistanceEpsilon,
+    clones_filtered_count: clonesFilteredCount,
+    selected_count: selectedOffspring.length,
+    mean_pairwise_distance: meanPairDist,
+    min_pairwise_distance: minPairDist,
+    distinct_regimes: distinctRegimes,
+    pareto_non_dominated_count: nonDominatedCount,
+    nsga2_warranted: nsga2Warranted,
+    nsga2_assessment: nsga2Warranted
+      ? `Rank-normalized scalarization left compressed diversity (distinct_regimes=${distinctRegimes}, min_dist=${minPairDist}); full NSGA-II crowding distance warranted.`
+      : `Rank-normalized components + epsilon clone filter (${cloneDistanceEpsilon}) already maintain broad Pareto coverage (${nonDominatedCount}/${selectedOffspring.length} non-dominated, min_dist=${minPairDist}, regimes=${distinctRegimes}); NSGA-II deferred.`,
+  };
 
   const parameterSets: ParameterSetRecord[] = [];
   const scenarios: EvolvedScenarioRecord[] = [];
@@ -1222,7 +1496,9 @@ export async function runEvolutionPipeline(input: {
       objective,
       mutation_rate: mutationRate,
       mutation_strength: mutationStrength,
+      clone_distance_epsilon: cloneDistanceEpsilon,
       parent_ids: input.parent_scenarios.map((s) => s.id),
+      cohort_quality: cohortQuality,
     },
     random_seed: baseSeed,
     created_at: startedAt,
@@ -1239,6 +1515,7 @@ export async function runEvolutionPipeline(input: {
     generation_history: generationHistory,
     lineage,
     lineage_nodes: lineageNodes,
+    cohort_quality: cohortQuality,
     validated,
     rejected,
   };
