@@ -8,6 +8,10 @@ import {
   repairCrossFieldRules,
   validateParameters,
 } from "./parameterRules.ts";
+import {
+  buildScenarioRecordWithValidation,
+  resolveExperimentDefaults,
+} from "./pipelineShared.ts";
 import { SeededRandom } from "./prng.ts";
 import { generateNarrativeWithOptionalOllama } from "./scenarioEngine.ts";
 import type {
@@ -31,7 +35,6 @@ import type {
   ScenarioRecord,
   ValidationRecord,
 } from "./types.ts";
-import { validateScenarioWithRepair } from "./validationEngine.ts";
 
 const ROUND2 = (n: number) => Math.round(n * 100) / 100;
 const ROUND3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -509,7 +512,7 @@ function inferEcosystemRegime(
   return "cooperative_federation";
 }
 
-function buildInteractionEdges(
+export function buildInteractionEdges(
   instances: AsiInstanceSpec[],
   regime: MultiAsiEcosystemRegime,
   rng: SeededRandom
@@ -593,7 +596,7 @@ function buildInteractionEdges(
   return edges;
 }
 
-function computeEcosystemMetrics(
+export function computeEcosystemMetrics(
   instances: AsiInstanceSpec[],
   edges: AsiInteractionEdge[],
   regime: MultiAsiEcosystemRegime
@@ -1193,10 +1196,11 @@ export async function runMultiAsiPipeline(
   input: RunMultiAsiInput
 ): Promise<MultiAsiRunOutput> {
   const now = new Date().toISOString();
+  const expDefaults = resolveExperimentDefaults();
   const seed =
     typeof input.random_seed === "number" && Number.isFinite(input.random_seed)
       ? Math.trunc(input.random_seed)
-      : 450;
+      : expDefaults.default_multi_asi_seed;
   const rng = new SeededRandom(seed);
 
   let rawInstances: AsiInstanceSpec[] = [];
@@ -1309,96 +1313,38 @@ export async function runMultiAsiPipeline(
     }
   );
 
-  const audit = validateScenarioWithRepair(genOut.payload, parameters, {
-    randomSeed: seed,
-  });
-  const scenarioId = crypto.randomUUID();
-
-  const validationRecords: ValidationRecord[] = audit.reports.flatMap((rep) =>
-    rep.results.map((r) => ({
-      id: crypto.randomUUID(),
-      scenario_id: scenarioId,
-      validation_stage: r.stage,
-      validator_name: r.validator_name,
-      passed: r.passed,
-      errors: r.errors,
-      warnings: r.warnings,
-      correction_iteration: rep.iteration,
-      execution_metadata: {
-        termination_reason: audit.terminationReason,
-        duration_seconds: r.duration_seconds,
-        attempt_count: audit.attemptCount,
-        repairs_applied: audit.repairsApplied,
-        fields_changed: audit.fieldsChanged,
-        conflict_types: audit.conflictTypes,
-        model_used: genOut.modelUsed,
-        model_version: genOut.modelVersion,
-        ollama_fallback_triggered: genOut.ollamaFallbackTriggered,
-        ollama_error: genOut.ollamaError,
-      },
-      created_at: now,
-    }))
-  );
-
-  const finalScenario = audit.finalPayload;
-  const scenario: ScenarioRecord = {
-    id: scenarioId,
-    experiment_id: experimentId,
-    parameter_set_id: paramSetId,
-    title: finalScenario.title,
-    summary: finalScenario.executive_summary,
-    narrative: [
-      `CATALYST: ${finalScenario.narrative_arcs.catalyst}`,
-      `ACCELERATION: ${finalScenario.narrative_arcs.acceleration}`,
-      `INFLECTION_POINT: ${finalScenario.narrative_arcs.inflection_point}`,
-      `STABILIZATION: ${finalScenario.narrative_arcs.stabilization}`,
-    ].join("\n\n"),
-    structured_data: parameters,
-    assembled_data: {
-      scenario: finalScenario,
-      provenance: {
-        generator_class: "MultiAsiEcosystemSynthesizer",
-        generator_version: "0.1.0",
-        random_seed: seed,
-        multi_asi: composition,
-        source_scenario_ids: sourceScenarioIds,
-        model_version: genOut.modelVersion,
-        ollama_requested: Boolean(input.use_ollama),
-        ollama_target_model: genOut.ollamaTargetModel,
-        ollama_fallback_triggered: genOut.ollamaFallbackTriggered,
-        ollama_error: genOut.ollamaError,
-      },
-      correction_attempts: audit.attemptCount,
-      validation: {
-        passed: audit.passed,
-        termination_reason: audit.terminationReason,
-        iterations: audit.reports.length,
-        attempt_count: audit.attemptCount,
-        repairs_applied: audit.repairsApplied,
-        fields_changed: audit.fieldsChanged,
-        conflict_types: audit.conflictTypes,
-      },
+  const built = buildScenarioRecordWithValidation({
+    experimentId,
+    parameterSetId: paramSetId,
+    method: "multi_asi",
+    parameters,
+    payload: genOut.payload,
+    modelUsed: genOut.modelUsed,
+    modelVersion: genOut.modelVersion,
+    promptVersion: "multi-asi-v1",
+    generatorClass: "MultiAsiEcosystemSynthesizer",
+    generatorVersion: "0.1.0",
+    ollamaRequested: Boolean(input.use_ollama),
+    ollamaTargetModel: genOut.ollamaTargetModel,
+    ollamaFallbackTriggered: genOut.ollamaFallbackTriggered,
+    ollamaError: genOut.ollamaError,
+    seed,
+    parentScenarioIds: sourceScenarioIds,
+    extraProvenance: {
+      multi_asi: composition,
+      source_scenario_ids: sourceScenarioIds,
     },
-    generation_method: "multi_asi",
-    model_name: genOut.modelUsed,
-    model_version: genOut.modelVersion,
-    prompt_version: "multi-asi-v1",
-    schema_version: "0.1.0",
-    random_seed: seed,
-    parent_scenario_ids: sourceScenarioIds,
-    status: audit.passed ? "validated" : "rejected",
-    created_at: now,
-    updated_at: now,
-    validated_at: audit.passed ? now : null,
-  };
+    timestamp: now,
+  });
 
+  const passedCount = built.scenario.status === "validated" ? 1 : 0;
   return {
     experiment,
     parameterSets: [paramSet],
-    scenarios: [scenario],
-    validationRecords,
+    scenarios: [built.scenario],
+    validationRecords: built.validationRecords,
     composition,
-    validated: audit.passed ? 1 : 0,
-    rejected: audit.passed ? 0 : 1,
+    validated: passedCount,
+    rejected: 1 - passedCount,
   };
 }

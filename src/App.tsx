@@ -32,6 +32,7 @@ import {
 import type {
   AnalysisSuiteData,
   CalibrationReport,
+  CustomPhaseSpaceConfig,
   ExperimentSummary,
   FeedSourceItem,
   ForesightScorecard,
@@ -42,6 +43,10 @@ import type {
   TrendValidationSummary,
   ValidationRecord,
 } from "./types";
+import {
+  CUSTOM_PHASE_SPACE_STORAGE_KEY,
+  loadStoredCustomPhaseSpaceConfig,
+} from "./utils/phaseSpaceCatalog";
 import type { ReportDataPayload } from "./utils/reportAnalytics";
 
 type TabKey =
@@ -142,6 +147,20 @@ export function App() {
 
   const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null);
   const [experimentFilter, setExperimentFilter] = useState<string | null>(null);
+  const [customPhaseSpace, setCustomPhaseSpace] = useState<CustomPhaseSpaceConfig>(
+    () => loadStoredCustomPhaseSpaceConfig()
+  );
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        CUSTOM_PHASE_SPACE_STORAGE_KEY,
+        JSON.stringify(customPhaseSpace)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [customPhaseSpace]);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (nextUser) => {
@@ -522,6 +541,8 @@ export function App() {
             suite={analysisSuite}
             quantitativeObservations={quantitativeObservations}
             foresightScorecards={foresightScorecards}
+            customPhaseSpace={customPhaseSpace}
+            onCustomPhaseSpaceChange={setCustomPhaseSpace}
             onRefresh={refreshAll}
             onSelectScenario={(id) => {
               setSelectedScenarioId(id);
@@ -533,6 +554,8 @@ export function App() {
         {activeTab === "pdf-reports" && (
           <PdfReportTab
             initialData={reportData}
+            customPhaseSpace={customPhaseSpace}
+            onCustomPhaseSpaceChange={setCustomPhaseSpace}
             onRefreshWorkspace={refreshAll}
           />
         )}

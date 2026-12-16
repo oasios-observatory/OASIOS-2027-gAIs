@@ -4,7 +4,10 @@ import {
   validateParameters,
 } from "./parameterRules.ts";
 import { SeededRandom } from "./prng.ts";
-import { extractSignalDirectionProfile } from "./signalEngine.ts";
+import {
+  clusterSignalEvents,
+  extractSignalDirectionProfile,
+} from "./signalEngine.ts";
 import type {
   AnchorSignalMetadata,
   EvidencePolarity,
@@ -429,6 +432,7 @@ function roundRobinStratifiedPick(
       used,
       globalUsed,
       sigPol,
+      eventClusterId: sig.event_cluster_id ?? sig.content_hash,
       independenceGroup: gov.independence_group,
       weight: base * batchFactor * globalFactor * jitter * govBonus * polarityBonus,
     };
@@ -461,17 +465,20 @@ function roundRobinStratifiedPick(
 
   const chosen: SignalRecord[] = [];
   const chosenIds = new Set<string>();
+  const chosenEventClusters = new Set<string>();
   const groupCounts = new Map<string, number>();
 
   const tryPickFromBucket = (
     dom: string,
     maxGroupPerScenario: number,
-    preferPolarityMatch = false
+    preferPolarityMatch = false,
+    preferUniqueCluster = true
   ): boolean => {
     const bucket = byDomain.get(dom) ?? [];
     const idx = bucket.findIndex(
       (item) =>
         !chosenIds.has(item.sig.id) &&
+        (!preferUniqueCluster || !chosenEventClusters.has(item.eventClusterId)) &&
         (usageCounts?.get(item.sig.id) ?? 0) < maxReuse &&
         (groupCounts.get(item.independenceGroup) ?? 0) < maxGroupPerScenario &&
         (!preferPolarityMatch || item.sigPol === preferredPolarity)
@@ -480,6 +487,7 @@ function roundRobinStratifiedPick(
     const picked = bucket[idx];
     chosen.push(picked.sig);
     chosenIds.add(picked.sig.id);
+    chosenEventClusters.add(picked.eventClusterId);
     groupCounts.set(
       picked.independenceGroup,
       (groupCounts.get(picked.independenceGroup) ?? 0) + 1
@@ -492,36 +500,37 @@ function roundRobinStratifiedPick(
     const focalTarget = Math.min(cap, Math.max(2, Math.ceil(cap * 0.65)));
     while (chosen.length < focalTarget) {
       const picked =
-        tryPickFromBucket(focalDomain, 2, true) ||
-        tryPickFromBucket(focalDomain, 2, false) ||
-        tryPickFromBucket(focalDomain, Number.POSITIVE_INFINITY, false);
+        tryPickFromBucket(focalDomain, 2, true, true) ||
+        tryPickFromBucket(focalDomain, 2, false, true) ||
+        tryPickFromBucket(focalDomain, Number.POSITIVE_INFINITY, false, true);
       if (!picked) break;
     }
   }
 
-  // Pass 1: domain round-robin prioritizing unseen / low-duplication independence groups
+  // Pass 1: domain round-robin prioritizing unseen / low-duplication independence groups & distinct event clusters
   let progressed = true;
   while (chosen.length < cap && progressed) {
     progressed = false;
     for (const dom of domains) {
       if (chosen.length >= cap) break;
       if (
-        (focalStratumMode === "domain_stratified" && tryPickFromBucket(dom, 1, true)) ||
-        tryPickFromBucket(dom, 1) ||
-        tryPickFromBucket(dom, 2)
+        (focalStratumMode === "domain_stratified" && tryPickFromBucket(dom, 1, true, true)) ||
+        tryPickFromBucket(dom, 1, false, true) ||
+        tryPickFromBucket(dom, 2, false, true)
       ) {
         progressed = true;
       }
     }
   }
 
-  // Pass 2: still round-robin across domains, relaxing independence-group limit
+  // Pass 2: relax independence-group limit while strictly maintaining distinct event clusters
+  // so syndicated copies of the same underlying event never double-count within one scenario
   progressed = true;
   while (chosen.length < cap && progressed) {
     progressed = false;
     for (const dom of domains) {
       if (chosen.length >= cap) break;
-      if (tryPickFromBucket(dom, Number.POSITIVE_INFINITY)) {
+      if (tryPickFromBucket(dom, Number.POSITIVE_INFINITY, false, true)) {
         progressed = true;
       }
     }
@@ -560,7 +569,8 @@ export function selectEvidenceSignals(
   const globalUsageCounts = options.global_signal_usage_counts;
   const batchIndex = Math.max(0, Math.trunc(options.batch_index ?? 0));
 
-  const baseFiltered = allSignals.filter((s) => {
+  const clusteredPool = clusterSignalEvents(allSignals).annotatedSignals;
+  const baseFiltered = clusteredPool.filter((s) => {
     if (options.classification && s.classification !== options.classification) {
       return false;
     }

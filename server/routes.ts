@@ -21,6 +21,7 @@ import {
   runMultiAsiPipeline,
 } from "./multiAsiEngine.ts";
 import { discoverInstalledOllamaModels } from "./ollamaClient.ts";
+import { selectDefaultEvolutionParents } from "./pipelineShared.ts";
 import {
   buildReportDataPayload,
   executeExperimentStateless,
@@ -29,6 +30,7 @@ import {
   type LinkedSignalPreview,
 } from "./pipelineStateless.ts";
 import {
+  clusterSignalEvents,
   detectValidatedTrendsReport,
   evaluateClassifierBenchmark,
   processRawSignal,
@@ -194,12 +196,17 @@ export function createApiRouter(): express.Router {
       return res.status(400).json({ error: "Invalid generation_method." });
     }
 
+    const expDefaults = resolveExperimentDefaults();
     const created = store.createExperiment({
       name: experimentName,
       description: body?.description ?? null,
       generation_method: method,
       random_seed:
-        typeof body?.random_seed === "number" ? Math.trunc(body.random_seed) : 200,
+        typeof body?.random_seed === "number"
+          ? Math.trunc(body.random_seed)
+          : method === "multi_asi"
+          ? expDefaults.default_multi_asi_seed
+          : expDefaults.random_seed ?? expDefaults.default_random_seed,
     });
     return res.status(201).json({ experiment: created });
   });
@@ -219,115 +226,22 @@ export function createApiRouter(): express.Router {
       evidence_weight?: number | null;
       exclude_unverified_sources?: boolean | null;
       parent_scenario_ids?: string[];
+      generations?: number;
+      population_size?: number;
+      offspring_count?: number;
+      breeding_mode?: BreedingMode;
+      crossover_strategy?: CrossoverStrategy;
+      objective?: EvolutionObjective;
+      mutation_rate?: number;
+      mutation_strength?: number;
       auto_resample?: boolean;
     };
 
-    if (exp.generation_method === "genetic") {
-      try {
-        const allScenarios = [...store.scenarios.values()];
-        const requestedParents = Array.isArray(body?.parent_scenario_ids)
-          ? body.parent_scenario_ids
-              .map((id) => store.scenarios.get(id))
-              .filter((s): s is ScenarioRecord => Boolean(s))
-          : [];
-        const parents =
-          requestedParents.length >= 2
-            ? requestedParents
-            : allScenarios
-                .filter((s) => s.status === "validated")
-                .slice(0, 4);
-
-        if (parents.length < 2) {
-          return res.status(400).json({
-            error: "At least 2 existing scenarios are required to run genetic evolution.",
-          });
-        }
-
-        const expDefaults = resolveExperimentDefaults();
-        const cfgGenerations =
-          typeof exp.configuration?.generations === "number"
-            ? exp.configuration.generations
-            : undefined;
-        const cfgPopSize =
-          typeof exp.configuration?.population_size === "number"
-            ? exp.configuration.population_size
-            : undefined;
-        const bodyReq = body as typeof body & {
-          generations?: number;
-          population_size?: number;
-        };
-
-        const evoResult = await runEvolutionPipeline({
-          experiment_name: exp.name,
-          description: exp.description,
-          parent_scenarios: parents,
-          archive_scenarios: allScenarios,
-          generations:
-            typeof bodyReq?.generations === "number"
-              ? bodyReq.generations
-              : cfgGenerations ?? expDefaults.default_generations,
-          population_size:
-            typeof bodyReq?.population_size === "number"
-              ? bodyReq.population_size
-              : cfgPopSize ?? expDefaults.default_population_size,
-          offspring_count: Math.max(1, Math.min(8, Math.trunc(body?.count ?? 2))),
-          breeding_mode: "crossover_and_mutation",
-          crossover_strategy: "two_point_domain",
-          objective: "balanced",
-          mutation_rate: 0.35,
-          mutation_strength: 0.22,
-          random_seed: exp.random_seed ?? expDefaults.random_seed ?? 400,
-          use_ollama: Boolean(body?.use_ollama),
-          model: body?.model,
-        });
-
-        for (const ps of evoResult.parameterSets) {
-          store.ingestParameterSet({ ...ps, experiment_id: exp.id });
-        }
-        for (const sc of evoResult.scenarios) {
-          store.ingestScenario({ ...sc, experiment_id: exp.id });
-        }
-        for (const vr of evoResult.validationRecords) {
-          store.validationResults.push(vr);
-        }
-        const expScenarios = [...store.scenarios.values()].filter(
-          (s) => s.experiment_id === exp.id
-        );
-        const expScenarioIds = new Set(expScenarios.map((s) => s.id));
-        const diagnosticGate = evaluateDiagnosticGate({
-          scope: "batch",
-          scenarios: expScenarios,
-          signals: [...store.signals.values()],
-          parameterSetSignals: store.parameterSetSignals,
-          scenarioSignals: store.scenarioSignals,
-          validationResults: store.validationResults.filter((v) =>
-            expScenarioIds.has(v.scenario_id)
-          ),
-          persistedForAudit: true,
-        });
-        exp.status = "completed";
-        exp.completed_at = new Date().toISOString();
-        exp.updated_at = exp.completed_at;
-        exp.diagnostic_gate = diagnosticGate;
-        exp.configuration = {
-          ...(exp.configuration ?? {}),
-          diagnostic_gate: diagnosticGate,
-        };
-        store.saveToDisk();
-
-        return res.json({
-          ...evoResult,
-          experiment: exp,
-          diagnostic_gate: diagnosticGate,
-          publication_state: diagnosticGate.publication_state,
-        });
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Genetic execution failed.";
-        return res.status(500).json({ error: msg });
-      }
-    }
-
-    const count = Math.max(1, Math.min(20, Math.trunc(body?.count ?? 3)));
+    const expDefaults = resolveExperimentDefaults();
+    const count = Math.max(
+      1,
+      Math.min(20, Math.trunc(body?.count ?? expDefaults.default_count))
+    );
     try {
       const result = await store.runExperiment(exp.id, {
         count,
@@ -339,6 +253,15 @@ export function createApiRouter(): express.Router {
         evidence_weight: body?.evidence_weight ?? null,
         exclude_unverified_sources: body?.exclude_unverified_sources ?? true,
         auto_resample: Boolean(body?.auto_resample),
+        parent_scenario_ids: body?.parent_scenario_ids,
+        generations: body?.generations,
+        population_size: body?.population_size,
+        offspring_count: body?.offspring_count,
+        breeding_mode: body?.breeding_mode,
+        crossover_strategy: body?.crossover_strategy,
+        objective: body?.objective,
+        mutation_rate: body?.mutation_rate,
+        mutation_strength: body?.mutation_strength,
       });
       return res.json({
         ...result,
@@ -346,7 +269,9 @@ export function createApiRouter(): express.Router {
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Execution failed.";
-      return res.status(500).json({ error: msg });
+      const status =
+        exp.generation_method === "genetic" && /required/i.test(msg) ? 400 : 500;
+      return res.status(status).json({ error: msg });
     }
   });
 
@@ -493,9 +418,12 @@ export function createApiRouter(): express.Router {
   // Signals
   router.get("/signals", (req, res) => {
     const classification = req.query.classification as string | undefined;
-    let items = [...store.signals.values()].map((s) =>
-      s.direction_profile ? s : reprocessSignalRecord(s, "direction_profile_enrichment")
+    const clusteredAll = clusterSignalEvents(
+      [...store.signals.values()].map((s) =>
+        s.direction_profile ? s : reprocessSignalRecord(s, "direction_profile_enrichment")
+      )
     );
+    let items = clusteredAll.annotatedSignals;
     if (classification && classification !== "all") {
       items = items.filter((s) => s.classification === classification);
     }
@@ -507,6 +435,7 @@ export function createApiRouter(): express.Router {
       ) / 10;
     res.json({
       signals: items,
+      event_clustering: clusteredAll.summary,
       trends,
       trend_validation: {
         ...validation,
@@ -993,16 +922,66 @@ export function createApiRouter(): express.Router {
       exclude_unverified_sources?: boolean | null;
       existing_signal_usage?: Record<string, number> | null;
       auto_resample?: boolean;
+      parent_scenarios?: ScenarioRecord[];
+      parent_scenario_ids?: string[];
+      archive_scenarios?: ScenarioRecord[];
+      generations?: number;
+      population_size?: number;
+      offspring_count?: number;
+      breeding_mode?: BreedingMode;
+      crossover_strategy?: CrossoverStrategy;
+      objective?: EvolutionObjective;
+      mutation_rate?: number;
+      mutation_strength?: number;
     };
 
     const method = body?.generation_method ?? "speculative";
     if (!["speculative", "evidence_based", "genetic", "multi_asi"].includes(method)) {
       return res.status(400).json({ error: "Invalid generation_method." });
     }
+
+    const expDefaults = resolveExperimentDefaults();
+    const resolvedCount = Math.max(
+      1,
+      Math.min(20, Math.trunc(body.count ?? expDefaults.default_count))
+    );
+    const resolvedSeed =
+      typeof body.random_seed === "number"
+        ? Math.trunc(body.random_seed)
+        : method === "multi_asi"
+        ? expDefaults.default_multi_asi_seed
+        : expDefaults.random_seed ?? expDefaults.default_random_seed;
+
+    let parentScenarios: ScenarioRecord[] | undefined;
     if (method === "genetic") {
-      return res.status(501).json({
-        error: "Not yet migrated: Genetic algorithm execution is planned.",
-      });
+      const breedingMode: BreedingMode =
+        body.breeding_mode ?? "crossover_and_mutation";
+      if (Array.isArray(body.parent_scenarios) && body.parent_scenarios.length > 0) {
+        parentScenarios = body.parent_scenarios;
+      } else if (
+        Array.isArray(body.parent_scenario_ids) &&
+        body.parent_scenario_ids.length > 0
+      ) {
+        parentScenarios = body.parent_scenario_ids
+          .map((id) => store.scenarios.get(id))
+          .filter((s): s is ScenarioRecord => Boolean(s));
+      } else {
+        parentScenarios = selectDefaultEvolutionParents(
+          [...store.scenarios.values()],
+          breedingMode
+        );
+      }
+
+      if (parentScenarios.length < 1) {
+        return res.status(400).json({
+          error: "At least 1 parent scenario is required for genetic evolution.",
+        });
+      }
+      if (breedingMode !== "mutation_only" && parentScenarios.length < 2) {
+        return res.status(400).json({
+          error: "Cross-breeding genetic evolution requires at least 2 parent scenarios.",
+        });
+      }
     }
 
     try {
@@ -1011,9 +990,9 @@ export function createApiRouter(): express.Router {
         name: body.name,
         description: body.description ?? null,
         generation_method: method,
-        random_seed: body.random_seed ?? 200,
+        random_seed: resolvedSeed,
         created_at: body.created_at,
-        count: Math.max(1, Math.min(20, Math.trunc(body.count ?? 3))),
+        count: resolvedCount,
         existing_parameter_count: body.existing_parameter_count ?? 0,
         signals: Array.isArray(body.signals) ? body.signals : [],
         use_ollama: Boolean(body.use_ollama),
@@ -1024,6 +1003,16 @@ export function createApiRouter(): express.Router {
         evidence_weight: body.evidence_weight ?? null,
         exclude_unverified_sources: body.exclude_unverified_sources ?? true,
         existing_signal_usage: body.existing_signal_usage ?? null,
+        parent_scenarios: parentScenarios,
+        archive_scenarios: body.archive_scenarios,
+        generations: body.generations,
+        population_size: body.population_size,
+        offspring_count: body.offspring_count,
+        breeding_mode: body.breeding_mode,
+        crossover_strategy: body.crossover_strategy,
+        objective: body.objective,
+        mutation_rate: body.mutation_rate,
+        mutation_strength: body.mutation_strength,
       });
       let resampledRecovery = null;
       if (
@@ -1036,7 +1025,7 @@ export function createApiRouter(): express.Router {
           source_experiment_name: result.experiment.name,
           description: result.experiment.description,
           random_seed: result.experiment.random_seed,
-          count: Math.max(1, Math.min(20, Math.trunc(body.count ?? 3))),
+          count: resolvedCount,
           signals: Array.isArray(body.signals) ? body.signals : [],
           use_ollama: Boolean(body.use_ollama),
           model: body.model,
@@ -1500,23 +1489,7 @@ export function createApiRouter(): express.Router {
         .map((id) => store.scenarios.get(id))
         .filter((s): s is ScenarioRecord => Boolean(s));
     } else {
-      // Pick up to 4 diverse parent scenarios across generation methods
-      const sorted = [...allScenarios].sort((a, b) => {
-        if (a.status !== b.status) return a.status === "validated" ? -1 : 1;
-        return b.created_at.localeCompare(a.created_at);
-      });
-      const seenRegimes = new Set<string>();
-      for (const sc of sorted) {
-        const key = `${sc.generation_method}:${sc.assembled_data.scenario.regime_tags[0] ?? "none"}`;
-        if (!seenRegimes.has(key)) {
-          seenRegimes.add(key);
-          parents.push(sc);
-          if (parents.length >= 4) break;
-        }
-      }
-      if (parents.length < 2) {
-        parents = sorted.slice(0, Math.min(4, sorted.length));
-      }
+      parents = selectDefaultEvolutionParents(allScenarios, breedingMode);
     }
 
     if (parents.length < 1) {

@@ -460,23 +460,23 @@ OASIOS/
 
 # 9. Data Management and Reproducibility
 
-OASIOS uses SQLite for persistent storage and JSON for structured data interchange.
+OASIOS persists local state in `data/processed/oasios_store.json` (zero-config file store) and optionally synchronizes authenticated user workspaces to Firebase Firestore (`src/services/firestoreOasios.ts`).
 
-The database stores:
+The store records:
 
-- Experiment configurations and execution history
-- Generated parameter sets
+- Experiment configurations, diagnostic gates, and execution history
+- Generated parameter sets with anchor-signal evidence attribution
 - Scenario narratives and structured information
-- Collected weak signals
-- Evolutionary populations and generation history
-- Validation results
-- Analytical results
+- Collected weak signals & cross-feed event clusters
+- Evolutionary populations, lineage graphs, and NSGA-II / cohort metrics
+- Quantitative baseline observations and foresight scorecards (Brier calibration)
+- Validation results and analytical summaries
 
 ## Scenario Provenance
 
 Each generated scenario should retain references to:
 
-- Experiment ID
+- Experiment ID and Corpus SHA-256 Snapshot
 - Parameter Set ID
 - Generation Method
 - Model Name and Version
@@ -491,22 +491,48 @@ This enables reproducibility and comparison across experiments.
 
 ---
 
-# 10. Running Locally & Linux Installation
+# 10. Running Locally & Cross-Platform Installer
 
-OASIOS runs as a full-stack **Node.js + Express + React/Vite** application (`http://localhost:3000`). It works immediately offline/locally using deterministic scenario templates and local JSON persistence (`data/processed/oasios_store.json`), with optional **Ollama** local LLM synthesis and optional Firebase cloud persistence.
+OASIOS runs as a full-stack **Node.js + Express 5 + React/Vite** application (`http://localhost:3000`). It works immediately offline/locally using deterministic scenario templates and local JSON persistence (`data/processed/oasios_store.json`), with optional **Ollama** local LLM synthesis and optional Firebase cloud persistence.
 
-## Option A: Linux One-Command Installer
+## Option A: Cross-Platform Interactive Setup (Linux, macOS, Windows)
+
+Requires **Node.js >= 20** (`v22 LTS` recommended). From the downloaded or cloned workspace directory:
 
 ```bash
-git clone <repository-url>
-cd oasios-observatory
+npm run setup
+```
+
+What `npm run setup` does automatically:
+1. Verifies Node.js >= 20 and checks if port `3000` is available (prompts/suggests an alternate port if busy).
+2. Creates `.env` from `.env.example` and initializes `data/processed/` and `reports/`.
+3. Installs dependencies (`npm ci` with automatic fallback to `npm install`).
+4. Validates JSON schemas and builds the production Vite bundle (`dist/`).
+5. **Smoke-tests** the Express 5 production server on an ephemeral port (`/api/health` + SPA route) and prints OS-specific launch commands.
+
+Useful flags:
+```bash
+npm run doctor                  # Run environment diagnostics & live startup smoke test
+npm run setup -- --with-ollama  # Also verify/pull Ollama model (default: qwen2.5:3b)
+npm run setup -- --port 3001 -y # Non-interactive install configured for port 3001
+```
+
+Then start the application locally:
+```bash
+npm run start:local             # Cross-platform production server (http://localhost:3000)
+npm run dev                     # Development server (Vite middleware + Express API)
+```
+
+## Option B: Linux One-Command Installer (with CLI & systemd support)
+
+```bash
 bash scripts/install-linux.sh
 ```
 
 Common installer options:
 
 ```bash
-# Install in-place inside the cloned repository:
+# Install in-place inside the cloned/downloaded repository:
 bash scripts/install-linux.sh --in-place
 
 # Install Node.js 22 LTS automatically (via nvm) + Ollama + qwen2.5:3b + systemd user service:
@@ -516,59 +542,45 @@ bash scripts/install-linux.sh --install-node --with-ollama --model qwen2.5:3b --
 After installation, manage the local server with the `oasios` CLI (installed to `~/.local/bin/oasios`):
 
 ```bash
-oasios start      # Start server in background on http://localhost:3000
+oasios start      # Start server in background on http://localhost:3000 & verify /api/health
 oasios open       # Open dashboard in your default browser
 oasios status     # Check PID and /api/health
+oasios doctor     # Inspect Node, dist/, ports, and Express startup
 oasios logs       # Tail server logs
 oasios stop       # Stop server
 oasios uninstall  # Remove launcher & services (add --purge to remove data)
 ```
 
-## Option B: Manual Local Setup (Linux, macOS, Windows)
+## Option C: Manual Step-by-Step Setup
 
-### Prerequisites
+1. **Install Node.js 20+** (`v22 LTS` recommended) from https://nodejs.org/
+2. **Install & configure**:
+   ```bash
+   npm install
+   cp .env.example .env    # Windows PowerShell: Copy-Item .env.example .env
+   npm run build
+   ```
+3. **Run**:
+   ```bash
+   npm run start:local     # Production mode (automatically uses local tsx across all Node versions)
+   # or
+   npm run dev             # Development mode (Vite middleware + Express API on port 3000)
+   ```
+4. Open **http://localhost:3000**.
 
-1. **Node.js 20+** (`v22.6+` recommended) and `npm`
-2. **Ollama** *(optional — only needed if enabling local LLM narrative synthesis instead of the built-in `oasios-deterministic-template-v2` synthesizer)*
+## Troubleshooting Local Startup
 
-### Step 1: Install Dependencies & Configure Environment
+- **Server fails on `node server.ts` (Node 20 / early Node 22)**: Use `npm run start:local` or `npm run dev` (they invoke `tsx server.ts` directly without requiring Node's native TypeScript type-stripping flag).
+- **`EADDRINUSE` / Port 3000 already in use**: Start on another port with `npm run start:local -- --port 3001` or set `PORT=3001` in `.env`.
+- **Blank page or `Frontend Build Missing` in production mode**: Run `npm run build` (or let `npm run start:local` build `dist/` automatically).
+- **Run full health audit anytime**: Execute `npm run doctor`.
 
-```bash
-npm install
-cp .env.example .env
-```
+## Optional Local LLM Setup (Ollama)
 
-Default `.env` values:
-
-```env
-PORT=3000
-OLLAMA_HOST=http://localhost:11434
-LOG_LEVEL=INFO
-```
-
-### Step 2: Build & Run
-
-**Production mode (serves built frontend + `/api/*` on port 3000):**
-
-```bash
-npm run build
-NODE_ENV=production npm start
-```
-
-**Development mode (Vite dev middleware + API on port 3000):**
+To use a real local LLM instead of offline deterministic templates (`oasios-deterministic-template-v2`), install Ollama and pull the configured pipeline model (`qwen2.5:3b` in `config/ollama.json`):
 
 ```bash
-npm run dev
-```
-
-Then open **http://localhost:3000**.
-
-### Step 3: Optional Local LLM Setup (Ollama)
-
-To use a real local LLM instead of offline deterministic templates, install Ollama and pull a supported model (`qwen2.5:3b` is the pipeline default; `llama3.1` is configured in `config/models.json`):
-
-```bash
-curl -fsSL https://ollama.com/install.sh | sh   # Linux
+curl -fsSL https://ollama.com/install.sh | sh   # Linux (see https://ollama.com for macOS/Windows)
 ollama serve
 ollama pull qwen2.5:3b
 ollama list

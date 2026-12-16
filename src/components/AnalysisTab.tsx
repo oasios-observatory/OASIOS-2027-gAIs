@@ -22,6 +22,7 @@ import {
 import type {
   AnalysisSuiteData,
   CalibrationReport,
+  CustomPhaseSpaceConfig,
   ForesightScorecard,
   QuantitativeObservation,
   ScorecardStatus,
@@ -75,6 +76,8 @@ export function AnalysisTab({
   suite,
   quantitativeObservations,
   foresightScorecards,
+  customPhaseSpace,
+  onCustomPhaseSpaceChange,
   onRefresh,
   onSelectScenario,
 }: {
@@ -84,6 +87,8 @@ export function AnalysisTab({
   suite: AnalysisSuiteData | null;
   quantitativeObservations?: QuantitativeObservation[];
   foresightScorecards?: ForesightScorecard[];
+  customPhaseSpace?: CustomPhaseSpaceConfig;
+  onCustomPhaseSpaceChange?: (next: CustomPhaseSpaceConfig) => void;
   onRefresh?: () => Promise<void>;
   onSelectScenario?: (scenarioId: string) => void;
 }) {
@@ -638,10 +643,10 @@ export function AnalysisTab({
             <div className="rounded-lg border border-slate-200 bg-white p-5">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-slate-900">
-                  10-Dimension Distribution Statistics (Mean · ±95% CI · SD · Min–Max)
+                  10-Dimension Distribution Statistics (Mean · Bootstrap 95% CI · SD · Min–Max)
                 </h3>
                 <span className="font-mono text-[11px] text-slate-500 tabular-nums">
-                  Intervals computed from similarity-adjusted n_eff
+                  30D Gower n_eff + seeded percentile bootstrap intervals
                 </span>
               </div>
               <div className="overflow-x-auto">
@@ -649,7 +654,7 @@ export function AnalysisTab({
                   <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                     <tr>
                       <th className="px-3 py-2 font-medium">Dimension</th>
-                      <th className="px-3 py-2 font-medium">All Mean (SD · ±CI)</th>
+                      <th className="px-3 py-2 font-medium">All Mean (SD · 95% Boot CI)</th>
                       <th className="px-3 py-2 font-medium">Speculative Mean (Min–Max)</th>
                       <th className="px-3 py-2 font-medium">Evidence Mean (Min–Max)</th>
                       <th className="px-3 py-2 font-medium">Genetic Mean (Min–Max)</th>
@@ -667,6 +672,13 @@ export function AnalysisTab({
                       const diffCi = 1.96 * Math.sqrt((row.evidence_based.std_dev ** 2) / evN + (row.speculative.std_dev ** 2) / specN);
                       const hasGen = (genSummary?.count ?? 0) > 0;
                       const hasMultiAsi = (multiAsiSummary?.count ?? 0) > 0;
+                      const ciBound =
+                        typeof row.all.ci95_lower === "number" &&
+                        typeof row.all.ci95_upper === "number"
+                          ? ` · [${row.all.ci95_lower.toFixed(2)}, ${row.all.ci95_upper.toFixed(2)}]`
+                          : typeof row.all.ci95_halfwidth === "number"
+                          ? ` · ±${row.all.ci95_halfwidth.toFixed(2)}`
+                          : "";
                       return (
                         <tr key={row.key} className="hover:bg-slate-50">
                           <td className="px-3 py-2 font-sans font-medium text-slate-900">
@@ -677,10 +689,7 @@ export function AnalysisTab({
                           </td>
                           <td className="px-3 py-2 text-slate-700">
                             {row.all.mean.toFixed(2)} ({row.all.std_dev.toFixed(2)}
-                            {typeof row.all.ci95_halfwidth === "number"
-                              ? ` · ±${row.all.ci95_halfwidth.toFixed(2)}`
-                              : ""}
-                            )
+                            {ciBound})
                           </td>
                           <td className="px-3 py-2 text-slate-700">
                             {row.speculative.mean.toFixed(2)} ({row.speculative.min.toFixed(2)}–
@@ -1130,13 +1139,16 @@ export function AnalysisTab({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-lg border border-slate-200 bg-white p-4">
                   <div className="text-[11px] font-medium text-slate-500">
-                    Signal Corpus Size
+                    Signal Corpus &amp; Unique Events
                   </div>
                   <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900">
-                    {sigSummary?.total_signals ?? suite.totals.signals}
+                    {sigSummary?.unique_event_count ?? sigSummary?.total_signals ?? suite.totals.signals}{" "}
+                    <span className="text-xs font-normal text-slate-500">
+                      events ({sigSummary?.total_signals ?? suite.totals.signals} items)
+                    </span>
                   </div>
                   <div className="mt-1 text-[11px] text-slate-500">
-                    {sigSummary?.active_sources ?? suite.signal_analysis.source_breakdown.length} active sources
+                    {sigSummary?.active_sources ?? suite.signal_analysis.source_breakdown.length} sources · mult {(sigSummary?.mean_source_multiplicity ?? 1).toFixed(2)}x (max {sigSummary?.max_source_multiplicity ?? 1}x)
                   </div>
                 </div>
 
@@ -1406,14 +1418,23 @@ export function AnalysisTab({
       {view === "phase-space" && (
         <div className="space-y-6">
           <div className="rounded-lg border border-slate-200 bg-white p-5">
-            <h3 className="mb-3 text-sm font-semibold text-slate-900">
-              Interactive 2D Scenario Trajectory Phase Space
-            </h3>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Interactive Custom Scenario Phase Space (All 30 Parameters + Dot Size)
+              </h3>
+              {customPhaseSpace?.includeInReport && (
+                <span className="rounded bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-medium text-indigo-700">
+                  Added to PDF &amp; Preview Report
+                </span>
+              )}
+            </div>
             {!suite ? (
               <div className="text-xs text-slate-500">Loading scenario phase space...</div>
             ) : (
               <ScenarioPhaseSpaceScatter
                 points={suite.scenario_analysis.phase_space_points}
+                customConfig={customPhaseSpace}
+                onCustomConfigChange={onCustomPhaseSpaceChange}
                 onSelectScenario={onSelectScenario}
               />
             )}

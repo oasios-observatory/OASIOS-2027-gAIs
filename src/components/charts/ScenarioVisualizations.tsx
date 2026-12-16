@@ -1,5 +1,22 @@
-import { useState } from "react";
-import type { AnalysisSuiteData } from "../../types";
+import { useMemo, useState } from "react";
+import type {
+  AnalysisSuiteData,
+  CustomPhaseSpaceConfig,
+  NumericScenarioParameterKey,
+  PhaseSpacePoint,
+  ScenarioParameterKey,
+} from "../../types";
+import {
+  buildPhaseSpaceSizeScale,
+  computePhaseSpaceLayout,
+  formatCategoryLabel,
+  formatNumericValue,
+  formatShortCategoryLabel,
+  formatSignalInfluenceTag,
+  getParameterMeta,
+  NUMERIC_SCENARIO_PARAMETERS,
+  SCENARIO_PARAMETER_CATALOG,
+} from "../../utils/phaseSpaceCatalog";
 
 export function OntologyRadarChart({
   profiles,
@@ -303,79 +320,143 @@ export function OntologyRadarChart({
   );
 }
 
-type PhaseAxisKey =
-  | "alignment_maturity"
-  | "deception_risk"
-  | "horizon_years"
-  | "strategic_decisiveness"
-  | "race_intensity"
-  | "enforcement_capacity"
-  | "productivity_multiplier"
-  | "human_agency_preservation";
-
 const PHASE_PRESETS: Array<{
   id: string;
   label: string;
-  xKey: PhaseAxisKey;
-  yKey: PhaseAxisKey;
-  xLabel: string;
-  yLabel: string;
-  xDomain: [number, number];
-  yDomain: [number, number];
+  xKey: ScenarioParameterKey;
+  yKey: ScenarioParameterKey;
+  sizeKey: NumericScenarioParameterKey | "none";
 }> = [
   {
     id: "align_deception",
-    label: "Alignment Maturity vs. Deception Risk",
+    label: "Alignment vs. Deception",
     xKey: "alignment_maturity",
     yKey: "deception_risk",
-    xLabel: "Alignment Maturity [0–1]",
-    yLabel: "Deception Risk [0–1]",
-    xDomain: [0, 1],
-    yDomain: [0, 1],
+    sizeKey: "none",
+  },
+  {
+    id: "emergence_polarity",
+    label: "Emergence Mode × Polarity",
+    xKey: "emergence_mode",
+    yKey: "polarity",
+    sizeKey: "strategic_decisiveness",
   },
   {
     id: "horizon_decisive",
-    label: "Target Horizon vs. Strategic Decisiveness",
+    label: "Horizon vs. Decisiveness",
     xKey: "horizon_years",
     yKey: "strategic_decisiveness",
-    xLabel: "Target Horizon (Years)",
-    yLabel: "Strategic Decisiveness [0–1]",
-    xDomain: [1, 50],
-    yDomain: [0, 1],
+    sizeKey: "productivity_multiplier",
   },
   {
     id: "race_enforce",
-    label: "Race Intensity vs. Governance Enforcement",
+    label: "Race vs. Enforcement",
     xKey: "race_intensity",
     yKey: "enforcement_capacity",
-    xLabel: "Geopolitical Race Intensity [0–1]",
-    yLabel: "Governance Enforcement Capacity [0–1]",
-    xDomain: [0, 1],
-    yDomain: [0, 1],
+    sizeKey: "deception_risk",
   },
   {
     id: "prod_agency",
-    label: "Productivity Multiplier vs. Human Agency",
+    label: "Productivity vs. Agency",
     xKey: "productivity_multiplier",
     yKey: "human_agency_preservation",
-    xLabel: "Productivity Multiplier (x)",
-    yLabel: "Human Agency Preservation [0–1]",
-    xDomain: [1, 20],
-    yDomain: [0, 1],
+    sizeKey: "societal_trust",
   },
 ];
+
+const PARAMETER_GROUPS = Array.from(
+  SCENARIO_PARAMETER_CATALOG.reduce((map, param) => {
+    const list = map.get(param.sectionLabel) ?? [];
+    list.push(param);
+    map.set(param.sectionLabel, list);
+    return map;
+  }, new Map<string, (typeof SCENARIO_PARAMETER_CATALOG)[number][]>())
+);
+
+function splitTwoLines(text: string, maxChars = 13): string[] {
+  if (text.length <= maxChars) return [text];
+  const words = text.split(" ");
+  if (words.length <= 1) return [text.slice(0, maxChars), text.slice(maxChars)];
+  let line1 = "";
+  let line2 = "";
+  for (const w of words) {
+    if ((line1 ? `${line1} ${w}` : w).length <= maxChars || !line1) {
+      line1 = line1 ? `${line1} ${w}` : w;
+    } else {
+      line2 = line2 ? `${line2} ${w}` : w;
+    }
+  }
+  return line2 ? [line1, line2] : [line1];
+}
+
+function formatAxisPointValue(
+  pt: PhaseSpacePoint,
+  key: ScenarioParameterKey
+): string {
+  const meta = getParameterMeta(key);
+  if (meta.kind === "categorical") {
+    return formatCategoryLabel(String(pt[key] ?? "unknown"));
+  }
+  return formatNumericValue(
+    key as NumericScenarioParameterKey,
+    Number(pt[key])
+  );
+}
 
 export function ScenarioPhaseSpaceScatter({
   points,
   onSelectScenario,
+  customConfig,
+  onCustomConfigChange,
+  interactive = true,
+  defaultPresetId = "align_deception",
 }: {
-  points: AnalysisSuiteData["scenario_analysis"]["phase_space_points"];
+  points: PhaseSpacePoint[];
   onSelectScenario?: (id: string) => void;
+  customConfig?: CustomPhaseSpaceConfig;
+  onCustomConfigChange?: (next: CustomPhaseSpaceConfig) => void;
+  interactive?: boolean;
+  defaultPresetId?: string;
 }) {
-  const [presetId, setPresetId] = useState(PHASE_PRESETS[0].id);
+  const initialPreset =
+    PHASE_PRESETS.find((p) => p.id === defaultPresetId) ?? PHASE_PRESETS[0];
+
+  const [localConfig, setLocalConfig] = useState<CustomPhaseSpaceConfig>({
+    xKey: initialPreset.xKey,
+    yKey: initialPreset.yKey,
+    sizeKey: initialPreset.sizeKey,
+    includeInReport: false,
+  });
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const preset = PHASE_PRESETS.find((p) => p.id === presetId) ?? PHASE_PRESETS[0];
+  const activeConfig = customConfig ?? localConfig;
+  const updateConfig = (patch: Partial<CustomPhaseSpaceConfig>) => {
+    const next = { ...activeConfig, ...patch };
+    if (onCustomConfigChange) {
+      onCustomConfigChange(next);
+    } else {
+      setLocalConfig(next);
+    }
+  };
+
+  const activePreset = PHASE_PRESETS.find(
+    (p) =>
+      p.xKey === activeConfig.xKey &&
+      p.yKey === activeConfig.yKey &&
+      p.sizeKey === activeConfig.sizeKey
+  );
+
+  const layout = useMemo(
+    () =>
+      computePhaseSpaceLayout(points, activeConfig.xKey, activeConfig.yKey),
+    [points, activeConfig.xKey, activeConfig.yKey]
+  );
+
+  const sizeScale = useMemo(
+    () => buildPhaseSpaceSizeScale(points, activeConfig.sizeKey),
+    [points, activeConfig.sizeKey]
+  );
+
   const activePoint =
     points.find((p) => p.id === selectedId) ?? points[0] ?? null;
 
@@ -387,54 +468,218 @@ export function ScenarioPhaseSpaceScatter({
     );
   }
 
-  const width = 560;
-  const height = 290;
-  const padL = 46;
-  const padR = 20;
-  const padT = 18;
-  const padB = 36;
+  const width = 640;
+  const height = layout.mode === "categorical_grid" ? 350 : 320;
+  const padL = layout.yMeta.kind === "categorical" ? 116 : 50;
+  const padR = 22;
+  const padT = 20;
+  const padB = layout.xMeta.kind === "categorical" ? 52 : 38;
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
 
-  const xValues = points.map((p) => Number(p[preset.xKey]));
-  const yValues = points.map((p) => Number(p[preset.yKey]));
-  const xMin = Math.min(preset.xDomain[0], ...xValues);
-  const xMax = Math.max(preset.xDomain[1], ...xValues);
-  const yMin = Math.min(preset.yDomain[0], ...yValues);
-  const yMax = Math.max(preset.yDomain[1], ...yValues);
+  const toSvgX = (xNorm: number) => padL + Math.max(0, Math.min(1, xNorm)) * plotW;
+  const toSvgY = (yNorm: number) =>
+    padT + (1 - Math.max(0, Math.min(1, yNorm))) * plotH;
 
-  const xPos = (v: number) =>
-    padL + ((v - xMin) / Math.max(1e-6, xMax - xMin)) * plotW;
-  const yPos = (v: number) =>
-    padT + (1 - (v - yMin) / Math.max(1e-6, yMax - yMin)) * plotH;
+  const xTicks =
+    layout.xMeta.kind === "numeric"
+      ? [0, 0.25, 0.5, 0.75, 1].map((f) => {
+          const val =
+            layout.xDomain[0] + f * (layout.xDomain[1] - layout.xDomain[0]);
+          return {
+            norm: f,
+            label:
+              activeConfig.xKey === "horizon_years" ||
+              activeConfig.xKey === "frontier_actor_count"
+                ? String(Math.round(val))
+                : activeConfig.xKey === "productivity_multiplier"
+                  ? `${val.toFixed(1)}x`
+                  : val.toFixed(2),
+          };
+        })
+      : [];
 
-  const xTicks = [0, 0.25, 0.5, 0.75, 1].map(
-    (f) => Math.round((xMin + f * (xMax - xMin)) * 100) / 100
-  );
-  const yTicks = [0, 0.25, 0.5, 0.75, 1].map(
-    (f) => Math.round((yMin + f * (yMax - yMin)) * 100) / 100
-  );
+  const yTicks =
+    layout.yMeta.kind === "numeric"
+      ? [0, 0.25, 0.5, 0.75, 1].map((f) => {
+          const val =
+            layout.yDomain[0] + f * (layout.yDomain[1] - layout.yDomain[0]);
+          return {
+            norm: f,
+            label:
+              activeConfig.yKey === "horizon_years" ||
+              activeConfig.yKey === "frontier_actor_count"
+                ? String(Math.round(val))
+                : activeConfig.yKey === "productivity_multiplier"
+                  ? `${val.toFixed(1)}x`
+                  : val.toFixed(2),
+          };
+        })
+      : [];
+
+  // Sort dots: larger dots underneath smaller dots, hovered/selected dot always on top
+  const sortedPositioned = [...layout.positioned].sort((a, b) => {
+    const aSel = activePoint?.id === a.point.id ? 1 : 0;
+    const bSel = activePoint?.id === b.point.id ? 1 : 0;
+    if (aSel !== bSel) return aSel - bSel;
+    const rA = sizeScale.enabled ? sizeScale.radiusFor(a.point, 3.6, 11.5) : 5.2;
+    const rB = sizeScale.enabled ? sizeScale.radiusFor(b.point, 3.6, 11.5) : 5.2;
+    return rB - rA;
+  });
+
+  const nx = Math.max(1, layout.xCategories.length);
+  const ny = Math.max(1, layout.yCategories.length);
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1 rounded-md bg-slate-100 p-1">
-          {PHASE_PRESETS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setPresetId(p.id)}
-              className={`rounded px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors ${
-                preset.id === p.id
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
+      {interactive && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1 rounded-md bg-slate-100 p-1">
+              {PHASE_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() =>
+                    updateConfig({
+                      xKey: p.xKey,
+                      yKey: p.yKey,
+                      sizeKey: p.sizeKey,
+                    })
+                  }
+                  className={`rounded px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors ${
+                    activePreset?.id === p.id
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+              {!activePreset && (
+                <span className="rounded bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 whitespace-nowrap">
+                  Custom Mapping
+                </span>
+              )}
+            </div>
 
+            {onCustomConfigChange && (
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-medium text-indigo-900 hover:bg-indigo-50">
+                <input
+                  type="checkbox"
+                  checked={activeConfig.includeInReport}
+                  onChange={(e) =>
+                    updateConfig({ includeInReport: e.target.checked })
+                  }
+                  className="h-3.5 w-3.5 rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <span>Add this graph to report</span>
+              </label>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 rounded-md border border-slate-200 bg-slate-50/80 p-3 sm:grid-cols-3">
+            <div>
+              <label
+                htmlFor="phase-x-select"
+                className="mb-1 flex items-center justify-between text-[11px] font-medium text-slate-700"
+              >
+                <span>X Axis (Horizontal)</span>
+                <span className="font-mono text-[10px] text-slate-500">
+                  {layout.xMeta.kind} ·{" "}
+                  {formatSignalInfluenceTag(layout.xMeta.signalInfluence)}
+                </span>
+              </label>
+              <select
+                id="phase-x-select"
+                value={activeConfig.xKey}
+                onChange={(e) =>
+                  updateConfig({ xKey: e.target.value as ScenarioParameterKey })
+                }
+                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+              >
+                {PARAMETER_GROUPS.map(([sectionLabel, params]) => (
+                  <optgroup key={`x-${sectionLabel}`} label={sectionLabel}>
+                    {params.map((p) => (
+                      <option key={`x-${p.key}`} value={p.key}>
+                        {p.label} ({p.kind === "categorical" ? "Cat" : "Num"} ·{" "}
+                        {formatSignalInfluenceTag(p.signalInfluence)})
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="phase-y-select"
+                className="mb-1 flex items-center justify-between text-[11px] font-medium text-slate-700"
+              >
+                <span>Y Axis (Vertical)</span>
+                <span className="font-mono text-[10px] text-slate-500">
+                  {layout.yMeta.kind} ·{" "}
+                  {formatSignalInfluenceTag(layout.yMeta.signalInfluence)}
+                </span>
+              </label>
+              <select
+                id="phase-y-select"
+                value={activeConfig.yKey}
+                onChange={(e) =>
+                  updateConfig({ yKey: e.target.value as ScenarioParameterKey })
+                }
+                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+              >
+                {PARAMETER_GROUPS.map(([sectionLabel, params]) => (
+                  <optgroup key={`y-${sectionLabel}`} label={sectionLabel}>
+                    {params.map((p) => (
+                      <option key={`y-${p.key}`} value={p.key}>
+                        {p.label} ({p.kind === "categorical" ? "Cat" : "Num"} ·{" "}
+                        {formatSignalInfluenceTag(p.signalInfluence)})
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="phase-size-select"
+                className="mb-1 flex items-center justify-between text-[11px] font-medium text-slate-700"
+              >
+                <span>Dot Size (3rd Numeric)</span>
+                <span className="font-mono text-[10px] text-slate-500">
+                  {sizeScale.enabled && sizeScale.meta
+                    ? formatSignalInfluenceTag(sizeScale.meta.signalInfluence)
+                    : "Uniform radius"}
+                </span>
+              </label>
+              <select
+                id="phase-size-select"
+                value={activeConfig.sizeKey}
+                onChange={(e) =>
+                  updateConfig({
+                    sizeKey: e.target.value as NumericScenarioParameterKey | "none",
+                  })
+                }
+                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+              >
+                <option value="none">None (Uniform Dot Size)</option>
+                {NUMERIC_SCENARIO_PARAMETERS.map((p) => (
+                  <option key={`s-${p.key}`} value={p.key}>
+                    {p.label} ({p.unit}) ·{" "}
+                    {formatSignalInfluenceTag(p.signalInfluence)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Legend row: generation method colors + dot size scale */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
           <span className="inline-flex items-center gap-1.5 text-slate-600">
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-slate-600" />
@@ -453,78 +698,227 @@ export function ScenarioPhaseSpaceScatter({
             multi_asi
           </span>
         </div>
+
+        {sizeScale.enabled && sizeScale.meta && (
+          <div className="flex items-center gap-2.5 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[10px] text-slate-600">
+            <span className="font-sans font-medium text-slate-700">
+              Size = {sizeScale.meta.shortLabel}:
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-1.5 w-1.5 rounded-full border border-slate-500 bg-slate-200" />
+              {formatNumericValue(
+                sizeScale.key as NumericScenarioParameterKey,
+                sizeScale.min
+              )}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-2.5 w-2.5 rounded-full border border-slate-500 bg-slate-200" />
+              {formatNumericValue(
+                sizeScale.key as NumericScenarioParameterKey,
+                sizeScale.mid
+              )}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-3.5 w-3.5 rounded-full border border-slate-500 bg-slate-200" />
+              {formatNumericValue(
+                sizeScale.key as NumericScenarioParameterKey,
+                sizeScale.max
+              )}
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="overflow-x-auto">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="h-auto w-full min-w-[420px] select-none"
+          className="h-auto w-full min-w-[460px] select-none"
           role="img"
-          aria-label={`Scenario Phase Space: ${preset.label}`}
+          aria-label={`Scenario Phase Space: ${layout.xMeta.label} vs ${layout.yMeta.label}`}
         >
-          {yTicks.map((val, idx) => (
+          {/* Categorical 2D Matrix Cells */}
+          {layout.mode === "categorical_grid" &&
+            layout.yCategories.map((yCat, yi) =>
+              layout.xCategories.map((xCat, xi) => {
+                const cellX = padL + (xi / nx) * plotW;
+                const cellY = padT + (1 - (yi + 1) / ny) * plotH;
+                const cellW = plotW / nx;
+                const cellH = plotH / ny;
+                const count = layout.cellCounts.get(`${xi}:${yi}`) ?? 0;
+                const shaded = (xi + yi) % 2 === 0;
+                return (
+                  <g key={`cell-${xCat}-${yCat}`}>
+                    <rect
+                      x={cellX}
+                      y={cellY}
+                      width={cellW}
+                      height={cellH}
+                      fill={shaded ? "#f8fafc" : "#ffffff"}
+                      stroke="#cbd5e1"
+                      strokeWidth="0.9"
+                    />
+                    <text
+                      x={cellX + cellW - 5}
+                      y={cellY + 11}
+                      textAnchor="end"
+                      className={`font-mono text-[8.5px] ${
+                        count > 0 ? "fill-slate-500" : "fill-slate-300"
+                      }`}
+                    >
+                      n={count}
+                    </text>
+                  </g>
+                );
+              })
+            )}
+
+          {/* Mixed Horizontal or Vertical Category Bands */}
+          {layout.mode === "mixed_x_cat" &&
+            layout.xCategories.map((xCat, xi) => {
+              const bandX = padL + (xi / nx) * plotW;
+              const bandW = plotW / nx;
+              return (
+                <rect
+                  key={`xband-${xCat}`}
+                  x={bandX}
+                  y={padT}
+                  width={bandW}
+                  height={plotH}
+                  fill={xi % 2 === 0 ? "#f8fafc" : "#ffffff"}
+                  stroke="#e2e8f0"
+                  strokeWidth="0.9"
+                />
+              );
+            })}
+
+          {layout.mode === "mixed_y_cat" &&
+            layout.yCategories.map((yCat, yi) => {
+              const bandY = padT + (1 - (yi + 1) / ny) * plotH;
+              const bandH = plotH / ny;
+              return (
+                <rect
+                  key={`yband-${yCat}`}
+                  x={padL}
+                  y={bandY}
+                  width={plotW}
+                  height={bandH}
+                  fill={yi % 2 === 0 ? "#f8fafc" : "#ffffff"}
+                  stroke="#e2e8f0"
+                  strokeWidth="0.9"
+                />
+              );
+            })}
+
+          {/* Continuous Y Ticks */}
+          {yTicks.map((t, idx) => (
             <g key={`y-${idx}`}>
               <line
                 x1={padL}
-                y1={yPos(val)}
+                y1={toSvgY(t.norm)}
                 x2={width - padR}
-                y2={yPos(val)}
+                y2={toSvgY(t.norm)}
                 stroke="#e2e8f0"
                 strokeWidth="1"
               />
               <text
                 x={padL - 6}
-                y={yPos(val) + 3}
+                y={toSvgY(t.norm) + 3}
                 textAnchor="end"
                 className="fill-slate-500 font-mono text-[9px]"
               >
-                {val}
+                {t.label}
               </text>
             </g>
           ))}
 
-          {xTicks.map((val, idx) => (
+          {/* Continuous X Ticks */}
+          {xTicks.map((t, idx) => (
             <g key={`x-${idx}`}>
               <line
-                x1={xPos(val)}
+                x1={toSvgX(t.norm)}
                 y1={padT}
-                x2={xPos(val)}
+                x2={toSvgX(t.norm)}
                 y2={height - padB}
                 stroke="#e2e8f0"
                 strokeWidth="1"
               />
               <text
-                x={xPos(val)}
+                x={toSvgX(t.norm)}
                 y={height - padB + 14}
                 textAnchor="middle"
                 className="fill-slate-500 font-mono text-[9px]"
               >
-                {val}
+                {t.label}
               </text>
             </g>
           ))}
 
+          {/* Categorical X Axis Labels */}
+          {layout.xMeta.kind === "categorical" &&
+            layout.xCategories.map((xCat, xi) => {
+              const label = formatShortCategoryLabel(xCat);
+              const lines = splitTwoLines(label, 14);
+              const cx = toSvgX((xi + 0.5) / nx);
+              return (
+                <g key={`xlabel-${xCat}`}>
+                  {lines.map((ln, li) => (
+                    <text
+                      key={li}
+                      x={cx}
+                      y={height - padB + 13 + li * 10}
+                      textAnchor="middle"
+                      className="fill-slate-600 font-mono text-[8.5px]"
+                    >
+                      {ln}
+                    </text>
+                  ))}
+                </g>
+              );
+            })}
+
+          {/* Categorical Y Axis Labels */}
+          {layout.yMeta.kind === "categorical" &&
+            layout.yCategories.map((yCat, yi) => {
+              const label = formatShortCategoryLabel(yCat);
+              const cy = toSvgY((yi + 0.5) / ny);
+              return (
+                <text
+                  key={`ylabel-${yCat}`}
+                  x={padL - 7}
+                  y={cy + 3}
+                  textAnchor="end"
+                  className="fill-slate-600 font-mono text-[8.5px]"
+                >
+                  {label}
+                </text>
+              );
+            })}
+
+          {/* Axis Titles */}
           <text
             x={padL + plotW / 2}
-            y={height - 4}
+            y={height - 5}
             textAnchor="middle"
-            className="fill-slate-600 font-sans text-[10px]"
+            className="fill-slate-700 font-sans text-[10px] font-medium"
           >
-            {preset.xLabel}
+            {layout.xMeta.label}
+            {layout.xMeta.unit ? ` (${layout.xMeta.unit})` : ""}
           </text>
           <text
-            x={12}
+            x={13}
             y={padT + plotH / 2}
             textAnchor="middle"
-            transform={`rotate(-90 12 ${padT + plotH / 2})`}
-            className="fill-slate-600 font-sans text-[10px]"
+            transform={`rotate(-90 13 ${padT + plotH / 2})`}
+            className="fill-slate-700 font-sans text-[10px] font-medium"
           >
-            {preset.yLabel}
+            {layout.yMeta.label}
+            {layout.yMeta.unit ? ` (${layout.yMeta.unit})` : ""}
           </text>
 
-          {points.map((pt) => {
-            const cx = xPos(Number(pt[preset.xKey]));
-            const cy = yPos(Number(pt[preset.yKey]));
+          {/* Scenario Dots */}
+          {sortedPositioned.map(({ point: pt, xNorm, yNorm }) => {
+            const cx = toSvgX(xNorm);
+            const cy = toSvgY(yNorm);
             const fillColor =
               pt.generation_method === "evidence_based"
                 ? "#4f46e5"
@@ -534,17 +928,21 @@ export function ScenarioPhaseSpaceScatter({
                     ? "#7c3aed"
                     : "#475569";
             const active = activePoint?.id === pt.id;
+            const baseR = sizeScale.enabled
+              ? sizeScale.radiusFor(pt, 3.6, 11.5)
+              : 5.2;
+            const r = active ? baseR + 1.5 : baseR;
             return (
               <circle
                 key={pt.id}
                 cx={cx}
                 cy={cy}
-                r={active ? 7 : 5.5}
+                r={r}
                 fill={fillColor}
-                fillOpacity={active ? 1 : 0.85}
+                fillOpacity={active ? 1 : 0.84}
                 stroke={active ? "#0f172a" : "#ffffff"}
-                strokeWidth={active ? 2 : 1.2}
-                className="cursor-pointer"
+                strokeWidth={active ? 2 : 1.1}
+                className="cursor-pointer transition-opacity"
                 onMouseEnter={() => setSelectedId(pt.id)}
                 onClick={() => setSelectedId(pt.id)}
               />
@@ -557,11 +955,33 @@ export function ScenarioPhaseSpaceScatter({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
           <div>
             <div className="font-semibold text-slate-900">{activePoint.title}</div>
-            <div className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-600">
-              {activePoint.experiment_name} · {activePoint.generation_method} · seed=
-              {activePoint.seed ?? "—"} · horizon={activePoint.horizon_years}y ·{" "}
-              {preset.xKey}={Number(activePoint[preset.xKey]).toFixed(2)} ·{" "}
-              {preset.yKey}={Number(activePoint[preset.yKey]).toFixed(2)}
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] tabular-nums text-slate-600">
+              <span>{activePoint.experiment_name}</span>
+              <span>· {activePoint.generation_method}</span>
+              <span>· seed={activePoint.seed ?? "—"}</span>
+              <span>
+                · {layout.xMeta.shortLabel}=
+                <strong className="text-slate-900">
+                  {formatAxisPointValue(activePoint, activeConfig.xKey)}
+                </strong>
+              </span>
+              <span>
+                · {layout.yMeta.shortLabel}=
+                <strong className="text-slate-900">
+                  {formatAxisPointValue(activePoint, activeConfig.yKey)}
+                </strong>
+              </span>
+              {sizeScale.enabled && sizeScale.meta && (
+                <span>
+                  · {sizeScale.meta.shortLabel}=
+                  <strong className="text-indigo-700">
+                    {formatAxisPointValue(
+                      activePoint,
+                      sizeScale.key as NumericScenarioParameterKey
+                    )}
+                  </strong>
+                </span>
+              )}
             </div>
           </div>
           {onSelectScenario && (
@@ -592,15 +1012,26 @@ export function CorrelationMatrixHeatmap({
   const [scope, setScope] = useState<
     "pooled" | "speculative" | "evidence_based" | "genetic" | "multi_asi"
   >("pooled");
+  const [metric, setMetric] = useState<"pearson" | "spearman">("pearson");
 
   const activeMatrix =
     matrices && matrices[scope] ? matrices[scope]! : matrix;
-  const { dimensions, values, top_pairs } = activeMatrix;
+  const { dimensions, values, spearman_values, top_pairs, top_spearman_pairs } =
+    activeMatrix;
+  const hasSpearman =
+    Array.isArray(spearman_values) && spearman_values.length === dimensions.length;
+  const effectiveMetric = metric === "spearman" && hasSpearman ? "spearman" : "pearson";
+  const displayValues =
+    effectiveMetric === "spearman" && spearman_values ? spearman_values : values;
+  const displayPairs =
+    effectiveMetric === "spearman" && top_spearman_pairs && top_spearman_pairs.length > 0
+      ? top_spearman_pairs
+      : top_pairs;
 
   if (dimensions.length === 0) {
     return (
       <div className="rounded border border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
-        Need at least 2 scenarios to compute Pearson correlations.
+        Need at least 2 scenarios to compute correlations.
       </div>
     );
   }
@@ -622,8 +1053,8 @@ export function CorrelationMatrixHeatmap({
 
   return (
     <div className="space-y-4">
-      {matrices && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {matrices ? (
           <div className="flex flex-wrap gap-1 rounded-md bg-slate-100 p-1">
             {(
               [
@@ -650,11 +1081,43 @@ export function CorrelationMatrixHeatmap({
               </button>
             ))}
           </div>
+        ) : (
           <span className="text-[11px] text-slate-500">
             Generated Parameter Correlations (Generator Constraints)
           </span>
+        )}
+
+        <div className="flex items-center gap-2">
+          {hasSpearman && (
+            <div className="flex rounded-md bg-slate-100 p-1">
+              {(
+                [
+                  ["pearson", "Pearson r"],
+                  ["spearman", "Spearman ρ"],
+                ] as const
+              ).map(([mKey, mLbl]) => (
+                <button
+                  key={mKey}
+                  type="button"
+                  onClick={() => setMetric(mKey)}
+                  className={`rounded px-2 py-0.5 font-mono text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    effectiveMetric === mKey
+                      ? "bg-white text-indigo-700 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {mLbl}
+                </button>
+              ))}
+            </div>
+          )}
+          {matrices && (
+            <span className="text-[11px] text-slate-500">
+              Generated Parameter Correlations
+            </span>
+          )}
         </div>
-      )}
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="overflow-x-auto lg:col-span-8">
@@ -667,7 +1130,7 @@ export function CorrelationMatrixHeatmap({
               <thead>
                 <tr>
                   <th className="p-1.5 text-left font-medium text-slate-500">
-                    Pearson r
+                    {effectiveMetric === "spearman" ? "Spearman ρ" : "Pearson r"}
                   </th>
                   {dimensions.map((d) => (
                     <th
@@ -687,7 +1150,7 @@ export function CorrelationMatrixHeatmap({
                       {rowDim.short_label}
                     </td>
                     {dimensions.map((colDim, j) => {
-                      const r = values[i]?.[j] ?? 0;
+                      const val = displayValues[i]?.[j] ?? 0;
                       const isDiag = i === j;
                       return (
                         <td
@@ -696,11 +1159,11 @@ export function CorrelationMatrixHeatmap({
                           onMouseLeave={() => setHoveredCell(null)}
                           className="cursor-default border border-white p-1.5 text-center font-mono tabular-nums"
                           style={{
-                            backgroundColor: cellBg(r, isDiag),
-                            color: cellText(r, isDiag),
+                            backgroundColor: cellBg(val, isDiag),
+                            color: cellText(val, isDiag),
                           }}
                         >
-                          {r.toFixed(2)}
+                          {val.toFixed(2)}
                         </td>
                       );
                     })}
@@ -723,35 +1186,61 @@ export function CorrelationMatrixHeatmap({
               <span className="font-mono font-semibold tabular-nums">
                 {(values[hoveredCell.i]?.[hoveredCell.j] ?? 0).toFixed(3)}
               </span>
+              {hasSpearman && spearman_values && (
+                <>
+                  {" "}
+                  · Spearman ρ ={" "}
+                  <span className="font-mono font-semibold tabular-nums">
+                    {(spearman_values[hoveredCell.i]?.[hoveredCell.j] ?? 0).toFixed(3)}
+                  </span>
+                </>
+              )}
             </div>
           )}
         </div>
 
         <div className="space-y-2 lg:col-span-4">
           <div className="text-xs font-semibold text-slate-900">
-            Strongest Generated Parameter Correlations ({scope})
+            Strongest Parameter Correlations ({scope} ·{" "}
+            {effectiveMetric === "spearman" ? "Spearman ρ" : "Pearson r"})
           </div>
           <div className="space-y-1.5">
-            {top_pairs.map((pair) => (
-              <div
-                key={`${pair.dim_a}-${pair.dim_b}`}
-                className="rounded border border-slate-200 px-3 py-2 text-xs"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-slate-800">
-                    {pair.dim_a} × {pair.dim_b}
-                  </span>
-                  <span
-                    className={`font-mono font-semibold tabular-nums ${
-                      pair.r >= 0 ? "text-indigo-700" : "text-rose-700"
-                    }`}
-                  >
-                    r={pair.r >= 0 ? "+" : ""}
-                    {pair.r.toFixed(2)}
-                  </span>
+            {displayPairs.map((pair) => {
+              const primaryVal =
+                effectiveMetric === "spearman" && typeof pair.rho === "number"
+                  ? pair.rho
+                  : pair.r;
+              return (
+                <div
+                  key={`${pair.dim_a}-${pair.dim_b}`}
+                  className="rounded border border-slate-200 px-3 py-2 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-slate-800">
+                      {pair.dim_a} × {pair.dim_b}
+                    </span>
+                    <span
+                      className={`font-mono font-semibold tabular-nums ${
+                        primaryVal >= 0 ? "text-indigo-700" : "text-rose-700"
+                      }`}
+                    >
+                      {effectiveMetric === "spearman" ? "ρ" : "r"}=
+                      {primaryVal >= 0 ? "+" : ""}
+                      {primaryVal.toFixed(2)}
+                      {typeof pair.rho === "number" && (
+                        <span className="ml-1.5 text-[10px] font-normal text-slate-500">
+                          (
+                          {effectiveMetric === "spearman"
+                            ? `r=${pair.r >= 0 ? "+" : ""}${pair.r.toFixed(2)}`
+                            : `ρ=${pair.rho >= 0 ? "+" : ""}${pair.rho.toFixed(2)}`}
+                          )
+                        </span>
+                      )}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
           {matrices?.generator_constraint_note && (
             <p className="pt-1 text-[11px] leading-relaxed text-slate-500">

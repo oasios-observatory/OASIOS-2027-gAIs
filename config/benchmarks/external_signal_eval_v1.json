@@ -14,15 +14,15 @@
     "general_weak_signal"
   ],
   "f1_floors_pct": {
-    "ai_capability": 28,
-    "alignment_and_safety": 40,
-    "compute_and_hardware": 36,
-    "governance_and_policy": 58,
-    "geopolitics_and_security": 26,
-    "economic_and_labor": 27,
-    "general_weak_signal": 39
+    "ai_capability": 54,
+    "alignment_and_safety": 60,
+    "compute_and_hardware": 72,
+    "governance_and_policy": 65,
+    "geopolitics_and_security": 66,
+    "economic_and_labor": 58,
+    "general_weak_signal": 65
   },
-  "ai_context_gate_max_fnr_pct": 12,
+  "ai_context_gate_max_fnr_pct": 7,
   "initial_baseline_measured_at": "2026-12-14T20:46:00Z",
   "summary": {
     "total_items": 188,

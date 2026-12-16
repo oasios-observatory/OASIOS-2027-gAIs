@@ -18,6 +18,11 @@ import {
   SignalSourceTimelineChart,
 } from "./charts/SignalVisualizations";
 import { generateOasiosPdfReport } from "../utils/generateOasiosPdf";
+import type { CustomPhaseSpaceConfig } from "../types";
+import {
+  DEFAULT_CUSTOM_PHASE_SPACE_CONFIG,
+  describeCustomPhaseSpace,
+} from "../utils/phaseSpaceCatalog";
 import {
   buildCrossMethodInsight,
   buildLimitationsGuide,
@@ -32,9 +37,13 @@ import {
 
 export function PdfReportTab({
   initialData,
+  customPhaseSpace,
+  onCustomPhaseSpaceChange,
   onRefreshWorkspace,
 }: {
   initialData?: ReportDataPayload | null;
+  customPhaseSpace?: CustomPhaseSpaceConfig;
+  onCustomPhaseSpaceChange?: (next: CustomPhaseSpaceConfig) => void;
   onRefreshWorkspace?: () => Promise<void>;
 }) {
   const [data, setData] = useState<ReportDataPayload | null>(initialData ?? null);
@@ -45,6 +54,17 @@ export function PdfReportTab({
     filename: string;
     pageCount: number;
   } | null>(null);
+  const [localCustomPhaseSpace, setLocalCustomPhaseSpace] =
+    useState<CustomPhaseSpaceConfig>(DEFAULT_CUSTOM_PHASE_SPACE_CONFIG);
+
+  const activeCustomPhaseSpace = customPhaseSpace ?? localCustomPhaseSpace;
+  const updateCustomPhaseSpace = (next: CustomPhaseSpaceConfig) => {
+    if (onCustomPhaseSpaceChange) {
+      onCustomPhaseSpaceChange(next);
+    } else {
+      setLocalCustomPhaseSpace(next);
+    }
+  };
 
   const [config, setConfig] = useState<ReportConfig>({
     reportMode: "deep_dive",
@@ -167,6 +187,11 @@ export function PdfReportTab({
     }));
   }, [data]);
 
+  const customPhaseSummary = useMemo(
+    () => describeCustomPhaseSpace(activeCustomPhaseSpace, filteredPhasePoints),
+    [activeCustomPhaseSpace, filteredPhasePoints]
+  );
+
   async function handleDownloadPdf() {
     if (!data || !explanations) return;
     setGeneratingPdf(true);
@@ -189,7 +214,7 @@ export function PdfReportTab({
       }
       const result = generateOasiosPdfReport({
         data,
-        config,
+        config: { ...config, customPhaseSpace: activeCustomPhaseSpace },
         filteredScenarios,
         exemplarScenarios,
         explanations,
@@ -204,7 +229,15 @@ export function PdfReportTab({
   function handleExportJson() {
     if (!data || !explanations) return;
     const bundle = {
-      report_config: config,
+      report_config: { ...config, customPhaseSpace: activeCustomPhaseSpace },
+      custom_phase_space: activeCustomPhaseSpace.includeInReport
+        ? {
+            config: activeCustomPhaseSpace,
+            headline: customPhaseSummary.headline,
+            caption: customPhaseSummary.caption,
+            points_in_scope: filteredPhasePoints.length,
+          }
+        : null,
       generated_at: data.generated_at,
       provenance: data.provenance,
       diagnostic_gate: data.diagnostic_gate,
@@ -552,6 +585,28 @@ export function PdfReportTab({
                 <span>{label}</span>
               </label>
             ))}
+
+            <label className="flex cursor-pointer items-start gap-2 rounded border border-indigo-100 bg-indigo-50/50 px-2 py-1.5 text-xs text-slate-800">
+              <input
+                type="checkbox"
+                checked={activeCustomPhaseSpace.includeInReport}
+                onChange={(e) =>
+                  updateCustomPhaseSpace({
+                    ...activeCustomPhaseSpace,
+                    includeInReport: e.target.checked,
+                  })
+                }
+                className="mt-0.5 h-3.5 w-3.5 rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              <span>
+                <span className="font-medium text-indigo-950">
+                  Custom Phase Space Graph
+                </span>
+                <span className="block font-mono text-[10px] text-indigo-700">
+                  {customPhaseSummary.headline}
+                </span>
+              </span>
+            </label>
           </div>
 
           <div className="mt-5 space-y-2 border-t border-slate-100 pt-4">
@@ -819,6 +874,28 @@ export function PdfReportTab({
                   ))}
                 </div>
               </div>
+
+              {activeCustomPhaseSpace.includeInReport && (
+                <div className="print-break-inside-avoid space-y-2.5 rounded border border-slate-200 bg-white p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-semibold text-slate-900">
+                      Custom Phase Space: {customPhaseSummary.headline} (n=
+                      {filteredPhasePoints.length})
+                    </div>
+                    <span className="rounded bg-indigo-50 px-2 py-0.5 font-mono text-[10px] text-indigo-700">
+                      Custom Projection
+                    </span>
+                  </div>
+                  <ScenarioPhaseSpaceScatter
+                    points={filteredPhasePoints}
+                    customConfig={activeCustomPhaseSpace}
+                    interactive={false}
+                  />
+                  <p className="text-[11px] leading-relaxed text-slate-600">
+                    {customPhaseSummary.caption}
+                  </p>
+                </div>
+              )}
             </div>
           ) : (
             <div className="space-y-10 p-6 sm:p-8">
@@ -1339,9 +1416,9 @@ export function PdfReportTab({
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {[
                     [
-                      "Corpus & Sources",
-                      `${data.signal_analysis.summary.total_signals} / ${data.signal_analysis.summary.active_sources}`,
-                      "Total signals / Active feeds",
+                      "Corpus & Unique Events",
+                      `${data.signal_analysis.summary.unique_event_count ?? data.signal_analysis.summary.total_signals} / ${data.signal_analysis.summary.active_sources}`,
+                      `${data.signal_analysis.summary.total_signals} raw · ${(data.signal_analysis.summary.mean_source_multiplicity ?? 1).toFixed(2)}x mult`,
                     ],
                     [
                       "High-Impact Quadrant",
@@ -2052,7 +2129,7 @@ export function PdfReportTab({
                 {/* Table 2B: Parameter Comparison */}
                 <div className="print-break-inside-avoid space-y-3">
                   <h3 className="text-xs font-semibold text-slate-900">
-                    Table 2B. 10-Dimension Trajectory Parameter Statistics (Mean · SD · Median · Min–Max)
+                    Table 2B. 10-Dimension Trajectory Parameter Statistics (Mean · Bootstrap 95% CI · SD · Min–Max)
                   </h3>
                   <div className="overflow-x-auto rounded border border-slate-200">
                     <table className="w-full text-left text-xs">
@@ -2060,7 +2137,7 @@ export function PdfReportTab({
                         <tr>
                           <th className="px-3 py-2 font-medium">Metric (Unit)</th>
                           <th className="px-3 py-2 text-right font-medium">
-                            All Mean (SD · Med)
+                            All Mean (SD · 95% Boot CI)
                           </th>
                           <th className="px-3 py-2 text-right font-medium">
                             Speculative (Min–Max)
@@ -2081,6 +2158,11 @@ export function PdfReportTab({
                       <tbody className="divide-y divide-slate-100">
                         {data.scenario_analysis.parameter_comparison.map((row) => {
                           const hasGen = data.scenario_analysis.genetic_count > 0;
+                          const bootText =
+                            typeof row.all.ci95_lower === "number" &&
+                            typeof row.all.ci95_upper === "number"
+                              ? `${row.all.std_dev.toFixed(2)} · [${row.all.ci95_lower.toFixed(2)}, ${row.all.ci95_upper.toFixed(2)}]`
+                              : `${row.all.std_dev.toFixed(2)} · med ${row.all.median.toFixed(2)}`;
                           return (
                             <tr key={row.key} className="hover:bg-slate-50">
                               <td className="px-3 py-2 font-medium text-slate-900">
@@ -2092,7 +2174,7 @@ export function PdfReportTab({
                               <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-800">
                                 {row.all.mean.toFixed(2)}{" "}
                                 <span className="text-slate-500">
-                                  ({row.all.std_dev.toFixed(2)} · {row.all.median.toFixed(2)})
+                                  ({bootText})
                                 </span>
                               </td>
                               <td className="px-3 py-2 text-right font-mono tabular-nums text-indigo-700">
@@ -2168,7 +2250,11 @@ export function PdfReportTab({
                     Figure 3A. 2D Scenario Trajectory Phase Space (n={filteredPhasePoints.length} in Scope)
                   </h3>
                   <div className="rounded border border-slate-200 bg-white p-4">
-                    <ScenarioPhaseSpaceScatter points={filteredPhasePoints} />
+                    <ScenarioPhaseSpaceScatter
+                      points={filteredPhasePoints}
+                      interactive={false}
+                      defaultPresetId="align_deception"
+                    />
                   </div>
                 </div>
 
@@ -2200,6 +2286,34 @@ export function PdfReportTab({
                     {explanations.phaseSpaceAndRegimeGraph}
                   </div>
                 </div>
+
+                {/* Figure 3D (Optional Custom Phase Space selected by user) */}
+                {activeCustomPhaseSpace.includeInReport && (
+                  <div className="print-break-inside-avoid space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-xs font-semibold text-slate-900">
+                        Figure 3D. Custom Scenario Phase Space: {customPhaseSummary.headline} (n=
+                        {filteredPhasePoints.length} in Scope)
+                      </h3>
+                      <span className="rounded bg-indigo-50 px-2 py-0.5 font-mono text-[10px] text-indigo-700">
+                        Custom Analysis View
+                      </span>
+                    </div>
+                    <div className="rounded border border-slate-200 bg-white p-4">
+                      <ScenarioPhaseSpaceScatter
+                        points={filteredPhasePoints}
+                        customConfig={activeCustomPhaseSpace}
+                        interactive={false}
+                      />
+                    </div>
+                    <div className="rounded border border-slate-200 bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-700">
+                      <span className="font-semibold text-slate-900">
+                        Custom Projection Summary (Figure 3D):{" "}
+                      </span>
+                      {customPhaseSummary.caption}
+                    </div>
+                  </div>
+                )}
 
                 {/* Table 3: Curated Exemplar Scenario Matrix */}
                 <div className="print-break-inside-avoid space-y-3">
@@ -2283,6 +2397,33 @@ export function PdfReportTab({
                     </span>
                     {explanations.scenarioMatrixTable}
                   </div>
+                </div>
+              </section>
+            )}
+
+            {/* Standalone Custom Phase Space if Section 05 is unchecked */}
+            {!config.includeRegimeAndMatrix && activeCustomPhaseSpace.includeInReport && (
+              <section className="print-break-inside-avoid space-y-4 border-t border-slate-200 pt-8">
+                <div className="border-b border-slate-200 pb-2">
+                  <div className="font-mono text-[11px] font-semibold tracking-wider text-indigo-600">
+                    CUSTOM SCENARIO PHASE SPACE
+                  </div>
+                  <h2 className="mt-0.5 text-lg font-semibold text-slate-900">
+                    {customPhaseSummary.headline} (n={filteredPhasePoints.length} in Scope)
+                  </h2>
+                </div>
+                <div className="rounded border border-slate-200 bg-white p-4">
+                  <ScenarioPhaseSpaceScatter
+                    points={filteredPhasePoints}
+                    customConfig={activeCustomPhaseSpace}
+                    interactive={false}
+                  />
+                </div>
+                <div className="rounded border border-slate-200 bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-700">
+                  <span className="font-semibold text-slate-900">
+                    Custom Projection Summary:{" "}
+                  </span>
+                  {customPhaseSummary.caption}
                 </div>
               </section>
             )}

@@ -191,15 +191,10 @@ check_node
 NODE_BIN="$(command -v node)"
 NPM_BIN="$(command -v npm)"
 NODE_VER_RAW="$(node -v | sed 's/^v//')"
-NODE_MAJOR="${NODE_VER_RAW%%.*}"
-NODE_MINOR="$(echo "${NODE_VER_RAW}" | cut -d. -f2)"
 log_ok "Node.js v${NODE_VER_RAW} (${NODE_BIN}) & npm $(npm -v)"
 
-# Node >= 22.6 supports native TS type stripping directly; older Node 20-22.5 uses local tsx
+# Always use local tsx CLI so Node 20 LTS and all Node 22+ versions execute server.ts reliably
 USE_NATIVE_TS=false
-if (( NODE_MAJOR > 22 )) || (( NODE_MAJOR == 22 && NODE_MINOR >= 6 )); then
-  USE_NATIVE_TS=true
-fi
 
 if [[ "${IN_PLACE}" == false ]]; then
   log_info "Installing OASIOS files to ${INSTALL_DIR}..."
@@ -254,7 +249,9 @@ mkdir -p "${INSTALL_DIR}/data/processed" "${INSTALL_DIR}/reports"
 
 log_info "Installing npm dependencies..."
 if [[ -f "${INSTALL_DIR}/package-lock.json" ]]; then
-  "${NPM_BIN}" ci --no-audit --no-fund
+  if ! "${NPM_BIN}" ci --no-audit --no-fund; then
+    "${NPM_BIN}" install --no-audit --no-fund
+  fi
 else
   "${NPM_BIN}" install --no-audit --no-fund
 fi
@@ -295,15 +292,20 @@ if [[ "${WITH_OLLAMA}" == true ]]; then
   log_ok "Ollama model '${OLLAMA_MODEL}' ready"
 fi
 
+# Verify Express 5 production boot via local doctor
+if [[ "${SKIP_BUILD}" == false ]] && [[ -f "${INSTALL_DIR}/scripts/install.mjs" ]]; then
+  log_info "Running live server startup verification..."
+  if ! "${NODE_BIN}" "${INSTALL_DIR}/scripts/install.mjs" --check >/dev/null 2>&1; then
+    log_warn "Startup check reported warnings; run 'oasios doctor' for full diagnostics."
+  else
+    log_ok "Verified production server startup & /api/health"
+  fi
+fi
+
 # Create CLI launcher (~/.local/bin/oasios)
 mkdir -p "${BIN_DIR}"
 STATE_DIR="${HOME}/.local/state/oasios-observatory"
 mkdir -p "${STATE_DIR}"
-
-SERVER_CMD="\"${NODE_BIN}\" server.ts"
-if [[ "${USE_NATIVE_TS}" == false ]]; then
-  SERVER_CMD="\"${INSTALL_DIR}/node_modules/.bin/tsx\" server.ts"
-fi
 
 LAUNCHER_PATH="${BIN_DIR}/oasios"
 cat > "${LAUNCHER_PATH}" <<EOF
@@ -315,7 +317,7 @@ STATE_DIR="${STATE_DIR}"
 PID_FILE="\${STATE_DIR}/oasios.pid"
 LOG_FILE="\${STATE_DIR}/oasios.log"
 NODE_BIN="${NODE_BIN}"
-USE_NATIVE_TS="${USE_NATIVE_TS}"
+TSX_CLI="\${INSTALL_DIR}/node_modules/tsx/dist/cli.mjs"
 
 mkdir -p "\${STATE_DIR}"
 
@@ -331,8 +333,8 @@ load_env() {
 
 run_server_cmd() {
   cd "\${INSTALL_DIR}"
-  if [[ "\${USE_NATIVE_TS}" == "true" ]]; then
-    exec "\${NODE_BIN}" server.ts
+  if [[ -f "\${TSX_CLI}" ]]; then
+    exec "\${NODE_BIN}" "\${TSX_CLI}" server.ts
   else
     exec "\${INSTALL_DIR}/node_modules/.bin/tsx" server.ts
   fi
@@ -357,24 +359,42 @@ case "\${cmd}" in
       echo "OASIOS Observatory is already running (PID \$(cat "\${PID_FILE}")) on http://localhost:\${PORT}"
       exit 0
     fi
-    if [[ ! -d "\${INSTALL_DIR}/dist" ]]; then
-      echo "No dist/ directory found; building frontend..."
+    if [[ ! -f "\${INSTALL_DIR}/dist/index.html" ]]; then
+      echo "No dist/index.html found; building frontend..."
       (cd "\${INSTALL_DIR}" && npm run build)
     fi
     export NODE_ENV=production
     cd "\${INSTALL_DIR}"
-    if [[ "\${USE_NATIVE_TS}" == "true" ]]; then
-      nohup "\${NODE_BIN}" server.ts >> "\${LOG_FILE}" 2>&1 &
-    else
-      nohup "\${INSTALL_DIR}/node_modules/.bin/tsx" server.ts >> "\${LOG_FILE}" 2>&1 &
-    fi
+    nohup "\${NODE_BIN}" "\${TSX_CLI}" server.ts >> "\${LOG_FILE}" 2>&1 &
     echo \$! > "\${PID_FILE}"
-    sleep 1
+
+    # Wait up to 8s for /api/health
+    ready=false
+    for _ in \$(seq 1 16); do
+      if ! is_running; then
+        break
+      fi
+      if command -v curl >/dev/null 2>&1 && curl -fsS "http://localhost:\${PORT}/api/health" >/dev/null 2>&1; then
+        ready=true
+        break
+      fi
+      sleep 0.5
+    done
+
     if is_running; then
-      echo "OASIOS Observatory started on http://localhost:\${PORT} (PID \$(cat "\${PID_FILE}"))"
+      if [[ "\${ready}" == "true" ]]; then
+        echo "OASIOS Observatory started and verified on http://localhost:\${PORT} (PID \$(cat "\${PID_FILE}"))"
+      else
+        echo "OASIOS Observatory started on http://localhost:\${PORT} (PID \$(cat "\${PID_FILE}"))"
+      fi
       echo "Logs: \${LOG_FILE}"
     else
-      echo "Failed to start OASIOS Observatory. Check logs: \${LOG_FILE}" >&2
+      echo "Failed to start OASIOS Observatory. Last 25 log lines (\${LOG_FILE}):" >&2
+      tail -n 25 "\${LOG_FILE}" >&2 || true
+      echo "" >&2
+      echo "Troubleshooting:" >&2
+      echo "  - Run diagnostics: oasios doctor" >&2
+      echo "  - Try alternate port: PORT=3001 oasios foreground" >&2
       exit 1
     fi
     ;;
@@ -420,6 +440,10 @@ case "\${cmd}" in
       curl -fsS "http://localhost:\${PORT}/api/health" 2>/dev/null && echo "" || true
     fi
     ;;
+  doctor)
+    cd "\${INSTALL_DIR}"
+    exec "\${NODE_BIN}" "\${INSTALL_DIR}/scripts/install.mjs" --check
+    ;;
   logs)
     touch "\${LOG_FILE}"
     tail -n 60 -f "\${LOG_FILE}"
@@ -436,7 +460,7 @@ case "\${cmd}" in
     exec bash "\${INSTALL_DIR}/scripts/uninstall-linux.sh" "\${@:2}"
     ;;
   *)
-    echo "Usage: oasios {start|stop|restart|status|logs|open|foreground|dev|uninstall}"
+    echo "Usage: oasios {start|stop|restart|status|doctor|logs|open|foreground|dev|uninstall}"
     exit 1
     ;;
 esac
@@ -507,11 +531,16 @@ if [[ ":${PATH}:" != *":${BIN_DIR}:"* ]]; then
   echo ""
 fi
 echo "Quick commands:"
-echo "  oasios start     # Start background server on port ${PORT}"
+echo "  oasios start     # Start background server on port ${PORT} & verify /api/health"
 echo "  oasios open      # Open http://localhost:${PORT} in your browser"
 echo "  oasios status    # Check process and /api/health"
+echo "  oasios doctor    # Run environment & port diagnostics"
 echo "  oasios logs      # Tail runtime logs"
 echo "  oasios stop      # Stop background server"
+echo ""
+echo "In-repo cross-platform commands (macOS / Linux / Windows):"
+echo "  npm run start:local   # Start server reliably across Node >= 20"
+echo "  npm run doctor        # Diagnose setup & Express boot"
 echo ""
 if [[ "${WITH_OLLAMA}" == false ]]; then
   echo "Optional local LLM (runs offline deterministic templates by default without Ollama):"

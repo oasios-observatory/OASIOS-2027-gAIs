@@ -6,9 +6,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node server.ts",
+    "dev": "tsx server.ts",
     "build": "tsx scripts/check-schemas.ts && vite build",
     "start": "node server.ts",
+    "start:local": "node scripts/start-local.mjs",
+    "setup": "node scripts/install.mjs",
+    "doctor": "node scripts/install.mjs --check",
     "check:schemas": "tsx scripts/check-schemas.ts",
     "test": "tsx --test server/__tests__/*.test.ts",
     "lint": "tsx scripts/check-schemas.ts && tsc --noEmit"

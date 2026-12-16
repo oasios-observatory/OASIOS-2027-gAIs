@@ -371,6 +371,10 @@ export interface SignalItem {
   confidence_score: number;
   content: string;
   content_hash?: string;
+  canonical_identifiers?: string[];
+  event_cluster_id?: string;
+  corroborating_sources?: string[];
+  source_multiplicity?: number;
   metadata: {
     classification_terms?: string[];
     relevance_breakdown?: {
@@ -380,6 +384,31 @@ export interface SignalItem {
       matched_keywords: string[];
     };
   };
+}
+
+export interface SignalEventCluster {
+  event_cluster_id: string;
+  canonical_title: string;
+  canonical_identifiers: string[];
+  signal_ids: string[];
+  signal_count: number;
+  source_names: string[];
+  independence_groups: string[];
+  source_multiplicity: number;
+  independent_source_multiplicity: number;
+  representative_signal_id: string;
+  primary_classification: string;
+  max_relevance: number;
+}
+
+export interface EventClusteringSummary {
+  raw_signal_count: number;
+  unique_event_count: number;
+  syndicated_event_count: number;
+  mean_source_multiplicity: number;
+  max_source_multiplicity: number;
+  dedup_compression_ratio: number;
+  clusters: SignalEventCluster[];
 }
 
 export interface SignalTrend {
@@ -467,6 +496,9 @@ export interface DistributionStat {
   std_dev: number;
   max: number;
   ci95_halfwidth?: number;
+  ci95_lower?: number;
+  ci95_upper?: number;
+  ci_method?: "bootstrap_percentile" | "gaussian_asymptotic";
   n?: number;
   n_eff?: number;
 }
@@ -493,6 +525,10 @@ export interface MethodSummaryCohort {
     horizon: number;
     productivity: number;
   };
+  ci95_bounds?: Record<
+    "decisiveness" | "alignment_maturity" | "deception_risk" | "human_agency" | "horizon" | "productivity",
+    { lower: number; upper: number }
+  >;
 }
 
 export interface CorrelationMatrixBlock {
@@ -500,7 +536,9 @@ export interface CorrelationMatrixBlock {
   n?: number;
   dimensions: Array<{ key: string; label: string; short_label: string }>;
   values: number[][];
-  top_pairs: Array<{ dim_a: string; dim_b: string; r: number }>;
+  spearman_values?: number[][];
+  top_pairs: Array<{ dim_a: string; dim_b: string; r: number; rho?: number }>;
+  top_spearman_pairs?: Array<{ dim_a: string; dim_b: string; r: number; rho: number }>;
 }
 
 export interface SourceGovernanceEntry {
@@ -730,6 +768,10 @@ export interface AnalysisSuiteData {
   signal_analysis: {
     summary?: {
       total_signals: number;
+      unique_event_count?: number;
+      syndicated_event_count?: number;
+      mean_source_multiplicity?: number;
+      max_source_multiplicity?: number;
       high_impact_count: number;
       active_sources: number;
       independence_groups?: number;
@@ -739,6 +781,7 @@ export interface AnalysisSuiteData {
       residual_unclassified_count?: number;
       residual_unclassified_share_pct?: number;
     };
+    event_clustering?: EventClusteringSummary;
     classifications: Array<{
       classification: string;
       is_residual?: boolean;
@@ -818,27 +861,7 @@ export interface AnalysisSuiteData {
       multi_asi?: CorrelationMatrixBlock;
       generator_constraint_note: string;
     };
-    phase_space_points: Array<{
-      id: string;
-      title: string;
-      experiment_name: string;
-      generation_method: GenerationMethod;
-      status: string;
-      seed: number | null;
-      horizon_years: number;
-      strategic_decisiveness: number;
-      recursive_self_improvement_rate: number;
-      agentic_autonomy: number;
-      alignment_maturity: number;
-      deception_risk: number;
-      race_intensity: number;
-      enforcement_capacity: number;
-      human_agency_preservation: number;
-      productivity_multiplier: number;
-      takeoff_speed: string;
-      emergence_mode: string;
-      regime_tags: string[];
-    }>;
+    phase_space_points: PhaseSpacePoint[];
     emergence_modes: Array<{
       category: string;
       total: number;
@@ -997,3 +1020,89 @@ export interface OllamaDiscoveryResult {
   models: OllamaInstalledModel[];
 }
 
+export type NumericScenarioParameterKey =
+  | "horizon_years"
+  | "recursive_self_improvement_rate"
+  | "algorithmic_efficiency_gain"
+  | "agentic_autonomy"
+  | "interpretability_level"
+  | "automation_displacement"
+  | "productivity_multiplier"
+  | "enforcement_capacity"
+  | "alignment_maturity"
+  | "deception_risk"
+  | "race_intensity"
+  | "human_agency_preservation"
+  | "societal_trust"
+  | "open_source_viability"
+  | "frontier_actor_count"
+  | "strategic_decisiveness";
+
+export type CategoricalScenarioParameterKey =
+  | "pace"
+  | "compute_scaling"
+  | "hardware_bottleneck"
+  | "paradigm"
+  | "distribution_model"
+  | "regulatory_model"
+  | "international_coordination"
+  | "corrigibility"
+  | "polarity"
+  | "espionage_and_proliferation"
+  | "integration_mode"
+  | "market_structure"
+  | "takeoff_speed"
+  | "emergence_mode";
+
+export type ScenarioParameterKey =
+  | NumericScenarioParameterKey
+  | CategoricalScenarioParameterKey;
+
+export interface PhaseSpacePoint {
+  id: string;
+  title: string;
+  experiment_name: string;
+  generation_method: GenerationMethod;
+  status: string;
+  seed: number | null;
+  // 16 Numeric parameters
+  horizon_years: number;
+  recursive_self_improvement_rate: number;
+  algorithmic_efficiency_gain: number;
+  agentic_autonomy: number;
+  interpretability_level: number;
+  automation_displacement: number;
+  productivity_multiplier: number;
+  enforcement_capacity: number;
+  alignment_maturity: number;
+  deception_risk: number;
+  race_intensity: number;
+  human_agency_preservation: number;
+  societal_trust: number;
+  open_source_viability: number;
+  frontier_actor_count: number;
+  strategic_decisiveness: number;
+  // 14 Categorical parameters
+  pace: string;
+  compute_scaling: string;
+  hardware_bottleneck: string;
+  paradigm: string;
+  distribution_model: string;
+  regulatory_model: string;
+  international_coordination: string;
+  corrigibility: string;
+  polarity: string;
+  espionage_and_proliferation: string;
+  integration_mode: string;
+  market_structure: string;
+  takeoff_speed: string;
+  emergence_mode: string;
+  regime_tags: string[];
+}
+
+export interface CustomPhaseSpaceConfig {
+  xKey: ScenarioParameterKey;
+  yKey: ScenarioParameterKey;
+  sizeKey: NumericScenarioParameterKey | "none";
+  includeInReport: boolean;
+}

@@ -2,6 +2,19 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  evaluateDiagnosticGate,
+  resolveDiagnosticGateConfig,
+} from "./diagnosticGate.ts";
+import {
+  runEvolutionPipeline,
+  type BreedingMode,
+  type CrossoverStrategy,
+  type EvolutionCohortQuality,
+  type EvolutionLineageRecord,
+  type EvolutionObjective,
+  type GenerationMetric,
+} from "./evolutionEngine.ts";
+import {
   assertSafePublicUrl,
   createBuiltinFeedCatalog,
   fetchFeedItems,
@@ -23,18 +36,22 @@ import {
   validateScenarioForIngestion,
 } from "./parameterRules.ts";
 import {
+  attachDiagnosticGateToExperiment,
+  buildEvidenceSignalLinks,
+  buildScenarioRecordWithValidation,
+  resolveExperimentDefaults,
+  selectDefaultEvolutionParents,
+} from "./pipelineShared.ts";
+import {
   generateNarrativeWithOptionalOllama,
   synthesizeScenarioPayload,
 } from "./scenarioEngine.ts";
 import {
+  clusterSignalEvents,
   computeSignalCorpusHash,
   processRawSignal,
   reprocessSignalRecord,
 } from "./signalEngine.ts";
-import {
-  evaluateDiagnosticGate,
-  resolveDiagnosticGateConfig,
-} from "./diagnosticGate.ts";
 import type {
   DiagnosticGateAssessment,
   ExperimentRecord,
@@ -211,6 +228,7 @@ export class OasiosStore {
       for (const sig of parsed.signals ?? []) {
         this.signals.set(sig.id, sig);
       }
+      this.recomputeEventClusters();
 
       this.feeds.clear();
       for (const feed of parsed.feeds ?? []) {
@@ -294,6 +312,14 @@ export class OasiosStore {
     return { updated, total: this.signals.size };
   }
 
+  recomputeEventClusters(): void {
+    if (this.signals.size === 0) return;
+    const { annotatedSignals } = clusterSignalEvents([...this.signals.values()]);
+    for (const sig of annotatedSignals) {
+      this.signals.set(sig.id, sig);
+    }
+  }
+
   saveToDisk(): void {
     try {
       const dir = path.dirname(this.storeFilePath);
@@ -366,6 +392,7 @@ export class OasiosStore {
       const sig = processRawSignal(raw);
       this.signals.set(sig.id, sig);
     }
+    this.recomputeEventClusters();
 
     // Seed the paired baseline experiments from OASIOS_IMPLEMENTATION_STATUS.md (comp_spec_s200 & comp_ev_s200)
     const specExp = this.createExperiment({
@@ -404,6 +431,11 @@ export class OasiosStore {
     configuration?: Record<string, unknown>;
   }): ExperimentRecord {
     const now = new Date().toISOString();
+    const expDefaults = resolveExperimentDefaults();
+    const defaultSeed =
+      input.generation_method === "multi_asi"
+        ? expDefaults.default_multi_asi_seed
+        : expDefaults.random_seed ?? expDefaults.default_random_seed;
     const record: ExperimentRecord = {
       id: crypto.randomUUID(),
       name: input.name.trim(),
@@ -411,7 +443,7 @@ export class OasiosStore {
       generation_method: input.generation_method,
       status: "pending",
       configuration: input.configuration ?? {},
-      random_seed: input.random_seed ?? 200,
+      random_seed: input.random_seed ?? defaultSeed,
       created_at: now,
       updated_at: now,
       started_at: null,
@@ -475,7 +507,9 @@ export class OasiosStore {
     exp.started_at = now;
     exp.updated_at = now;
 
-    const baseSeed = exp.random_seed ?? 200;
+    const expDefaults = resolveExperimentDefaults();
+    const baseSeed =
+      exp.random_seed ?? expDefaults.random_seed ?? expDefaults.default_random_seed;
     const allSignals = [...this.signals.values()].map((s) =>
       s.direction_profile ? s : reprocessSignalRecord(s, "direction_profile_enrichment")
     );
@@ -531,26 +565,20 @@ export class OasiosStore {
       };
       this.ingestParameterSet(paramSet);
 
-      if (isEvidence) {
-        const weightById = new Map(
-          anchorMetadata.map((a) => [a.signal_id, a.influence_weight])
-        );
-        for (const sig of selectedSignals) {
-          const weight =
-            weightById.get(sig.id) ??
-            Math.round(
-              Math.max(0.08, Math.min(1, sig.relevance_score * Math.max(0.15, sig.confidence_score))) *
-                10000
-            ) / 10000;
-          const dir =
-            anchorMetadata.find((a) => a.signal_id === sig.id)?.overall_polarity ?? "neutral";
-          this.parameterSetSignals.push({
-            parameter_set_id: paramSetId,
-            signal_id: sig.id,
-            influence_description: `Evidence signal (${sig.classification}, polarity=${dir}) applied during EvidenceParameterGenerator`,
-            influence_weight: weight,
-          });
-        }
+      const links = isEvidence
+        ? buildEvidenceSignalLinks({
+            selectedSignals,
+            anchorMetadata,
+            parameterSetId: paramSetId,
+          })
+        : [];
+      for (const link of links) {
+        this.parameterSetSignals.push({
+          parameter_set_id: paramSetId,
+          signal_id: link.signal_id,
+          influence_description: link.parameter_set_description,
+          influence_weight: link.influence_weight,
+        });
       }
 
       const payload = synthesizeScenarioPayload(
@@ -574,6 +602,7 @@ export class OasiosStore {
         corpusSha256,
         seed,
         selectedSignals,
+        anchorMetadata,
         peerPayloads: batchPayloads,
       });
       batchPayloads.push(persistedScenario.assembled_data.scenario);
@@ -582,33 +611,25 @@ export class OasiosStore {
     const expScenarios = [...this.scenarios.values()].filter(
       (s) => s.experiment_id === exp.id
     );
-    const expScenarioIds = new Set(expScenarios.map((s) => s.id));
-    const gate = evaluateDiagnosticGate({
-      scope: "batch",
-      scenarios: expScenarios,
-      signals: allSignals,
-      parameterSetSignals: this.parameterSetSignals,
-      scenarioSignals: this.scenarioSignals,
-      validationResults: this.validationResults.filter((v) =>
-        expScenarioIds.has(v.scenario_id)
-      ),
-      persistedForAudit: true,
-    });
     const done = new Date().toISOString();
     exp.status = "completed";
     exp.completed_at = done;
     exp.updated_at = done;
-    exp.diagnostic_gate = gate;
-    exp.configuration = {
-      ...(exp.configuration ?? {}),
-      diagnostic_gate: gate,
-    };
+    attachDiagnosticGateToExperiment({
+      experiment: exp,
+      scenarios: expScenarios,
+      signals: allSignals,
+      parameterSetSignals: this.parameterSetSignals,
+      scenarioSignals: this.scenarioSignals,
+      validationResults: this.validationResults,
+      persistedForAudit: true,
+    });
   }
 
   async runExperiment(
     experimentId: string,
     options: {
-      count: number;
+      count?: number;
       useOllama?: boolean;
       model?: string;
       classification?: string | null;
@@ -618,13 +639,26 @@ export class OasiosStore {
       exclude_unverified_sources?: boolean | null;
       focal_stratum_mode?: "balanced" | "domain_stratified" | null;
       auto_resample?: boolean;
-    }
+      parent_scenario_ids?: string[];
+      parent_scenarios?: ScenarioRecord[];
+      generations?: number;
+      population_size?: number;
+      offspring_count?: number;
+      breeding_mode?: BreedingMode;
+      crossover_strategy?: CrossoverStrategy;
+      objective?: EvolutionObjective;
+      mutation_rate?: number;
+      mutation_strength?: number;
+    } = {}
   ): Promise<{
     experiment: ExperimentRecord;
     scenarios: ScenarioRecord[];
     validated: number;
     rejected: number;
     diagnostic_gate: DiagnosticGateAssessment;
+    generation_history?: GenerationMetric[];
+    lineage?: EvolutionLineageRecord[];
+    cohort_quality?: EvolutionCohortQuality;
     resampled_recovery?: {
       experiment: ExperimentRecord;
       scenarios: ScenarioRecord[];
@@ -637,9 +671,126 @@ export class OasiosStore {
     if (!exp) {
       throw new Error(`Experiment '${experimentId}' not found.`);
     }
+    const expDefaults = resolveExperimentDefaults();
+    const runCount = Math.max(
+      1,
+      Math.min(20, Math.trunc(options.count ?? expDefaults.default_count))
+    );
+
     if (exp.generation_method === "genetic") {
-      throw new Error("Genetic generation method is not yet migrated.");
+      const startTime = new Date().toISOString();
+      exp.status = "running";
+      exp.started_at = startTime;
+      exp.updated_at = startTime;
+      try {
+        const allScenarios = [...this.scenarios.values()];
+        const breedingMode: BreedingMode =
+          options.breeding_mode ?? "crossover_and_mutation";
+        let parents: ScenarioRecord[] = [];
+        if (Array.isArray(options.parent_scenarios) && options.parent_scenarios.length > 0) {
+          parents = options.parent_scenarios;
+        } else if (
+          Array.isArray(options.parent_scenario_ids) &&
+          options.parent_scenario_ids.length > 0
+        ) {
+          parents = options.parent_scenario_ids
+            .map((id) => this.scenarios.get(id))
+            .filter((s): s is ScenarioRecord => Boolean(s));
+        } else {
+          parents = selectDefaultEvolutionParents(allScenarios, breedingMode);
+        }
+
+        if (parents.length < 1) {
+          throw new Error(
+            "At least 1 parent scenario is required to run genetic evolution."
+          );
+        }
+        if (breedingMode !== "mutation_only" && parents.length < 2) {
+          throw new Error(
+            "Cross-breeding genetic evolution requires at least 2 parent scenarios."
+          );
+        }
+
+        const cfgGenerations =
+          typeof exp.configuration?.generations === "number"
+            ? exp.configuration.generations
+            : undefined;
+        const cfgPopSize =
+          typeof exp.configuration?.population_size === "number"
+            ? exp.configuration.population_size
+            : undefined;
+        const evoResult = await runEvolutionPipeline({
+          experiment_id: exp.id,
+          experiment_name: exp.name,
+          description: exp.description,
+          parent_scenarios: parents,
+          archive_scenarios: allScenarios.length > 0 ? allScenarios : parents,
+          generations:
+            options.generations ?? cfgGenerations ?? expDefaults.default_generations,
+          population_size:
+            options.population_size ?? cfgPopSize ?? expDefaults.default_population_size,
+          offspring_count:
+            options.offspring_count ?? Math.max(1, Math.min(8, runCount)),
+          breeding_mode: breedingMode,
+          crossover_strategy: options.crossover_strategy ?? "two_point_domain",
+          objective: options.objective ?? "balanced",
+          mutation_rate: options.mutation_rate ?? expDefaults.default_mutation_rate,
+          mutation_strength:
+            options.mutation_strength ?? expDefaults.default_mutation_strength,
+          random_seed:
+            exp.random_seed ?? expDefaults.random_seed ?? expDefaults.default_random_seed,
+          use_ollama: Boolean(options.useOllama),
+          model: options.model,
+        });
+
+        for (const ps of evoResult.parameterSets) {
+          this.ingestParameterSet({ ...ps, experiment_id: exp.id });
+        }
+        for (const sc of evoResult.scenarios) {
+          this.ingestScenario({ ...sc, experiment_id: exp.id });
+        }
+        for (const vr of evoResult.validationRecords) {
+          this.validationResults.push(vr);
+        }
+        const expScenarios = [...this.scenarios.values()].filter(
+          (s) => s.experiment_id === exp.id
+        );
+        const endTime = new Date().toISOString();
+        exp.status = "completed";
+        exp.completed_at = endTime;
+        exp.updated_at = endTime;
+        exp.configuration = {
+          ...(exp.configuration ?? {}),
+          ...evoResult.experiment.configuration,
+        };
+        const gate = attachDiagnosticGateToExperiment({
+          experiment: exp,
+          scenarios: expScenarios,
+          signals: [...this.signals.values()],
+          parameterSetSignals: this.parameterSetSignals,
+          scenarioSignals: this.scenarioSignals,
+          validationResults: this.validationResults,
+          persistedForAudit: true,
+        });
+        this.saveToDisk();
+        return {
+          experiment: exp,
+          scenarios: evoResult.scenarios,
+          validated: evoResult.validated,
+          rejected: evoResult.rejected,
+          diagnostic_gate: gate,
+          generation_history: evoResult.generation_history,
+          lineage: evoResult.lineage,
+          cohort_quality: evoResult.cohort_quality,
+        };
+      } catch (err) {
+        exp.status = "failed";
+        exp.updated_at = new Date().toISOString();
+        this.saveToDisk();
+        throw err;
+      }
     }
+
     if (exp.generation_method === "multi_asi") {
       const startTime = new Date().toISOString();
       exp.status = "running";
@@ -648,12 +799,12 @@ export class OasiosStore {
       const existingCount = [...this.parameterSets.values()].filter(
         (p) => p.experiment_id === exp.id
       ).length;
-      const baseSeed = exp.random_seed ?? 450;
+      const baseSeed = exp.random_seed ?? expDefaults.default_multi_asi_seed;
       const createdScenarios: ScenarioRecord[] = [];
       let validated = 0;
       let rejected = 0;
       try {
-        for (let i = 0; i < options.count; i += 1) {
+        for (let i = 0; i < runCount; i += 1) {
           const preset = MULTI_ASI_PRESETS[(existingCount + i) % MULTI_ASI_PRESETS.length];
           const out = await runMultiAsiPipeline({
             experiment_id: exp.id,
@@ -681,27 +832,19 @@ export class OasiosStore {
         const expScenarios = [...this.scenarios.values()].filter(
           (s) => s.experiment_id === exp.id
         );
-        const expScenarioIds = new Set(expScenarios.map((s) => s.id));
-        const gate = evaluateDiagnosticGate({
-          scope: "batch",
-          scenarios: expScenarios,
-          signals: [...this.signals.values()],
-          parameterSetSignals: this.parameterSetSignals,
-          scenarioSignals: this.scenarioSignals,
-          validationResults: this.validationResults.filter((v) =>
-            expScenarioIds.has(v.scenario_id)
-          ),
-          persistedForAudit: true,
-        });
         const endTime = new Date().toISOString();
         exp.status = "completed";
         exp.completed_at = endTime;
         exp.updated_at = endTime;
-        exp.diagnostic_gate = gate;
-        exp.configuration = {
-          ...(exp.configuration ?? {}),
-          diagnostic_gate: gate,
-        };
+        const gate = attachDiagnosticGateToExperiment({
+          experiment: exp,
+          scenarios: expScenarios,
+          signals: [...this.signals.values()],
+          parameterSetSignals: this.parameterSetSignals,
+          scenarioSignals: this.scenarioSignals,
+          validationResults: this.validationResults,
+          persistedForAudit: true,
+        });
         this.saveToDisk();
         return {
           experiment: exp,
@@ -726,7 +869,8 @@ export class OasiosStore {
     const existingCount = [...this.parameterSets.values()].filter(
       (p) => p.experiment_id === exp.id
     ).length;
-    const baseSeed = exp.random_seed ?? 100;
+    const baseSeed =
+      exp.random_seed ?? expDefaults.random_seed ?? expDefaults.default_random_seed;
     const allSignals = [...this.signals.values()].map((s) =>
       s.direction_profile ? s : reprocessSignalRecord(s, "direction_profile_enrichment")
     );
@@ -747,7 +891,7 @@ export class OasiosStore {
     let rejected = 0;
 
     try {
-      for (let i = 0; i < options.count; i += 1) {
+      for (let i = 0; i < runCount; i += 1) {
         const index = existingCount + i;
         const seed = baseSeed + index;
         const isEvidence = exp.generation_method === "evidence_based";
@@ -761,7 +905,7 @@ export class OasiosStore {
               exclude_unverified_sources: options.exclude_unverified_sources ?? true,
               signal_usage_counts: batchSignalUsageCounts,
               global_signal_usage_counts: globalSignalUsageCounts,
-              batch_size: options.count,
+              batch_size: runCount,
               batch_index: i,
               max_capture_share: 0.35,
               strict_reuse_cap: true,
@@ -803,28 +947,20 @@ export class OasiosStore {
         };
         this.ingestParameterSet(paramSet);
 
-        if (isEvidence) {
-          const weightById = new Map(
-            anchorMetadata.map((a) => [a.signal_id, a.influence_weight])
-          );
-          for (const sig of selectedSignals) {
-            const weight =
-              weightById.get(sig.id) ??
-              Math.round(
-                Math.max(
-                  0.08,
-                  Math.min(1, sig.relevance_score * Math.max(0.15, sig.confidence_score))
-                ) * 10000
-              ) / 10000;
-            const dir =
-              anchorMetadata.find((a) => a.signal_id === sig.id)?.overall_polarity ?? "neutral";
-            this.parameterSetSignals.push({
-              parameter_set_id: paramSetId,
-              signal_id: sig.id,
-              influence_description: `Evidence signal (${sig.classification}, polarity=${dir}) applied during EvidenceParameterGenerator`,
-              influence_weight: weight,
-            });
-          }
+        const links = isEvidence
+          ? buildEvidenceSignalLinks({
+              selectedSignals,
+              anchorMetadata,
+              parameterSetId: paramSetId,
+            })
+          : [];
+        for (const link of links) {
+          this.parameterSetSignals.push({
+            parameter_set_id: paramSetId,
+            signal_id: link.signal_id,
+            influence_description: link.parameter_set_description,
+            influence_weight: link.influence_weight,
+          });
         }
 
         const genOut = await generateNarrativeWithOptionalOllama(
@@ -851,6 +987,7 @@ export class OasiosStore {
           corpusSha256,
           seed,
           selectedSignals,
+          anchorMetadata,
           peerPayloads: batchPayloads,
         });
         batchPayloads.push(scenario.assembled_data.scenario);
@@ -862,28 +999,19 @@ export class OasiosStore {
       const expScenarios = [...this.scenarios.values()].filter(
         (s) => s.experiment_id === exp.id
       );
-      const expScenarioIds = new Set(expScenarios.map((s) => s.id));
-      const diagnosticGate = evaluateDiagnosticGate({
-        scope: "batch",
-        scenarios: expScenarios,
-        signals: allSignals,
-        parameterSetSignals: this.parameterSetSignals,
-        scenarioSignals: this.scenarioSignals,
-        validationResults: this.validationResults.filter((v) =>
-          expScenarioIds.has(v.scenario_id)
-        ),
-        persistedForAudit: true,
-      });
-
       const endTime = new Date().toISOString();
       exp.status = "completed";
       exp.completed_at = endTime;
       exp.updated_at = endTime;
-      exp.diagnostic_gate = diagnosticGate;
-      exp.configuration = {
-        ...(exp.configuration ?? {}),
-        diagnostic_gate: diagnosticGate,
-      };
+      const diagnosticGate = attachDiagnosticGateToExperiment({
+        experiment: exp,
+        scenarios: expScenarios,
+        signals: allSignals,
+        parameterSetSignals: this.parameterSetSignals,
+        scenarioSignals: this.scenarioSignals,
+        validationResults: this.validationResults,
+        persistedForAudit: true,
+      });
       // Persist even when publication_state === "blocked" so blocking reasons remain auditable.
       this.saveToDisk();
 
@@ -901,7 +1029,7 @@ export class OasiosStore {
         diagnosticGate.publication_state === "blocked"
       ) {
         const rec = await this.resampleBlockedEvidenceBatch(exp.id, {
-          count: options.count,
+          count: runCount,
           useOllama: options.useOllama,
           model: options.model,
           evidence_weight: options.evidence_weight ?? 0.85,
@@ -1082,116 +1210,51 @@ export class OasiosStore {
     corpusSha256?: string;
     seed: number | null;
     selectedSignals: SignalRecord[];
+    anchorMetadata?: Array<{
+      signal_id: string;
+      influence_weight: number;
+      overall_polarity?: string;
+    }>;
     peerPayloads?: ScenarioRecord["assembled_data"]["scenario"][];
   }): ScenarioRecord {
-    const validation = validateScenarioWithRepair(input.payload, input.parameters, {
+    const built = buildScenarioRecordWithValidation({
+      experimentId: input.experimentId,
+      parameterSetId: input.parameterSetId,
+      method: input.method,
+      parameters: input.parameters,
+      payload: input.payload,
+      modelUsed: input.modelUsed,
+      modelVersion: input.modelVersion,
+      ollamaRequested: input.ollamaRequested,
+      ollamaTargetModel: input.ollamaTargetModel,
+      ollamaFallbackTriggered: input.ollamaFallbackTriggered,
+      ollamaError: input.ollamaError,
+      corpusSha256: input.corpusSha256 ?? null,
+      seed: input.seed,
       peerPayloads: input.peerPayloads,
-      randomSeed: input.seed,
     });
-    const finalScenario = validation.finalPayload;
-    const now = new Date().toISOString();
-    const scenarioId = crypto.randomUUID();
 
-    const narrativeText = [
-      `CATALYST: ${finalScenario.narrative_arcs.catalyst}`,
-      `ACCELERATION: ${finalScenario.narrative_arcs.acceleration}`,
-      `INFLECTION_POINT: ${finalScenario.narrative_arcs.inflection_point}`,
-      `STABILIZATION: ${finalScenario.narrative_arcs.stabilization}`,
-    ].join("\n\n");
-
-    const record: ScenarioRecord = {
-      id: scenarioId,
-      experiment_id: input.experimentId,
-      parameter_set_id: input.parameterSetId,
-      title: finalScenario.title,
-      summary: finalScenario.executive_summary,
-      narrative: narrativeText,
-      structured_data: input.parameters,
-      assembled_data: {
-        scenario: finalScenario,
-        provenance: {
-          generator_class: "ScenarioGenerator",
-          generator_version: "0.1.0",
-          random_seed: input.seed,
-          corpus_sha256: input.corpusSha256 ?? null,
-          model_version: input.modelVersion,
-          ollama_requested: input.ollamaRequested,
-          ollama_target_model: input.ollamaTargetModel,
-          ollama_fallback_triggered: input.ollamaFallbackTriggered,
-          ollama_error: input.ollamaError,
-        },
-        correction_attempts: validation.attemptCount,
-        validation: {
-          passed: validation.passed,
-          termination_reason: validation.terminationReason,
-          iterations: validation.reports.length,
-          attempt_count: validation.attemptCount,
-          repairs_applied: validation.repairsApplied,
-          fields_changed: validation.fieldsChanged,
-          conflict_types: validation.conflictTypes,
-        },
-      },
-      generation_method: input.method,
-      model_name: input.modelUsed,
-      model_version: input.modelVersion,
-      prompt_version: "v1.1",
-      schema_version: "0.1.0",
-      random_seed: input.seed,
-      parent_scenario_ids: [],
-      status: validation.passed ? "validated" : "rejected",
-      created_at: now,
-      updated_at: now,
-      validated_at: validation.passed ? now : null,
-    };
-
-    this.ingestScenario(record);
-
-    for (const report of validation.reports) {
-      for (const vr of report.results) {
-        this.validationResults.push({
-          id: crypto.randomUUID(),
-          scenario_id: scenarioId,
-          validation_stage: vr.stage,
-          validator_name: vr.validator_name,
-          passed: vr.passed,
-          errors: vr.errors,
-          warnings: vr.warnings,
-          correction_iteration: report.iteration,
-          execution_metadata: {
-            duration_seconds: vr.duration_seconds,
-            attempt_count: validation.attemptCount,
-            repairs_applied: validation.repairsApplied,
-            fields_changed: validation.fieldsChanged,
-            conflict_types: validation.conflictTypes,
-            termination_reason: validation.terminationReason,
-            model_used: input.modelUsed,
-            model_version: input.modelVersion,
-            ollama_fallback_triggered: input.ollamaFallbackTriggered,
-            ollama_error: input.ollamaError,
-          },
-          created_at: now,
-        });
-      }
+    this.ingestScenario(built.scenario);
+    for (const vr of built.validationRecords) {
+      this.validationResults.push(vr);
     }
 
     if (input.method === "evidence_based") {
-      for (const sig of input.selectedSignals) {
-        const weight =
-          Math.round(
-            Math.max(
-              0.05,
-              Math.min(1, sig.relevance_score * Math.max(0.1, sig.confidence_score))
-            ) * 10000
-          ) / 10000;
+      const links = buildEvidenceSignalLinks({
+        selectedSignals: input.selectedSignals,
+        anchorMetadata: input.anchorMetadata ?? [],
+        parameterSetId: input.parameterSetId,
+      });
+      for (const link of links) {
         this.scenarioSignals.push({
-          scenario_id: scenarioId,
-          signal_id: sig.id,
-          relationship_description: `Evidence signal (${sig.classification}) propagated from parameter set ${input.parameterSetId} (weight=${weight})`,
+          scenario_id: built.scenario.id,
+          signal_id: link.signal_id,
+          relationship_description: link.scenario_relationship_description,
         });
       }
     }
 
-    return record;
+    return built.scenario;
   }
 
   getCalibrationReports(): Array<Record<string, unknown> & { filename: string }> {
@@ -1237,10 +1300,12 @@ export class OasiosStore {
       return { signal: duplicate, duplicate: true };
     }
     this.signals.set(processed.id, processed);
+    this.recomputeEventClusters();
+    const clustered = this.signals.get(processed.id) ?? processed;
     if (persist) {
       this.saveToDisk();
     }
-    return { signal: processed, duplicate: false };
+    return { signal: clustered, duplicate: false };
   }
 
   async addCustomFeed(input: {
@@ -1318,6 +1383,9 @@ export class OasiosStore {
         }
       }
 
+      if (ingested > 0) {
+        this.recomputeEventClusters();
+      }
       feed.last_synced_at = new Date().toISOString();
       feed.last_status = "ok";
       feed.last_error = null;

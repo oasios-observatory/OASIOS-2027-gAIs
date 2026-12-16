@@ -3,6 +3,7 @@ import type {
   CalibrationReport,
   CentralVsFrontierSummary,
   ClassifierBenchmarkSummary,
+  CustomPhaseSpaceConfig,
   DiagnosticGateAssessment,
   DistributionStat,
   EmpiricalLayerData,
@@ -102,6 +103,8 @@ export interface ReportDataPayload {
     well_formed_rate?: number;
     rejection_rate?: number;
     signals: number;
+    unique_events?: number;
+    mean_source_multiplicity?: number;
     active_sources: number;
     independence_groups?: number;
     high_impact_signals: number;
@@ -115,6 +118,10 @@ export interface ReportDataPayload {
   signal_analysis: {
     summary: {
       total_signals: number;
+      unique_event_count?: number;
+      syndicated_event_count?: number;
+      mean_source_multiplicity?: number;
+      max_source_multiplicity?: number;
       high_impact_count: number;
       active_sources: number;
       independence_groups?: number;
@@ -124,6 +131,7 @@ export interface ReportDataPayload {
       residual_unclassified_count?: number;
       residual_unclassified_share_pct?: number;
     };
+    event_clustering?: AnalysisSuiteData["signal_analysis"]["event_clustering"];
     classifications: SignalClassificationStat[];
     scatter_points: AnalysisSuiteData["signal_analysis"]["scatter_points"];
     source_breakdown: AnalysisSuiteData["signal_analysis"]["source_breakdown"];
@@ -182,6 +190,7 @@ export interface ReportConfig {
   includeRecentScenarios: boolean;
   includeScenarioParameters: boolean;
   includeLimitationsGuide: boolean;
+  customPhaseSpace?: CustomPhaseSpaceConfig;
 }
 
 export interface ReportExplanations {
@@ -700,8 +709,11 @@ export function buildReportExplanations(
     benchmark?.ai_context_gate !== undefined
       ? `; AI-context gate false-negative rate is ${benchmark.ai_context_gate.false_negative_rate_pct}% (${benchmark.ai_context_gate.false_negatives}/${benchmark.ai_context_gate.ai_positive_count} positive items missed)`
       : "";
+  const uniqueEvents = sig.summary.unique_event_count ?? sig.summary.total_signals;
+  const syndicatedEvents = sig.summary.syndicated_event_count ?? 0;
+  const meanMult = sig.summary.mean_source_multiplicity ?? 1;
   const signalGraph = [
-    `Figures 1A and 1B inspect all ${sig.summary.total_signals} signals across ${sig.classifications.length} classes (corpus mean relevance ${formatNum(avgSigRelevance, 3)}, mean confidence ${formatNum(avgSigConfidence, 3)}).`,
+    `Figures 1A and 1B inspect all ${sig.summary.total_signals} signals clustered into ${uniqueEvents} unique underlying events (${syndicatedEvents} syndicated multi-source clusters, mean source multiplicity ${formatNum(meanMult, 2)}x) across ${sig.classifications.length} classes (corpus mean relevance ${formatNum(avgSigRelevance, 3)}, mean confidence ${formatNum(avgSigConfidence, 3)}).`,
     benchmark
       ? `On the ${benchmark.total_cases}-item external multi-label benchmark (${benchmark.benchmark_name}, across all 6 connectors; legacy 24-item self-authored gold set excluded), the rule classifier achieves Macro F1 ${benchmark.macro_f1_pct}%, Micro F1 ${benchmark.micro_f1_pct ?? benchmark.macro_f1_pct}%, and primary-class accuracy ${benchmark.primary_accuracy_pct ?? benchmark.overall_accuracy_pct}%${gateFnrText}.`
       : "",
@@ -764,9 +776,9 @@ export function buildReportExplanations(
     .join(" ");
 
   const comparativeTable = [
-    `Tables 2A and 2B pair raw counts and similarity-adjusted effective sample sizes (n_eff) with 95% confidence margins and Min–Max bounds.`,
+    `Tables 2A and 2B pair raw counts and full-30D Gower similarity-adjusted effective sample sizes (n_eff) with seeded bootstrap 95% percentile intervals bounded strictly within observed Min–Max ranges.`,
     horizonRow && prodRow
-      ? `Across the observed corpus, target horizon spans ${horizonRow.all.min}–${horizonRow.all.max} years (mean ${formatNum(horizonRow.all.mean, 1)}y, SD ${formatNum(horizonRow.all.std_dev, 2)}), and productivity spans ${formatNum(prodRow.all.min, 2)}x–${formatNum(prodRow.all.max, 2)}x (mean ${formatNum(prodRow.all.mean, 2)}x, SD ${formatNum(prodRow.all.std_dev, 2)}).`
+      ? `Across the observed corpus, target horizon spans ${horizonRow.all.min}–${horizonRow.all.max} years (mean ${formatNum(horizonRow.all.mean, 1)}y, 95% CI [${formatNum(horizonRow.all.ci95_lower ?? horizonRow.all.min, 1)}, ${formatNum(horizonRow.all.ci95_upper ?? horizonRow.all.max, 1)}]), and productivity spans ${formatNum(prodRow.all.min, 2)}x–${formatNum(prodRow.all.max, 2)}x (mean ${formatNum(prodRow.all.mean, 2)}x, 95% CI [${formatNum(prodRow.all.ci95_lower ?? prodRow.all.min, 2)}, ${formatNum(prodRow.all.ci95_upper ?? prodRow.all.max, 2)}]).`
       : "",
     decisivenessRow
       ? `Strategic decisiveness spans ${formatNum(decisivenessRow.all.min, 2)}–${formatNum(decisivenessRow.all.max, 2)} (mean ${formatNum(decisivenessRow.all.mean, 2)}, SD ${formatNum(decisivenessRow.all.std_dev, 2)}).`
@@ -801,10 +813,11 @@ export function buildReportExplanations(
     `Section 08 expands these exemplars into structured 5-phase briefings labeled with deterministic template status so generator mechanics are separated from empirical evidence.`,
   ].join(" ");
 
+  const topSpearman = sc.correlation_matrix.top_spearman_pairs?.[0];
   const correlationAndProvenanceGraph = [
-    `Figure 4A maps pairwise Pearson correlations across generated parameters (pooled n=${summary.scenarios}; inspectable within Speculative, Evidence-Based, and Genetic sub-cohorts).`,
+    `Figure 4A maps both pairwise Pearson linear (r) and Spearman rank (ρ) correlations across generated parameters (pooled n=${summary.scenarios}; inspectable within Speculative, Evidence-Based, Genetic, and Multi-ASI sub-cohorts).`,
     topCorr
-      ? `Pooled generator correlation is strongest for ${topCorr.dim_a} <-> ${topCorr.dim_b} (r = ${topCorr.r >= 0 ? "+" : ""}${topCorr.r.toFixed(3)})${secondCorr ? `, followed by ${secondCorr.dim_a} <-> ${secondCorr.dim_b} (r = ${secondCorr.r >= 0 ? "+" : ""}${secondCorr.r.toFixed(3)})` : ""}. Within methods, top correlations shift (${evTopCorr ? `Evidence top |r|=${Math.abs(evTopCorr.r).toFixed(2)} [${evTopCorr.dim_a} × ${evTopCorr.dim_b}]` : ""}${genTopCorr ? `; Genetic top |r|=${Math.abs(genTopCorr.r).toFixed(2)} [${genTopCorr.dim_a} × ${genTopCorr.dim_b}]` : ""}), confirming these reflect generator constraints and selection pressures rather than universal causal laws.`
+      ? `Pooled generator correlation is strongest for ${topCorr.dim_a} <-> ${topCorr.dim_b} (r = ${topCorr.r >= 0 ? "+" : ""}${topCorr.r.toFixed(3)}${typeof topCorr.rho === "number" ? `, ρ = ${topCorr.rho >= 0 ? "+" : ""}${topCorr.rho.toFixed(3)}` : ""})${topSpearman && (topSpearman.dim_a !== topCorr.dim_a || topSpearman.dim_b !== topCorr.dim_b) ? `; peak rank association is ${topSpearman.dim_a} <-> ${topSpearman.dim_b} (ρ = ${topSpearman.rho >= 0 ? "+" : ""}${topSpearman.rho.toFixed(3)})` : ""}${secondCorr ? `, followed by ${secondCorr.dim_a} <-> ${secondCorr.dim_b} (r = ${secondCorr.r >= 0 ? "+" : ""}${secondCorr.r.toFixed(3)})` : ""}. Within methods, top correlations shift (${evTopCorr ? `Evidence top |r|=${Math.abs(evTopCorr.r).toFixed(2)} [${evTopCorr.dim_a} × ${evTopCorr.dim_b}]` : ""}${genTopCorr ? `; Genetic top |r|=${Math.abs(genTopCorr.r).toFixed(2)} [${genTopCorr.dim_a} × ${genTopCorr.dim_b}]` : ""}), confirming these reflect generator constraints and selection pressures rather than universal causal laws.`
       : "Insufficient scenarios for pairwise correlation calculation.",
     provConc
       ? `Figure 4B audits provenance linkage and concentration (${provConc.total_links} links across ${provConc.unique_signals_linked} unique signals; Top-1 signal capture=${provConc.top1_evidence_capture_pct}% of evidence runs, HHI=${provConc.herfindahl_hhi.toFixed(4)}): ${provConc.diagnostic_note}`

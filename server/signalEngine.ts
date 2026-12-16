@@ -1,11 +1,14 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { getSourceGovernance } from "./feedConnectors.ts";
 import type {
   DimensionDirectionAnnotation,
+  EventClusteringSummary,
   EvidencePolarity,
   ParameterConfig,
   SignalDirectionProfile,
+  SignalEventCluster,
   SignalRecord,
 } from "./types.ts";
 
@@ -19,78 +22,278 @@ export const ALL_CLASSIFICATION_OUTCOMES = [
   "general_weak_signal",
 ] as const;
 
-const MULTI_LABEL_SCORE_THRESHOLD = 1.1;
+const MULTI_LABEL_SCORE_THRESHOLD = 1.05;
 
 const DEFAULT_CATEGORIES: Record<string, string[]> = {
   ai_capability: [
     "capability",
+    "capabilities",
     "reasoning",
     "generalist",
     "benchmark",
+    "benchmarks",
     "self_improvement",
+    "self_improving",
     "recursive",
+    "rsi",
     "agentic",
+    "agent",
+    "agents",
+    "multi_agent",
+    "autonomous_agent",
+    "coding_agent",
+    "computer_use",
     "planning",
     "generalization",
+    "multimodal",
+    "world_model",
+    "world_models",
+    "embodied",
+    "humanoid",
+    "robot_policies",
+    "llm",
+    "llms",
+    "language_model",
+    "language_models",
+    "foundation_model",
+    "foundation_models",
+    "frontier_model",
+    "frontier_models",
+    "frontier_ai",
+    "transformer",
+    "transformers",
+    "reinforcement_learning",
+    "post_training",
+    "test_time",
+    "chain_of_thought",
+    "synthetic_data",
+    "tree_search",
+    "theorem",
+    "forecasting",
+    "agi",
+    "asi",
+    "superintelligence",
+    "codex",
+    "claude",
+    "gemini",
+    "gpt",
+    "vision_language",
+    "long_horizon",
+    "tool_use",
   ],
   compute_and_hardware: [
     "compute",
     "cluster",
+    "clusters",
     "chip",
+    "chips",
     "gpu",
+    "gpus",
     "tpu",
+    "tpus",
     "wafer",
     "photonics",
+    "photonic",
     "interconnect",
     "datacenter",
     "data_center",
     "power",
     "energy",
     "grid",
+    "gigawatt",
+    "electricity",
+    "semiconductor",
+    "semiconductors",
+    "accelerator",
+    "accelerators",
+    "nvidia",
+    "blackwell",
+    "h100",
+    "b200",
+    "cuda",
+    "triton",
+    "foundry",
+    "fab",
+    "lithography",
+    "euv",
+    "memory_bandwidth",
+    "hbm",
+    "kv_cache",
+    "quantization",
+    "distillation",
+    "sparse_inference",
+    "inference",
+    "scaling_law",
+    "scaling_laws",
+    "hardware",
+    "training_run",
+    "ai_infrastructure",
   ],
   alignment_and_safety: [
     "alignment",
+    "aligned",
+    "misaligned",
+    "misalignment",
+    "unaligned",
     "safety",
+    "ai_safety",
+    "ai_risk",
+    "x_risk",
+    "existential_risk",
     "interpretability",
+    "mechanistic",
+    "superposition",
     "corrigibility",
+    "corrigible",
     "deception",
+    "deceptive",
+    "scheming",
+    "sandbagging",
+    "sycophancy",
+    "reward_hacking",
+    "specification_gaming",
     "oversight",
+    "scalable_oversight",
+    "constitutional_ai",
     "red_teaming",
+    "red_team",
     "verification",
+    "formal_verification",
+    "formal_proof",
     "robustness",
+    "guardrails",
+    "jailbreak",
+    "loss_of_control",
+    "ai_control",
+    "reflective_oracle",
+    "rlhf",
+    "evals",
+    "evaluation",
+    "evaluations",
+    "watermark",
+    "forgery_detection",
+    "deepfake",
+    "lock_in",
+    "defender_agents",
+    "human_oversight",
+    "rogue_ai",
   ],
   governance_and_policy: [
     "governance",
+    "ai_governance",
     "regulation",
+    "regulations",
+    "regulatory",
     "treaty",
+    "treaties",
     "compliance",
     "audit",
+    "audits",
+    "auditing",
+    "auditable",
     "liability",
     "export_control",
+    "export_controls",
     "policy",
+    "ai_policy",
     "oversight_board",
+    "eu_ai_act",
+    "ai_act",
+    "moratorium",
+    "compute_cap",
+    "compute_caps",
+    "compute_governance",
+    "licensing",
+    "industrial_policy",
+    "legislation",
+    "statutory",
+    "statute",
+    "safety_institute",
+    "government",
+    "governments",
+    "unscr_1540",
+    "deployment_lags",
+    "antitrust",
+    "standards",
   ],
   geopolitics_and_security: [
     "geopolitical",
+    "geopolitics",
     "sovereign",
+    "sovereignty",
     "arms_race",
     "defense",
+    "military",
     "national_security",
+    "balance_of_power",
     "sanctions",
     "supply_chain",
+    "chokepoints",
     "hegemony",
     "coalition",
+    "export_control",
+    "export_controls",
+    "china",
+    "united_states",
+    "deepseek",
+    "cybersecurity",
+    "vulnerability",
+    "vulnerabilities",
+    "penetration_testing",
+    "pentest",
+    "pentester",
+    "attack_surface",
+    "exploit",
+    "proliferation",
+    "dual_use",
+    "cbrn",
+    "biosecurity",
+    "trafficking",
+    "espionage",
+    "adversarial",
+    "patchless",
+    "rogue",
+    "swarms",
+    "image_forgery",
   ],
   economic_and_labor: [
     "economic",
+    "economy",
+    "economies",
     "labor",
+    "labour",
+    "workforce",
+    "workforce_displacement",
+    "labor_displacement",
+    "unemployment",
+    "employment",
+    "jobs",
+    "workers",
     "productivity",
     "automation",
     "market",
+    "markets",
     "capital",
     "monopoly",
     "concentration",
     "wages",
+    "wage",
+    "agent_economy",
+    "agentic_economies",
+    "agentic_commerce",
+    "agentic_payments",
+    "clone_economy",
+    "startup",
+    "startups",
+    "venture",
+    "enterprise",
+    "financial",
+    "finance",
+    "commercial",
+    "adoption",
+    "physicians",
+    "merchants",
+    "side_hustle",
   ],
 };
 
@@ -482,7 +685,7 @@ const AI_CONCEPT_ONTOLOGY: CanonicalAiConcept[] = [
 ];
 
 const STRICT_AI_CONTEXT_REGEX =
-  /\b(ai|artificial intelligence|agi|asi|superintelligence|llm|llms|large language model|large language models|foundation model|foundation models|frontier model|frontier models|machine learning|deep learning|neural network|neural networks|transformer|transformers|reinforcement learning|rlhf|mechanistic interpretability|interpretability|ai alignment|ai safety|scalable oversight|corrigibility|deceptive alignment|agentic|autonomous agent|autonomous agents|multi-agent|compute cluster|compute clusters|gpu|gpus|tpu|tpus|semiconductor|semiconductors|chip fabrication|export control|export controls|compute governance|compute cap|ai governance|ai policy|frontier ai|openai|anthropic|deepmind|hugging face|arxiv)\b/i;
+  /\b(ai|artificial intelligence|agi|asi|superintelligence|llm|llms|language model|language models|foundation model|foundation models|frontier model|frontier models|machine learning|deep learning|neural network|neural networks|transformer|transformers|reinforcement learning|rlhf|mechanistic interpretability|interpretability|ai alignment|ai safety|scalable oversight|corrigibility|deceptive alignment|agentic|autonomous agent|autonomous agents|coding agent|coding agents|multi-agent|multimodal|world model|world models|humanoid|robot polic(?:y|ies)|robotics|sparse inference|kv cache|quantization|distillation|compute cluster|compute clusters|gpu|gpus|tpu|tpus|semiconductor|semiconductors|chip fabrication|export control|export controls|compute governance|compute cap|ai governance|ai policy|eu ai act|frontier ai|openai|anthropic|deepmind|deepseek|claude|codex|gemini|hugging face|huggingface|arxiv)\b/i;
 
 const NON_AI_NOISE_REGEX =
   /\b(browse blogs|blog reader|rss reader|bookmark manager|css alignment|text alignment|wheel alignment|tire alignment|dental alignment|spine alignment|todo app|note-taking app|markdown editor|password manager|static site generator|productivity tracker)\b/i;
@@ -529,7 +732,7 @@ export function hasVerifiedAiContext(
   }
   const normalizedSrc = sourceName.toLowerCase();
   if (TRUSTED_AI_SOURCES.has(normalizedSrc)) {
-    return /\b(model|models|training|inference|safety|alignment|reasoning|compute|scaling|dataset|benchmark)\b/i.test(
+    return /\b(model|models|training|inference|safety|alignment|reasoning|compute|scaling|dataset|benchmark|agent|agents|multimodal|mesh|embodied|sparse|cache|neural)\b/i.test(
       combined
     );
   }
@@ -553,6 +756,8 @@ export function classifySignal(
   const cleanedContent = sanitizeLegacyConnectorBoilerplate(content);
   const combined = `${title} ${cleanedContent} ${signalType}`.toLowerCase();
   const titleLower = title.toLowerCase();
+  const combinedNormalized = combined.replace(/[-/]+/g, " ");
+  const titleNormalized = titleLower.replace(/[-/]+/g, " ");
   const tokens = tokenize(combined);
   const titleTokens = tokenize(titleLower);
   const scores: Record<string, number> = {};
@@ -567,10 +772,16 @@ export function classifySignal(
     for (const term of terms) {
       if (term.includes("_")) {
         const spaced = term.replace(/_/g, " ");
-        if (titleLower.includes(term) || titleLower.includes(spaced)) {
+        if (
+          titleLower.includes(term) ||
+          titleNormalized.includes(spaced)
+        ) {
           hits.push(term);
           weight += 1.6;
-        } else if (combined.includes(term) || combined.includes(spaced)) {
+        } else if (
+          combined.includes(term) ||
+          combinedNormalized.includes(spaced)
+        ) {
           hits.push(term);
           weight += 1.15;
         }
@@ -1197,6 +1408,431 @@ export function extractSignalDirectionProfile(
   };
 }
 
+const TRACKING_QUERY_PARAMS = new Set([
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_term",
+  "utm_content",
+  "utm_id",
+  "fbclid",
+  "gclid",
+  "mc_cid",
+  "mc_eid",
+  "ref",
+  "ref_src",
+  "source",
+  "si",
+]);
+
+const AGGREGATOR_HOST_HINTS = [
+  "news.ycombinator.com",
+  "reddit.com",
+  "lobste.rs",
+];
+
+const GITHUB_RESERVED_OWNERS = new Set([
+  "topics",
+  "explore",
+  "features",
+  "marketplace",
+  "sponsors",
+  "settings",
+  "orgs",
+  "users",
+  "collections",
+  "trending",
+  "search",
+  "about",
+  "pricing",
+]);
+
+export function canonicalizeUrl(rawUrl: string | null | undefined): string | null {
+  if (!rawUrl || typeof rawUrl !== "string") return null;
+  const trimmed = rawUrl.trim().replace(/[),.;]+$/, "");
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    const keptParams: Array<[string, string]> = [];
+    parsed.searchParams.forEach((value, key) => {
+      const k = key.toLowerCase();
+      if (!TRACKING_QUERY_PARAMS.has(k)) {
+        keptParams.push([k, value]);
+      }
+    });
+    keptParams.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+    const searchStr =
+      keptParams.length > 0
+        ? `?${keptParams.map(([k, v]) => `${k}=${v}`).join("&")}`
+        : "";
+    let cleanPath = parsed.pathname.replace(/\/+$/, "");
+    if (!cleanPath) cleanPath = "";
+    return `${host}${cleanPath}${searchStr}`;
+  } catch {
+    return null;
+  }
+}
+
+export function extractCanonicalIdentifiers(
+  title: string,
+  content: string,
+  sourceUrl?: string | null
+): string[] {
+  const ids = new Set<string>();
+  const combined = `${title} ${content} ${sourceUrl ?? ""}`;
+
+  // 1. arXiv identifiers (new-style YYMM.NNNNN[vN] and old-style archive/NNNNNNN)
+  const arxivMatches = combined.matchAll(
+    /(?:arxiv\.org\/(?:abs|pdf|html|e-print)\/|huggingface\.co\/papers\/|arXiv:\s*)([0-9]{4}\.[0-9]{4,5}(?:v\d+)?|[a-z-]+\/[0-9]{7}(?:v\d+)?)/gi
+  );
+  for (const m of arxivMatches) {
+    const rawId = m[1].toLowerCase().replace(/v\d+$/i, "").replace(/\.pdf$/i, "");
+    ids.add(`arxiv:${rawId}`);
+  }
+
+  // 2. DOI identifiers
+  const doiMatches = combined.matchAll(
+    /(?:doi\.org\/|doi:\s*)(10\.[0-9]{4,9}\/[-._;()/:a-z0-9]+)/gi
+  );
+  for (const m of doiMatches) {
+    const doi = m[1].toLowerCase().replace(/[.,;)\]]+$/, "");
+    if (doi.length >= 7) {
+      ids.add(`doi:${doi}`);
+    }
+  }
+
+  // 3. GitHub owner/repo identifiers
+  const ghMatches = combined.matchAll(
+    /github\.com\/([a-z0-9_.-]+)\/([a-z0-9_.-]+)/gi
+  );
+  for (const m of ghMatches) {
+    const owner = m[1].toLowerCase();
+    const repo = m[2].toLowerCase().replace(/\.git$/i, "").replace(/[.,;)\]]+$/, "");
+    if (!GITHUB_RESERVED_OWNERS.has(owner) && repo.length > 0) {
+      ids.add(`github:${owner}/${repo}`);
+    }
+  }
+
+  // 4. Canonicalized URLs (sourceUrl + any non-aggregator embedded HTTP URLs in content)
+  const rawUrls: string[] = [];
+  if (sourceUrl) rawUrls.push(sourceUrl);
+  const embeddedUrls = combined.match(/https?:\/\/[^\s<>"')\]}]+/gi) ?? [];
+  rawUrls.push(...embeddedUrls);
+
+  for (const raw of rawUrls) {
+    const canon = canonicalizeUrl(raw);
+    if (!canon) continue;
+    const host = canon.split("/")[0] ?? "";
+    const isAggregatorDiscussion = AGGREGATOR_HOST_HINTS.some(
+      (h) => host === h || host.endsWith(`.${h}`)
+    );
+    // Keep non-aggregator canonical URLs; ignore generic discussion-thread URLs unless they are the only URL on a direct thread
+    if (!isAggregatorDiscussion) {
+      ids.add(`url:${canon}`);
+    }
+  }
+
+  return [...ids].sort();
+}
+
+const CLUSTER_STOPWORDS = new Set([
+  ...STOPWORDS,
+  "show",
+  "ask",
+  "news",
+  "paper",
+  "preprint",
+  "report",
+  "blog",
+  "thread",
+  "summary",
+  "study",
+  "analysis",
+  "new",
+]);
+
+function normalizeClusterTokens(text: string): string[] {
+  const withoutUrls = text.replace(/https?:\/\/\S+/gi, " ");
+  const raw = withoutUrls.toLowerCase().match(/[a-z0-9]{2,}/g) ?? [];
+  return raw.filter((tok) => !CLUSTER_STOPWORDS.has(tok));
+}
+
+function buildClusterShingles(tokens: string[]): string[] {
+  if (tokens.length === 0) return [];
+  const shingles = new Set<string>(tokens);
+  for (let i = 0; i < tokens.length - 1; i += 1) {
+    shingles.add(`${tokens[i]}_${tokens[i + 1]}`);
+  }
+  return [...shingles];
+}
+
+function fnv1a32(str: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < str.length; i += 1) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+const MINHASH_SEEDS: ReadonlyArray<[number, number]> = Array.from(
+  { length: 64 },
+  (_, idx) => [
+    ((idx + 1) * 2654435761) | 1,
+    ((idx + 7) * 1013904223) >>> 0,
+  ]
+);
+
+export function computeMinHashSignature(tokens: string[]): number[] {
+  const shingles = buildClusterShingles(tokens);
+  if (shingles.length === 0) return new Array<number>(MINHASH_SEEDS.length).fill(0);
+  const hashed = shingles.map(fnv1a32);
+  return MINHASH_SEEDS.map(([a, b]) => {
+    let minVal = 0xffffffff;
+    for (const h of hashed) {
+      const val = (Math.imul(a, h) + b) >>> 0;
+      if (val < minVal) minVal = val;
+    }
+    return minVal;
+  });
+}
+
+function minHashSimilarity(sigA: number[], sigB: number[]): number {
+  if (sigA.length === 0 || sigA.length !== sigB.length) return 0;
+  let equal = 0;
+  for (let i = 0; i < sigA.length; i += 1) {
+    if (sigA[i] === sigB[i]) equal += 1;
+  }
+  return equal / sigA.length;
+}
+
+function buildTfVector(tokens: string[]): { counts: Map<string, number>; norm: number } {
+  const counts = new Map<string, number>();
+  for (const t of tokens) {
+    counts.set(t, (counts.get(t) ?? 0) + 1);
+  }
+  let sq = 0;
+  for (const c of counts.values()) {
+    sq += c * c;
+  }
+  return { counts, norm: Math.sqrt(sq) };
+}
+
+export function computeTokenCosineSimilarity(
+  vecA: { counts: Map<string, number>; norm: number },
+  vecB: { counts: Map<string, number>; norm: number }
+): number {
+  if (vecA.norm === 0 || vecB.norm === 0) return 0;
+  let dot = 0;
+  const [smaller, larger] =
+    vecA.counts.size <= vecB.counts.size
+      ? [vecA.counts, vecB.counts]
+      : [vecB.counts, vecA.counts];
+  for (const [term, weight] of smaller.entries()) {
+    const other = larger.get(term);
+    if (other) dot += weight * other;
+  }
+  return dot / (vecA.norm * vecB.norm);
+}
+
+export function clusterSignalEvents(signals: SignalRecord[]): {
+  summary: EventClusteringSummary;
+  annotatedSignals: SignalRecord[];
+  bySignalId: Map<string, SignalEventCluster>;
+} {
+  const n = signals.length;
+  if (n === 0) {
+    return {
+      summary: {
+        raw_signal_count: 0,
+        unique_event_count: 0,
+        syndicated_event_count: 0,
+        mean_source_multiplicity: 0,
+        max_source_multiplicity: 0,
+        dedup_compression_ratio: 1,
+        clusters: [],
+      },
+      annotatedSignals: [],
+      bySignalId: new Map(),
+    };
+  }
+
+  const parent = Array.from({ length: n }, (_, i) => i);
+  const find = (x: number): number => {
+    let cur = x;
+    while (parent[cur] !== cur) {
+      parent[cur] = parent[parent[cur]];
+      cur = parent[cur];
+    }
+    return cur;
+  };
+  const unite = (a: number, b: number): void => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent[rb] = ra;
+  };
+
+  const extractedIds = signals.map((s) =>
+    s.canonical_identifiers && s.canonical_identifiers.length > 0
+      ? s.canonical_identifiers
+      : extractCanonicalIdentifiers(s.title, s.content, s.source_url)
+  );
+  const titleTokensList = signals.map((s) => normalizeClusterTokens(s.title));
+  const titleVecs = titleTokensList.map(buildTfVector);
+  const fullTokensList = signals.map((s) =>
+    normalizeClusterTokens(`${s.title} ${s.content}`)
+  );
+  const fullVecs = fullTokensList.map(buildTfVector);
+  const minHashes = fullTokensList.map(computeMinHashSignature);
+
+  // 1. O(N) union on shared canonical identifiers (arXiv ID, DOI, GitHub repo, canonical URL)
+  const idOwner = new Map<string, number>();
+  for (let i = 0; i < n; i += 1) {
+    for (const cid of extractedIds[i]) {
+      const first = idOwner.get(cid);
+      if (first === undefined) {
+        idOwner.set(cid, i);
+      } else {
+        unite(first, i);
+      }
+    }
+  }
+
+  // 2. Pairwise MinHash + TF-cosine near-duplicate merge for syndicated items lacking explicit IDs
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 1; j < n; j += 1) {
+      if (find(i) === find(j)) continue;
+      const tSim = computeTokenCosineSimilarity(titleVecs[i], titleVecs[j]);
+      if (tSim < 0.45) {
+        // Fast reject unless full abstract text itself is virtually identical
+        const fSim = computeTokenCosineSimilarity(fullVecs[i], fullVecs[j]);
+        if (fSim < 0.76) continue;
+        const mh = minHashSimilarity(minHashes[i], minHashes[j]);
+        if (mh >= 0.56) unite(i, j);
+        continue;
+      }
+      const fSim = computeTokenCosineSimilarity(fullVecs[i], fullVecs[j]);
+      const mh = minHashSimilarity(minHashes[i], minHashes[j]);
+      const sameTitle =
+        titleTokensList[i].length >= 4 &&
+        titleTokensList[j].length >= 4 &&
+        tSim >= 0.88;
+      const sameTitleAndAbstract = tSim >= 0.75 && (fSim >= 0.48 || mh >= 0.35);
+      const nearIdenticalBody = fSim >= 0.75 && mh >= 0.52;
+      if (sameTitle || sameTitleAndAbstract || nearIdenticalBody) {
+        unite(i, j);
+      }
+    }
+  }
+
+  const components = new Map<number, number[]>();
+  for (let i = 0; i < n; i += 1) {
+    const root = find(i);
+    const list = components.get(root) ?? [];
+    list.push(i);
+    components.set(root, list);
+  }
+
+  const clusters: SignalEventCluster[] = [];
+  const signalToCluster = new Map<string, SignalEventCluster>();
+
+  for (const memberIndices of components.values()) {
+    const members = memberIndices.map((idx) => signals[idx]);
+    // Order deterministically: strongest relevance*confidence first, then id
+    const ranked = [...members].sort((a, b) => {
+      const sa = a.relevance_score * (0.5 + 0.5 * a.confidence_score);
+      const sb = b.relevance_score * (0.5 + 0.5 * b.confidence_score);
+      if (Math.abs(sb - sa) > 1e-6) return sb - sa;
+      return a.id.localeCompare(b.id);
+    });
+    const rep = ranked[0];
+    const allClusterIds = [
+      ...new Set(memberIndices.flatMap((idx) => extractedIds[idx])),
+    ].sort();
+    const sources = [...new Set(members.map((m) => m.source_name))].sort();
+    const indepGroups = [
+      ...new Set(members.map((m) => getSourceGovernance(m.source_name).independence_group)),
+    ].sort();
+    const fingerprintKey =
+      allClusterIds[0] ||
+      normalizeClusterTokens(rep.title).join("_") ||
+      rep.content_hash;
+    const eventClusterId = `evt_${crypto
+      .createHash("sha256")
+      .update(fingerprintKey)
+      .digest("hex")
+      .slice(0, 14)}`;
+
+    const cluster: SignalEventCluster = {
+      event_cluster_id: eventClusterId,
+      canonical_title: rep.title,
+      canonical_identifiers: allClusterIds,
+      signal_ids: ranked.map((m) => m.id),
+      signal_count: ranked.length,
+      source_names: sources,
+      independence_groups: indepGroups,
+      source_multiplicity: sources.length,
+      independent_source_multiplicity: indepGroups.length,
+      representative_signal_id: rep.id,
+      primary_classification: rep.classification,
+      max_relevance: Math.max(...members.map((m) => m.relevance_score)),
+    };
+    clusters.push(cluster);
+    for (const m of members) {
+      signalToCluster.set(m.id, cluster);
+    }
+  }
+
+  clusters.sort(
+    (a, b) =>
+      b.source_multiplicity - a.source_multiplicity ||
+      b.signal_count - a.signal_count ||
+      b.max_relevance - a.max_relevance ||
+      a.event_cluster_id.localeCompare(b.event_cluster_id)
+  );
+
+  const syndicatedCount = clusters.filter((c) => c.signal_count > 1).length;
+  const meanMultiplicity =
+    clusters.length > 0
+      ? Math.round(
+          (clusters.reduce((acc, c) => acc + c.source_multiplicity, 0) / clusters.length) *
+            100
+        ) / 100
+      : 0;
+  const maxMultiplicity =
+    clusters.length > 0
+      ? Math.max(...clusters.map((c) => c.source_multiplicity))
+      : 0;
+
+  const annotatedSignals = signals.map((sig, idx) => {
+    const cluster = signalToCluster.get(sig.id)!;
+    return {
+      ...sig,
+      canonical_identifiers: extractedIds[idx],
+      event_cluster_id: cluster.event_cluster_id,
+      corroborating_sources: cluster.source_names,
+      source_multiplicity: cluster.source_multiplicity,
+    };
+  });
+
+  return {
+    summary: {
+      raw_signal_count: signals.length,
+      unique_event_count: clusters.length,
+      syndicated_event_count: syndicatedCount,
+      mean_source_multiplicity: meanMultiplicity,
+      max_source_multiplicity: maxMultiplicity,
+      dedup_compression_ratio:
+        Math.round((clusters.length / Math.max(1, signals.length)) * 1000) / 1000,
+      clusters,
+    },
+    annotatedSignals,
+    bySignalId: signalToCluster,
+  };
+}
+
 export function processRawSignal(input: {
   title: string;
   content: string;
@@ -1225,6 +1861,11 @@ export function processRawSignal(input: {
     cls.classification,
     sourceName
   );
+  const canonicalIdentifiers = extractCanonicalIdentifiers(
+    title,
+    content,
+    input.source_url ?? null
+  );
   const contentHash = crypto
     .createHash("sha256")
     .update(`${title.toLowerCase()}|${content.toLowerCase()}`)
@@ -1251,6 +1892,7 @@ export function processRawSignal(input: {
     confidence_score: cls.confidence,
     content,
     direction_profile: directionProfile,
+    canonical_identifiers: canonicalIdentifiers,
     metadata: {
       classification_confidence: cls.confidence,
       classification_terms: cls.matchedTerms,
@@ -1259,6 +1901,7 @@ export function processRawSignal(input: {
       ai_domain_verified: cls.aiContextVerified,
       unclassified_residual: cls.classification === "general_weak_signal",
       direction_profile: directionProfile,
+      canonical_identifiers: canonicalIdentifiers,
       relevance_breakdown: {
         keyword_score: rel.keyword_score,
         domain_score: rel.domain_score,
@@ -1353,6 +1996,12 @@ export function reprocessSignalRecord(
       ]
     : existingRevisions;
 
+  const canonicalIdentifiers = extractCanonicalIdentifiers(
+    existing.title,
+    cleanedContent,
+    existing.source_url
+  );
+
   return {
     ...existing,
     content: cleanedContent,
@@ -1367,6 +2016,7 @@ export function reprocessSignalRecord(
     relevance_score: rel.score,
     confidence_score: cls.confidence,
     direction_profile: directionProfile,
+    canonical_identifiers: canonicalIdentifiers,
     metadata: {
       ...(existing.metadata ?? {}),
       original_classification: originalClassification,
@@ -1378,6 +2028,7 @@ export function reprocessSignalRecord(
       ai_domain_verified: cls.aiContextVerified,
       unclassified_residual: cls.classification === "general_weak_signal",
       direction_profile: directionProfile,
+      canonical_identifiers: canonicalIdentifiers,
       relevance_breakdown: {
         keyword_score: rel.keyword_score,
         domain_score: rel.domain_score,
@@ -1393,6 +2044,8 @@ export interface ValidatedTrend {
   topic: string;
   domain_dimension: string;
   signal_count: number;
+  event_count?: number;
+  raw_mention_count?: number;
   source_count: number;
   share: number;
   mean_relevance: number;
@@ -1497,6 +2150,8 @@ export function validateThematicTrend(params: {
   matchedAliases: string[];
   totalSignals: number;
   minOccurrences: number;
+  corroboratingSourcesOverride?: Set<string>;
+  rawMentionCount?: number;
 }):
   | { valid: true; trend: ValidatedTrend }
   | { valid: false; rejection: RejectedTrendCandidate } {
@@ -1531,7 +2186,7 @@ export function validateThematicTrend(params: {
         domain_dimension: concept.domain,
         signal_count: signalCount,
         mean_relevance: meanRelevance,
-        reason: `Below recurrence threshold (${signalCount} < ${minOccurrences} signals).`,
+        reason: `Below recurrence threshold (${signalCount} < ${minOccurrences} unique events).`,
       },
     };
   }
@@ -1563,7 +2218,9 @@ export function validateThematicTrend(params: {
     };
   }
 
-  const distinctSources = new Set(matchedSignals.map((s) => s.source_name));
+  const distinctSources =
+    params.corroboratingSourcesOverride ??
+    new Set(matchedSignals.map((s) => s.source_name));
   const sourceFactor = Math.min(1, distinctSources.size / 3);
   const validationScore =
     Math.round(
@@ -1613,6 +2270,8 @@ export function validateThematicTrend(params: {
       topic: concept.label,
       domain_dimension: concept.domain,
       signal_count: signalCount,
+      event_count: signalCount,
+      raw_mention_count: params.rawMentionCount ?? signalCount,
       source_count: distinctSources.size,
       share: Math.round((signalCount / Math.max(1, totalSignals)) * 10000) / 10000,
       mean_relevance: meanRelevance,
@@ -1649,14 +2308,25 @@ export function detectValidatedTrendsReport(
     };
   }
 
+  const clustering = clusterSignalEvents(signals);
+  const clusteredSignals = clustering.annotatedSignals;
+  const uniqueEventCount = Math.max(1, clustering.summary.unique_event_count);
+
   const conceptHits = new Map<
     string,
-    { signalIndices: number[]; aliases: Set<string> }
+    {
+      signalIndices: number[];
+      clusterReps: Map<string, SignalRecord>;
+      corroboratingSources: Set<string>;
+      aliases: Set<string>;
+    }
   >();
   const rawTokenCounts = new Map<string, number>();
+  const seenNoiseTokenEvents = new Map<string, Set<string>>();
 
-  signals.forEach((sig, idx) => {
+  clusteredSignals.forEach((sig, idx) => {
     const text = `${sig.title} ${sig.content}`.toLowerCase();
+    const clusterId = sig.event_cluster_id ?? sig.id;
 
     for (const concept of COMPILED_ONTOLOGY) {
       const matchedHere: string[] = [];
@@ -1668,9 +2338,16 @@ export function detectValidatedTrendsReport(
       if (matchedHere.length > 0) {
         const entry = conceptHits.get(concept.id) ?? {
           signalIndices: [],
+          clusterReps: new Map<string, SignalRecord>(),
+          corroboratingSources: new Set<string>(),
           aliases: new Set<string>(),
         };
         entry.signalIndices.push(idx);
+        const existingRep = entry.clusterReps.get(clusterId);
+        if (!existingRep || sig.relevance_score > existingRep.relevance_score) {
+          entry.clusterReps.set(clusterId, sig);
+        }
+        entry.corroboratingSources.add(sig.source_name);
         for (const a of matchedHere) entry.aliases.add(a);
         conceptHits.set(concept.id, entry);
       }
@@ -1679,7 +2356,15 @@ export function detectValidatedTrendsReport(
     const rawTokens = new Set(text.match(/[a-z][a-z0-9_]{2,}/g) ?? []);
     for (const tok of rawTokens) {
       if (!ALL_ONTOLOGY_TOKENS.has(tok)) {
-        rawTokenCounts.set(tok, (rawTokenCounts.get(tok) ?? 0) + 1);
+        let evSet = seenNoiseTokenEvents.get(tok);
+        if (!evSet) {
+          evSet = new Set<string>();
+          seenNoiseTokenEvents.set(tok, evSet);
+        }
+        if (!evSet.has(clusterId)) {
+          evSet.add(clusterId);
+          rawTokenCounts.set(tok, (rawTokenCounts.get(tok) ?? 0) + 1);
+        }
       }
     }
   });
@@ -1689,14 +2374,16 @@ export function detectValidatedTrendsReport(
 
   for (const concept of COMPILED_ONTOLOGY) {
     const hit = conceptHits.get(concept.id);
-    if (!hit || hit.signalIndices.length === 0) continue;
-    const matchedSignals = hit.signalIndices.map((i) => signals[i]);
+    if (!hit || hit.clusterReps.size === 0) continue;
+    const uniqueEventSignals = [...hit.clusterReps.values()];
     const verdict = validateThematicTrend({
       concept,
-      matchedSignals,
+      matchedSignals: uniqueEventSignals,
       matchedAliases: [...hit.aliases],
-      totalSignals: signals.length,
+      totalSignals: uniqueEventCount,
       minOccurrences,
+      corroboratingSourcesOverride: hit.corroboratingSources,
+      rawMentionCount: hit.signalIndices.length,
     });
     if (verdict.valid) {
       validatedTrends.push(verdict.trend);

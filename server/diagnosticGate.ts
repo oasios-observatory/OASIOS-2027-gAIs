@@ -93,32 +93,179 @@ export function scenarioCoreVector(s: ScenarioRecord): number[] {
   ];
 }
 
+export interface FullSpaceParameterProfile {
+  numeric: number[];
+  categorical: string[];
+}
+
+const clamp01 = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
+
 /**
- * Similarity-adjusted effective sample size (Hill / Leinster-Cobbold effective number)
- * across the 8D ontology trajectory space with Gaussian similarity kernel sigma = 0.12.
- * Near-replicate clusters (pairwise d ~= 0.049) collapse toward ~1.1-2.5 effective samples,
- * while well-dispersed scenarios (d >= 0.30) approach raw n.
+ * Extracts all 30 dimensions of ParameterConfig:
+ * - 16 continuous numeric dimensions normalized to [0, 1]
+ * - 14 categorical enum dimensions for exact indicator distance
  */
-export function computeEffectiveSampleSize(group: ScenarioRecord[]): number {
+export function extractFullSpaceProfile(s: ScenarioRecord): FullSpaceParameterProfile {
+  const p = s.structured_data;
+  const numeric = [
+    clamp01(p.ai_capability_progression.recursive_self_improvement_rate),
+    clamp01((p.ai_capability_progression.horizon_years - 1) / 49),
+    clamp01(p.technological_development.algorithmic_efficiency_gain),
+    clamp01(p.ai_architecture.agentic_autonomy),
+    clamp01(p.ai_architecture.interpretability_level),
+    clamp01(p.economic_transformation.automation_displacement),
+    clamp01((p.economic_transformation.productivity_multiplier - 1) / 19),
+    clamp01(p.governance_regime.enforcement_capacity),
+    clamp01(p.alignment_and_control.alignment_maturity),
+    clamp01(p.alignment_and_control.deception_risk),
+    clamp01(p.geopolitical_competition.race_intensity),
+    clamp01(p.human_ai_relationship.human_agency_preservation),
+    clamp01(p.human_ai_relationship.societal_trust),
+    clamp01(p.technological_concentration.open_source_viability),
+    clamp01((p.technological_concentration.frontier_actor_count - 1) / 59),
+    clamp01(p.asi_emergence.strategic_decisiveness),
+  ];
+  const categorical = [
+    String(p.ai_capability_progression.pace),
+    String(p.technological_development.compute_scaling),
+    String(p.technological_development.hardware_bottleneck),
+    String(p.ai_architecture.paradigm),
+    String(p.economic_transformation.distribution_model),
+    String(p.governance_regime.regulatory_model),
+    String(p.governance_regime.international_coordination),
+    String(p.alignment_and_control.corrigibility),
+    String(p.geopolitical_competition.polarity),
+    String(p.geopolitical_competition.espionage_and_proliferation),
+    String(p.human_ai_relationship.integration_mode),
+    String(p.technological_concentration.market_structure),
+    String(p.asi_emergence.emergence_mode),
+    String(p.asi_emergence.takeoff_speed),
+  ];
+  return { numeric, categorical };
+}
+
+/**
+ * Full-space Gower mixed distance across all M = 30 parameter dimensions (16 numeric + 14 categorical).
+ * Returns value in [0, 1].
+ */
+export function gowerMixedDistance(
+  a: FullSpaceParameterProfile,
+  b: FullSpaceParameterProfile
+): number {
+  const numCount = a.numeric.length;
+  const catCount = a.categorical.length;
+  const totalDims = numCount + catCount;
+  if (totalDims === 0) return 0;
+  let sum = 0;
+  for (let i = 0; i < numCount; i += 1) {
+    sum += Math.abs(a.numeric[i] - b.numeric[i]);
+  }
+  for (let i = 0; i < catCount; i += 1) {
+    if (a.categorical[i] !== b.categorical[i]) sum += 1;
+  }
+  return sum / totalDims;
+}
+
+const DEFAULT_GOWER_BANDWIDTH = 0.045;
+const MIN_GOWER_BANDWIDTH = 0.015;
+const MAX_GOWER_BANDWIDTH = 0.08;
+
+export function calibrateGowerBandwidth(referenceScenarios: ScenarioRecord[]): {
+  sigma: number;
+  median_distance: number;
+  reference_size: number;
+} {
+  const n = referenceScenarios.length;
+  if (n < 3) {
+    return {
+      sigma: DEFAULT_GOWER_BANDWIDTH,
+      median_distance: 0,
+      reference_size: n,
+    };
+  }
+  const profiles = referenceScenarios.map(extractFullSpaceProfile);
+  const pairwise: number[] = [];
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 1; j < n; j += 1) {
+      pairwise.push(gowerMixedDistance(profiles[i], profiles[j]));
+    }
+  }
+  if (pairwise.length === 0) {
+    return {
+      sigma: DEFAULT_GOWER_BANDWIDTH,
+      median_distance: 0,
+      reference_size: n,
+    };
+  }
+  pairwise.sort((a, b) => a - b);
+  const mid = Math.floor(pairwise.length / 2);
+  const medianDist =
+    pairwise.length % 2 === 0
+      ? (pairwise[mid - 1] + pairwise[mid]) / 2
+      : pairwise[mid];
+  const calibrated = Math.max(
+    MIN_GOWER_BANDWIDTH,
+    Math.min(MAX_GOWER_BANDWIDTH, medianDist * 0.16)
+  );
+  return {
+    sigma: Math.round(calibrated * 10000) / 10000,
+    median_distance: Math.round(medianDist * 10000) / 10000,
+    reference_size: n,
+  };
+}
+
+export function computeEffectiveSampleSizeDetails(
+  group: ScenarioRecord[],
+  referenceGroup?: ScenarioRecord[]
+): {
+  n_eff: number;
+  sigma: number;
+  median_reference_distance: number;
+  dimensions: number;
+} {
   const n = group.length;
-  if (n <= 1) return n;
-  const vectors = group.map(scenarioCoreVector);
-  const twoSigmaSq = 2 * 0.12 * 0.12;
+  if (n <= 1) {
+    return {
+      n_eff: n,
+      sigma: DEFAULT_GOWER_BANDWIDTH,
+      median_reference_distance: 0,
+      dimensions: 30,
+    };
+  }
+  const ref =
+    referenceGroup && referenceGroup.length >= Math.max(4, group.length)
+      ? referenceGroup
+      : group;
+  const cal = calibrateGowerBandwidth(ref);
+  const profiles = group.map(extractFullSpaceProfile);
+  const twoSigmaSq = 2 * cal.sigma * cal.sigma;
   let totalKernelSum = n;
   for (let i = 0; i < n; i += 1) {
     for (let j = i + 1; j < n; j += 1) {
-      let sq = 0;
-      for (let d = 0; d < vectors[i].length; d += 1) {
-        const diff = vectors[i][d] - vectors[j][d];
-        sq += diff * diff;
-      }
-      const distSqMean = sq / vectors[i].length;
-      const sim = Math.exp(-distSqMean / twoSigmaSq);
+      const dist = gowerMixedDistance(profiles[i], profiles[j]);
+      const sim = Math.exp(-(dist * dist) / twoSigmaSq);
       totalKernelSum += 2 * sim;
     }
   }
   const nEff = (n * n) / Math.max(n, totalKernelSum);
-  return ROUND1(Math.max(1, Math.min(n, nEff)));
+  return {
+    n_eff: ROUND1(Math.max(1, Math.min(n, nEff))),
+    sigma: cal.sigma,
+    median_reference_distance: cal.median_distance,
+    dimensions: 30,
+  };
+}
+
+/**
+ * Similarity-adjusted effective sample size (Hill / Leinster-Cobbold effective number)
+ * across the full 30D parameter space (16 normalized numeric + 14 categorical enums via Gower mixed distance)
+ * using an empirically calibrated Gaussian kernel bandwidth.
+ */
+export function computeEffectiveSampleSize(
+  group: ScenarioRecord[],
+  referenceGroup?: ScenarioRecord[]
+): number {
+  return computeEffectiveSampleSizeDetails(group, referenceGroup).n_eff;
 }
 
 export type GateScenarioInput = ScenarioRecord & {
@@ -161,7 +308,7 @@ export function evaluateDiagnosticGate(input: {
 
   const batchNEff = computeEffectiveSampleSize(scenarios);
   const evidenceNEff =
-    evidenceScenarios > 0 ? computeEffectiveSampleSize(evScenarios) : null;
+    evidenceScenarios > 0 ? computeEffectiveSampleSize(evScenarios, scenarios) : null;
 
   // Provenance capture across target scenarios
   const scenarioIdSet = new Set(scenarios.map((s) => s.id));
@@ -184,6 +331,7 @@ export function evaluateDiagnosticGate(input: {
   const signalScenarioHits = new Map<string, Set<string>>();
   const signalTitleLookup = new Map<string, string>();
   const targetProvenanceScenarios = evScenarios.length > 0 ? evScenarios : scenarios;
+  let scenariosWithProvenance = 0;
   for (const sc of targetProvenanceScenarios) {
     const embedded = sc.linked_signals ?? [];
     let ids: string[] = [];
@@ -196,7 +344,11 @@ export function evaluateDiagnosticGate(input: {
       const fromSc = scSignalsByScenario.get(sc.id) ?? [];
       ids = fromSc.length > 0 ? fromSc : paramSignalsByPs.get(sc.parameter_set_id) ?? [];
     }
-    for (const sigId of new Set(ids)) {
+    const uniqIds = new Set(ids);
+    if (uniqIds.size > 0) {
+      scenariosWithProvenance += 1;
+    }
+    for (const sigId of uniqIds) {
       const set = signalScenarioHits.get(sigId) ?? new Set<string>();
       set.add(sc.id);
       signalScenarioHits.set(sigId, set);
@@ -216,7 +368,9 @@ export function evaluateDiagnosticGate(input: {
       signalTitleLookup.get(top1SignalId) ??
       top1SignalId
     : null;
-  const captureDenom = evIdSet.size > 0 ? evIdSet.size : totalScenarios;
+  const cohortSizeForProvenance = evIdSet.size > 0 ? evIdSet.size : totalScenarios;
+  const captureDenom =
+    scenariosWithProvenance > 0 ? scenariosWithProvenance : cohortSizeForProvenance;
   const top1CapturePct =
     captureDenom > 0 && top1Count > 0
       ? ROUND1((Math.min(top1Count, captureDenom) / captureDenom) * 100)
@@ -368,7 +522,7 @@ export function evaluateDiagnosticGate(input: {
   // Note: when batch has <3 evidence scenarios and top1Count === 1 (zero reuse), 1/2=50% is pure small-N arithmetic rather than signal capture.
   if (
     top1Count > 0 &&
-    (captureDenom >= 3 || top1Count >= 2) &&
+    (cohortSizeForProvenance >= 3 || top1Count >= 2) &&
     top1CapturePct > cfg.top1_provenance_capture_max_pct
   ) {
     blockingReasons.push({
@@ -378,7 +532,7 @@ export function evaluateDiagnosticGate(input: {
       observed: top1CapturePct,
       threshold: cfg.top1_provenance_capture_max_pct,
       operator: ">",
-      message: `Top-1 provenance capture is ${top1CapturePct.toFixed(1)}% (signal "${top1Title ?? top1SignalId}" linked in ${top1Count}/${captureDenom} scenarios), exceeding the ${cfg.top1_provenance_capture_max_pct}% cap.`,
+      message: `Top-1 provenance capture is ${top1CapturePct.toFixed(1)}% (signal "${top1Title ?? top1SignalId}" linked in ${top1Count}/${captureDenom} grounded evidence scenarios), exceeding the ${cfg.top1_provenance_capture_max_pct}% cap.`,
     });
   }
 

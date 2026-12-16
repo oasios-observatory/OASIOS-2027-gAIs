@@ -332,6 +332,31 @@ export interface SignalReprocessRevision {
   reason: string;
 }
 
+export interface SignalEventCluster {
+  event_cluster_id: string;
+  canonical_title: string;
+  canonical_identifiers: string[];
+  signal_ids: string[];
+  signal_count: number;
+  source_names: string[];
+  independence_groups: string[];
+  source_multiplicity: number;
+  independent_source_multiplicity: number;
+  representative_signal_id: string;
+  primary_classification: string;
+  max_relevance: number;
+}
+
+export interface EventClusteringSummary {
+  raw_signal_count: number;
+  unique_event_count: number;
+  syndicated_event_count: number;
+  mean_source_multiplicity: number;
+  max_source_multiplicity: number;
+  dedup_compression_ratio: number;
+  clusters: SignalEventCluster[];
+}
+
 export interface SignalRecord {
   id: string;
   title: string;
@@ -352,6 +377,10 @@ export interface SignalRecord {
   confidence_score: number;
   content: string;
   direction_profile?: SignalDirectionProfile;
+  canonical_identifiers?: string[];
+  event_cluster_id?: string;
+  corroborating_sources?: string[];
+  source_multiplicity?: number;
   metadata: Record<string, unknown>;
   content_hash: string;
   created_at: string;

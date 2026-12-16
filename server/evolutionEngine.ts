@@ -7,6 +7,11 @@ import {
   repairCrossFieldRules,
   validateParameters,
 } from "./parameterRules.ts";
+import {
+  buildScenarioRecordWithValidation,
+  resolveExperimentDefaults,
+  type ExperimentDefaultsConfig,
+} from "./pipelineShared.ts";
 import { SeededRandom } from "./prng.ts";
 import { generateNarrativeWithOptionalOllama } from "./scenarioEngine.ts";
 import type {
@@ -16,51 +21,8 @@ import type {
   ScenarioRecord,
   ValidationRecord,
 } from "./types.ts";
-import { validateScenarioWithRepair } from "./validationEngine.ts";
 
-export interface ExperimentDefaultsConfig {
-  default_population_size: number;
-  default_generations: number;
-  random_seed: number | null;
-}
-
-export function resolveExperimentDefaults(): ExperimentDefaultsConfig {
-  try {
-    const cfgPath = path.resolve(process.cwd(), "config", "experiments.json");
-    if (fs.existsSync(cfgPath)) {
-      const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8")) as Record<
-        string,
-        unknown
-      >;
-      const pop =
-        typeof parsed.default_population_size === "number" &&
-        Number.isFinite(parsed.default_population_size)
-          ? Math.max(4, Math.min(50, Math.trunc(parsed.default_population_size)))
-          : 20;
-      const gens =
-        typeof parsed.default_generations === "number" &&
-        Number.isFinite(parsed.default_generations)
-          ? Math.max(1, Math.min(25, Math.trunc(parsed.default_generations)))
-          : 10;
-      const seed =
-        typeof parsed.random_seed === "number" && Number.isFinite(parsed.random_seed)
-          ? Math.trunc(parsed.random_seed)
-          : null;
-      return {
-        default_population_size: pop,
-        default_generations: gens,
-        random_seed: seed,
-      };
-    }
-  } catch {
-    // Fall back to canonical experiment defaults
-  }
-  return {
-    default_population_size: 20,
-    default_generations: 10,
-    random_seed: null,
-  };
-}
+export { resolveExperimentDefaults, type ExperimentDefaultsConfig };
 
 export type BreedingMode = "crossover_and_mutation" | "crossover_only" | "mutation_only";
 export type CrossoverStrategy = "two_point_domain" | "uniform_domain" | "arithmetic_blend";
@@ -894,17 +856,20 @@ export async function runEvolutionPipeline(input: {
   );
   const offspringCount = Math.max(
     1,
-    Math.min(8, Math.trunc(input.offspring_count ?? 4))
+    Math.min(8, Math.trunc(input.offspring_count ?? expDefaults.default_offspring_count))
   );
-  const mutationRate = Math.max(0.05, Math.min(0.85, input.mutation_rate ?? 0.25));
+  const mutationRate = Math.max(
+    0.05,
+    Math.min(0.85, input.mutation_rate ?? expDefaults.default_mutation_rate)
+  );
   const mutationStrength = Math.max(
     0.05,
-    Math.min(0.45, input.mutation_strength ?? 0.18)
+    Math.min(0.45, input.mutation_strength ?? expDefaults.default_mutation_strength)
   );
   const baseSeed =
     typeof input.random_seed === "number"
       ? Math.trunc(input.random_seed)
-      : expDefaults.random_seed ?? 700;
+      : expDefaults.random_seed ?? expDefaults.default_random_seed;
 
   const rng = new SeededRandom(baseSeed);
   const now = new Date();
@@ -917,7 +882,10 @@ export async function runEvolutionPipeline(input: {
   const startedAt = now.toISOString();
   const cloneDistanceEpsilon = Math.max(
     0.01,
-    Math.min(0.4, input.clone_distance_epsilon ?? DEFAULT_CLONE_DISTANCE_EPSILON)
+    Math.min(
+      0.4,
+      input.clone_distance_epsilon ?? expDefaults.default_clone_distance_epsilon
+    )
   );
 
   const archivePool = (input.archive_scenarios ?? input.parent_scenarios).map(
@@ -1346,84 +1314,52 @@ export async function runEvolutionPipeline(input: {
       input.model || ollamaCfg.pipeline_default_model
     );
 
-    const validation = validateScenarioWithRepair(genOut.payload, child.parameters, {
+    const built = buildScenarioRecordWithValidation({
+      scenarioId: child.candidateId,
+      experimentId,
+      parameterSetId: paramSetId,
+      method: "genetic",
+      parameters: child.parameters,
+      payload: genOut.payload,
+      modelUsed: genOut.modelUsed,
+      modelVersion: genOut.modelVersion,
+      generatorClass: "GeneticEvolutionEngine",
+      generatorVersion: "1.1.0",
+      ollamaRequested: Boolean(input.use_ollama),
+      ollamaTargetModel: genOut.ollamaTargetModel,
+      ollamaFallbackTriggered: genOut.ollamaFallbackTriggered,
+      ollamaError: genOut.ollamaError,
+      seed: child.seed,
+      parentScenarioIds: child.parentIds,
+      extraProvenance: {
+        generation: child.generation,
+        operator: child.operator,
+        breeding_mode: breedingMode,
+        crossover_strategy: crossoverStrategy,
+        objective,
+        parent_scenario_ids: child.parentIds,
+        parent_titles: child.parentTitles,
+        parent_generations: child.parentGenerations,
+        root_ancestor_ids: child.rootAncestorIds,
+        root_ancestor_titles: child.rootAncestorTitles,
+        inherited_from_parent_a: child.inheritedFromA,
+        inherited_from_parent_b: child.inheritedFromB,
+        blended_domains: child.blendedDomains,
+        mutations_applied: child.mutationsApplied,
+        parameter_repairs: child.repairsApplied,
+        fitness: child.fitness,
+      },
       peerPayloads: batchPayloads,
-      randomSeed: child.seed,
     });
-    const finalScenario = validation.finalPayload;
+    const finalScenario = built.finalPayload;
     batchPayloads.push(finalScenario);
-    const scNow = new Date().toISOString();
-    const scenarioId = child.candidateId;
-
-    const narrativeText = [
-      `CATALYST: ${finalScenario.narrative_arcs.catalyst}`,
-      `ACCELERATION: ${finalScenario.narrative_arcs.acceleration}`,
-      `INFLECTION_POINT: ${finalScenario.narrative_arcs.inflection_point}`,
-      `STABILIZATION: ${finalScenario.narrative_arcs.stabilization}`,
-    ].join("\n\n");
-
-    const scenarioStatus = validation.passed ? "validated" : "rejected";
+    const scenarioId = built.scenario.id;
+    const scenarioStatus = built.scenario.status;
     if (scenarioStatus === "validated") validated += 1;
     else rejected += 1;
 
     const scenario: EvolvedScenarioRecord = {
-      id: scenarioId,
-      experiment_id: experimentId,
-      parameter_set_id: paramSetId,
-      title: finalScenario.title,
-      summary: finalScenario.executive_summary,
-      narrative: narrativeText,
-      structured_data: child.parameters,
-      assembled_data: {
-        scenario: finalScenario,
-        provenance: {
-          generator_class: "GeneticEvolutionEngine",
-          generator_version: "1.1.0",
-          random_seed: child.seed,
-          generation: child.generation,
-          operator: child.operator,
-          breeding_mode: breedingMode,
-          crossover_strategy: crossoverStrategy,
-          objective,
-          parent_scenario_ids: child.parentIds,
-          parent_titles: child.parentTitles,
-          parent_generations: child.parentGenerations,
-          root_ancestor_ids: child.rootAncestorIds,
-          root_ancestor_titles: child.rootAncestorTitles,
-          inherited_from_parent_a: child.inheritedFromA,
-          inherited_from_parent_b: child.inheritedFromB,
-          blended_domains: child.blendedDomains,
-          mutations_applied: child.mutationsApplied,
-          parameter_repairs: child.repairsApplied,
-          fitness: child.fitness,
-          model_version: genOut.modelVersion,
-          ollama_requested: Boolean(input.use_ollama),
-          ollama_target_model: genOut.ollamaTargetModel,
-          ollama_fallback_triggered: genOut.ollamaFallbackTriggered,
-          ollama_error: genOut.ollamaError,
-        },
-        correction_attempts: validation.attemptCount,
-        validation: {
-          passed: validation.passed,
-          termination_reason: validation.terminationReason,
-          iterations: validation.reports.length,
-          attempt_count: validation.attemptCount,
-          repairs_applied: validation.repairsApplied,
-          fields_changed: validation.fieldsChanged,
-          conflict_types: validation.conflictTypes,
-        },
-      },
-      generation_method: "genetic",
-      model_name: genOut.modelUsed,
-      model_version: genOut.modelVersion,
-      prompt_version: "v1.1",
-      schema_version: "0.1.0",
-      random_seed: child.seed,
-      parent_scenario_ids: child.parentIds,
-      status: scenarioStatus,
-      created_at: scNow,
-      updated_at: scNow,
-      validated_at: validation.passed ? scNow : null,
+      ...built.scenario,
       linked_signals: [],
     };
     scenarios.push(scenario);
@@ -1446,36 +1382,10 @@ export async function runEvolutionPipeline(input: {
       repairs_applied: child.repairsApplied,
       fitness: child.fitness,
       regime_tags: finalScenario.regime_tags,
-      status: scenarioStatus,
+      status: scenarioStatus === "validated" ? "validated" : "rejected",
     });
 
-    for (const report of validation.reports) {
-      for (const vr of report.results) {
-        validationRecords.push({
-          id: crypto.randomUUID(),
-          scenario_id: scenarioId,
-          validation_stage: vr.stage,
-          validator_name: vr.validator_name,
-          passed: vr.passed,
-          errors: vr.errors.slice(0, 20),
-          warnings: vr.warnings.slice(0, 20),
-          correction_iteration: report.iteration,
-          execution_metadata: {
-            duration_seconds: vr.duration_seconds,
-            attempt_count: validation.attemptCount,
-            repairs_applied: validation.repairsApplied,
-            fields_changed: validation.fieldsChanged,
-            conflict_types: validation.conflictTypes,
-            termination_reason: validation.terminationReason,
-            model_used: genOut.modelUsed,
-            model_version: genOut.modelVersion,
-            ollama_fallback_triggered: genOut.ollamaFallbackTriggered,
-            ollama_error: genOut.ollamaError,
-          },
-          created_at: scNow,
-        });
-      }
-    }
+    validationRecords.push(...built.validationRecords);
   }
 
   const completedAt = new Date().toISOString();

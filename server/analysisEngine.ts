@@ -4,7 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { EVOLUTION_OBJECTIVE_SPECS } from "./evolutionEngine.ts";
 import { getSourceGovernance, type SourceReviewStatus } from "./feedConnectors.ts";
+import { SeededRandom } from "./prng.ts";
 import {
+  clusterSignalEvents,
   detectValidatedTrendsReport,
   evaluateClassifierBenchmark,
   reprocessSignalRecord,
@@ -37,6 +39,9 @@ export interface DistributionStat {
   std_dev: number;
   max: number;
   ci95_halfwidth: number;
+  ci95_lower: number;
+  ci95_upper: number;
+  ci_method: "bootstrap_percentile";
   n: number;
   n_eff: number;
 }
@@ -172,7 +177,8 @@ function readModelConfigSummary(): {
 
 function computeDistribution(
   values: number[],
-  effectiveN: number
+  effectiveN: number,
+  seedTag = "dist"
 ): DistributionStat {
   const n = values.length;
   if (n === 0) {
@@ -183,6 +189,9 @@ function computeDistribution(
       std_dev: 0,
       max: 0,
       ci95_halfwidth: 0,
+      ci95_lower: 0,
+      ci95_upper: 0,
+      ci_method: "bootstrap_percentile",
       n: 0,
       n_eff: 0,
     };
@@ -197,15 +206,50 @@ function computeDistribution(
   const variance =
     values.reduce((acc, v) => acc + (v - mean) ** 2, 0) / n;
   const stdDev = Math.sqrt(variance);
-  const denom = Math.sqrt(Math.max(1, effectiveN));
-  const ci95 = 1.96 * (stdDev / denom);
+
+  let ciLower = min;
+  let ciUpper = max;
+  if (n === 1 || Math.abs(max - min) <= 1e-12) {
+    ciLower = min;
+    ciUpper = max;
+  } else {
+    const seedHex = crypto
+      .createHash("sha256")
+      .update(`${seedTag}|${n}|${ROUND3(min)}|${ROUND3(max)}|${ROUND3(mean)}`)
+      .digest("hex")
+      .slice(0, 8);
+    const seedInt = parseInt(seedHex, 16) % 2147483647 || 1;
+    const rng = new SeededRandom(seedInt);
+    const bootCount = 400;
+    const resampleSize = Math.max(1, Math.min(n, Math.round(effectiveN)));
+    const bootMeans: number[] = [];
+    for (let b = 0; b < bootCount; b += 1) {
+      let sum = 0;
+      for (let k = 0; k < resampleSize; k += 1) {
+        sum += values[rng.randint(0, n - 1)];
+      }
+      bootMeans.push(sum / resampleSize);
+    }
+    bootMeans.sort((a, b) => a - b);
+    const lowIdx = Math.floor(0.025 * (bootCount - 1));
+    const highIdx = Math.ceil(0.975 * (bootCount - 1));
+    ciLower = Math.max(min, Math.min(max, bootMeans[lowIdx]));
+    ciUpper = Math.max(ciLower, Math.min(max, bootMeans[highIdx]));
+  }
+  const rLower = ROUND3(ciLower);
+  const rUpper = ROUND3(ciUpper);
+  const ciHalfwidth = ROUND3((rUpper - rLower) / 2);
+
   return {
     min: ROUND3(min),
     mean: ROUND3(mean),
     median: ROUND3(median),
     std_dev: ROUND3(stdDev),
     max: ROUND3(max),
-    ci95_halfwidth: ROUND3(ci95),
+    ci95_halfwidth: ciHalfwidth,
+    ci95_lower: rLower,
+    ci95_upper: rUpper,
+    ci_method: "bootstrap_percentile",
     n,
     n_eff: ROUND1(effectiveN),
   };
@@ -229,6 +273,33 @@ function pearsonCorrelation(xs: number[], ys: number[]): number {
   const denom = Math.sqrt(denX * denY);
   if (denom <= 1e-12) return 0;
   return ROUND3(Math.max(-1, Math.min(1, num / denom)));
+}
+
+function toAverageRanks(values: number[]): number[] {
+  const n = values.length;
+  const indexed = values.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
+  const ranks = new Array<number>(n);
+  let i = 0;
+  while (i < n) {
+    let j = i + 1;
+    while (j < n && Math.abs(indexed[j].v - indexed[i].v) <= 1e-12) {
+      j += 1;
+    }
+    const avgRank = (i + j - 1) / 2 + 1;
+    for (let k = i; k < j; k += 1) {
+      ranks[indexed[k].i] = avgRank;
+    }
+    i = j;
+  }
+  return ranks;
+}
+
+export function spearmanCorrelation(xs: number[], ys: number[]): number {
+  const n = Math.min(xs.length, ys.length);
+  if (n < 2) return 0;
+  const rx = toAverageRanks(xs.slice(0, n));
+  const ry = toAverageRanks(ys.slice(0, n));
+  return pearsonCorrelation(rx, ry);
 }
 
 function computeNormalizedDispersion(group: ScenarioRecord[]): number {
@@ -284,10 +355,13 @@ export function buildAnalysisSuite(input: {
     ? input.foresightScorecards
     : [];
 
-  // Enrich legacy signals missing direction_profile without overwriting persisted classifications
-  const signals = input.signals.map((s) =>
+  // Enrich legacy signals missing direction_profile without overwriting persisted classifications,
+  // and compute cross-feed event clusters so multiplicity is surfaced consistently.
+  const enrichedSignals = input.signals.map((s) =>
     s.direction_profile ? s : reprocessSignalRecord(s, "direction_profile_enrichment")
   );
+  const eventClustering = clusterSignalEvents(enrichedSignals);
+  const signals = eventClustering.annotatedSignals;
 
   const expNameById = new Map(experiments.map((e) => [e.id, e.name]));
 
@@ -534,6 +608,10 @@ export function buildAnalysisSuite(input: {
   ).length;
   const signalSummary = {
     total_signals: signals.length,
+    unique_event_count: eventClustering.summary.unique_event_count,
+    syndicated_event_count: eventClustering.summary.syndicated_event_count,
+    mean_source_multiplicity: eventClustering.summary.mean_source_multiplicity,
+    max_source_multiplicity: eventClustering.summary.max_source_multiplicity,
     high_impact_count: signalHighImpactCount,
     active_sources: sourceBreakdown.length,
     independence_groups: independenceGroups.size,
@@ -557,10 +635,10 @@ export function buildAnalysisSuite(input: {
   const multiAsiGroup = scenarios.filter((s) => s.generation_method === "multi_asi");
 
   const nEffAll = computeEffectiveSampleSize(scenarios);
-  const nEffSpec = computeEffectiveSampleSize(specGroup);
-  const nEffEv = computeEffectiveSampleSize(evGroup);
-  const nEffGen = computeEffectiveSampleSize(genGroup);
-  const nEffMultiAsi = computeEffectiveSampleSize(multiAsiGroup);
+  const nEffSpec = computeEffectiveSampleSize(specGroup, scenarios);
+  const nEffEv = computeEffectiveSampleSize(evGroup, scenarios);
+  const nEffGen = computeEffectiveSampleSize(genGroup, scenarios);
+  const nEffMultiAsi = computeEffectiveSampleSize(multiAsiGroup, scenarios);
 
   const dimensions: Array<{
     key: string;
@@ -661,14 +739,14 @@ export function buildAnalysisSuite(input: {
     short_label: d.shortLabel,
     unit: d.unit,
     normalized: d.normalized,
-    all: computeDistribution(scenarios.map(d.extract), nEffAll),
-    speculative: computeDistribution(specGroup.map(d.extract), nEffSpec),
-    evidence_based: computeDistribution(evGroup.map(d.extract), nEffEv),
-    genetic: computeDistribution(genGroup.map(d.extract), nEffGen),
-    multi_asi: computeDistribution(multiAsiGroup.map(d.extract), nEffMultiAsi),
+    all: computeDistribution(scenarios.map(d.extract), nEffAll, `all:${d.key}`),
+    speculative: computeDistribution(specGroup.map(d.extract), nEffSpec, `spec:${d.key}`),
+    evidence_based: computeDistribution(evGroup.map(d.extract), nEffEv, `ev:${d.key}`),
+    genetic: computeDistribution(genGroup.map(d.extract), nEffGen, `gen:${d.key}`),
+    multi_asi: computeDistribution(multiAsiGroup.map(d.extract), nEffMultiAsi, `multi:${d.key}`),
   }));
 
-  // 7. Pairwise Pearson Correlation Matrices (Pooled + Within-Method Generator Constraints)
+  // 7. Pairwise Pearson & Spearman Rank Correlation Matrices (Pooled + Within-Method Generator Constraints)
   const corrDims = [
     dimensions[8], // horizon_years
     dimensions[0], // strategic_decisiveness
@@ -693,13 +771,19 @@ export function buildAnalysisSuite(input: {
         i === j ? 1 : pearsonCorrelation(series[i], series[j])
       )
     );
-    const pairs: Array<{ dim_a: string; dim_b: string; r: number }> = [];
+    const spearmanValues: number[][] = corrDims.map((_, i) =>
+      corrDims.map((__, j) =>
+        i === j ? 1 : spearmanCorrelation(series[i], series[j])
+      )
+    );
+    const pairs: Array<{ dim_a: string; dim_b: string; r: number; rho: number }> = [];
     for (let i = 0; i < corrDims.length; i += 1) {
       for (let j = i + 1; j < corrDims.length; j += 1) {
         pairs.push({
           dim_a: corrDims[i].label,
           dim_b: corrDims[j].label,
           r: values[i][j],
+          rho: spearmanValues[i][j],
         });
       }
     }
@@ -708,7 +792,12 @@ export function buildAnalysisSuite(input: {
       n: subset.length,
       dimensions: corrLabels,
       values,
-      top_pairs: pairs.sort((a, b) => Math.abs(b.r) - Math.abs(a.r)).slice(0, 6),
+      spearman_values: spearmanValues,
+      top_pairs: [...pairs].sort((a, b) => Math.abs(b.r) - Math.abs(a.r)).slice(0, 6),
+      top_spearman_pairs: [...pairs]
+        .sort((a, b) => Math.abs(b.rho) - Math.abs(a.rho))
+        .slice(0, 6)
+        .map((p) => ({ dim_a: p.dim_a, dim_b: p.dim_b, rho: p.rho })),
     };
   };
 
@@ -723,42 +812,68 @@ export function buildAnalysisSuite(input: {
       "Generated parameter correlations reflect structural generator coupling rules, coherence repairs, and evolutionary selection rather than empirical real-world causal laws.",
   };
 
-  // 8. 2D Phase Space Points per Scenario
-  const phaseSpacePoints = scenarios.map((s) => ({
-    id: s.id,
-    title: s.title,
-    experiment_name: expNameById.get(s.experiment_id) ?? "Experiment",
-    generation_method: s.generation_method,
-    status: s.status,
-    seed: s.random_seed,
-    horizon_years: s.structured_data.ai_capability_progression.horizon_years,
-    strategic_decisiveness: ROUND3(
-      s.structured_data.asi_emergence.strategic_decisiveness
-    ),
-    recursive_self_improvement_rate: ROUND3(
-      s.structured_data.ai_capability_progression.recursive_self_improvement_rate
-    ),
-    agentic_autonomy: ROUND3(s.structured_data.ai_architecture.agentic_autonomy),
-    alignment_maturity: ROUND3(
-      s.structured_data.alignment_and_control.alignment_maturity
-    ),
-    deception_risk: ROUND3(s.structured_data.alignment_and_control.deception_risk),
-    race_intensity: ROUND3(
-      s.structured_data.geopolitical_competition.race_intensity
-    ),
-    enforcement_capacity: ROUND3(
-      s.structured_data.governance_regime.enforcement_capacity
-    ),
-    human_agency_preservation: ROUND3(
-      s.structured_data.human_ai_relationship.human_agency_preservation
-    ),
-    productivity_multiplier: ROUND3(
-      s.structured_data.economic_transformation.productivity_multiplier
-    ),
-    takeoff_speed: s.assembled_data.scenario.emergence_profile.takeoff_speed,
-    emergence_mode: s.assembled_data.scenario.emergence_profile.mode,
-    regime_tags: s.assembled_data.scenario.regime_tags,
-  }));
+  // 8. 2D Phase Space Points per Scenario (all 30 Scenario ParameterConfig axes)
+  const phaseSpacePoints = scenarios.map((s) => {
+    const d = s.structured_data;
+    return {
+      id: s.id,
+      title: s.title,
+      experiment_name: expNameById.get(s.experiment_id) ?? "Experiment",
+      generation_method: s.generation_method,
+      status: s.status,
+      seed: s.random_seed,
+      // 16 Numeric parameters
+      horizon_years: d.ai_capability_progression.horizon_years,
+      recursive_self_improvement_rate: ROUND3(
+        d.ai_capability_progression.recursive_self_improvement_rate
+      ),
+      algorithmic_efficiency_gain: ROUND3(
+        d.technological_development.algorithmic_efficiency_gain
+      ),
+      agentic_autonomy: ROUND3(d.ai_architecture.agentic_autonomy),
+      interpretability_level: ROUND3(d.ai_architecture.interpretability_level),
+      automation_displacement: ROUND3(
+        d.economic_transformation.automation_displacement
+      ),
+      productivity_multiplier: ROUND3(
+        d.economic_transformation.productivity_multiplier
+      ),
+      enforcement_capacity: ROUND3(d.governance_regime.enforcement_capacity),
+      alignment_maturity: ROUND3(d.alignment_and_control.alignment_maturity),
+      deception_risk: ROUND3(d.alignment_and_control.deception_risk),
+      race_intensity: ROUND3(d.geopolitical_competition.race_intensity),
+      human_agency_preservation: ROUND3(
+        d.human_ai_relationship.human_agency_preservation
+      ),
+      societal_trust: ROUND3(d.human_ai_relationship.societal_trust),
+      open_source_viability: ROUND3(
+        d.technological_concentration.open_source_viability
+      ),
+      frontier_actor_count: d.technological_concentration.frontier_actor_count,
+      strategic_decisiveness: ROUND3(d.asi_emergence.strategic_decisiveness),
+      // 14 Categorical parameters
+      pace: d.ai_capability_progression.pace,
+      compute_scaling: d.technological_development.compute_scaling,
+      hardware_bottleneck: d.technological_development.hardware_bottleneck,
+      paradigm: d.ai_architecture.paradigm,
+      distribution_model: d.economic_transformation.distribution_model,
+      regulatory_model: d.governance_regime.regulatory_model,
+      international_coordination: d.governance_regime.international_coordination,
+      corrigibility: d.alignment_and_control.corrigibility,
+      polarity: d.geopolitical_competition.polarity,
+      espionage_and_proliferation:
+        d.geopolitical_competition.espionage_and_proliferation,
+      integration_mode: d.human_ai_relationship.integration_mode,
+      market_structure: d.technological_concentration.market_structure,
+      takeoff_speed:
+        d.asi_emergence.takeoff_speed ??
+        s.assembled_data.scenario.emergence_profile.takeoff_speed,
+      emergence_mode:
+        d.asi_emergence.emergence_mode ??
+        s.assembled_data.scenario.emergence_profile.mode,
+      regime_tags: s.assembled_data.scenario.regime_tags,
+    };
+  });
 
   // 9. Categorical Distributions
   const buildCategoricalBreakdown = (
@@ -1507,7 +1622,7 @@ export function buildAnalysisSuite(input: {
     },
   };
 
-  const buildMethodSummary = (group: ScenarioRecord[], effN: number) => {
+  const buildMethodSummary = (group: ScenarioRecord[], effN: number, scopeTag: string) => {
     const count = group.length;
     if (count === 0) {
       return {
@@ -1532,6 +1647,14 @@ export function buildAnalysisSuite(input: {
           horizon: 0,
           productivity: 0,
         },
+        ci95_bounds: {
+          decisiveness: { lower: 0, upper: 0 },
+          alignment_maturity: { lower: 0, upper: 0 },
+          deception_risk: { lower: 0, upper: 0 },
+          human_agency: { lower: 0, upper: 0 },
+          horizon: { lower: 0, upper: 0 },
+          productivity: { lower: 0, upper: 0 },
+        },
       };
     }
     const regimes = new Set(
@@ -1539,27 +1662,33 @@ export function buildAnalysisSuite(input: {
     );
     const dDec = computeDistribution(
       group.map((s) => s.structured_data.asi_emergence.strategic_decisiveness),
-      effN
+      effN,
+      `${scopeTag}:decisiveness`
     );
     const dAlign = computeDistribution(
       group.map((s) => s.structured_data.alignment_and_control.alignment_maturity),
-      effN
+      effN,
+      `${scopeTag}:alignment`
     );
     const dDecep = computeDistribution(
       group.map((s) => s.structured_data.alignment_and_control.deception_risk),
-      effN
+      effN,
+      `${scopeTag}:deception`
     );
     const dAgency = computeDistribution(
       group.map((s) => s.structured_data.human_ai_relationship.human_agency_preservation),
-      effN
+      effN,
+      `${scopeTag}:agency`
     );
     const dHor = computeDistribution(
       group.map((s) => s.structured_data.ai_capability_progression.horizon_years),
-      effN
+      effN,
+      `${scopeTag}:horizon`
     );
     const dProd = computeDistribution(
       group.map((s) => s.structured_data.economic_transformation.productivity_multiplier),
-      effN
+      effN,
+      `${scopeTag}:productivity`
     );
 
     const validatedInGroup = group.filter((s) => s.status === "validated").length;
@@ -1584,6 +1713,14 @@ export function buildAnalysisSuite(input: {
         human_agency: dAgency.ci95_halfwidth,
         horizon: dHor.ci95_halfwidth,
         productivity: dProd.ci95_halfwidth,
+      },
+      ci95_bounds: {
+        decisiveness: { lower: dDec.ci95_lower, upper: dDec.ci95_upper },
+        alignment_maturity: { lower: dAlign.ci95_lower, upper: dAlign.ci95_upper },
+        deception_risk: { lower: dDecep.ci95_lower, upper: dDecep.ci95_upper },
+        human_agency: { lower: dAgency.ci95_lower, upper: dAgency.ci95_upper },
+        horizon: { lower: dHor.ci95_lower, upper: dHor.ci95_upper },
+        productivity: { lower: dProd.ci95_lower, upper: dProd.ci95_upper },
       },
     };
   };
@@ -1610,7 +1747,7 @@ export function buildAnalysisSuite(input: {
         avg_productivity: 0,
       };
     }
-    const effN = computeEffectiveSampleSize(group);
+    const effN = computeEffectiveSampleSize(group, scenarios);
     const meanOf = (fn: (s: ScenarioRecord) => number) =>
       ROUND3(group.reduce((acc, s) => acc + fn(s), 0) / count);
     return {
@@ -1678,6 +1815,7 @@ export function buildAnalysisSuite(input: {
       well_formed_scenarios: wellFormedCount,
       rejected_scenarios: rejectedCount,
       signals: signals.length,
+      unique_events: eventClustering.summary.unique_event_count,
       provenance_links: effectiveScenarioSignals.length,
       validated_trends: validatedTrends.trends.length,
       calibration_runs: calibrationReports.length,
@@ -1685,6 +1823,7 @@ export function buildAnalysisSuite(input: {
     },
     signal_analysis: {
       summary: signalSummary,
+      event_clustering: eventClustering.summary,
       classifications: signalClassifications,
       scatter_points: signalScatter,
       source_breakdown: sourceBreakdown,
@@ -1696,10 +1835,10 @@ export function buildAnalysisSuite(input: {
     },
     scenario_analysis: {
       method_summary: {
-        speculative: buildMethodSummary(specGroup, nEffSpec),
-        evidence_based: buildMethodSummary(evGroup, nEffEv),
-        genetic: buildMethodSummary(genGroup, nEffGen),
-        multi_asi: buildMethodSummary(multiAsiGroup, nEffMultiAsi),
+        speculative: buildMethodSummary(specGroup, nEffSpec, "speculative"),
+        evidence_based: buildMethodSummary(evGroup, nEffEv, "evidence_based"),
+        genetic: buildMethodSummary(genGroup, nEffGen, "genetic"),
+        multi_asi: buildMethodSummary(multiAsiGroup, nEffMultiAsi, "multi_asi"),
       },
       cohort_tiers: cohortTiers,
       parameter_profiles: parameterProfiles,

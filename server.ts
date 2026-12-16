@@ -1,9 +1,37 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import { createApiRouter } from "./server/routes.ts";
 
-function resolvePort(): number {
+export function loadDotEnvFile(envPath = path.resolve(process.cwd(), ".env")): void {
+  if (!fs.existsSync(envPath)) return;
+  try {
+    const raw = fs.readFileSync(envPath, "utf-8");
+    for (const rawLine of raw.split(/\r?\n/)) {
+      const trimmed = rawLine.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const line = trimmed.startsWith("export ") ? trimmed.slice(7).trim() : trimmed;
+      const eqIdx = line.indexOf("=");
+      if (eqIdx <= 0) continue;
+      const key = line.slice(0, eqIdx).trim();
+      let val = line.slice(eqIdx + 1).trim();
+      if (
+        (val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))
+      ) {
+        val = val.slice(1, -1);
+      }
+      if (key && process.env[key] === undefined) {
+        process.env[key] = val;
+      }
+    }
+  } catch (err) {
+    console.warn(`Warning: failed to read ${envPath}:`, err);
+  }
+}
+
+export function resolvePort(): number {
   const portArgIdx = process.argv.indexOf("--port");
   if (portArgIdx !== -1 && process.argv[portArgIdx + 1]) {
     const parsed = Number(process.argv[portArgIdx + 1]);
@@ -18,7 +46,6 @@ function resolvePort(): number {
   return 3000;
 }
 
-const PORT = resolvePort();
 const HOST = "0.0.0.0";
 
 const VITE_CLIENT_NOOP_SHIM = `
@@ -64,7 +91,10 @@ export function injectQuery(url, queryToInject) {
 export class ErrorOverlay extends HTMLElement {}
 `;
 
-function startServer(): void {
+export function createOasiosApp(options?: {
+  isProd?: boolean;
+  distDir?: string;
+}): express.Express {
   const app = express();
   app.use(express.json({ limit: "32mb" }));
   app.use(express.urlencoded({ limit: "32mb", extended: true }));
@@ -98,8 +128,8 @@ function startServer(): void {
     res.status(204).end();
   });
 
-  const distDir = path.resolve(process.cwd(), "dist");
-  const isProd = process.env.NODE_ENV === "production";
+  const distDir = options?.distDir ?? path.resolve(process.cwd(), "dist");
+  const isProd = options?.isProd ?? process.env.NODE_ENV === "production";
 
   if (!isProd) {
     // HMR is disabled in this environment; serve a WebSocket-free Vite client shim
@@ -122,17 +152,71 @@ function startServer(): void {
         .then((vite) => vite.middlewares(req, res, next))
         .catch(next);
     });
-  } else if (fs.existsSync(distDir)) {
-    app.use(express.static(distDir));
-    app.get("*", (_req, res) => {
-      res.sendFile(path.join(distDir, "index.html"));
-    });
+  } else {
+    const indexPath = path.join(distDir, "index.html");
+    if (fs.existsSync(indexPath)) {
+      app.use(express.static(distDir));
+      // Express 5 requires named wildcard parameters (/{*splat}); bare "*" throws TypeError
+      app.get("/{*splat}", (req, res, next) => {
+        if (req.path === "/api" || req.path.startsWith("/api/")) {
+          return next();
+        }
+        res.sendFile(indexPath);
+      });
+    } else {
+      console.error(
+        `[OASIOS] Production build missing (${indexPath}). Run 'npm run build' or 'npm run setup' first.`
+      );
+      app.get("/{*splat}", (req, res, next) => {
+        if (req.path === "/api" || req.path.startsWith("/api/")) {
+          return next();
+        }
+        res.status(503).type("html").send(`<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><title>OASIOS — Build Required</title></head>
+  <body style="font-family:system-ui,sans-serif;max-width:640px;margin:48px auto;padding:0 20px;line-height:1.5;color:#0f172a">
+    <h1>OASIOS Observatory — Frontend Build Missing</h1>
+    <p>The server is running in <code>NODE_ENV=production</code>, but <code>dist/index.html</code> has not been built yet.</p>
+    <pre style="background:#f1f5f9;padding:12px;border-radius:6px">npm run build && npm run start:local</pre>
+    <p>Or run the interactive installer &amp; health check: <code>npm run setup</code></p>
+    <p>API health endpoint is live at <a href="/api/health">/api/health</a>.</p>
+  </body>
+</html>`);
+      });
+    }
   }
 
-  const server = app.listen(PORT, HOST, () => {
+  return app;
+}
+
+export function startServer(): void {
+  loadDotEnvFile();
+  const port = resolvePort();
+  const isProd = process.env.NODE_ENV === "production";
+  const app = createOasiosApp({ isProd });
+
+  const server = app.listen(port, HOST, () => {
     console.log(
-      `OASIOS Observatory listening on http://localhost:${PORT} (http://${HOST}:${PORT}, mode=${isProd ? "prod" : "dev"})`
+      `OASIOS Observatory listening on http://localhost:${port} (http://${HOST}:${port}, mode=${isProd ? "prod" : "dev"})`
     );
+  });
+
+  server.on("error", (err: NodeJS.ErrnoException) => {
+    if (err.code === "EADDRINUSE") {
+      console.error(
+        `\n[OASIOS] Port ${port} is already in use.\n` +
+          `Fix options:\n` +
+          `  1. Start on another port: PORT=3001 npm run start:local\n` +
+          `  2. Stop the process using port ${port}, then retry.\n`
+      );
+    } else if (err.code === "EACCES") {
+      console.error(
+        `\n[OASIOS] Permission denied binding to port ${port}. Choose a port >= 1024 (e.g., PORT=3000).\n`
+      );
+    } else {
+      console.error("\n[OASIOS] Failed to start HTTP server:", err);
+    }
+    process.exit(1);
   });
 
   const shutdown = () => {
@@ -142,4 +226,17 @@ function startServer(): void {
   process.on("SIGINT", shutdown);
 }
 
-startServer();
+const isDirectEntry = (() => {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return path.resolve(entry) === path.resolve(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+})();
+
+if (isDirectEntry) {
+  startServer();
+}
+

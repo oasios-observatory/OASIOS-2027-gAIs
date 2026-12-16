@@ -1,5 +1,15 @@
 import crypto from "node:crypto";
 import { buildAnalysisSuite } from "./analysisEngine.ts";
+import { resolveDiagnosticGateConfig } from "./diagnosticGate.ts";
+import {
+  runEvolutionPipeline,
+  type BreedingMode,
+  type CrossoverStrategy,
+  type EvolutionCohortQuality,
+  type EvolutionLineageRecord,
+  type EvolutionObjective,
+  type GenerationMetric,
+} from "./evolutionEngine.ts";
 import {
   fetchFeedItems,
   type FeedSourceRecord,
@@ -13,16 +23,18 @@ import {
   generateEvidenceParameters,
   generateSpeculativeParameters,
 } from "./parameterEngine.ts";
+import {
+  attachDiagnosticGateToExperiment,
+  buildEvidenceSignalLinks,
+  buildScenarioRecordWithValidation,
+  resolveExperimentDefaults,
+} from "./pipelineShared.ts";
 import { generateNarrativeWithOptionalOllama } from "./scenarioEngine.ts";
 import {
   computeSignalCorpusHash,
   processRawSignal,
   reprocessSignalRecord,
 } from "./signalEngine.ts";
-import {
-  evaluateDiagnosticGate,
-  resolveDiagnosticGateConfig,
-} from "./diagnosticGate.ts";
 import type {
   DiagnosticGateAssessment,
   ExperimentRecord,
@@ -37,7 +49,6 @@ import type {
   SignalRecord,
   ValidationRecord,
 } from "./types.ts";
-import { validateScenarioWithRepair } from "./validationEngine.ts";
 
 export interface LinkedSignalPreview {
   signal_id: string;
@@ -59,7 +70,7 @@ export async function executeExperimentStateless(input: {
   generation_method: GenerationMethod;
   random_seed?: number | null;
   created_at?: string;
-  count: number;
+  count?: number;
   existing_parameter_count?: number;
   signals: SignalRecord[];
   use_ollama?: boolean;
@@ -72,6 +83,16 @@ export async function executeExperimentStateless(input: {
   existing_signal_usage?: Record<string, number> | null;
   focal_stratum_mode?: "balanced" | "domain_stratified" | null;
   resample_provenance?: DiagnosticGateAssessment["resample_provenance"];
+  parent_scenarios?: ScenarioRecord[];
+  archive_scenarios?: ScenarioRecord[];
+  generations?: number;
+  population_size?: number;
+  offspring_count?: number;
+  breeding_mode?: BreedingMode;
+  crossover_strategy?: CrossoverStrategy;
+  objective?: EvolutionObjective;
+  mutation_rate?: number;
+  mutation_strength?: number;
 }): Promise<{
   experiment: ExperimentRecord;
   parameterSets: ParameterSetRecord[];
@@ -80,25 +101,102 @@ export async function executeExperimentStateless(input: {
   validated: number;
   rejected: number;
   diagnostic_gate: DiagnosticGateAssessment;
+  generation_history?: GenerationMetric[];
+  lineage?: EvolutionLineageRecord[];
+  cohort_quality?: EvolutionCohortQuality;
 }> {
+  const expDefaults = resolveExperimentDefaults();
+  const requestedCount = Math.max(
+    1,
+    Math.min(20, Math.trunc(input.count ?? expDefaults.default_count))
+  );
+
   if (input.generation_method === "genetic") {
-    throw new Error("Not yet migrated: Genetic algorithm execution is planned.");
+    const parents = Array.isArray(input.parent_scenarios)
+      ? input.parent_scenarios
+      : [];
+    const breedingMode: BreedingMode =
+      input.breeding_mode ?? "crossover_and_mutation";
+    if (parents.length < 1) {
+      throw new Error(
+        "At least 1 parent scenario is required to run genetic evolution."
+      );
+    }
+    if (breedingMode !== "mutation_only" && parents.length < 2) {
+      throw new Error(
+        "Cross-breeding genetic evolution requires at least 2 parent scenarios."
+      );
+    }
+
+    const evoResult = await runEvolutionPipeline({
+      experiment_id: input.experiment_id,
+      experiment_name: input.name,
+      description: input.description ?? null,
+      parent_scenarios: parents,
+      archive_scenarios:
+        Array.isArray(input.archive_scenarios) && input.archive_scenarios.length > 0
+          ? input.archive_scenarios
+          : parents,
+      generations: input.generations ?? expDefaults.default_generations,
+      population_size: input.population_size ?? expDefaults.default_population_size,
+      offspring_count:
+        input.offspring_count ??
+        Math.max(1, Math.min(8, requestedCount)),
+      breeding_mode: breedingMode,
+      crossover_strategy: input.crossover_strategy,
+      objective: input.objective,
+      mutation_rate: input.mutation_rate ?? expDefaults.default_mutation_rate,
+      mutation_strength:
+        input.mutation_strength ?? expDefaults.default_mutation_strength,
+      random_seed:
+        typeof input.random_seed === "number"
+          ? Math.trunc(input.random_seed)
+          : expDefaults.random_seed ?? expDefaults.default_random_seed,
+      use_ollama: Boolean(input.use_ollama),
+      model: input.model,
+    });
+
+    if (input.created_at) {
+      evoResult.experiment.created_at = input.created_at;
+    }
+    const diagnosticGate = attachDiagnosticGateToExperiment({
+      experiment: evoResult.experiment,
+      scenarios: evoResult.scenarios,
+      signals: input.signals,
+      validationResults: evoResult.validationRecords,
+      persistedForAudit: false,
+      resampleProvenance: input.resample_provenance ?? null,
+    });
+
+    return {
+      experiment: evoResult.experiment,
+      parameterSets: evoResult.parameterSets,
+      scenarios: evoResult.scenarios.map((s) => ({ ...s, linked_signals: [] })),
+      validationRecords: evoResult.validationRecords,
+      validated: evoResult.validated,
+      rejected: evoResult.rejected,
+      diagnostic_gate: diagnosticGate,
+      generation_history: evoResult.generation_history,
+      lineage: evoResult.lineage,
+      cohort_quality: evoResult.cohort_quality,
+    };
   }
 
   if (input.generation_method === "multi_asi") {
     const startedIso = new Date().toISOString();
     const experimentId = input.experiment_id || crypto.randomUUID();
     const baseSeed =
-      typeof input.random_seed === "number" ? Math.trunc(input.random_seed) : 450;
+      typeof input.random_seed === "number"
+        ? Math.trunc(input.random_seed)
+        : expDefaults.default_multi_asi_seed;
     const existingCount = Math.max(0, Math.trunc(input.existing_parameter_count ?? 0));
-    const count = Math.max(1, Math.min(20, Math.trunc(input.count)));
     const parameterSets: ParameterSetRecord[] = [];
     const scenarios: StatelessScenarioRecord[] = [];
     const validationRecords: ValidationRecord[] = [];
     let validated = 0;
     let rejected = 0;
 
-    for (let i = 0; i < count; i += 1) {
+    for (let i = 0; i < requestedCount; i += 1) {
       const preset = MULTI_ASI_PRESETS[(existingCount + i) % MULTI_ASI_PRESETS.length];
       const out = await runMultiAsiPipeline({
         experiment_id: experimentId,
@@ -119,28 +217,27 @@ export async function executeExperimentStateless(input: {
     }
 
     const completedIso = new Date().toISOString();
-    const diagnosticGate = evaluateDiagnosticGate({
-      scope: "batch",
-      scenarios,
-      signals: input.signals,
-      validationResults: validationRecords,
-      persistedForAudit: false,
-      resampleProvenance: input.resample_provenance ?? null,
-    });
     const experiment: ExperimentRecord = {
       id: experimentId,
       name: input.name?.trim() || `Multi-ASI ${startedIso.slice(0, 19).replace("T", " ")}`,
       description: input.description ?? null,
       generation_method: "multi_asi",
       status: "completed",
-      configuration: { diagnostic_gate: diagnosticGate },
-      diagnostic_gate: diagnosticGate,
+      configuration: {},
       random_seed: baseSeed,
       created_at: input.created_at || startedIso,
       updated_at: completedIso,
       started_at: startedIso,
       completed_at: completedIso,
     };
+    const diagnosticGate = attachDiagnosticGateToExperiment({
+      experiment,
+      scenarios,
+      signals: input.signals,
+      validationResults: validationRecords,
+      persistedForAudit: false,
+      resampleProvenance: input.resample_provenance ?? null,
+    });
     return {
       experiment,
       parameterSets,
@@ -161,9 +258,11 @@ export async function executeExperimentStateless(input: {
   const startedAt = now.toISOString();
   const experimentId = input.experiment_id || crypto.randomUUID();
   const baseSeed =
-    typeof input.random_seed === "number" ? Math.trunc(input.random_seed) : 200;
+    typeof input.random_seed === "number"
+      ? Math.trunc(input.random_seed)
+      : expDefaults.random_seed ?? expDefaults.default_random_seed;
   const existingCount = Math.max(0, Math.trunc(input.existing_parameter_count ?? 0));
-  const count = Math.max(1, Math.min(20, Math.trunc(input.count)));
+  const count = requestedCount;
   const isEvidence = input.generation_method === "evidence_based";
 
   const parameterSets: ParameterSetRecord[] = [];
@@ -251,92 +350,41 @@ export async function executeExperimentStateless(input: {
       input.model || ollamaCfg.pipeline_default_model
     );
 
-    const validation = validateScenarioWithRepair(genOut.payload, parameters, {
+    const built = buildScenarioRecordWithValidation({
+      experimentId,
+      parameterSetId: paramSetId,
+      method: input.generation_method,
+      parameters,
+      payload: genOut.payload,
+      modelUsed: genOut.modelUsed,
+      modelVersion: genOut.modelVersion,
+      ollamaRequested: Boolean(input.use_ollama),
+      ollamaTargetModel: genOut.ollamaTargetModel,
+      ollamaFallbackTriggered: genOut.ollamaFallbackTriggered,
+      ollamaError: genOut.ollamaError,
+      corpusSha256,
+      seed,
       peerPayloads: batchPayloads,
-      randomSeed: seed,
     });
-    const finalScenario = validation.finalPayload;
-    batchPayloads.push(finalScenario);
-    const scNow = new Date().toISOString();
-    const scenarioId = crypto.randomUUID();
+    batchPayloads.push(built.finalPayload);
 
-    const narrativeText = [
-      `CATALYST: ${finalScenario.narrative_arcs.catalyst}`,
-      `ACCELERATION: ${finalScenario.narrative_arcs.acceleration}`,
-      `INFLECTION_POINT: ${finalScenario.narrative_arcs.inflection_point}`,
-      `STABILIZATION: ${finalScenario.narrative_arcs.stabilization}`,
-    ].join("\n\n");
-
-    const anchorById = new Map(anchorMetadata.map((a) => [a.signal_id, a]));
     const linkedSignals: LinkedSignalPreview[] = isEvidence
-      ? selectedSignals.slice(0, 20).map((sig) => {
-          const anchor = anchorById.get(sig.id);
-          const weight =
-            anchor?.influence_weight ??
-            Math.round(
-              Math.max(
-                0.08,
-                Math.min(
-                  1,
-                  sig.relevance_score * Math.max(0.15, sig.confidence_score)
-                )
-              ) * 10000
-            ) / 10000;
-          const pol = anchor?.overall_polarity ?? "neutral";
-          return {
-            signal_id: sig.id,
-            title: sig.title,
-            classification: sig.classification,
-            relevance_score: sig.relevance_score,
-            relationship_description: `Evidence signal (${sig.classification}, polarity=${pol}) propagated from parameter set ${paramSetId} (weight=${weight})`,
-            influence_weight: weight,
-          };
-        })
+      ? buildEvidenceSignalLinks({
+          selectedSignals,
+          anchorMetadata,
+          parameterSetId: paramSetId,
+        }).map((link) => ({
+          signal_id: link.signal_id,
+          title: link.title,
+          classification: link.classification,
+          relevance_score: link.relevance_score,
+          relationship_description: link.scenario_relationship_description,
+          influence_weight: link.influence_weight,
+        }))
       : [];
 
     const scenario: StatelessScenarioRecord = {
-      id: scenarioId,
-      experiment_id: experimentId,
-      parameter_set_id: paramSetId,
-      title: finalScenario.title,
-      summary: finalScenario.executive_summary,
-      narrative: narrativeText,
-      structured_data: parameters,
-      assembled_data: {
-        scenario: finalScenario,
-        provenance: {
-          generator_class: "ScenarioGenerator",
-          generator_version: "0.1.0",
-          random_seed: seed,
-          corpus_sha256: corpusSha256,
-          model_version: genOut.modelVersion,
-          ollama_requested: Boolean(input.use_ollama),
-          ollama_target_model: genOut.ollamaTargetModel,
-          ollama_fallback_triggered: genOut.ollamaFallbackTriggered,
-          ollama_error: genOut.ollamaError,
-        },
-        correction_attempts: validation.attemptCount,
-        validation: {
-          passed: validation.passed,
-          termination_reason: validation.terminationReason,
-          iterations: validation.reports.length,
-          attempt_count: validation.attemptCount,
-          repairs_applied: validation.repairsApplied,
-          fields_changed: validation.fieldsChanged,
-          conflict_types: validation.conflictTypes,
-        },
-      },
-      generation_method: input.generation_method,
-      model_name: genOut.modelUsed,
-      model_version: genOut.modelVersion,
-      prompt_version: "v1.1",
-      schema_version: "0.1.0",
-      random_seed: seed,
-      parent_scenario_ids: [],
-      status: validation.passed ? "validated" : "rejected",
-      created_at: scNow,
-      updated_at: scNow,
-      validated_at: validation.passed ? scNow : null,
+      ...built.scenario,
       linked_signals: linkedSignals,
     };
     scenarios.push(scenario);
@@ -344,58 +392,31 @@ export async function executeExperimentStateless(input: {
     if (scenario.status === "validated") validated += 1;
     else rejected += 1;
 
-    for (const report of validation.reports) {
-      for (const vr of report.results) {
-        validationRecords.push({
-          id: crypto.randomUUID(),
-          scenario_id: scenarioId,
-          validation_stage: vr.stage,
-          validator_name: vr.validator_name,
-          passed: vr.passed,
-          errors: vr.errors.slice(0, 20),
-          warnings: vr.warnings.slice(0, 20),
-          correction_iteration: report.iteration,
-          execution_metadata: {
-            duration_seconds: vr.duration_seconds,
-            attempt_count: validation.attemptCount,
-            repairs_applied: validation.repairsApplied,
-            fields_changed: validation.fieldsChanged,
-            conflict_types: validation.conflictTypes,
-            termination_reason: validation.terminationReason,
-            model_used: genOut.modelUsed,
-            model_version: genOut.modelVersion,
-            ollama_fallback_triggered: genOut.ollamaFallbackTriggered,
-            ollama_error: genOut.ollamaError,
-          },
-          created_at: scNow,
-        });
-      }
-    }
+    validationRecords.push(...built.validationRecords);
   }
 
   const completedAt = new Date().toISOString();
-  const diagnosticGate = evaluateDiagnosticGate({
-    scope: "batch",
-    scenarios,
-    signals: cleanSignals,
-    validationResults: validationRecords,
-    persistedForAudit: false,
-    resampleProvenance: input.resample_provenance ?? null,
-  });
   const experiment: ExperimentRecord = {
     id: experimentId,
     name: input.name?.trim() || defaultName,
     description: input.description ?? null,
     generation_method: input.generation_method,
     status: "completed",
-    configuration: { diagnostic_gate: diagnosticGate },
-    diagnostic_gate: diagnosticGate,
+    configuration: {},
     random_seed: baseSeed,
     created_at: input.created_at || startedAt,
     updated_at: completedAt,
     started_at: startedAt,
     completed_at: completedAt,
   };
+  const diagnosticGate = attachDiagnosticGateToExperiment({
+    experiment,
+    scenarios,
+    signals: cleanSignals,
+    validationResults: validationRecords,
+    persistedForAudit: false,
+    resampleProvenance: input.resample_provenance ?? null,
+  });
 
   return {
     experiment,
@@ -426,12 +447,15 @@ export async function resampleBlockedEvidenceStateless(input: {
   previous_publication_state?: PublicationState | null;
 }) {
   const gateCfg = resolveDiagnosticGateConfig();
+  const expDefaults = resolveExperimentDefaults();
   const targetCount = Math.max(
     gateCfg.min_resample_batch_count,
     Math.min(20, Math.trunc(input.count ?? gateCfg.min_resample_batch_count))
   );
   const baseSeed =
-    typeof input.random_seed === "number" ? Math.trunc(input.random_seed) : 200;
+    typeof input.random_seed === "number"
+      ? Math.trunc(input.random_seed)
+      : expDefaults.random_seed ?? expDefaults.default_random_seed;
   const maxAttempts = gateCfg.max_resample_attempts;
 
   let bestResult: Awaited<ReturnType<typeof executeExperimentStateless>> | null = null;
@@ -1151,6 +1175,8 @@ export function buildReportDataPayload(input: {
           ? Math.round((rejectedCount / scenarios.length) * 1000) / 10
           : 0,
       signals: signals.length,
+      unique_events: suite.signal_analysis.summary.unique_event_count,
+      mean_source_multiplicity: suite.signal_analysis.summary.mean_source_multiplicity,
       active_sources: suite.signal_analysis.summary.active_sources,
       independence_groups: suite.signal_analysis.summary.independence_groups,
       high_impact_signals: suite.signal_analysis.summary.high_impact_count,
@@ -1163,6 +1189,7 @@ export function buildReportDataPayload(input: {
     },
     signal_analysis: {
       summary: suite.signal_analysis.summary,
+      event_clustering: suite.signal_analysis.event_clustering,
       classifications: suite.signal_analysis.classifications,
       scatter_points: suite.signal_analysis.scatter_points,
       source_breakdown: suite.signal_analysis.source_breakdown,

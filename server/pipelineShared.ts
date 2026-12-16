@@ -1,0 +1,311 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { evaluateDiagnosticGate } from "./diagnosticGate.ts";
+import type {
+  DiagnosticGateAssessment,
+  ExperimentRecord,
+  GenerationMethod,
+  ParameterConfig,
+  ParameterSetRecord,
+  ParameterSetSignalLink,
+  ScenarioPayload,
+  ScenarioRecord,
+  ScenarioSignalLink,
+  SignalRecord,
+  ValidationRecord,
+} from "./types.ts";
+import { validateScenarioWithRepair } from "./validationEngine.ts";
+
+export interface ExperimentDefaultsConfig {
+  default_population_size: number;
+  default_generations: number;
+  random_seed: number | null;
+  default_count: number;
+  default_random_seed: number;
+  default_multi_asi_seed: number;
+  default_offspring_count: number;
+  default_mutation_rate: number;
+  default_mutation_strength: number;
+  default_clone_distance_epsilon: number;
+}
+
+export function resolveExperimentDefaults(): ExperimentDefaultsConfig {
+  try {
+    const cfgPath = path.resolve(process.cwd(), "config", "experiments.json");
+    if (fs.existsSync(cfgPath)) {
+      const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8")) as Record<
+        string,
+        unknown
+      >;
+      const intIn = (k: string, fb: number, min: number, max: number) =>
+        typeof parsed[k] === "number" && Number.isFinite(parsed[k] as number)
+          ? Math.max(min, Math.min(max, Math.trunc(parsed[k] as number)))
+          : fb;
+      const floatIn = (k: string, fb: number, min: number, max: number) =>
+        typeof parsed[k] === "number" && Number.isFinite(parsed[k] as number)
+          ? Math.max(min, Math.min(max, Number(parsed[k])))
+          : fb;
+      const seed =
+        typeof parsed.random_seed === "number" && Number.isFinite(parsed.random_seed)
+          ? Math.trunc(parsed.random_seed)
+          : null;
+      return {
+        default_population_size: intIn("default_population_size", 20, 4, 50),
+        default_generations: intIn("default_generations", 10, 1, 25),
+        random_seed: seed,
+        default_count: intIn("default_count", 3, 1, 20),
+        default_random_seed: intIn("default_random_seed", 200, 0, 1_000_000_000),
+        default_multi_asi_seed: intIn("default_multi_asi_seed", 450, 0, 1_000_000_000),
+        default_offspring_count: intIn("default_offspring_count", 4, 1, 8),
+        default_mutation_rate: floatIn("default_mutation_rate", 0.25, 0.05, 0.85),
+        default_mutation_strength: floatIn("default_mutation_strength", 0.18, 0.05, 0.45),
+        default_clone_distance_epsilon: floatIn("default_clone_distance_epsilon", 0.08, 0.01, 0.4),
+      };
+    }
+  } catch {
+    // Fall back to canonical experiment defaults
+  }
+  return {
+    default_population_size: 20,
+    default_generations: 10,
+    random_seed: null,
+    default_count: 3,
+    default_random_seed: 200,
+    default_multi_asi_seed: 450,
+    default_offspring_count: 4,
+    default_mutation_rate: 0.25,
+    default_mutation_strength: 0.18,
+    default_clone_distance_epsilon: 0.08,
+  };
+}
+
+export function formatScenarioNarrativeText(payload: ScenarioPayload): string {
+  return [
+    `CATALYST: ${payload.narrative_arcs.catalyst}`,
+    `ACCELERATION: ${payload.narrative_arcs.acceleration}`,
+    `INFLECTION_POINT: ${payload.narrative_arcs.inflection_point}`,
+    `STABILIZATION: ${payload.narrative_arcs.stabilization}`,
+  ].join("\n\n");
+}
+
+export function buildEvidenceSignalLinks(input: {
+  selectedSignals: SignalRecord[];
+  anchorMetadata: Array<{
+    signal_id: string;
+    influence_weight: number;
+    overall_polarity?: string;
+  }>;
+  parameterSetId: string;
+}): Array<{
+  signal_id: string;
+  title: string;
+  classification: string;
+  relevance_score: number;
+  influence_weight: number;
+  parameter_set_description: string;
+  scenario_relationship_description: string;
+}> {
+  const anchorById = new Map(input.anchorMetadata.map((a) => [a.signal_id, a]));
+  return input.selectedSignals.slice(0, 20).map((sig) => {
+    const anchor = anchorById.get(sig.id);
+    const weight =
+      anchor?.influence_weight ??
+      Math.round(
+        Math.max(
+          0.08,
+          Math.min(1, sig.relevance_score * Math.max(0.15, sig.confidence_score))
+        ) * 10000
+      ) / 10000;
+    const pol = anchor?.overall_polarity ?? "neutral";
+    return {
+      signal_id: sig.id,
+      title: sig.title,
+      classification: sig.classification,
+      relevance_score: sig.relevance_score,
+      influence_weight: weight,
+      parameter_set_description: `Evidence signal (${sig.classification}, polarity=${pol}) applied during EvidenceParameterGenerator`,
+      scenario_relationship_description: `Evidence signal (${sig.classification}, polarity=${pol}) propagated from parameter set ${input.parameterSetId} (weight=${weight})`,
+    };
+  });
+}
+
+export function buildScenarioRecordWithValidation(input: {
+  scenarioId?: string;
+  experimentId: string;
+  parameterSetId: string;
+  method: GenerationMethod;
+  parameters: ParameterConfig;
+  payload: ScenarioPayload;
+  modelUsed: string;
+  modelVersion: string;
+  promptVersion?: string;
+  schemaVersion?: string;
+  generatorClass?: string;
+  generatorVersion?: string;
+  ollamaRequested: boolean;
+  ollamaTargetModel: string | null;
+  ollamaFallbackTriggered: boolean;
+  ollamaError: string | null;
+  corpusSha256?: string | null;
+  seed: number | null;
+  parentScenarioIds?: string[];
+  extraProvenance?: Record<string, unknown>;
+  peerPayloads?: ScenarioPayload[];
+  timestamp?: string;
+}): {
+  scenario: ScenarioRecord;
+  validationRecords: ValidationRecord[];
+  finalPayload: ScenarioPayload;
+} {
+  const validation = validateScenarioWithRepair(input.payload, input.parameters, {
+    peerPayloads: input.peerPayloads,
+    randomSeed: input.seed,
+  });
+  const finalScenario = validation.finalPayload;
+  const now = input.timestamp ?? new Date().toISOString();
+  const scenarioId = input.scenarioId || crypto.randomUUID();
+  const passed = validation.passed;
+
+  const provenance: Record<string, unknown> = {
+    generator_class: input.generatorClass ?? "ScenarioGenerator",
+    generator_version: input.generatorVersion ?? "0.1.0",
+    random_seed: input.seed,
+    ...(input.corpusSha256 !== undefined ? { corpus_sha256: input.corpusSha256 } : {}),
+    ...(input.extraProvenance ?? {}),
+    model_version: input.modelVersion,
+    ollama_requested: input.ollamaRequested,
+    ollama_target_model: input.ollamaTargetModel,
+    ollama_fallback_triggered: input.ollamaFallbackTriggered,
+    ollama_error: input.ollamaError,
+  };
+
+  const scenario: ScenarioRecord = {
+    id: scenarioId,
+    experiment_id: input.experimentId,
+    parameter_set_id: input.parameterSetId,
+    title: finalScenario.title,
+    summary: finalScenario.executive_summary,
+    narrative: formatScenarioNarrativeText(finalScenario),
+    structured_data: input.parameters,
+    assembled_data: {
+      scenario: finalScenario,
+      provenance,
+      correction_attempts: validation.attemptCount,
+      validation: {
+        passed,
+        termination_reason: validation.terminationReason,
+        iterations: validation.reports.length,
+        attempt_count: validation.attemptCount,
+        repairs_applied: validation.repairsApplied,
+        fields_changed: validation.fieldsChanged,
+        conflict_types: validation.conflictTypes,
+      },
+    },
+    generation_method: input.method,
+    model_name: input.modelUsed,
+    model_version: input.modelVersion,
+    prompt_version: input.promptVersion ?? "v1.1",
+    schema_version: input.schemaVersion ?? "0.1.0",
+    random_seed: input.seed,
+    parent_scenario_ids: input.parentScenarioIds ?? [],
+    status: passed ? "validated" : "rejected",
+    created_at: now,
+    updated_at: now,
+    validated_at: passed ? now : null,
+  };
+
+  const validationRecords: ValidationRecord[] = [];
+  for (const report of validation.reports) {
+    for (const vr of report.results) {
+      validationRecords.push({
+        id: crypto.randomUUID(),
+        scenario_id: scenarioId,
+        validation_stage: vr.stage,
+        validator_name: vr.validator_name,
+        passed: vr.passed,
+        errors: vr.errors.slice(0, 20),
+        warnings: vr.warnings.slice(0, 20),
+        correction_iteration: report.iteration,
+        execution_metadata: {
+          duration_seconds: vr.duration_seconds,
+          attempt_count: validation.attemptCount,
+          repairs_applied: validation.repairsApplied,
+          fields_changed: validation.fieldsChanged,
+          conflict_types: validation.conflictTypes,
+          termination_reason: validation.terminationReason,
+          model_used: input.modelUsed,
+          model_version: input.modelVersion,
+          ollama_fallback_triggered: input.ollamaFallbackTriggered,
+          ollama_error: input.ollamaError,
+        },
+        created_at: now,
+      });
+    }
+  }
+
+  return { scenario, validationRecords, finalPayload: finalScenario };
+}
+
+export function selectDefaultEvolutionParents(
+  candidates: ScenarioRecord[],
+  breedingMode: "crossover_and_mutation" | "crossover_only" | "mutation_only" = "crossover_and_mutation",
+  maxParents = 4
+): ScenarioRecord[] {
+  if (candidates.length === 0) return [];
+  const sorted = [...candidates].sort((a, b) => {
+    if (a.status !== b.status) return a.status === "validated" ? -1 : 1;
+    return b.created_at.localeCompare(a.created_at);
+  });
+  const parents: ScenarioRecord[] = [];
+  const seenKeys = new Set<string>();
+  for (const sc of sorted) {
+    const key = `${sc.generation_method}:${sc.assembled_data.scenario.regime_tags[0] ?? "none"}`;
+    if (!seenKeys.has(key)) {
+      seenKeys.add(key);
+      parents.push(sc);
+      if (parents.length >= maxParents) break;
+    }
+  }
+  const minRequired = breedingMode === "mutation_only" ? 1 : 2;
+  if (parents.length < minRequired) {
+    for (const sc of sorted) {
+      if (!parents.some((p) => p.id === sc.id)) {
+        parents.push(sc);
+      }
+      if (parents.length >= Math.min(maxParents, sorted.length)) break;
+    }
+  }
+  return parents;
+}
+
+export function attachDiagnosticGateToExperiment(input: {
+  experiment: ExperimentRecord;
+  scenarios: ScenarioRecord[];
+  signals?: SignalRecord[];
+  parameterSetSignals?: ParameterSetSignalLink[];
+  scenarioSignals?: ScenarioSignalLink[];
+  validationResults?: ValidationRecord[];
+  persistedForAudit: boolean;
+  resampleProvenance?: DiagnosticGateAssessment["resample_provenance"];
+}): DiagnosticGateAssessment {
+  const scenarioIds = new Set(input.scenarios.map((s) => s.id));
+  const gate = evaluateDiagnosticGate({
+    scope: "batch",
+    scenarios: input.scenarios,
+    signals: input.signals,
+    parameterSetSignals: input.parameterSetSignals,
+    scenarioSignals: input.scenarioSignals,
+    validationResults: (input.validationResults ?? []).filter((vr) =>
+      scenarioIds.has(vr.scenario_id)
+    ),
+    persistedForAudit: input.persistedForAudit,
+    resampleProvenance: input.resampleProvenance ?? null,
+  });
+  input.experiment.diagnostic_gate = gate;
+  input.experiment.configuration = {
+    ...(input.experiment.configuration ?? {}),
+    diagnostic_gate: gate,
+  };
+  return gate;
+}

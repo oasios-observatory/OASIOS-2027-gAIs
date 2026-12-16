@@ -1,5 +1,16 @@
 import { jsPDF } from "jspdf";
-import type { DiagnosticGateAssessment } from "../types";
+import type {
+  CustomPhaseSpaceConfig,
+  DiagnosticGateAssessment,
+  NumericScenarioParameterKey,
+} from "../types";
+import {
+  buildPhaseSpaceSizeScale,
+  computePhaseSpaceLayout,
+  describeCustomPhaseSpace,
+  formatNumericValue,
+  formatShortCategoryLabel,
+} from "./phaseSpaceCatalog";
 import {
   buildCrossMethodInsight,
   buildLimitationsGuide,
@@ -921,6 +932,248 @@ function drawFigure3APhaseSpaceScatter(
   c.y += chartHeight + 4;
 }
 
+function drawFigure3DCustomPhaseSpace(
+  c: PdfCursor,
+  data: ReportDataPayload,
+  config: ReportConfig,
+  customConfig: CustomPhaseSpaceConfig,
+  exemplarScenarios: ExemplarScenarioItem[]
+): void {
+  const allPoints = data.scenario_analysis.phase_space_points;
+  const points =
+    config.methodFilter === "all"
+      ? allPoints
+      : allPoints.filter((p) => p.generation_method === config.methodFilter);
+  if (points.length === 0) return;
+
+  const layout = computePhaseSpaceLayout(points, customConfig.xKey, customConfig.yKey);
+  const sizeScale = buildPhaseSpaceSizeScale(points, customConfig.sizeKey);
+  const summary = describeCustomPhaseSpace(customConfig, points);
+  const exemplarIds = new Set(exemplarScenarios.map((e) => e.id));
+
+  const chartHeight = layout.mode === "categorical_grid" ? 78 : 68;
+  ensureSpace(c, chartHeight + 24);
+
+  const { doc, margin, contentWidth } = c;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.2);
+  doc.setTextColor(15, 23, 42);
+  doc.text(
+    pdfSafe(`Figure 3D: Custom Scenario Phase Space (${summary.headline}, n=${points.length})`),
+    margin,
+    c.y
+  );
+  c.y += 3;
+
+  doc.setDrawColor(226, 232, 240);
+  doc.setFillColor(255, 255, 255);
+  doc.roundedRect(margin, c.y, contentWidth, chartHeight, 1.5, 1.5, "FD");
+
+  // Method Legend row
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.6);
+  doc.setFillColor(71, 85, 105);
+  doc.circle(margin + 6, c.y + 5.0, 1.1, "F");
+  doc.setTextColor(71, 85, 105);
+  doc.text("Spec.", margin + 8.5, c.y + 5.8);
+
+  doc.setFillColor(79, 70, 229);
+  doc.circle(margin + 21, c.y + 5.0, 1.1, "F");
+  doc.text("Evid.", margin + 23.5, c.y + 5.8);
+
+  doc.setFillColor(217, 119, 6);
+  doc.circle(margin + 36, c.y + 5.0, 1.1, "F");
+  doc.text("Gen.", margin + 38.5, c.y + 5.8);
+
+  doc.setFillColor(124, 58, 237);
+  doc.circle(margin + 50, c.y + 5.0, 1.1, "F");
+  doc.text("Multi", margin + 52.5, c.y + 5.8);
+
+  doc.setDrawColor(15, 23, 42);
+  doc.setLineWidth(0.3);
+  doc.circle(margin + 65, c.y + 5.0, 1.5, "S");
+  doc.text("Exemplar", margin + 67.8, c.y + 5.8);
+
+  if (sizeScale.enabled && sizeScale.meta) {
+    const k = sizeScale.key as NumericScenarioParameterKey;
+    const sizeNote = pdfSafe(
+      `Size=${sizeScale.meta.shortLabel}: ${formatNumericValue(k, sizeScale.min)} .. ${formatNumericValue(k, sizeScale.max)}`
+    );
+    doc.setFont("courier", "normal");
+    doc.setFontSize(6.4);
+    doc.setTextColor(71, 85, 105);
+    doc.text(sizeNote, margin + contentWidth - 4, c.y + 5.8, { align: "right" });
+  }
+
+  const isXCat = layout.xMeta.kind === "categorical";
+  const isYCat = layout.yMeta.kind === "categorical";
+  const padL = isYCat ? 31 : 16;
+  const padR = 7;
+  const padT = 10;
+  const padB = isXCat ? 15 : 11.5;
+  const plotX = margin + padL;
+  const plotY = c.y + padT;
+  const plotW = contentWidth - padL - padR;
+  const plotH = chartHeight - padT - padB;
+
+  const toPdfX = (xNorm: number) =>
+    plotX + Math.max(0, Math.min(1, xNorm)) * plotW;
+  const toPdfY = (yNorm: number) =>
+    plotY + (1 - Math.max(0, Math.min(1, yNorm))) * plotH;
+
+  const nx = Math.max(1, layout.xCategories.length);
+  const ny = Math.max(1, layout.yCategories.length);
+
+  // Grid or Category Cells
+  if (layout.mode === "categorical_grid") {
+    for (let yi = 0; yi < ny; yi += 1) {
+      for (let xi = 0; xi < nx; xi += 1) {
+        const cellX = plotX + (xi / nx) * plotW;
+        const cellY = plotY + (1 - (yi + 1) / ny) * plotH;
+        const cellW = plotW / nx;
+        const cellH = plotH / ny;
+        const count = layout.cellCounts.get(`${xi}:${yi}`) ?? 0;
+        if ((xi + yi) % 2 === 0) {
+          doc.setFillColor(248, 250, 252);
+        } else {
+          doc.setFillColor(255, 255, 255);
+        }
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.2);
+        doc.rect(cellX, cellY, cellW, cellH, "FD");
+        doc.setFont("courier", "normal");
+        doc.setFontSize(5.8);
+        doc.setTextColor(count > 0 ? 100 : 180, count > 0 ? 116 : 192, count > 0 ? 139 : 204);
+        doc.text(`n=${count}`, cellX + cellW - 1.2, cellY + 3.1, { align: "right" });
+      }
+    }
+  } else if (layout.mode === "mixed_x_cat") {
+    for (let xi = 0; xi < nx; xi += 1) {
+      const bandX = plotX + (xi / nx) * plotW;
+      const bandW = plotW / nx;
+      doc.setFillColor(xi % 2 === 0 ? 248 : 255, xi % 2 === 0 ? 250 : 255, xi % 2 === 0 ? 252 : 255);
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.2);
+      doc.rect(bandX, plotY, bandW, plotH, "FD");
+    }
+  } else if (layout.mode === "mixed_y_cat") {
+    for (let yi = 0; yi < ny; yi += 1) {
+      const bandY = plotY + (1 - (yi + 1) / ny) * plotH;
+      const bandH = plotH / ny;
+      doc.setFillColor(yi % 2 === 0 ? 248 : 255, yi % 2 === 0 ? 250 : 255, yi % 2 === 0 ? 252 : 255);
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.2);
+      doc.rect(plotX, bandY, plotW, bandH, "FD");
+    }
+  }
+
+  // Numeric grid lines & labels
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.2);
+  doc.setFont("courier", "normal");
+  doc.setFontSize(6.2);
+  doc.setTextColor(100, 116, 139);
+
+  if (!isYCat) {
+    for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+      const val = layout.yDomain[0] + f * (layout.yDomain[1] - layout.yDomain[0]);
+      const py = toPdfY(f);
+      doc.line(plotX, py, plotX + plotW, py);
+      const lbl =
+        customConfig.yKey === "horizon_years" ||
+        customConfig.yKey === "frontier_actor_count"
+          ? String(Math.round(val))
+          : customConfig.yKey === "productivity_multiplier"
+            ? `${val.toFixed(1)}x`
+            : val.toFixed(2);
+      doc.text(lbl, plotX - 1.5, py + 1.0, { align: "right" });
+    }
+  } else {
+    layout.yCategories.forEach((yCat, yi) => {
+      const py = toPdfY((yi + 0.5) / ny);
+      doc.text(pdfSafe(formatShortCategoryLabel(yCat)), plotX - 1.5, py + 1.0, {
+        align: "right",
+      });
+    });
+  }
+
+  if (!isXCat) {
+    for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+      const val = layout.xDomain[0] + f * (layout.xDomain[1] - layout.xDomain[0]);
+      const px = toPdfX(f);
+      doc.line(px, plotY, px, plotY + plotH);
+      const lbl =
+        customConfig.xKey === "horizon_years" ||
+        customConfig.xKey === "frontier_actor_count"
+          ? String(Math.round(val))
+          : customConfig.xKey === "productivity_multiplier"
+            ? `${val.toFixed(1)}x`
+            : val.toFixed(2);
+      doc.text(lbl, px, plotY + plotH + 3.6, { align: "center" });
+    }
+  } else {
+    layout.xCategories.forEach((xCat, xi) => {
+      const px = toPdfX((xi + 0.5) / nx);
+      const lbl = pdfSafe(formatShortCategoryLabel(xCat));
+      const parts = doc.splitTextToSize(lbl, plotW / nx - 2) as string[];
+      parts.slice(0, 2).forEach((ln, li) => {
+        doc.text(ln, px, plotY + plotH + 3.4 + li * 2.8, { align: "center" });
+      });
+    });
+  }
+
+  // Draw dots largest-first so small bubbles remain visible
+  const sortedPositioned = [...layout.positioned].sort((a, b) => {
+    const rA = sizeScale.enabled ? sizeScale.radiusFor(a.point, 0.85, 2.55) : 1.15;
+    const rB = sizeScale.enabled ? sizeScale.radiusFor(b.point, 0.85, 2.55) : 1.15;
+    return rB - rA;
+  });
+
+  for (const { point: pt, xNorm, yNorm } of sortedPositioned) {
+    const px = toPdfX(xNorm);
+    const py = toPdfY(yNorm);
+    const isEx = exemplarIds.has(pt.id);
+    if (pt.generation_method === "evidence_based") {
+      doc.setFillColor(79, 70, 229);
+    } else if (pt.generation_method === "genetic") {
+      doc.setFillColor(217, 119, 6);
+    } else if (pt.generation_method === "multi_asi") {
+      doc.setFillColor(124, 58, 237);
+    } else {
+      doc.setFillColor(71, 85, 105);
+    }
+    const radius = sizeScale.enabled
+      ? sizeScale.radiusFor(pt, 0.85, 2.55)
+      : isEx
+        ? 1.55
+        : 1.05;
+    doc.setDrawColor(255, 255, 255);
+    doc.setLineWidth(0.2);
+    doc.circle(px, py, radius, "FD");
+    if (isEx) {
+      doc.setDrawColor(15, 23, 42);
+      doc.setLineWidth(0.32);
+      doc.circle(px, py, radius + 0.55, "S");
+    }
+  }
+
+  // Axis Title footer
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.8);
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    pdfSafe(
+      `X: ${layout.xMeta.label}  |  Y: ${layout.yMeta.label}`
+    ),
+    plotX + plotW / 2,
+    c.y + chartHeight - 2.0,
+    { align: "center" }
+  );
+
+  c.y += chartHeight + 3.5;
+  drawExplanationBox(c, "Custom Projection Notes (Figure 3D)", summary.caption);
+}
+
 function drawFigure3BAndCRegimes(c: PdfCursor, data: ReportDataPayload): void {
   const tags = data.scenario_analysis.regime_tags.slice(0, 10);
   const modes = data.scenario_analysis.emergence_modes.slice(0, 5);
@@ -1213,19 +1466,23 @@ function drawFigure4ACorrelationHeatmap(c: PdfCursor, data: ReportDataPayload): 
   doc.text("Top Generated Pairs (Pooled)", pairsX, c.y + 8);
 
   let py = c.y + 13.5;
-  for (const p of top_pairs.slice(0, 6)) {
+  for (const p of top_pairs.slice(0, 5)) {
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(6.4);
+    doc.setFontSize(6.2);
     doc.setTextColor(51, 65, 85);
     const pairLabel = `${compactDimensionName(p.dim_a)} x ${compactDimensionName(p.dim_b)}`;
     const wrappedPair = doc.splitTextToSize(pdfSafe(pairLabel), pairsW) as string[];
     doc.text(wrappedPair.slice(0, 2), pairsX, py);
-    const offset = wrappedPair.slice(0, 2).length * 3.1;
+    const offset = wrappedPair.slice(0, 2).length * 3.0;
     doc.setFont("courier", "bold");
-    doc.setFontSize(6.9);
+    doc.setFontSize(6.5);
     doc.setTextColor(p.r >= 0 ? 67 : 190, p.r >= 0 ? 56 : 18, p.r >= 0 ? 202 : 60);
-    doc.text(`r=${p.r >= 0 ? "+" : ""}${p.r.toFixed(3)}`, pairsX, py + offset);
-    py += offset + 4.4;
+    const rhoPart =
+      typeof p.rho === "number"
+        ? ` rho=${p.rho >= 0 ? "+" : ""}${p.rho.toFixed(2)}`
+        : "";
+    doc.text(`r=${p.r >= 0 ? "+" : ""}${p.r.toFixed(2)}${rhoPart}`, pairsX, py + offset);
+    py += offset + 4.3;
   }
 
   if (withinSummaryParts.length > 0) {
@@ -2286,6 +2543,16 @@ export function generateOasiosPdfReport(input: {
       observatoryHealth.actions.map((a) => [a.priority, a.area, a.action, a.rationale])
     );
 
+    if (config.customPhaseSpace?.includeInReport) {
+      drawFigure3DCustomPhaseSpace(
+        c,
+        data,
+        config,
+        config.customPhaseSpace,
+        exemplarScenarios
+      );
+    }
+
     const totalBriefPages = doc.getNumberOfPages();
     const stampDateBrief = new Date(data.generated_at).toISOString().slice(0, 10);
     for (let p = 1; p <= totalBriefPages; p += 1) {
@@ -2381,9 +2648,9 @@ export function generateOasiosPdfReport(input: {
     );
     drawKpiRow(c, [
       [
-        "Corpus & Sources",
-        `${data.signal_analysis.summary.total_signals} / ${data.signal_analysis.summary.active_sources}`,
-        "Signals / Active feeds",
+        "Events / Sources",
+        `${data.signal_analysis.summary.unique_event_count ?? data.signal_analysis.summary.total_signals} / ${data.signal_analysis.summary.active_sources}`,
+        `${data.signal_analysis.summary.total_signals} raw (${(data.signal_analysis.summary.mean_source_multiplicity ?? 1).toFixed(2)}x mult)`,
       ],
       [
         "High-Impact Quad.",
@@ -2629,13 +2896,17 @@ export function generateOasiosPdfReport(input: {
 
     const hasGen = (data.scenario_analysis.genetic_count ?? 0) > 0;
     const hasMulti = (data.scenario_analysis.multi_asi_count ?? 0) > 0;
+    const formatBootAll = (stat: ReportDataPayload["scenario_analysis"]["parameter_comparison"][number]["all"]) =>
+      typeof stat.ci95_lower === "number" && typeof stat.ci95_upper === "number"
+        ? `${stat.mean.toFixed(2)} [${stat.ci95_lower.toFixed(2)}-${stat.ci95_upper.toFixed(2)}]`
+        : `${stat.mean.toFixed(2)} (${stat.std_dev.toFixed(2)}|±${(stat.ci95_halfwidth ?? 0).toFixed(2)})`;
     drawTable(
       c,
-      "Table 2B: 10-Dimension Ontology Distribution Statistics (Mean | SD | ±95% CI | Range)",
+      "Table 2B: 10-Dimension Ontology Distribution Statistics (Mean | Bootstrap 95% CI | Range)",
       hasMulti
         ? [
             { header: "Parameter Metric", width: 34 },
-            { header: "All Mean (SD|±CI)", width: 34, align: "right", mono: true },
+            { header: "All Mean [Boot 95% CI]", width: 34, align: "right", mono: true },
             { header: "Speculative (Min-Max)", width: 27.5, align: "right", mono: true },
             { header: "Evidence (Min-Max)", width: 27.5, align: "right", mono: true },
             { header: "Genetic (Min-Max)", width: 27.5, align: "right", mono: true },
@@ -2643,7 +2914,7 @@ export function generateOasiosPdfReport(input: {
           ]
         : [
             { header: "Parameter Metric", width: 38 },
-            { header: "All Mean (SD | ±CI)", width: 38, align: "right", mono: true },
+            { header: "All Mean [Boot 95% CI]", width: 38, align: "right", mono: true },
             { header: "Speculative (Min-Max)", width: 34, align: "right", mono: true },
             { header: "Evidence (Min-Max)", width: 34, align: "right", mono: true },
             { header: "Genetic (Min-Max)", width: 34, align: "right", mono: true },
@@ -2652,7 +2923,7 @@ export function generateOasiosPdfReport(input: {
         hasMulti
           ? [
               `${row.label} (${row.unit})`,
-              `${row.all.mean.toFixed(2)} (${row.all.std_dev.toFixed(2)}|±${(row.all.ci95_halfwidth ?? 0).toFixed(2)})`,
+              formatBootAll(row.all),
               `${row.speculative.mean.toFixed(2)} (${row.speculative.min.toFixed(2)}-${row.speculative.max.toFixed(2)})`,
               `${row.evidence_based.mean.toFixed(2)} (${row.evidence_based.min.toFixed(2)}-${row.evidence_based.max.toFixed(2)})`,
               hasGen && row.genetic
@@ -2664,7 +2935,7 @@ export function generateOasiosPdfReport(input: {
             ]
           : [
               `${row.label} (${row.unit})`,
-              `${row.all.mean.toFixed(2)} (${row.all.std_dev.toFixed(2)}|±${(row.all.ci95_halfwidth ?? 0).toFixed(2)})`,
+              formatBootAll(row.all),
               `${row.speculative.mean.toFixed(2)} (${row.speculative.min.toFixed(2)}-${row.speculative.max.toFixed(2)})`,
               `${row.evidence_based.mean.toFixed(2)} (${row.evidence_based.min.toFixed(2)}-${row.evidence_based.max.toFixed(2)})`,
               hasGen && row.genetic
@@ -2691,6 +2962,16 @@ export function generateOasiosPdfReport(input: {
       "Interpretation of Figures 3A, 3B & 3C",
       explanations.phaseSpaceAndRegimeGraph
     );
+
+    if (config.customPhaseSpace?.includeInReport) {
+      drawFigure3DCustomPhaseSpace(
+        c,
+        data,
+        config,
+        config.customPhaseSpace,
+        exemplarScenarios
+      );
+    }
 
     drawTable(
       c,
@@ -2722,6 +3003,19 @@ export function generateOasiosPdfReport(input: {
     );
 
     drawExplanationBox(c, "Commentary on Table 3", explanations.scenarioMatrixTable);
+  } else if (config.customPhaseSpace?.includeInReport) {
+    drawSectionHeading(
+      c,
+      "Custom Figure",
+      "Custom Multi-Parameter Scenario Phase Space"
+    );
+    drawFigure3DCustomPhaseSpace(
+      c,
+      data,
+      config,
+      config.customPhaseSpace,
+      exemplarScenarios
+    );
   }
 
   // 06. Correlations & Provenance Impact

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "saved_at": "2026-12-15T11:59:26.324Z",
+  "saved_at": "2026-12-16T10:04:14.334Z",
   "experiments": [
     {
       "id": "209cbc8d-5a6d-4a64-8150-e6562c2d545c",
@@ -834,7 +834,16 @@
         "unclassified_residual": false
       },
       "content_hash": "1958f35e882e8c5d",
-      "created_at": "2026-12-10T15:30:42.829Z"
+      "created_at": "2026-12-10T15:30:42.829Z",
+      "canonical_identifiers": [
+        "arxiv:2611.04120",
+        "url:arxiv.org/abs/2611.04120"
+      ],
+      "event_cluster_id": "evt_e7534dcd3a4f1c",
+      "corroborating_sources": [
+        "arxiv"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "de62de49-ae93-416d-8f2d-84c16ca6608d",
@@ -872,7 +881,16 @@
         "unclassified_residual": false
       },
       "content_hash": "be50da5d0e083a4c",
-      "created_at": "2026-12-10T15:30:42.831Z"
+      "created_at": "2026-12-10T15:30:42.831Z",
+      "canonical_identifiers": [
+        "arxiv:2611.03891",
+        "url:arxiv.org/abs/2611.03891"
+      ],
+      "event_cluster_id": "evt_89f03170713669",
+      "corroborating_sources": [
+        "arxiv"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "0c884d26-e7c7-4b0c-9c93-665fa43296e3",
@@ -910,7 +928,16 @@
         "unclassified_residual": false
       },
       "content_hash": "d498752a1be8cfe7",
-      "created_at": "2026-12-10T15:30:42.831Z"
+      "created_at": "2026-12-10T15:30:42.831Z",
+      "canonical_identifiers": [
+        "arxiv:2611.02904",
+        "url:arxiv.org/abs/2611.02904"
+      ],
+      "event_cluster_id": "evt_c9ef455ca81a5d",
+      "corroborating_sources": [
+        "arxiv"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "5bbedc3d-e28d-426c-a532-5ec4a92b661a",
@@ -938,7 +965,16 @@
         "unclassified_residual": true
       },
       "content_hash": "eb5feea4ffe14ede",
-      "created_at": "2026-12-10T15:30:42.831Z"
+      "created_at": "2026-12-10T15:30:42.831Z",
+      "canonical_identifiers": [
+        "github:oasios-observatory/weak-signals",
+        "url:github.com/oasios-observatory/weak-signals"
+      ],
+      "event_cluster_id": "evt_cc069d074f55fc",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "816760e4-afae-4a98-bd0c-ae226148ca03",
@@ -971,7 +1007,15 @@
         "unclassified_residual": false
       },
       "content_hash": "700bd3bf4f4c28f3",
-      "created_at": "2026-12-10T15:30:43.562Z"
+      "created_at": "2026-12-10T15:30:43.562Z",
+      "canonical_identifiers": [
+        "url:blogs.nvidia.com/blog/perplexity-computer-accelerated-computing-productivity"
+      ],
+      "event_cluster_id": "evt_64b3978e17726b",
+      "corroborating_sources": [
+        "nvidia"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "3600231a-0e77-4a81-9257-b0475cf20920",
@@ -1001,7 +1045,15 @@
         "unclassified_residual": true
       },
       "content_hash": "8c94b768b292c706",
-      "created_at": "2026-12-10T15:30:43.563Z"
+      "created_at": "2026-12-10T15:30:43.563Z",
+      "canonical_identifiers": [
+        "url:blogs.nvidia.com/blog/reindustrializing-america-advanced-semiconductors-supply-chains"
+      ],
+      "event_cluster_id": "evt_8d54df219b8ad4",
+      "corroborating_sources": [
+        "nvidia"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "4b56e85e-0748-4fd5-9238-15ac4868babc",
@@ -1029,7 +1081,15 @@
         "unclassified_residual": true
       },
       "content_hash": "874d0313290d23f6",
-      "created_at": "2026-12-10T15:30:43.580Z"
+      "created_at": "2026-12-10T15:30:43.580Z",
+      "canonical_identifiers": [
+        "url:technologyreview.com/2026/12/09/1151901/ai-2027-report-checked-if-on-track"
+      ],
+      "event_cluster_id": "evt_7122aa63c71b93",
+      "corroborating_sources": [
+        "mit_tech_review"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "26849fcf-b9aa-4368-9754-95dcbcbfb3a9",
@@ -1057,7 +1117,15 @@
         "unclassified_residual": true
       },
       "content_hash": "8227cf967e8a34d8",
-      "created_at": "2026-12-10T15:30:43.581Z"
+      "created_at": "2026-12-10T15:30:43.581Z",
+      "canonical_identifiers": [
+        "url:technologyreview.com/2026/12/09/1148896/fraud-prevention-as-a-catalyst-for-growth"
+      ],
+      "event_cluster_id": "evt_0617edb3ec13d5",
+      "corroborating_sources": [
+        "mit_tech_review"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "c45a52f8-c5a4-42d4-b86f-ed06a524b5ea",
@@ -1085,7 +1153,15 @@
         "unclassified_residual": true
       },
       "content_hash": "250303340f87ffa5",
-      "created_at": "2026-12-10T15:30:43.587Z"
+      "created_at": "2026-12-10T15:30:43.587Z",
+      "canonical_identifiers": [
+        "url:deepmind.google/blog/alphafold-kinome-mapping-the-internal-wiring-of-the-cell"
+      ],
+      "event_cluster_id": "evt_8d2f8a3dc0d38c",
+      "corroborating_sources": [
+        "deepmind"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "2a7c0a34-01fd-402c-80a3-d2d7c940dbe8",
@@ -1113,7 +1189,15 @@
         "unclassified_residual": true
       },
       "content_hash": "a0cdae8ea94b62b4",
-      "created_at": "2026-12-10T15:30:43.587Z"
+      "created_at": "2026-12-10T15:30:43.587Z",
+      "canonical_identifiers": [
+        "url:deepmind.google/blog/nano-banana-3-brings-precise-creative-control-to-your-images"
+      ],
+      "event_cluster_id": "evt_b75263bd4b116d",
+      "corroborating_sources": [
+        "deepmind"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "1357f934-7c0d-438b-815f-67a212f9b284",
@@ -1141,7 +1225,15 @@
         "unclassified_residual": true
       },
       "content_hash": "296839a0db2e9e76",
-      "created_at": "2026-12-10T15:30:43.596Z"
+      "created_at": "2026-12-10T15:30:43.596Z",
+      "canonical_identifiers": [
+        "url:engineering.fb.com/2026/12/09/production-engineering/battery-life-engineering-for-ai-glasses"
+      ],
+      "event_cluster_id": "evt_95148e51bf7e68",
+      "corroborating_sources": [
+        "meta_engineering"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "5e27f585-81a3-4d91-90a6-4536911f5ca9",
@@ -1169,7 +1261,15 @@
         "unclassified_residual": true
       },
       "content_hash": "d8d7b5bcf6593440",
-      "created_at": "2026-12-10T15:30:43.596Z"
+      "created_at": "2026-12-10T15:30:43.596Z",
+      "canonical_identifiers": [
+        "url:engineering.fb.com/2026/12/07/open-source/meta-is-contributing-velox-to-the-linux-foundation"
+      ],
+      "event_cluster_id": "evt_87e72ff0f6aad8",
+      "corroborating_sources": [
+        "meta_engineering"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "587ad264-856b-46bf-a34a-9818d01b5af3",
@@ -1197,7 +1297,15 @@
         "unclassified_residual": true
       },
       "content_hash": "bf0459e228d98f63",
-      "created_at": "2026-12-10T15:30:43.602Z"
+      "created_at": "2026-12-10T15:30:43.602Z",
+      "canonical_identifiers": [
+        "url:huggingface.co/blog/allenai/google-cloud-neurips"
+      ],
+      "event_cluster_id": "evt_23cd1edbcff992",
+      "corroborating_sources": [
+        "huggingface_blog"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "591994da-b5e2-4eaa-91d0-6c5bf22c6451",
@@ -1227,7 +1335,15 @@
         "unclassified_residual": false
       },
       "content_hash": "04777565d997df26",
-      "created_at": "2026-12-10T15:30:43.602Z"
+      "created_at": "2026-12-10T15:30:43.602Z",
+      "canonical_identifiers": [
+        "url:huggingface.co/blog/qvac/transcribepsy2"
+      ],
+      "event_cluster_id": "evt_0ba7db0b7296e8",
+      "corroborating_sources": [
+        "huggingface_blog"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "6ab9912b-0fc3-4061-9f08-f9da4e2705ca",
@@ -1259,7 +1375,15 @@
         "unclassified_residual": false
       },
       "content_hash": "8e5f135f1afb5327",
-      "created_at": "2026-12-10T15:30:43.619Z"
+      "created_at": "2026-12-10T15:30:43.619Z",
+      "canonical_identifiers": [
+        "url:aws.amazon.com/blogs/machine-learning/enable-safe-agentic-payments-through-your-agent-with-agentcore-payments"
+      ],
+      "event_cluster_id": "evt_0b96fee5311c35",
+      "corroborating_sources": [
+        "aws_ml"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "760c751b-f3da-4a2c-ad73-3f00fce88b7a",
@@ -1292,7 +1416,15 @@
         "unclassified_residual": false
       },
       "content_hash": "631354c4d277394d",
-      "created_at": "2026-12-10T15:30:43.619Z"
+      "created_at": "2026-12-10T15:30:43.619Z",
+      "canonical_identifiers": [
+        "url:aws.amazon.com/blogs/machine-learning/agentcore-payments-now-supports-agentic-commerce-with-stripe-paypal-and-amazon-pay"
+      ],
+      "event_cluster_id": "evt_87bbe1f5787615",
+      "corroborating_sources": [
+        "aws_ml"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "6bdd7bf0-fe80-4173-9eaf-f7d475168803",
@@ -1320,7 +1452,15 @@
         "unclassified_residual": true
       },
       "content_hash": "d2d4d5b1070dfaa3",
-      "created_at": "2026-12-10T15:30:43.647Z"
+      "created_at": "2026-12-10T15:30:43.647Z",
+      "canonical_identifiers": [
+        "url:openai.com/index/investing-in-san-francisco-housing"
+      ],
+      "event_cluster_id": "evt_320a5acfa83068",
+      "corroborating_sources": [
+        "openai"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "ac3fcfca-5bb6-4332-9920-80083744c7fd",
@@ -1348,7 +1488,15 @@
         "unclassified_residual": true
       },
       "content_hash": "e5e48ec35a7f7dd4",
-      "created_at": "2026-12-10T15:30:43.648Z"
+      "created_at": "2026-12-10T15:30:43.648Z",
+      "canonical_identifiers": [
+        "url:openai.com/index/honoring-human-rights-defenders"
+      ],
+      "event_cluster_id": "evt_ce45d63e98c925",
+      "corroborating_sources": [
+        "openai"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "b2c24ce6-5d3c-4e01-a66c-b84a38a097b5",
@@ -1376,7 +1524,15 @@
         "unclassified_residual": true
       },
       "content_hash": "2e5f94f66375df5c",
-      "created_at": "2026-12-10T15:30:43.751Z"
+      "created_at": "2026-12-10T15:30:43.751Z",
+      "canonical_identifiers": [
+        "url:research.google/blog/global-models-local-rivers-our-flood-forecasting-pilot-with-the-wmo"
+      ],
+      "event_cluster_id": "evt_45022facdda441",
+      "corroborating_sources": [
+        "google_research"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "858cd837-30c8-414f-a12c-a5e14760814d",
@@ -1406,7 +1562,15 @@
         "unclassified_residual": false
       },
       "content_hash": "3230e715710f2cc6",
-      "created_at": "2026-12-10T15:30:43.752Z"
+      "created_at": "2026-12-10T15:30:43.752Z",
+      "canonical_identifiers": [
+        "url:research.google/blog/commitment-tuning-training-reasoning-models-without-annotated-rationales"
+      ],
+      "event_cluster_id": "evt_8d1e54bcaa3a56",
+      "corroborating_sources": [
+        "google_research"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "1b84e445-42b4-460d-92f4-cf21af9a1f62",
@@ -1434,7 +1598,15 @@
         "unclassified_residual": true
       },
       "content_hash": "6e0b7154612c1be2",
-      "created_at": "2026-12-10T15:30:43.835Z"
+      "created_at": "2026-12-10T15:30:43.835Z",
+      "canonical_identifiers": [
+        "url:alignmentforum.org/posts/rJqezTYK52JHw8ZtY/the-stop-ai-now-sain-plan-1"
+      ],
+      "event_cluster_id": "evt_1e733657344381",
+      "corroborating_sources": [
+        "alignment_forum"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "78dbb7d5-9f75-498b-804c-326cff729344",
@@ -1467,7 +1639,15 @@
         "unclassified_residual": false
       },
       "content_hash": "47b94a08c04f8d0d",
-      "created_at": "2026-12-10T15:30:43.835Z"
+      "created_at": "2026-12-10T15:30:43.835Z",
+      "canonical_identifiers": [
+        "url:alignmentforum.org/posts/HSHzrZgTK7DC3YHeG/my-agi-safety-research-2026-review-27-plans"
+      ],
+      "event_cluster_id": "evt_acfe9dd9a61350",
+      "corroborating_sources": [
+        "alignment_forum"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "44e3d07a-d678-48ae-bade-7b3d6ac7dc7d",
@@ -1495,7 +1675,15 @@
         "unclassified_residual": true
       },
       "content_hash": "71f44eca4f40e496",
-      "created_at": "2026-12-10T15:30:43.897Z"
+      "created_at": "2026-12-10T15:30:43.897Z",
+      "canonical_identifiers": [
+        "url:importai.substack.com/p/import-ai-484-semi-autonomous-ai"
+      ],
+      "event_cluster_id": "evt_b1da7e10241b27",
+      "corroborating_sources": [
+        "import_ai"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "628b3c13-70f2-4e05-9b99-d42ef4b9ce9c",
@@ -1525,7 +1713,15 @@
         "unclassified_residual": false
       },
       "content_hash": "5c99a1f4a48c3be1",
-      "created_at": "2026-12-10T15:30:43.897Z"
+      "created_at": "2026-12-10T15:30:43.897Z",
+      "canonical_identifiers": [
+        "url:importai.substack.com/p/import-ai-483-googles-self-healing"
+      ],
+      "event_cluster_id": "evt_86b8a5578bb8f8",
+      "corroborating_sources": [
+        "import_ai"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "b5102796-9939-4471-9eb8-6452564b4fc9",
@@ -1555,7 +1751,16 @@
         "unclassified_residual": true
       },
       "content_hash": "3537a1cd032b818c",
-      "created_at": "2026-12-10T15:30:43.937Z"
+      "created_at": "2026-12-10T15:30:43.937Z",
+      "canonical_identifiers": [
+        "arxiv:2612.15491",
+        "url:arxiv.org/abs/2612.15491v1"
+      ],
+      "event_cluster_id": "evt_5b2e4f6a1e1776",
+      "corroborating_sources": [
+        "arxiv"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "2adcd2da-613b-4eea-a68a-d6dd111d5005",
@@ -1583,7 +1788,16 @@
         "unclassified_residual": true
       },
       "content_hash": "218c979d7378c191",
-      "created_at": "2026-12-10T15:30:43.937Z"
+      "created_at": "2026-12-10T15:30:43.937Z",
+      "canonical_identifiers": [
+        "arxiv:2612.15488",
+        "url:arxiv.org/abs/2612.15488v1"
+      ],
+      "event_cluster_id": "evt_18603e79e683b8",
+      "corroborating_sources": [
+        "arxiv"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "5c6c66b9-257f-4fad-b88b-3d0d7e8eb2a2",
@@ -1611,7 +1825,16 @@
         "unclassified_residual": true
       },
       "content_hash": "edef4e0ab96806f7",
-      "created_at": "2026-12-10T15:30:43.944Z"
+      "created_at": "2026-12-10T15:30:43.944Z",
+      "canonical_identifiers": [
+        "url:arstechnica.com/information-technology/2026/12/backblaze-customer-found-a-tracking-pixel-that-sent-user-file-names-to-linkedin",
+        "url:px.ads.linkedin.com/wa?fmt=g&medium=fetch"
+      ],
+      "event_cluster_id": "evt_c28aebec41dcf6",
+      "corroborating_sources": [
+        "ars_technica"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "c66b676a-d1f0-45aa-af2e-7c2cd98551d6",
@@ -1641,7 +1864,15 @@
         "unclassified_residual": true
       },
       "content_hash": "a1131ec1c3c810c2",
-      "created_at": "2026-12-10T15:30:43.944Z"
+      "created_at": "2026-12-10T15:30:43.944Z",
+      "canonical_identifiers": [
+        "url:arstechnica.com/security/2026/12/msft-president-says-ai-models-converse-using-language-humans-dont-understand"
+      ],
+      "event_cluster_id": "evt_3ca25526c162af",
+      "corroborating_sources": [
+        "ars_technica"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "0f4e71d0-f2d2-462a-bd4e-5fa1571837b4",
@@ -1669,7 +1900,15 @@
         "unclassified_residual": true
       },
       "content_hash": "470c2fedf917d84d",
-      "created_at": "2026-12-10T15:30:43.977Z"
+      "created_at": "2026-12-10T15:30:43.977Z",
+      "canonical_identifiers": [
+        "url:microsoft.com/en-us/research/blog/forgotten-or-just-hidden-stress-testing-how-ai-models-unlearn"
+      ],
+      "event_cluster_id": "evt_dd8c3520bc4fc1",
+      "corroborating_sources": [
+        "microsoft_research"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "f2b7ca5d-5b7a-4760-9fcd-93c38407417a",
@@ -1697,7 +1936,15 @@
         "unclassified_residual": true
       },
       "content_hash": "0f15271ad078febd",
-      "created_at": "2026-12-10T15:30:43.977Z"
+      "created_at": "2026-12-10T15:30:43.977Z",
+      "canonical_identifiers": [
+        "url:microsoft.com/en-us/research/podcast/can-ai-help-build-a-healthier-future"
+      ],
+      "event_cluster_id": "evt_3337e4a8c6528d",
+      "corroborating_sources": [
+        "microsoft_research"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "959acef6-ed39-4f26-884a-ab8dceda38be",
@@ -1727,7 +1974,16 @@
         "unclassified_residual": false
       },
       "content_hash": "61cff50d5dec940f",
-      "created_at": "2026-12-10T15:30:44.033Z"
+      "created_at": "2026-12-10T15:30:44.033Z",
+      "canonical_identifiers": [
+        "arxiv:2612.14961",
+        "url:huggingface.co/papers/2612.14961"
+      ],
+      "event_cluster_id": "evt_d2389ebcb5caff",
+      "corroborating_sources": [
+        "huggingface"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "63f93cbc-852f-4b00-95da-322b354242f7",
@@ -1757,7 +2013,16 @@
         "unclassified_residual": true
       },
       "content_hash": "e72fa50db4f6247e",
-      "created_at": "2026-12-10T15:30:44.033Z"
+      "created_at": "2026-12-10T15:30:44.033Z",
+      "canonical_identifiers": [
+        "arxiv:2612.13385",
+        "url:huggingface.co/papers/2612.13385"
+      ],
+      "event_cluster_id": "evt_b820ead1e7dfab",
+      "corroborating_sources": [
+        "huggingface"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "d6b8392c-2b5b-4462-bb4c-650c0b28270b",
@@ -1790,7 +2055,15 @@
         "unclassified_residual": false
       },
       "content_hash": "5145473d14441037",
-      "created_at": "2026-12-10T15:30:44.200Z"
+      "created_at": "2026-12-10T15:30:44.200Z",
+      "canonical_identifiers": [
+        "url:bair.berkeley.edu/blog/2026/12/05/fantasticml"
+      ],
+      "event_cluster_id": "evt_f54c883fd67cac",
+      "corroborating_sources": [
+        "bair"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "4d909fa9-467a-4139-8a84-103697271e0f",
@@ -1818,7 +2091,15 @@
         "unclassified_residual": true
       },
       "content_hash": "706ea5f47d374c88",
-      "created_at": "2026-12-10T15:30:44.201Z"
+      "created_at": "2026-12-10T15:30:44.201Z",
+      "canonical_identifiers": [
+        "url:bair.berkeley.edu/blog/2026/12/04/bair-at-neurips-2026"
+      ],
+      "event_cluster_id": "evt_6c4a7476c7eec4",
+      "corroborating_sources": [
+        "bair"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "be864c85-b95a-4bfc-ab14-124de7d6c988",
@@ -1846,7 +2127,16 @@
         "unclassified_residual": true
       },
       "content_hash": "15f2083a56a53274",
-      "created_at": "2026-12-10T15:30:44.859Z"
+      "created_at": "2026-12-10T15:30:44.859Z",
+      "canonical_identifiers": [
+        "github:nhonhoatran/english-ai-summary",
+        "url:github.com/nhonhoatran/english-ai-summary"
+      ],
+      "event_cluster_id": "evt_99473b69179599",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "5bd4594d-4f7f-42bf-9759-35b07be89e0c",
@@ -1874,7 +2164,16 @@
         "unclassified_residual": true
       },
       "content_hash": "6a06ed5fdfeeb7b0",
-      "created_at": "2026-12-10T15:30:44.860Z"
+      "created_at": "2026-12-10T15:30:44.860Z",
+      "canonical_identifiers": [
+        "github:anchen1026/melo-showcase",
+        "url:github.com/AnChen1026/Melo-Showcase"
+      ],
+      "event_cluster_id": "evt_4479658e16106a",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "f5bafc1f-094e-40e1-a433-b0e40f1e9ab9",
@@ -1907,7 +2206,15 @@
         "unclassified_residual": false
       },
       "content_hash": "a30982f556f54955",
-      "created_at": "2026-12-10T15:30:46.244Z"
+      "created_at": "2026-12-10T15:30:46.244Z",
+      "canonical_identifiers": [
+        "url:agentbayes.com/m/jQS6rZ"
+      ],
+      "event_cluster_id": "evt_84f998dc72d171",
+      "corroborating_sources": [
+        "hackernews"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "4cbb9147-858c-44e5-b881-da44c1f3a58a",
@@ -1940,7 +2247,15 @@
         "unclassified_residual": false
       },
       "content_hash": "53da8ddca711be13",
-      "created_at": "2026-12-10T15:30:46.244Z"
+      "created_at": "2026-12-10T15:30:46.244Z",
+      "canonical_identifiers": [
+        "url:fiftyyears.com/5050/ai"
+      ],
+      "event_cluster_id": "evt_e45a45dc814fd5",
+      "corroborating_sources": [
+        "hackernews"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "cd898550-e6f3-434e-ae9a-5b9dab7d9796",
@@ -1968,7 +2283,15 @@
         "unclassified_residual": true
       },
       "content_hash": "38f96255e1b55aba",
-      "created_at": "2026-12-11T09:47:03.913Z"
+      "created_at": "2026-12-11T09:47:03.913Z",
+      "canonical_identifiers": [
+        "url:deepmind.google/blog/accurate-robust-transcription-for-real-world-audio"
+      ],
+      "event_cluster_id": "evt_a20d2caa38f946",
+      "corroborating_sources": [
+        "deepmind"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "2e0444de-615f-4f14-a1b2-b3415115dc6f",
@@ -1996,7 +2319,15 @@
         "unclassified_residual": true
       },
       "content_hash": "a239fd6e60a3d162",
-      "created_at": "2026-12-11T09:47:04.058Z"
+      "created_at": "2026-12-11T09:47:04.058Z",
+      "canonical_identifiers": [
+        "url:blogs.nvidia.com/blog/developers-simulation-frontier-ai-agents"
+      ],
+      "event_cluster_id": "evt_6bae9d61c412e1",
+      "corroborating_sources": [
+        "nvidia"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "b35a71e2-db00-4f23-a455-d552b0a0f0a4",
@@ -2024,7 +2355,15 @@
         "unclassified_residual": true
       },
       "content_hash": "585f770116b7b4b6",
-      "created_at": "2026-12-11T09:47:04.103Z"
+      "created_at": "2026-12-11T09:47:04.103Z",
+      "canonical_identifiers": [
+        "url:arstechnica.com/security/2026/12/critical-windows-vulnerability-is-under-mass-exploitation-by-dozens-of-adversaries"
+      ],
+      "event_cluster_id": "evt_5ad421efbd9d91",
+      "corroborating_sources": [
+        "ars_technica"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "45b80f79-c33a-40f6-a7c3-793ce256f7b6",
@@ -2056,7 +2395,15 @@
         "unclassified_residual": false
       },
       "content_hash": "4be245e6d5b32225",
-      "created_at": "2026-12-11T09:47:04.185Z"
+      "created_at": "2026-12-11T09:47:04.185Z",
+      "canonical_identifiers": [
+        "url:aws.amazon.com/blogs/machine-learning/how-jamf-built-an-agentic-ai-assistant-with-amazon-bedrock-agentcore"
+      ],
+      "event_cluster_id": "evt_ccef084d5cfb42",
+      "corroborating_sources": [
+        "aws_ml"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "a92b8cd7-a4f1-4135-9ee5-ea18581b35f8",
@@ -2084,7 +2431,15 @@
         "unclassified_residual": true
       },
       "content_hash": "ffec22f44a18fb43",
-      "created_at": "2026-12-11T09:47:04.185Z"
+      "created_at": "2026-12-11T09:47:04.185Z",
+      "canonical_identifiers": [
+        "url:aws.amazon.com/blogs/machine-learning/build-conversational-voice-agents-on-webrtc-with-amazon-ivs"
+      ],
+      "event_cluster_id": "evt_ad68c113eea175",
+      "corroborating_sources": [
+        "aws_ml"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "4876c208-aac4-4538-94da-26aa1a34d18c",
@@ -2112,7 +2467,15 @@
         "unclassified_residual": true
       },
       "content_hash": "75f5b4c9218c9c29",
-      "created_at": "2026-12-11T09:47:04.193Z"
+      "created_at": "2026-12-11T09:47:04.193Z",
+      "canonical_identifiers": [
+        "url:huggingface.co/blog/nvidia/open-data-behind-nemotron-models"
+      ],
+      "event_cluster_id": "evt_6cd38692b77b6c",
+      "corroborating_sources": [
+        "huggingface_blog"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "f7203fec-2006-4ac3-8f83-c94dc216da7e",
@@ -2140,7 +2503,15 @@
         "unclassified_residual": true
       },
       "content_hash": "2f0ec54aefd5ced9",
-      "created_at": "2026-12-11T09:47:04.478Z"
+      "created_at": "2026-12-11T09:47:04.478Z",
+      "canonical_identifiers": [
+        "url:microsoft.com/en-us/research/blog/research-shaping-the-future-of-ai-microsoft-at-neurips-2026"
+      ],
+      "event_cluster_id": "evt_98f7ccb5edd15e",
+      "corroborating_sources": [
+        "microsoft_research"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "da2dc021-529b-4ea3-91a3-87f8795ea191",
@@ -2168,7 +2539,15 @@
         "unclassified_residual": true
       },
       "content_hash": "7584fac71aa8718f",
-      "created_at": "2026-12-11T09:47:04.533Z"
+      "created_at": "2026-12-11T09:47:04.533Z",
+      "canonical_identifiers": [
+        "url:engineering.fb.com/2026/12/10/security/oblivious-http-ohttp-raising-the-bar-for-privacy-at-meta"
+      ],
+      "event_cluster_id": "evt_ab3d625fea61f9",
+      "corroborating_sources": [
+        "meta_engineering"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "7b3d8759-97e3-4619-a46d-345edff1862d",
@@ -2196,7 +2575,16 @@
         "unclassified_residual": true
       },
       "content_hash": "8116c6c1478d42a3",
-      "created_at": "2026-12-11T09:47:04.646Z"
+      "created_at": "2026-12-11T09:47:04.646Z",
+      "canonical_identifiers": [
+        "arxiv:2612.16694",
+        "url:huggingface.co/papers/2612.16694"
+      ],
+      "event_cluster_id": "evt_6a47c8fe573002",
+      "corroborating_sources": [
+        "huggingface"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "92796937-e784-439b-803d-4ddd36f9f87b",
@@ -2226,7 +2614,16 @@
         "unclassified_residual": true
       },
       "content_hash": "2dc0a4a021098329",
-      "created_at": "2026-12-11T09:47:04.646Z"
+      "created_at": "2026-12-11T09:47:04.646Z",
+      "canonical_identifiers": [
+        "arxiv:2612.16400",
+        "url:huggingface.co/papers/2612.16400"
+      ],
+      "event_cluster_id": "evt_77f0d63d5b073b",
+      "corroborating_sources": [
+        "huggingface"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "1e476033-abdb-4f05-84d6-171eb0474565",
@@ -2261,7 +2658,16 @@
         "unclassified_residual": false
       },
       "content_hash": "cd859371bde884ce",
-      "created_at": "2026-12-11T09:47:04.738Z"
+      "created_at": "2026-12-11T09:47:04.738Z",
+      "canonical_identifiers": [
+        "arxiv:2612.17347",
+        "url:arxiv.org/abs/2612.17347v1"
+      ],
+      "event_cluster_id": "evt_6230dc8d7a19d8",
+      "corroborating_sources": [
+        "arxiv"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "cfd528c7-3cae-4c4e-9409-4a199779d9cd",
@@ -2289,7 +2695,16 @@
         "unclassified_residual": true
       },
       "content_hash": "1429b81bde48df6e",
-      "created_at": "2026-12-11T09:47:04.738Z"
+      "created_at": "2026-12-11T09:47:04.738Z",
+      "canonical_identifiers": [
+        "arxiv:2612.17344",
+        "url:arxiv.org/abs/2612.17344v1"
+      ],
+      "event_cluster_id": "evt_7df8de5babe867",
+      "corroborating_sources": [
+        "arxiv"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "fe870578-4c70-497a-8f6b-acb3d5e02826",
@@ -2317,7 +2732,16 @@
         "unclassified_residual": true
       },
       "content_hash": "23e7b2e8ce54639a",
-      "created_at": "2026-12-11T09:47:05.258Z"
+      "created_at": "2026-12-11T09:47:05.258Z",
+      "canonical_identifiers": [
+        "github:actions-marketplace-validations/promptwheel-ai_promptwheel",
+        "url:github.com/actions-marketplace-validations/promptwheel-ai_promptwheel"
+      ],
+      "event_cluster_id": "evt_c9961e6fb23f01",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "611472c5-f903-4a9e-a828-417ac9590a00",
@@ -2345,7 +2769,16 @@
         "unclassified_residual": true
       },
       "content_hash": "6c5bf4259b8ef288",
-      "created_at": "2026-12-11T09:47:05.259Z"
+      "created_at": "2026-12-11T09:47:05.259Z",
+      "canonical_identifiers": [
+        "github:0252aiting-sudo/0252aiting-sudo",
+        "url:github.com/0252aiting-sudo/0252aiting-sudo"
+      ],
+      "event_cluster_id": "evt_493f9150be1147",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "e47ac4a7-828d-4b72-84a2-0de5fd1bb000",
@@ -2373,7 +2806,16 @@
         "unclassified_residual": true
       },
       "content_hash": "f8762d76ca1d6eb9",
-      "created_at": "2026-12-11T09:57:08.706Z"
+      "created_at": "2026-12-11T09:57:08.706Z",
+      "canonical_identifiers": [
+        "github:vamshi10296/gen-ai-rag-project",
+        "url:github.com/vamshi10296/GEN-AI-RAG-PROJECT"
+      ],
+      "event_cluster_id": "evt_66ac89f8dd9aaa",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "7ba33ad6-ed51-4673-a180-d1ee0a971dce",
@@ -2403,7 +2845,17 @@
         "unclassified_residual": true
       },
       "content_hash": "4acc71b28aac4c9b",
-      "created_at": "2026-12-11T09:57:08.706Z"
+      "created_at": "2026-12-11T09:57:08.706Z",
+      "canonical_identifiers": [
+        "github:kleitich/ai-chatbot",
+        "url:booka.co.ke",
+        "url:github.com/kLeitich/AI-chatbot"
+      ],
+      "event_cluster_id": "evt_168537d2d57910",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "4a91a042-6666-45b3-a754-c75e9bad3dc3",
@@ -2431,7 +2883,16 @@
         "unclassified_residual": true
       },
       "content_hash": "c9c7ee556cf52846",
-      "created_at": "2026-12-11T10:00:53.053Z"
+      "created_at": "2026-12-11T10:00:53.053Z",
+      "canonical_identifiers": [
+        "github:jooxden56-ctrl/ai-agent-new",
+        "url:github.com/jooxden56-ctrl/Ai-agent-new"
+      ],
+      "event_cluster_id": "evt_3c22da4b83587f",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "659c3e96-7321-47dc-89e6-acb637b5f7ca",
@@ -2459,7 +2920,16 @@
         "unclassified_residual": true
       },
       "content_hash": "3b8dcb34790b34da",
-      "created_at": "2026-12-11T10:00:53.053Z"
+      "created_at": "2026-12-11T10:00:53.053Z",
+      "canonical_identifiers": [
+        "github:kurouna/muse-letterbox",
+        "url:github.com/kurouna/muse-letterbox"
+      ],
+      "event_cluster_id": "evt_6c1a13991f5824",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "7f7c39d3-7d9f-4fa6-92ce-2cbe8705e142",
@@ -2487,7 +2957,15 @@
         }
       },
       "content_hash": "ab5ba9811175af86",
-      "created_at": "2026-12-13T09:45:49.387Z"
+      "created_at": "2026-12-13T09:45:49.387Z",
+      "canonical_identifiers": [
+        "url:arstechnica.com/information-technology/2026/12/vmware-now-requires-entitlement-verified-logins-to-access-support-articles"
+      ],
+      "event_cluster_id": "evt_9ea77264bf7803",
+      "corroborating_sources": [
+        "ars_technica"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "12f07bee-ecad-4a47-b65a-ff8e6a0f2ba8",
@@ -2515,7 +2993,15 @@
         }
       },
       "content_hash": "ebb8bc5bd6c81204",
-      "created_at": "2026-12-13T09:45:49.639Z"
+      "created_at": "2026-12-13T09:45:49.639Z",
+      "canonical_identifiers": [
+        "url:aws.amazon.com/blogs/machine-learning/introducing-claude-managed-agents-for-amazon-bedrock-preview"
+      ],
+      "event_cluster_id": "evt_872e8acdd3be53",
+      "corroborating_sources": [
+        "aws_ml"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "faf13d24-e00e-4c8a-87a8-525b8032acb3",
@@ -2548,7 +3034,15 @@
         }
       },
       "content_hash": "4006ecdacca6b7ca",
-      "created_at": "2026-12-13T09:45:49.643Z"
+      "created_at": "2026-12-13T09:45:49.643Z",
+      "canonical_identifiers": [
+        "url:agentbayes.com/m/jQS6rZ"
+      ],
+      "event_cluster_id": "evt_84f998dc72d171",
+      "corroborating_sources": [
+        "hackernews"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "2bbc1c02-ff4e-4030-8bcb-b5084542defa",
@@ -2581,7 +3075,15 @@
         }
       },
       "content_hash": "6e3c94278da0ba72",
-      "created_at": "2026-12-13T09:45:49.643Z"
+      "created_at": "2026-12-13T09:45:49.643Z",
+      "canonical_identifiers": [
+        "url:fiftyyears.com/5050/ai"
+      ],
+      "event_cluster_id": "evt_e45a45dc814fd5",
+      "corroborating_sources": [
+        "hackernews"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "d7fa3fea-3dfa-46a4-8842-ffd4484773c5",
@@ -2609,7 +3111,16 @@
         }
       },
       "content_hash": "85b21e42ee2295c2",
-      "created_at": "2026-12-13T09:45:49.647Z"
+      "created_at": "2026-12-13T09:45:49.647Z",
+      "canonical_identifiers": [
+        "github:manjush007/ai-career-copiolet",
+        "url:github.com/manjush007/Ai-Career-Copiolet"
+      ],
+      "event_cluster_id": "evt_4d68179587899b",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "7921a56a-cb94-4094-9497-ba4cce7fa034",
@@ -2639,7 +3150,16 @@
         }
       },
       "content_hash": "6058bf532e79156b",
-      "created_at": "2026-12-13T09:45:49.647Z"
+      "created_at": "2026-12-13T09:45:49.647Z",
+      "canonical_identifiers": [
+        "github:myk-d/relay",
+        "url:github.com/myk-d/relay"
+      ],
+      "event_cluster_id": "evt_88641e06e692d1",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "cb7fda21-0a0e-4dfa-87bd-bc8ecf773454",
@@ -2667,7 +3187,16 @@
         }
       },
       "content_hash": "f2885c21bb5b822b",
-      "created_at": "2026-12-13T09:45:49.666Z"
+      "created_at": "2026-12-13T09:45:49.666Z",
+      "canonical_identifiers": [
+        "arxiv:2612.09231",
+        "url:huggingface.co/papers/2612.09231"
+      ],
+      "event_cluster_id": "evt_9f4e688caf0572",
+      "corroborating_sources": [
+        "huggingface"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "4b0838f9-7c1f-4970-a84c-30926d14100b",
@@ -2695,7 +3224,16 @@
         }
       },
       "content_hash": "f07b738937447bd3",
-      "created_at": "2026-12-13T09:45:49.666Z"
+      "created_at": "2026-12-13T09:45:49.666Z",
+      "canonical_identifiers": [
+        "arxiv:2612.08451",
+        "url:huggingface.co/papers/2612.08451"
+      ],
+      "event_cluster_id": "evt_d921b01b2a7bf7",
+      "corroborating_sources": [
+        "huggingface"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "5cabdc2f-83e4-40e5-986c-f82f78a62bac",
@@ -2723,7 +3261,15 @@
         }
       },
       "content_hash": "6641f048e7a76e20",
-      "created_at": "2026-12-13T09:45:49.752Z"
+      "created_at": "2026-12-13T09:45:49.752Z",
+      "canonical_identifiers": [
+        "url:research.google/blog/10-years-from-a-landmark-paper-to-one-million-ai-eye-screenings"
+      ],
+      "event_cluster_id": "evt_de673a11bbd85d",
+      "corroborating_sources": [
+        "google_research"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "4975f7ba-f9b9-41e5-b198-0903031aa738",
@@ -2751,7 +3297,15 @@
         }
       },
       "content_hash": "da42a9b89298a1bc",
-      "created_at": "2026-12-13T09:45:49.819Z"
+      "created_at": "2026-12-13T09:45:49.819Z",
+      "canonical_identifiers": [
+        "url:huggingface.co/blog/training-swarms-part-2"
+      ],
+      "event_cluster_id": "evt_bf3d9955d5662a",
+      "corroborating_sources": [
+        "huggingface_blog"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "fedfab85-cdec-4b07-9131-8ae9075ed2c9",
@@ -2779,7 +3333,15 @@
         }
       },
       "content_hash": "f5c497bf6bbbba13",
-      "created_at": "2026-12-13T09:45:49.819Z"
+      "created_at": "2026-12-13T09:45:49.819Z",
+      "canonical_identifiers": [
+        "url:huggingface.co/blog/hf-s3ream"
+      ],
+      "event_cluster_id": "evt_358706fbf67d34",
+      "corroborating_sources": [
+        "huggingface_blog"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "b5f096d1-e775-459f-826b-2b155a395385",
@@ -2807,7 +3369,15 @@
         }
       },
       "content_hash": "00d6a999d278fe4b",
-      "created_at": "2026-12-13T09:45:49.832Z"
+      "created_at": "2026-12-13T09:45:49.832Z",
+      "canonical_identifiers": [
+        "url:technologyreview.com/2026/12/11/1152208/why-dim-software-factories-are-the-way-forward"
+      ],
+      "event_cluster_id": "evt_d022acace1921b",
+      "corroborating_sources": [
+        "mit_tech_review"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "1f38f360-7e82-424e-95e4-3ba9c65d1975",
@@ -2835,7 +3405,15 @@
         }
       },
       "content_hash": "3c9335e574a0df47",
-      "created_at": "2026-12-13T09:45:49.938Z"
+      "created_at": "2026-12-13T09:45:49.938Z",
+      "canonical_identifiers": [
+        "url:deepmind.google/blog/canos-pst-and-canos-switch-easing-power-grid-congestion"
+      ],
+      "event_cluster_id": "evt_ead5579b63b949",
+      "corroborating_sources": [
+        "deepmind"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "45330806-ece7-410a-929b-a4a1756c86fd",
@@ -2863,7 +3441,15 @@
         }
       },
       "content_hash": "9243be78da268aca",
-      "created_at": "2026-12-13T09:45:50.415Z"
+      "created_at": "2026-12-13T09:45:50.415Z",
+      "canonical_identifiers": [
+        "url:openai.com/index/introducing-gpt-6-3-astra"
+      ],
+      "event_cluster_id": "evt_1f89252cd129c2",
+      "corroborating_sources": [
+        "openai"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "4ca158ac-10c0-41e2-9a59-77b89d40c398",
@@ -2891,7 +3477,15 @@
         }
       },
       "content_hash": "29fd524953727035",
-      "created_at": "2026-12-13T09:45:50.416Z"
+      "created_at": "2026-12-13T09:45:50.416Z",
+      "canonical_identifiers": [
+        "url:openai.com/business/customer-stories/mozilla-firefox-security"
+      ],
+      "event_cluster_id": "evt_5b348b13dc8baa",
+      "corroborating_sources": [
+        "openai"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "1cf3ed58-33c7-4306-9c73-e568e37b2c16",
@@ -2922,7 +3516,16 @@
         }
       },
       "content_hash": "76d7361889b110e9",
-      "created_at": "2026-12-13T09:45:50.467Z"
+      "created_at": "2026-12-13T09:45:50.467Z",
+      "canonical_identifiers": [
+        "url:alignmentforum.org/posts/LFJMw7cH446fdpHpW/scheming-assessments-apollo-research-s-embedded-evaluations",
+        "url:apolloresearch.ai/blog/scheming-assessments"
+      ],
+      "event_cluster_id": "evt_d2deee3d096d5e",
+      "corroborating_sources": [
+        "alignment_forum"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "55421d6d-eab6-45f5-a876-c0c9105a0bb0",
@@ -2957,7 +3560,15 @@
         }
       },
       "content_hash": "7fa6cce3d293446d",
-      "created_at": "2026-12-13T09:45:50.468Z"
+      "created_at": "2026-12-13T09:45:50.468Z",
+      "canonical_identifiers": [
+        "url:alignmentforum.org/posts/eG9usfcFGtC8okkrS/ambitious-mechanistic-estimation"
+      ],
+      "event_cluster_id": "evt_23114f867a2c4c",
+      "corroborating_sources": [
+        "alignment_forum"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "0bee6c53-16b6-47b3-b80b-2cb67caae3be",
@@ -2985,7 +3596,16 @@
         }
       },
       "content_hash": "4345570e5f429f42",
-      "created_at": "2026-12-13T09:52:15.259Z"
+      "created_at": "2026-12-13T09:52:15.259Z",
+      "canonical_identifiers": [
+        "github:sqc-dopex-e2e-tests-org/integration-e2e-repo-1797155365153-ai-on",
+        "url:github.com/sqc-dopex-e2e-tests-org/integration-e2e-repo-1797155365153-ai-on"
+      ],
+      "event_cluster_id": "evt_2c06ec2897430c",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "261b5861-9b81-449f-9dee-4446f1b472f7",
@@ -3013,7 +3633,16 @@
         }
       },
       "content_hash": "50f7b6941cb1848d",
-      "created_at": "2026-12-13T09:52:15.259Z"
+      "created_at": "2026-12-13T09:52:15.259Z",
+      "canonical_identifiers": [
+        "github:dsco1/policylens-ai",
+        "url:github.com/DSCO1/PolicyLens-AI"
+      ],
+      "event_cluster_id": "evt_4a77a054b10160",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "853aa2cf-74a8-406d-9c57-aceed816d4eb",
@@ -3041,7 +3670,16 @@
         }
       },
       "content_hash": "e9e935faf2032325",
-      "created_at": "2026-12-13T09:53:02.819Z"
+      "created_at": "2026-12-13T09:53:02.819Z",
+      "canonical_identifiers": [
+        "github:lali846/-ai-crime",
+        "url:github.com/LALI846/-AI-Crime"
+      ],
+      "event_cluster_id": "evt_c7156ff31abd84",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "0dd84d3e-702a-49df-b8d9-9025b9a2b9a0",
@@ -3069,7 +3707,16 @@
         }
       },
       "content_hash": "64a7dbdc4c8b5330",
-      "created_at": "2026-12-13T09:53:02.819Z"
+      "created_at": "2026-12-13T09:53:02.819Z",
+      "canonical_identifiers": [
+        "github:quisharoo/gh-pr-comments",
+        "url:github.com/Quisharoo/gh-pr-comments"
+      ],
+      "event_cluster_id": "evt_0630dd7d0c71e0",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "a254f010-9168-4995-a9f0-b9515415f999",
@@ -3097,7 +3744,16 @@
         }
       },
       "content_hash": "4a01ce4392913c85",
-      "created_at": "2026-12-13T10:23:57.872Z"
+      "created_at": "2026-12-13T10:23:57.872Z",
+      "canonical_identifiers": [
+        "github:usekuriko/kuriko",
+        "url:github.com/UseKuriko/kuriko"
+      ],
+      "event_cluster_id": "evt_23379730ebcea9",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "d6926ccb-3e12-483d-b3d5-642d55dbe362",
@@ -3125,7 +3781,16 @@
         }
       },
       "content_hash": "4a41184880b0e612",
-      "created_at": "2026-12-13T10:23:57.873Z"
+      "created_at": "2026-12-13T10:23:57.873Z",
+      "canonical_identifiers": [
+        "github:indmdevbots/custom-ai-telegram-bots-miniapps",
+        "url:github.com/indmdevbots/Custom-AI-Telegram-Bots-MiniApps"
+      ],
+      "event_cluster_id": "evt_06930bb3816f2d",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "01c2d863-0b37-411d-9f5a-5abb44f3934f",
@@ -3153,7 +3818,16 @@
         }
       },
       "content_hash": "d13fee26a62aa621",
-      "created_at": "2026-12-13T10:34:36.336Z"
+      "created_at": "2026-12-13T10:34:36.336Z",
+      "canonical_identifiers": [
+        "github:joelmaloba2541/ai-bot",
+        "url:github.com/Joelmaloba2541/AI-bot"
+      ],
+      "event_cluster_id": "evt_ad38e678c715b8",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "deb31a98-e4ec-4585-a60c-b7f314ddf2ae",
@@ -3181,7 +3855,16 @@
         }
       },
       "content_hash": "66d7e27b070174ea",
-      "created_at": "2026-12-13T10:34:36.336Z"
+      "created_at": "2026-12-13T10:34:36.336Z",
+      "canonical_identifiers": [
+        "github:sogni-dei-pittori/memoryhub",
+        "url:github.com/sogni-dei-pittori/MemoryHub"
+      ],
+      "event_cluster_id": "evt_bdd8b603b36ca3",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "325baa7d-78e4-4ae5-bb1f-bd1f37bc122d",
@@ -3209,7 +3892,16 @@
         }
       },
       "content_hash": "398e57cb793ecbc8",
-      "created_at": "2026-12-13T10:35:21.110Z"
+      "created_at": "2026-12-13T10:35:21.110Z",
+      "canonical_identifiers": [
+        "github:igennova/reelfx",
+        "url:github.com/igennova/reelfx"
+      ],
+      "event_cluster_id": "evt_ff1a02d2228fb7",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "80ce8958-6a0e-4c06-bf2e-dc396ea33637",
@@ -3237,7 +3929,16 @@
         }
       },
       "content_hash": "0b0cdf18b90fb1d2",
-      "created_at": "2026-12-13T10:35:21.110Z"
+      "created_at": "2026-12-13T10:35:21.110Z",
+      "canonical_identifiers": [
+        "github:bots-on-duty/ai-guides",
+        "url:github.com/bots-on-duty/ai-guides"
+      ],
+      "event_cluster_id": "evt_39f337eabe49de",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "ebc66b40-ede1-48ee-a011-b8a796203de5",
@@ -3321,7 +4022,15 @@
         }
       },
       "content_hash": "342589a29ed21019",
-      "created_at": "2026-12-15T11:58:56.635Z"
+      "created_at": "2026-12-15T11:58:56.635Z",
+      "canonical_identifiers": [
+        "url:aws.amazon.com/blogs/machine-learning/from-pilot-to-production-what-it-takes-to-deploy-aws-quick-at-enterprise-scale"
+      ],
+      "event_cluster_id": "evt_f199a668862211",
+      "corroborating_sources": [
+        "aws_ml"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "0013b914-7870-440a-9c29-1c1d6d1259f0",
@@ -3405,7 +4114,15 @@
         }
       },
       "content_hash": "4fc09b497038c3db",
-      "created_at": "2026-12-15T11:58:56.643Z"
+      "created_at": "2026-12-15T11:58:56.643Z",
+      "canonical_identifiers": [
+        "url:aws.amazon.com/blogs/machine-learning/reinvent-2026-recap-control-ai-costs-and-govern-agent-fleets-with-amazon-bedrock-agentcore-and-strands"
+      ],
+      "event_cluster_id": "evt_37ecab84a8c7e8",
+      "corroborating_sources": [
+        "aws_ml"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "62a272d2-1b3d-485e-be17-b73a7e1c1b20",
@@ -3489,7 +4206,15 @@
         }
       },
       "content_hash": "5f7fa7892046fc13",
-      "created_at": "2026-12-15T11:58:56.780Z"
+      "created_at": "2026-12-15T11:58:56.780Z",
+      "canonical_identifiers": [
+        "url:arstechnica.com/security/2026/12/one-of-the-most-critical-windows-vulnerabilities-ever-keeps-getting-hammered"
+      ],
+      "event_cluster_id": "evt_1ea4dd0b79d0b0",
+      "corroborating_sources": [
+        "ars_technica"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "8c8e52b4-650c-44d6-92a9-f636542123f3",
@@ -3573,7 +4298,15 @@
         }
       },
       "content_hash": "ac49d3e8656e12d9",
-      "created_at": "2026-12-15T11:58:56.817Z"
+      "created_at": "2026-12-15T11:58:56.817Z",
+      "canonical_identifiers": [
+        "url:blogs.nvidia.com/blog/investing-when-models-keep-getting-better"
+      ],
+      "event_cluster_id": "evt_853a0396db96e5",
+      "corroborating_sources": [
+        "nvidia"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "a2fc2319-f9d5-44ff-931c-4840a11f3d1f",
@@ -3703,7 +4436,15 @@
         }
       },
       "content_hash": "bfe17cdb2ae57156",
-      "created_at": "2026-12-15T11:58:56.907Z"
+      "created_at": "2026-12-15T11:58:56.907Z",
+      "canonical_identifiers": [
+        "url:microsoft.com/en-us/research/blog/small-model-edits-can-remove-ai-refusal-behavior-but-a-training-based-defense-persists"
+      ],
+      "event_cluster_id": "evt_135256eccf29cb",
+      "corroborating_sources": [
+        "microsoft_research"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "5fe500af-5c04-4a40-b933-1eabd453b351",
@@ -3787,7 +4528,15 @@
         }
       },
       "content_hash": "ee4bb37abcd4732f",
-      "created_at": "2026-12-15T11:58:56.966Z"
+      "created_at": "2026-12-15T11:58:56.966Z",
+      "canonical_identifiers": [
+        "url:huggingface.co/blog/ibm-research/programmatic-inference"
+      ],
+      "event_cluster_id": "evt_d3bbf29d590036",
+      "corroborating_sources": [
+        "huggingface_blog"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "2e4245dc-bd0a-4e82-9b74-94efdf116c90",
@@ -3871,7 +4620,15 @@
         }
       },
       "content_hash": "1b9af16149e46503",
-      "created_at": "2026-12-15T11:58:56.972Z"
+      "created_at": "2026-12-15T11:58:56.972Z",
+      "canonical_identifiers": [
+        "url:technologyreview.com/2026/12/15/1152972/robots-learn-to-move"
+      ],
+      "event_cluster_id": "evt_5d91d5c50c2270",
+      "corroborating_sources": [
+        "mit_tech_review"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "5d503270-00a4-4088-9498-50030a2af33e",
@@ -3955,7 +4712,15 @@
         }
       },
       "content_hash": "5e2ec31c3a216b9f",
-      "created_at": "2026-12-15T11:58:56.973Z"
+      "created_at": "2026-12-15T11:58:56.973Z",
+      "canonical_identifiers": [
+        "url:technologyreview.com/2026/12/14/1152838/the-ai-clone-economy"
+      ],
+      "event_cluster_id": "evt_d743e304c715fd",
+      "corroborating_sources": [
+        "mit_tech_review"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "2dfca378-befd-4f89-8da8-718d7d0adf0a",
@@ -4041,7 +4806,16 @@
         }
       },
       "content_hash": "b1f6fdf197379259",
-      "created_at": "2026-12-15T11:58:57.376Z"
+      "created_at": "2026-12-15T11:58:57.376Z",
+      "canonical_identifiers": [
+        "arxiv:2612.22942",
+        "url:huggingface.co/papers/2612.22942"
+      ],
+      "event_cluster_id": "evt_20dabd0fc5fd1c",
+      "corroborating_sources": [
+        "huggingface"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "7eb229f8-684b-436b-926b-618ceb88ad30",
@@ -4127,7 +4901,16 @@
         }
       },
       "content_hash": "cb6bfe49479d0678",
-      "created_at": "2026-12-15T11:58:57.377Z"
+      "created_at": "2026-12-15T11:58:57.377Z",
+      "canonical_identifiers": [
+        "arxiv:2612.18693",
+        "url:huggingface.co/papers/2612.18693"
+      ],
+      "event_cluster_id": "evt_fd27e87d4bf8d2",
+      "corroborating_sources": [
+        "huggingface"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "2315ca56-4520-4fb9-a246-8341b35391c1",
@@ -4211,7 +4994,16 @@
         }
       },
       "content_hash": "4526ced2d80e0568",
-      "created_at": "2026-12-15T11:58:57.393Z"
+      "created_at": "2026-12-15T11:58:57.393Z",
+      "canonical_identifiers": [
+        "arxiv:2612.22962",
+        "url:arxiv.org/abs/2612.22962v1"
+      ],
+      "event_cluster_id": "evt_eba5ac08c99c74",
+      "corroborating_sources": [
+        "arxiv"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "24dd8d55-3da9-4e7e-841f-24bb3a989d3a",
@@ -4299,7 +5091,16 @@
         }
       },
       "content_hash": "0e11090c58eb7e30",
-      "created_at": "2026-12-15T11:58:57.393Z"
+      "created_at": "2026-12-15T11:58:57.393Z",
+      "canonical_identifiers": [
+        "arxiv:2612.22960",
+        "url:arxiv.org/abs/2612.22960v1"
+      ],
+      "event_cluster_id": "evt_67320a7573307a",
+      "corroborating_sources": [
+        "arxiv"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "d5c4fa89-990f-44c5-94ea-b37524b62bdd",
@@ -4383,7 +5184,15 @@
         }
       },
       "content_hash": "9d5613a56b2dcc74",
-      "created_at": "2026-12-15T11:58:57.565Z"
+      "created_at": "2026-12-15T11:58:57.565Z",
+      "canonical_identifiers": [
+        "url:engineering.fb.com/2026/12/14/security/exploring-ai-assisted-privacy-vulnerability-discovery"
+      ],
+      "event_cluster_id": "evt_2fd00970e543da",
+      "corroborating_sources": [
+        "meta_engineering"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "63201c1e-d504-47f5-9ee6-9bf83975754b",
@@ -4467,7 +5276,15 @@
         }
       },
       "content_hash": "2209ef6124b0619c",
-      "created_at": "2026-12-15T11:58:57.566Z"
+      "created_at": "2026-12-15T11:58:57.566Z",
+      "canonical_identifiers": [
+        "url:engineering.fb.com/2026/12/14/data-infrastructure/from-batch-to-streaming-reusing-a-migration-methodology-at-meta-scale"
+      ],
+      "event_cluster_id": "evt_2e11c0424d1c3a",
+      "corroborating_sources": [
+        "meta_engineering"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "c1628108-ac75-4862-9a7f-d672ce1ee69f",
@@ -4551,7 +5368,16 @@
         }
       },
       "content_hash": "daefab930467f815",
-      "created_at": "2026-12-15T11:58:57.595Z"
+      "created_at": "2026-12-15T11:58:57.595Z",
+      "canonical_identifiers": [
+        "github:andymagwayer/anisa-hq",
+        "url:github.com/AndyMagwayer/Anisa-HQ"
+      ],
+      "event_cluster_id": "evt_80290e6b45eecd",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "37a4c4e7-5cf9-4acd-97b3-d3f8733f3e50",
@@ -4639,7 +5465,16 @@
         }
       },
       "content_hash": "bbbcd8c6f82567fd",
-      "created_at": "2026-12-15T11:58:57.595Z"
+      "created_at": "2026-12-15T11:58:57.595Z",
+      "canonical_identifiers": [
+        "github:deven037/autoinsight-ai",
+        "url:github.com/deven037/autoinsight-ai"
+      ],
+      "event_cluster_id": "evt_bd68bf97d2c4bd",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "99c026a2-4756-41e0-bfca-a07a440328d5",
@@ -4723,7 +5558,15 @@
         }
       },
       "content_hash": "d2e58afbadc6202b",
-      "created_at": "2026-12-15T11:58:57.755Z"
+      "created_at": "2026-12-15T11:58:57.755Z",
+      "canonical_identifiers": [
+        "url:bair.berkeley.edu/blog/2026/12/14/bair-at-cdc-2026"
+      ],
+      "event_cluster_id": "evt_6fe6d7f7c6d5f0",
+      "corroborating_sources": [
+        "bair"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "c1034c7a-b9f8-4520-a523-f0a31333dd3d",
@@ -4809,7 +5652,15 @@
         }
       },
       "content_hash": "b8dd41d06fb72a33",
-      "created_at": "2026-12-15T11:58:57.756Z"
+      "created_at": "2026-12-15T11:58:57.756Z",
+      "canonical_identifiers": [
+        "url:bair.berkeley.edu/blog/2026/12/14/rosetta-neuron-scaling"
+      ],
+      "event_cluster_id": "evt_73ee499107ad3b",
+      "corroborating_sources": [
+        "bair"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "762d57c4-4168-4bbe-9beb-c50d53581986",
@@ -4895,7 +5746,15 @@
         }
       },
       "content_hash": "4bb36027c602581f",
-      "created_at": "2026-12-15T11:58:57.793Z"
+      "created_at": "2026-12-15T11:58:57.793Z",
+      "canonical_identifiers": [
+        "url:openai.com/index/norad-tracks-santa-2026"
+      ],
+      "event_cluster_id": "evt_4f75b95115cf96",
+      "corroborating_sources": [
+        "openai"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "8c101c02-d73b-4a12-8f23-48ded8a169d3",
@@ -4979,7 +5838,15 @@
         }
       },
       "content_hash": "a042bcf38f1ceddd",
-      "created_at": "2026-12-15T11:58:57.794Z"
+      "created_at": "2026-12-15T11:58:57.794Z",
+      "canonical_identifiers": [
+        "url:openai.com/index/meet-skydive"
+      ],
+      "event_cluster_id": "evt_3cd0b34f84b554",
+      "corroborating_sources": [
+        "openai"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "8ff5fc66-ff61-49f6-a9fe-a3e9d562723f",
@@ -5063,7 +5930,16 @@
         }
       },
       "content_hash": "b5c638e4e6978517",
-      "created_at": "2026-12-15T11:59:25.968Z"
+      "created_at": "2026-12-15T11:59:25.968Z",
+      "canonical_identifiers": [
+        "github:fengzi5422/chatai",
+        "url:github.com/fengzi5422/chatAI"
+      ],
+      "event_cluster_id": "evt_53347c32f2f32b",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     },
     {
       "id": "4f5494b7-bfda-4337-bf0e-a87a5778ab02",
@@ -5147,7 +6023,3081 @@
         }
       },
       "content_hash": "091100e55e566068",
-      "created_at": "2026-12-15T11:59:25.968Z"
+      "created_at": "2026-12-15T11:59:25.968Z",
+      "canonical_identifiers": [
+        "github:ankitanand1232/india-air-quality-forecast",
+        "url:github.com/ankitanand1232/india-air-quality-forecast"
+      ],
+      "event_cluster_id": "evt_e2fc6d1261a659",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "d96f8e6d-b28c-42da-8645-bf4ce1ce5344",
+      "title": "How Churchill Downs prepared Paddock PRO for Derby scale on Amazon Bedrock",
+      "description": "This post is co-written with Ryan Kiel from AWS and Harold Reed from TwinSpires, a Churchill Downs company. Churchill Downs prepared Paddock PRO, its agentic AI assistant built on Amazon Bedrock, for Derby scale. Kentuck",
+      "source_name": "aws_ml",
+      "source_url": "https://aws.amazon.com/blogs/machine-learning/how-churchill-downs-prepared-paddock-pro-for-derby-scale-on-amazon-bedrock/",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-16T09:05:58.253Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.34,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0.225,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.34,
+      "confidence_score": 0.28,
+      "content": "This post is co-written with Ryan Kiel from AWS and Harold Reed from TwinSpires, a Churchill Downs company. Churchill Downs prepared Paddock PRO, its agentic AI assistant built on Amazon Bedrock, for Derby scale. Kentucky Derby day is the busiest afternoon of the year on TwinSpires, the company’s online wagering site. On TwinSpires.com, Paddock PRO answers questions about horses, jockeys, and track conditions. It also helps players, many of them placing their first wager of the year, think through wagers before deciding what, if anything, to bet. Getting ready took months of work. Scientists and architects from the AWS Generative AI Innovation Center worked side by sid...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0.225,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0.15,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "agentic"
+          ]
+        }
+      },
+      "content_hash": "82c086013419dfcd",
+      "created_at": "2026-12-16T09:05:58.253Z",
+      "canonical_identifiers": [
+        "url:aws.amazon.com/blogs/machine-learning/how-churchill-downs-prepared-paddock-pro-for-derby-scale-on-amazon-bedrock"
+      ],
+      "event_cluster_id": "evt_05b1fc947ccef1",
+      "corroborating_sources": [
+        "aws_ml"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "0e2aa30d-c15a-4096-afb7-8069af07bd4c",
+      "title": "Introducing support for new effects with Amazon Bedrock Guardrails in Amazon Bedrock AgentCore Policy authoring",
+      "description": "AI agents exchange information with tools, other models, and users as they complete tasks. However, tool responses and model-generated replies might include content that runs contrary to policies specified by the designe",
+      "source_name": "aws_ml",
+      "source_url": "https://aws.amazon.com/blogs/machine-learning/introducing-support-for-new-effects-with-amazon-bedrock-guardrails-in-amazon-bedrock-agentcore-policy-authoring/",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-16T09:05:58.263Z",
+      "signal_type": "feed_article",
+      "classification": "governance_and_policy",
+      "original_classification": "governance_and_policy",
+      "original_relevance_score": 0.45,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "governance_and_policy"
+      ],
+      "domain_scores": {
+        "ai_capability": 0.225,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0.3375,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.45,
+      "confidence_score": 0.4556,
+      "content": "AI agents exchange information with tools, other models, and users as they complete tasks. However, tool responses and model-generated replies might include content that runs contrary to policies specified by the designer of the agentic system. We expanded Policy Authoring in Amazon Bedrock AgentCore to help teams express these controls in natural language and translate them into Dogwood policies for enforcement. Policy Authoring already supports tool-input restrictions, temporal constraints, and semantic content checks. With this new launch, you can now use Amazon Bedrock Guardrails to inspect inputs and outputs to supported model inference APIs. You can also check to...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'governance_and_policy': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "enforcement_capacity": {
+            "dimension": "enforcement_capacity",
+            "section": "governance_regime",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'governance_and_policy' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.4556,
+        "classification_terms": [
+          "policy"
+        ],
+        "multi_labels": [
+          "governance_and_policy"
+        ],
+        "domain_scores": {
+          "ai_capability": 0.225,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0.3375,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": false,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'governance_and_policy': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "enforcement_capacity": {
+              "dimension": "enforcement_capacity",
+              "section": "governance_regime",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'governance_and_policy' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0.15,
+          "domain_score": 0.15,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "agentic"
+          ]
+        }
+      },
+      "content_hash": "ab40cd61acca1699",
+      "created_at": "2026-12-16T09:05:58.263Z",
+      "canonical_identifiers": [
+        "url:aws.amazon.com/blogs/machine-learning/introducing-support-for-new-effects-with-amazon-bedrock-guardrails-in-amazon-bedrock-agentcore-policy-authoring"
+      ],
+      "event_cluster_id": "evt_b71e4a54239a21",
+      "corroborating_sources": [
+        "aws_ml"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "b63050ae-29fe-49b6-aeb4-3d4056c02572",
+      "title": "NVIDIA Kumo-Labs Tabular Language Prediction Model Brings Tabular In-Context Learning to LLMs",
+      "description": "NVIDIA Kumo-Labs Tabular Language Prediction Model Brings Tabular In-Context Learning to LLMs",
+      "source_name": "huggingface_blog",
+      "source_url": "https://huggingface.co/blog/nvidia/nvidia-kumo-labs-tabular-language-prediction-model",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-16T09:05:58.417Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.1586,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.1586,
+      "confidence_score": 0.28,
+      "content": "NVIDIA Kumo-Labs Tabular Language Prediction Model Brings Tabular In-Context Learning to LLMs",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.1186,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "018e53c6102f6aeb",
+      "created_at": "2026-12-16T09:05:58.417Z",
+      "canonical_identifiers": [
+        "url:huggingface.co/blog/nvidia/nvidia-kumo-labs-tabular-language-prediction-model"
+      ],
+      "event_cluster_id": "evt_a40fa4073820bd",
+      "corroborating_sources": [
+        "huggingface_blog"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "88bed49e-aae2-4105-8e6a-95b8513e7d4e",
+      "title": "Ash drives a real robot arm from an 8 GB Jetson, with skills learned in simulation",
+      "description": "Ash drives a real robot arm from an 8 GB Jetson, with skills learned in simulation",
+      "source_name": "huggingface_blog",
+      "source_url": "https://huggingface.co/blog/MultiverseComputingCAI/ash-on-a-real-robot-arm",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-16T09:05:58.421Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.0805,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.0805,
+      "confidence_score": 0.18,
+      "content": "Ash drives a real robot arm from an 8 GB Jetson, with skills learned in simulation",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+        "dimensions": {
+          "alignment_maturity": {
+            "dimension": "alignment_maturity",
+            "section": "alignment_and_control",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.18,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": false,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+          "dimensions": {
+            "alignment_maturity": {
+              "dimension": "alignment_maturity",
+              "section": "alignment_and_control",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.02,
+          "completeness_score": 0.0605,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "e6d5c6a416391bbc",
+      "created_at": "2026-12-16T09:05:58.421Z",
+      "canonical_identifiers": [
+        "url:huggingface.co/blog/MultiverseComputingCAI/ash-on-a-real-robot-arm"
+      ],
+      "event_cluster_id": "evt_7e938639521b9c",
+      "corroborating_sources": [
+        "huggingface_blog"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "16bf3805-4b32-49fc-8823-ef39c9795220",
+      "title": "We might be easier to clone than we think",
+      "description": "This story originally appeared in The Algorithm, our weekly newsletter on AI. To get stories like this in your inbox first, sign up here . In October, I had a lovely yet unsettling phone call with Brian Michel, a semi-re",
+      "source_name": "mit_tech_review",
+      "source_url": "https://www.technologyreview.com/2026/12/14/1152838/the-ai-clone-economy/",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-16T09:05:58.429Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.49,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.49,
+      "confidence_score": 0.28,
+      "content": "This story originally appeared in The Algorithm, our weekly newsletter on AI. To get stories like this in your inbox first, sign up here . In October, I had a lovely yet unsettling phone call with Brian Michel, a semi-retired nephrologist (that is, a doctor who works on kidneys), from his home in New Jersey. I was asking him all about his experience getting paid to train an AI clone of himself. The company paying Michel to do so is a startup called Brox, which has brought on more than a thousand doctors like him. The model is simple: Brox interviews doctors to learn how they think and prescribe (for which they’re paid up to $3,000). It uses their answers to create an A...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0.3,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "asi"
+          ]
+        }
+      },
+      "content_hash": "49ff9dfcc0743d32",
+      "created_at": "2026-12-16T09:05:58.429Z",
+      "canonical_identifiers": [
+        "url:technologyreview.com/2026/12/14/1152838/the-ai-clone-economy"
+      ],
+      "event_cluster_id": "evt_d743e304c715fd",
+      "corroborating_sources": [
+        "mit_tech_review"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "f6bd26d1-af9b-4536-a1d4-66784c41536c",
+      "title": "Google Research 2026: Asking bold questions, accelerating breakthroughs",
+      "description": "Algorithms & Theory",
+      "source_name": "google_research",
+      "source_url": "https://research.google/blog/asking-bold-questions-accelerating-breakthroughs/",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-16T09:05:58.703Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.0648,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.0648,
+      "confidence_score": 0.18,
+      "content": "Algorithms & Theory",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+        "dimensions": {
+          "alignment_maturity": {
+            "dimension": "alignment_maturity",
+            "section": "alignment_and_control",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.18,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": false,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+          "dimensions": {
+            "alignment_maturity": {
+              "dimension": "alignment_maturity",
+              "section": "alignment_and_control",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.02,
+          "completeness_score": 0.0448,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "16018feb01af55a4",
+      "created_at": "2026-12-16T09:05:58.703Z",
+      "canonical_identifiers": [
+        "url:research.google/blog/asking-bold-questions-accelerating-breakthroughs"
+      ],
+      "event_cluster_id": "evt_fbeba1460e8ed2",
+      "corroborating_sources": [
+        "google_research"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "ba564803-b99e-467d-a97f-4f38be3a0985",
+      "title": "ReSight: Agentic Tracking for Referring Video Object Segmentation",
+      "description": "Referring video object segmentation aims to segment and follow the object described by a sentence throughout a video. A tracker must preserve the target's identity through motion, disappearance, and interactions with sim",
+      "source_name": "arxiv",
+      "source_url": "https://arxiv.org/abs/2612.25148v1",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-16T09:05:58.766Z",
+      "signal_type": "research_paper",
+      "classification": "ai_capability",
+      "original_classification": "ai_capability",
+      "original_relevance_score": 0.5,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "ai_capability"
+      ],
+      "domain_scores": {
+        "ai_capability": 0.3375,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.5,
+      "confidence_score": 0.6356,
+      "content": "Referring video object segmentation aims to segment and follow the object described by a sentence throughout a video. A tracker must preserve the target's identity through motion, disappearance, and interactions with similar objects, since a mistaken association can persist across many frames. We present a training-free agentic framework that equips a multimodal large language model with tools to look, track, and reconsider. The agent combines visual inspection, point-based mask editing, track propagation, and editable written memory to follow the original referring expression. Current predictions and a short visual history inform its decisions, while its notes record...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'ai_capability': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'ai_capability' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.6356,
+        "classification_terms": [
+          "agentic"
+        ],
+        "multi_labels": [
+          "ai_capability"
+        ],
+        "domain_scores": {
+          "ai_capability": 0.3375,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": false,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'ai_capability': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'ai_capability' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0.15,
+          "domain_score": 0.2,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "agentic"
+          ]
+        }
+      },
+      "content_hash": "3a1546852c8cb5da",
+      "created_at": "2026-12-16T09:05:58.766Z",
+      "canonical_identifiers": [
+        "arxiv:2612.25148",
+        "url:arxiv.org/abs/2612.25148v1"
+      ],
+      "event_cluster_id": "evt_e32517fd8f2880",
+      "corroborating_sources": [
+        "arxiv"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "8503d568-7b52-4cce-a7f2-96bf8f45c67a",
+      "title": "PokeBot: Physics-Ready Digital Twins from a Phone and a Poke",
+      "description": "Visual reconstruction tools for real2sim recover object shapes, but appearance alone does not uniquely determine interaction physics properties like friction or mass distribution. We introduce PokeBot, a cheap and access",
+      "source_name": "arxiv",
+      "source_url": "https://arxiv.org/abs/2612.25144v1",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-16T09:05:58.767Z",
+      "signal_type": "research_paper",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.19,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.19,
+      "confidence_score": 0.28,
+      "content": "Visual reconstruction tools for real2sim recover object shapes, but appearance alone does not uniquely determine interaction physics properties like friction or mass distribution. We introduce PokeBot, a cheap and accessible framework which turns human-driven pokes with force reading and single-phone captures into simulator assets rich in interaction physics that are useful for real2sim2real manipulation. PokeBot provides the missing interaction measurements: a person pushing objects with a US$20 force probe and a phone/tablet with LiDAR depth. Our key insight is that foundation vision models can now recover object geometry and motion from a phone's color video and dep...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "e3eac8dd2bd7276f",
+      "created_at": "2026-12-16T09:05:58.767Z",
+      "canonical_identifiers": [
+        "arxiv:2612.25144",
+        "url:arxiv.org/abs/2612.25144v1"
+      ],
+      "event_cluster_id": "evt_5e9358e4f7a416",
+      "corroborating_sources": [
+        "arxiv"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "464f90cd-2024-42a6-b033-d5a99594459b",
+      "title": "Rethinking Semantic Segmentation Strategies for Earth Observation Foundation Models",
+      "description": "Foundation models are increasingly used as pretrained backbones for dense prediction tasks in Earth observation, such as segmentation, where downstream adaptation is commonly performed by attaching large hierarchical dec",
+      "source_name": "huggingface",
+      "source_url": "https://huggingface.co/papers/2612.24482",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-16T09:05:58.917Z",
+      "signal_type": "research_paper",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.49,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.49,
+      "confidence_score": 0.28,
+      "content": "Foundation models are increasingly used as pretrained backbones for dense prediction tasks in Earth observation, such as segmentation, where downstream adaptation is commonly performed by attaching large hierarchical decoders, such as UPerNet, to backbone features. While often effective, this design inherits assumptions from classical segmentation pipelines, namely that the extracted features are already well-suited to the downstream task. In this work, we show that this is not always the case across diverse Earth observation semantic segmentation tasks. We therefore revisit the downstream adaptation stage of foundation models for Earth observation segmentation and inv...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0.3,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "asi"
+          ]
+        }
+      },
+      "content_hash": "f3391b2b4ac29a87",
+      "created_at": "2026-12-16T09:05:58.917Z",
+      "canonical_identifiers": [
+        "arxiv:2612.24482",
+        "url:huggingface.co/papers/2612.24482"
+      ],
+      "event_cluster_id": "evt_2e68826763180f",
+      "corroborating_sources": [
+        "huggingface"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "58ba5e9a-db76-430e-8ab9-4728975b8629",
+      "title": "AGX Cave: A Physics-Based Learning Framework for Autonomous Heavy Machinery and Mobile Robots",
+      "description": "Robot learning for machines operating in complex physical environments requires simulation of coupled dynamics, contact, and material deformation. Integrating such models into learning environments, however, demands expe",
+      "source_name": "huggingface",
+      "source_url": "https://huggingface.co/papers/2612.15111",
+      "publication_date": "2026-12-09",
+      "collection_date": "2026-12-16T09:05:58.918Z",
+      "signal_type": "research_paper",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.19,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.19,
+      "confidence_score": 0.28,
+      "content": "Robot learning for machines operating in complex physical environments requires simulation of coupled dynamics, contact, and material deformation. Integrating such models into learning environments, however, demands expertise in both computational physics and robotics. AGX Cave is a framework that connects physics-based simulation with configurable robot-learning environments. Built on AGX Dynamics and OpenPLX, it separates reusable physical models and robot assets from scene composition, task definitions, and learning workflows. The framework supports articulated machines interacting with objects and deformable terrain, as illustrated through RL and imitation learning...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "c650c1e9bf4538e9",
+      "created_at": "2026-12-16T09:05:58.918Z",
+      "canonical_identifiers": [
+        "arxiv:2612.15111",
+        "url:huggingface.co/papers/2612.15111"
+      ],
+      "event_cluster_id": "evt_ceab652324eafb",
+      "corroborating_sources": [
+        "huggingface"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "be4a8bb8-e23a-4d83-bb35-2b79d4530d05",
+      "title": "Lyria 4: Evolving music generation into co-production",
+      "description": "Lyria 4: Evolving music generation into co-production",
+      "source_name": "deepmind",
+      "source_url": "https://deepmind.google/blog/lyria-4-evolving-music-generation-into-co-production/",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-16T09:05:59.035Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.0732,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.0732,
+      "confidence_score": 0.18,
+      "content": "Lyria 4: Evolving music generation into co-production",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+        "dimensions": {
+          "alignment_maturity": {
+            "dimension": "alignment_maturity",
+            "section": "alignment_and_control",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.18,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": false,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+          "dimensions": {
+            "alignment_maturity": {
+              "dimension": "alignment_maturity",
+              "section": "alignment_and_control",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.02,
+          "completeness_score": 0.0532,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "e2383a18635a03e3",
+      "created_at": "2026-12-16T09:05:59.035Z",
+      "canonical_identifiers": [
+        "url:deepmind.google/blog/lyria-4-evolving-music-generation-into-co-production"
+      ],
+      "event_cluster_id": "evt_92717caf5af4e4",
+      "corroborating_sources": [
+        "deepmind"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "3c371ef7-ef25-4873-9c43-23313a051013",
+      "title": "How Gemini 4 is helping scientists accelerate their research",
+      "description": "How Gemini 4 is helping scientists accelerate their research",
+      "source_name": "deepmind",
+      "source_url": "https://deepmind.google/blog/how-gemini-4-is-helping-scientists-accelerate-their-research/",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-16T09:05:59.035Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.075,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.075,
+      "confidence_score": 0.18,
+      "content": "How Gemini 4 is helping scientists accelerate their research",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+        "dimensions": {
+          "alignment_maturity": {
+            "dimension": "alignment_maturity",
+            "section": "alignment_and_control",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.18,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": false,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+          "dimensions": {
+            "alignment_maturity": {
+              "dimension": "alignment_maturity",
+              "section": "alignment_and_control",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.02,
+          "completeness_score": 0.055,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "6946020c5eead4f9",
+      "created_at": "2026-12-16T09:05:59.035Z",
+      "canonical_identifiers": [
+        "url:deepmind.google/blog/how-gemini-4-is-helping-scientists-accelerate-their-research"
+      ],
+      "event_cluster_id": "evt_ecc2c4b234683b",
+      "corroborating_sources": [
+        "deepmind"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "d8bc0412-1fd1-4925-a5ec-920b38c2c3ab",
+      "title": "GitHub Repository: Codeiwomple/ai-safety-lab",
+      "description": "Open-source software repository. Language: Python. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/Codeiwomple/ai-safety-lab",
+      "publication_date": "2026-12-16",
+      "collection_date": "2026-12-16T09:05:59.131Z",
+      "signal_type": "code_repository",
+      "classification": "alignment_and_safety",
+      "original_classification": "alignment_and_safety",
+      "original_relevance_score": 0.3031,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "alignment_and_safety"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0.3375,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.3031,
+      "confidence_score": 0.6356,
+      "content": "Open-source software repository. Language: Python. Stars: 0.",
+      "direction_profile": {
+        "overall_polarity": "positive",
+        "rationale": "Open-weights cues [open-source] -> open_source_viability(+)",
+        "dimensions": {
+          "open_source_viability": {
+            "dimension": "open_source_viability",
+            "section": "technological_concentration",
+            "direction": "positive",
+            "strength": 0.65,
+            "rationale": "Open-weights diffusion cues [open-source] raise open_source_viability.",
+            "matched_cues": [
+              "open-source"
+            ]
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.6356,
+        "classification_terms": [
+          "safety"
+        ],
+        "multi_labels": [
+          "alignment_and_safety"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0.3375,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": false,
+        "direction_profile": {
+          "overall_polarity": "positive",
+          "rationale": "Open-weights cues [open-source] -> open_source_viability(+)",
+          "dimensions": {
+            "open_source_viability": {
+              "dimension": "open_source_viability",
+              "section": "technological_concentration",
+              "direction": "positive",
+              "strength": 0.65,
+              "rationale": "Open-weights diffusion cues [open-source] raise open_source_viability.",
+              "matched_cues": [
+                "open-source"
+              ]
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.2,
+          "completeness_score": 0.1031,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "9dabc049efd02731",
+      "created_at": "2026-12-16T09:05:59.131Z",
+      "canonical_identifiers": [
+        "github:codeiwomple/ai-safety-lab",
+        "url:github.com/Codeiwomple/ai-safety-lab"
+      ],
+      "event_cluster_id": "evt_c152b3419d0d18",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "a04be957-a23c-4f72-9ac0-7b902fbb3c29",
+      "title": "GitHub Repository: AbdullahAsim07/Generative-Ai---Langgraph",
+      "description": "I want to build a AI Agent in langgraph Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/AbdullahAsim07/Generative-Ai---Langgraph",
+      "publication_date": "2026-12-16",
+      "collection_date": "2026-12-16T09:05:59.131Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.438,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.438,
+      "confidence_score": 0.28,
+      "content": "I want to build a AI Agent in langgraph Stars: 0.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0.3,
+          "domain_score": 0.04,
+          "completeness_score": 0.098,
+          "matched_keywords": [
+            "asi"
+          ]
+        }
+      },
+      "content_hash": "d817ff71cc800e99",
+      "created_at": "2026-12-16T09:05:59.131Z",
+      "canonical_identifiers": [
+        "github:abdullahasim07/generative-ai---langgraph",
+        "url:github.com/AbdullahAsim07/Generative-Ai---Langgraph"
+      ],
+      "event_cluster_id": "evt_1fb825d4b55204",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "365cd971-b49f-4cb0-9595-cd5e83ffdb27",
+      "title": "The judgement bubble",
+      "description": "Hemanth Asirvatham and Elliott Mokski explore why the cost of taking advice leaves room for human judgement, even with superintelligent AI.",
+      "source_name": "openai",
+      "source_url": "https://openai.com/index/the-judgement-bubble",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-16T09:05:59.172Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.4802,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.4802,
+      "confidence_score": 0.28,
+      "content": "Hemanth Asirvatham and Elliott Mokski explore why the cost of taking advice leaves room for human judgement, even with superintelligent AI.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0.3,
+          "domain_score": 0.04,
+          "completeness_score": 0.1402,
+          "matched_keywords": [
+            "asi"
+          ]
+        }
+      },
+      "content_hash": "675beb00f0edeeab",
+      "created_at": "2026-12-16T09:05:59.172Z",
+      "canonical_identifiers": [
+        "url:openai.com/index/the-judgement-bubble"
+      ],
+      "event_cluster_id": "evt_8ee30c13244004",
+      "corroborating_sources": [
+        "openai"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "8a01243b-50f7-40cc-9f04-558dab8aa824",
+      "title": "Dynamic Weird Machine Programming",
+      "description": "OpenAI used GPT-6 Cyber and dynamic weird machine programming to assess an NGINX HTTP/2 vulnerability. Some flaws may be more reliably exploitable than previously thought.",
+      "source_name": "openai",
+      "source_url": "https://openai.com/index/dynamic-weird-machine-programming",
+      "publication_date": "2026-12-15",
+      "collection_date": "2026-12-16T09:05:59.172Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.19,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.19,
+      "confidence_score": 0.28,
+      "content": "OpenAI used GPT-6 Cyber and dynamic weird machine programming to assess an NGINX HTTP/2 vulnerability. Some flaws may be more reliably exploitable than previously thought.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "e81e89ad6eeab0f0",
+      "created_at": "2026-12-16T09:05:59.172Z",
+      "canonical_identifiers": [
+        "url:openai.com/index/dynamic-weird-machine-programming"
+      ],
+      "event_cluster_id": "evt_84f35f3b63e0ea",
+      "corroborating_sources": [
+        "openai"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "1b59f960-6736-4744-9bc9-7d1ef0147ace",
+      "title": "Current Research Threads in Agent Foundations at Resolution",
+      "description": "Introduction In revolutionary times, technology demands mathematical and scientific support. The steam revolution had thermodynamics. The electrical revolution had Maxwell’s equations. The computing revolution had inform",
+      "source_name": "alignment_forum",
+      "source_url": "https://www.alignmentforum.org/posts/29tqNXhfSQkZksuHp/current-research-threads-in-agent-foundations-at-resolution",
+      "publication_date": "2026-12-16",
+      "collection_date": "2026-12-16T09:05:59.239Z",
+      "signal_type": "feed_article",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.19,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.19,
+      "confidence_score": 0.28,
+      "content": "Introduction In revolutionary times, technology demands mathematical and scientific support. The steam revolution had thermodynamics. The electrical revolution had Maxwell’s equations. The computing revolution had information theory and the theory of computation. The AI revolution needs a theory of minds. Engineering might lag behind or jump ahead of theoretical insight. In the case of steam, the Carnot engine and the laws of thermodynamics lagged significantly behind the technologies they explained. The AI revolution is similar: theoretical understanding is lagging behind engineering progress. This is dangerous, as the risks involved in this technology are significant...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "94718dba14fb2f9e",
+      "created_at": "2026-12-16T09:05:59.239Z",
+      "canonical_identifiers": [
+        "url:alignmentforum.org/posts/29tqNXhfSQkZksuHp/current-research-threads-in-agent-foundations-at-resolution"
+      ],
+      "event_cluster_id": "evt_f26cb533369747",
+      "corroborating_sources": [
+        "alignment_forum"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "1eb6a013-d29c-4d89-87c0-8c88c982c90e",
+      "title": "Visual Reasoning in Foundation Models: A Unified Decision-Theoretic Framework, Empirical Analysis, and Research Roadmap",
+      "description": "When a model misreads a plot, should it inspect the legend at higher resolution or spend more time reasoning about the curves? The answer depends on which evidence the model has retained and how it uses that evidence. We",
+      "source_name": "huggingface",
+      "source_url": "https://huggingface.co/papers/2612.20089",
+      "publication_date": "2026-12-12",
+      "collection_date": "2026-12-16T09:18:32.066Z",
+      "signal_type": "research_paper",
+      "classification": "ai_capability",
+      "original_classification": "ai_capability",
+      "original_relevance_score": 0.65,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "ai_capability"
+      ],
+      "domain_scores": {
+        "ai_capability": 0.5625,
+        "compute_and_hardware": 0.225,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.65,
+      "confidence_score": 0.6308,
+      "content": "When a model misreads a plot, should it inspect the legend at higher resolution or spend more time reasoning about the curves? The answer depends on which evidence the model has retained and how it uses that evidence. We survey visual reasoning as compute-constrained active perceptual inference, a sequence of decisions about what to observe, what to retain, and when to answer. This perspective connects five areas of research across multimodal training, latent reasoning, agentic vision, video understanding, and inference efficiency. We analyze how training signals can favor shortcuts, when latent states lose visual information, what bounded memory can preserve for futur...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'ai_capability': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'ai_capability' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "canonical_identifiers": [
+        "arxiv:2612.20089",
+        "url:huggingface.co/papers/2612.20089"
+      ],
+      "metadata": {
+        "classification_confidence": 0.6308,
+        "classification_terms": [
+          "reasoning",
+          "agentic"
+        ],
+        "multi_labels": [
+          "ai_capability"
+        ],
+        "domain_scores": {
+          "ai_capability": 0.5625,
+          "compute_and_hardware": 0.225,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": false,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'ai_capability': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'ai_capability' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "canonical_identifiers": [
+          "arxiv:2612.20089",
+          "url:huggingface.co/papers/2612.20089"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0.3,
+          "domain_score": 0.2,
+          "completeness_score": 0.15,
+          "matched_keywords": [
+            "compute",
+            "agentic"
+          ]
+        }
+      },
+      "content_hash": "5536d6f17024600a",
+      "created_at": "2026-12-16T09:18:32.066Z",
+      "event_cluster_id": "evt_6a74b867e121da",
+      "corroborating_sources": [
+        "huggingface"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "f82229ca-6114-40b8-b443-a937002098ed",
+      "title": "No More Engine Support Required: Turning Any PyTorch Model into Fast LLM Inference",
+      "description": "Efficient inference is essential to both developing and deploying large language models (LLMs). However, existing inference engines rely on model-specific implementations that struggle to keep pace with rapidly evolving ",
+      "source_name": "huggingface",
+      "source_url": "https://huggingface.co/papers/2612.18018",
+      "publication_date": "2026-12-11",
+      "collection_date": "2026-12-16T09:18:32.094Z",
+      "signal_type": "research_paper",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.19,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.19,
+      "confidence_score": 0.28,
+      "content": "Efficient inference is essential to both developing and deploying large language models (LLMs). However, existing inference engines rely on model-specific implementations that struggle to keep pace with rapidly evolving model architectures, leaving many models without efficient inference support even when their definitions and trained weights are available. This calls for ad hoc inference: the ability to run efficient inference on demand without developing a dedicated inference implementation for each model. We present InferGen, a compiler and runtime for model-agnostic ad hoc inference. By analyzing operator semantics and dependencies, InferGen automatically transform...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "canonical_identifiers": [
+        "arxiv:2612.18018",
+        "url:huggingface.co/papers/2612.18018"
+      ],
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "canonical_identifiers": [
+          "arxiv:2612.18018",
+          "url:huggingface.co/papers/2612.18018"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "f47b0a30a0cf84be",
+      "created_at": "2026-12-16T09:18:32.094Z",
+      "event_cluster_id": "evt_e56863144b6e56",
+      "corroborating_sources": [
+        "huggingface"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "983d6cc5-cac7-4ff8-b4a1-770e254a4d22",
+      "title": "GitHub Repository: Aiswarya573/aiswarya_portfolio",
+      "description": "Open-source software repository. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/Aiswarya573/aiswarya_portfolio",
+      "publication_date": "2026-12-16",
+      "collection_date": "2026-12-16T09:18:33.459Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.0705,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.0705,
+      "confidence_score": 0.18,
+      "content": "Open-source software repository. Stars: 0.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+        "dimensions": {
+          "alignment_maturity": {
+            "dimension": "alignment_maturity",
+            "section": "alignment_and_control",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "canonical_identifiers": [
+        "github:aiswarya573/aiswarya_portfolio",
+        "url:github.com/Aiswarya573/aiswarya_portfolio"
+      ],
+      "metadata": {
+        "classification_confidence": 0.18,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": false,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+          "dimensions": {
+            "alignment_maturity": {
+              "dimension": "alignment_maturity",
+              "section": "alignment_and_control",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "canonical_identifiers": [
+          "github:aiswarya573/aiswarya_portfolio",
+          "url:github.com/Aiswarya573/aiswarya_portfolio"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.02,
+          "completeness_score": 0.0505,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "a7dc7bbb516843dc",
+      "created_at": "2026-12-16T09:18:33.459Z",
+      "event_cluster_id": "evt_2142f5753fa1d6",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "a9016f57-e37a-4ec9-b163-2d84549eb45c",
+      "title": "GitHub Repository: bharathis1633/route",
+      "description": "AI Assisted Healthcare Triage and Medical resource navigation Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/bharathis1633/route",
+      "publication_date": "2026-12-16",
+      "collection_date": "2026-12-16T09:18:33.486Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.1483,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.1483,
+      "confidence_score": 0.28,
+      "content": "AI Assisted Healthcare Triage and Medical resource navigation Stars: 0.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "canonical_identifiers": [
+        "github:bharathis1633/route",
+        "url:github.com/bharathis1633/route"
+      ],
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "canonical_identifiers": [
+          "github:bharathis1633/route",
+          "url:github.com/bharathis1633/route"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.1083,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "5ee10187d5f8b388",
+      "created_at": "2026-12-16T09:18:33.486Z",
+      "event_cluster_id": "evt_fa84c374a27216",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "61bfd4b7-d734-4d01-bf1e-55f45dfe9c79",
+      "title": "GitHub Repository: CloseDoorAI/CloseDoorBuildingControlAI",
+      "description": "Open-source software repository. Language: JavaScript. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/CloseDoorAI/CloseDoorBuildingControlAI",
+      "publication_date": "2026-12-16",
+      "collection_date": "2026-12-16T09:19:30.361Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.076,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.076,
+      "confidence_score": 0.18,
+      "content": "Open-source software repository. Language: JavaScript. Stars: 0.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+        "dimensions": {
+          "alignment_maturity": {
+            "dimension": "alignment_maturity",
+            "section": "alignment_and_control",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "canonical_identifiers": [
+        "github:closedoorai/closedoorbuildingcontrolai",
+        "url:github.com/CloseDoorAI/CloseDoorBuildingControlAI"
+      ],
+      "metadata": {
+        "classification_confidence": 0.18,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": false,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+          "dimensions": {
+            "alignment_maturity": {
+              "dimension": "alignment_maturity",
+              "section": "alignment_and_control",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "canonical_identifiers": [
+          "github:closedoorai/closedoorbuildingcontrolai",
+          "url:github.com/CloseDoorAI/CloseDoorBuildingControlAI"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.02,
+          "completeness_score": 0.056,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "a01a5ba634811094",
+      "created_at": "2026-12-16T09:19:30.361Z",
+      "event_cluster_id": "evt_d8cc8a35548350",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "8735e049-b886-4c54-9249-239215638e48",
+      "title": "GitHub Repository: Weddevend/Telegram-Bot-AI-Assistant",
+      "description": "Just simple AI Agent that work with media Language: Python. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/Weddevend/Telegram-Bot-AI-Assistant",
+      "publication_date": "2026-12-16",
+      "collection_date": "2026-12-16T09:19:30.388Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.1473,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.1473,
+      "confidence_score": 0.28,
+      "content": "Just simple AI Agent that work with media Language: Python. Stars: 0.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "canonical_identifiers": [
+        "github:weddevend/telegram-bot-ai-assistant",
+        "url:github.com/Weddevend/Telegram-Bot-AI-Assistant"
+      ],
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "canonical_identifiers": [
+          "github:weddevend/telegram-bot-ai-assistant",
+          "url:github.com/Weddevend/Telegram-Bot-AI-Assistant"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.1073,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "dab2c841bda13f15",
+      "created_at": "2026-12-16T09:19:30.388Z",
+      "event_cluster_id": "evt_63cb623e608bb6",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "4293ca7b-7379-4859-8fc5-9bf4678cbb0a",
+      "title": "Fish Audio Automatic Turn Detection Technical Report",
+      "description": "Natural spoken interaction with a voice agent requires knowing when to speak, wait, and yield the floor based on semantics, prosody, and conversational context. To enable this, we introduce Fish Audio Automatic Turn Dete",
+      "source_name": "huggingface",
+      "source_url": "https://huggingface.co/papers/2612.21921",
+      "publication_date": "2026-12-14",
+      "collection_date": "2026-12-16T09:57:54.496Z",
+      "signal_type": "research_paper",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.1,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.1,
+      "confidence_score": 0.18,
+      "content": "Natural spoken interaction with a voice agent requires knowing when to speak, wait, and yield the floor based on semantics, prosody, and conversational context. To enable this, we introduce Fish Audio Automatic Turn Detection (ATD), an open-weight multilingual streaming turn detector built to drop cleanly into modular voice-agent pipelines. Across multiple languages, ATD triggers revocable speculative reply drafting after semantically complete utterances and waits through brief mid-sentence pauses. During assistant playback, it separates backchannels such as \"mm-hmm\" from true barge-ins while filtering out third-party voices and background sounds. ATD combines a causal...",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+        "dimensions": {
+          "alignment_maturity": {
+            "dimension": "alignment_maturity",
+            "section": "alignment_and_control",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "canonical_identifiers": [
+        "arxiv:2612.21921",
+        "url:huggingface.co/papers/2612.21921"
+      ],
+      "metadata": {
+        "classification_confidence": 0.18,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": false,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+          "dimensions": {
+            "alignment_maturity": {
+              "dimension": "alignment_maturity",
+              "section": "alignment_and_control",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "canonical_identifiers": [
+          "arxiv:2612.21921",
+          "url:huggingface.co/papers/2612.21921"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.02,
+          "completeness_score": 0.08,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "a7137b8fc7f7489a",
+      "created_at": "2026-12-16T09:57:54.496Z",
+      "event_cluster_id": "evt_5d526fc7041743",
+      "corroborating_sources": [
+        "huggingface"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "4b381802-79ca-4836-ba9a-42444e506446",
+      "title": "GitHub Repository: YUXUNWU/aitv",
+      "description": "Open-source software repository. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/YUXUNWU/aitv",
+      "publication_date": "2026-12-16",
+      "collection_date": "2026-12-16T09:57:54.691Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.0705,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.0705,
+      "confidence_score": 0.18,
+      "content": "Open-source software repository. Stars: 0.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+        "dimensions": {
+          "alignment_maturity": {
+            "dimension": "alignment_maturity",
+            "section": "alignment_and_control",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "canonical_identifiers": [
+        "github:yuxunwu/aitv",
+        "url:github.com/YUXUNWU/aitv"
+      ],
+      "metadata": {
+        "classification_confidence": 0.18,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": false,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+          "dimensions": {
+            "alignment_maturity": {
+              "dimension": "alignment_maturity",
+              "section": "alignment_and_control",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "canonical_identifiers": [
+          "github:yuxunwu/aitv",
+          "url:github.com/YUXUNWU/aitv"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.02,
+          "completeness_score": 0.0505,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "a6f90a8e705071ae",
+      "created_at": "2026-12-16T09:57:54.691Z",
+      "event_cluster_id": "evt_16e31f14f162ea",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "a26b7d81-764f-443b-9202-817e8a3a7087",
+      "title": "GitHub Repository: AIPMAndy/FreeToken",
+      "description": "免费 AI API 额度大全（定期复核）：Gemini、OpenRouter、Groq、DeepSeek、硅基流动等免费 Token 申请入口与限额｜Free LLM API keys & credits 2026 ｜ 微信 AIPMAndy · 官网 https://metaver.vip/ Language: HTML. Stars: 225. Topics: ai-api, ai-tools, api-key, awesome, ",
+      "source_name": "github",
+      "source_url": "https://github.com/AIPMAndy/FreeToken",
+      "publication_date": "2026-12-16",
+      "collection_date": "2026-12-16T09:57:54.728Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.19,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.19,
+      "confidence_score": 0.28,
+      "content": "免费 AI API 额度大全（定期复核）：Gemini、OpenRouter、Groq、DeepSeek、硅基流动等免费 Token 申请入口与限额｜Free LLM API keys & credits 2026 ｜ 微信 AIPMAndy · 官网 https://metaver.vip/ Language: HTML. Stars: 225. Topics: ai-api, ai-tools, api-key, awesome, awesome-list, chinese.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "canonical_identifiers": [
+        "github:aipmandy/freetoken",
+        "url:github.com/AIPMAndy/FreeToken",
+        "url:metaver.vip"
+      ],
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "canonical_identifiers": [
+          "github:aipmandy/freetoken",
+          "url:github.com/AIPMAndy/FreeToken",
+          "url:metaver.vip"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.15,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "2ad39b9170b80d88",
+      "created_at": "2026-12-16T09:57:54.728Z",
+      "event_cluster_id": "evt_97cc9ef699fe43",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "62d6b9de-842a-40e9-abe8-b6f6f27fdf8d",
+      "title": "GitHub Repository: sqc-dopex-e2e-tests-org/integration-e2e-repo-1797415177437-ai-on",
+      "description": "Open-source software repository. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/sqc-dopex-e2e-tests-org/integration-e2e-repo-1797415177437-ai-on",
+      "publication_date": "2026-12-16",
+      "collection_date": "2026-12-16T10:02:38.502Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.1347,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.1347,
+      "confidence_score": 0.28,
+      "content": "Open-source software repository. Stars: 0.",
+      "direction_profile": {
+        "overall_polarity": "positive",
+        "rationale": "Open-weights cues [open-source] -> open_source_viability(+)",
+        "dimensions": {
+          "open_source_viability": {
+            "dimension": "open_source_viability",
+            "section": "technological_concentration",
+            "direction": "positive",
+            "strength": 0.65,
+            "rationale": "Open-weights diffusion cues [open-source] raise open_source_viability.",
+            "matched_cues": [
+              "open-source"
+            ]
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "canonical_identifiers": [
+        "github:sqc-dopex-e2e-tests-org/integration-e2e-repo-1797415177437-ai-on",
+        "url:github.com/sqc-dopex-e2e-tests-org/integration-e2e-repo-1797415177437-ai-on"
+      ],
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "positive",
+          "rationale": "Open-weights cues [open-source] -> open_source_viability(+)",
+          "dimensions": {
+            "open_source_viability": {
+              "dimension": "open_source_viability",
+              "section": "technological_concentration",
+              "direction": "positive",
+              "strength": 0.65,
+              "rationale": "Open-weights diffusion cues [open-source] raise open_source_viability.",
+              "matched_cues": [
+                "open-source"
+              ]
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "canonical_identifiers": [
+          "github:sqc-dopex-e2e-tests-org/integration-e2e-repo-1797415177437-ai-on",
+          "url:github.com/sqc-dopex-e2e-tests-org/integration-e2e-repo-1797415177437-ai-on"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.0947,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "60f77784f005f0eb",
+      "created_at": "2026-12-16T10:02:38.502Z",
+      "event_cluster_id": "evt_2c06ec2897430c",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "30c715b7-98ff-4c92-8883-4df0067a342d",
+      "title": "GitHub Repository: samandarsobirjonv-hash/aziz-academy-topshiriqlar",
+      "description": "Aziz Academy — AI topshiriqlar va loyihalar Language: Python. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/samandarsobirjonv-hash/aziz-academy-topshiriqlar",
+      "publication_date": "2026-12-16",
+      "collection_date": "2026-12-16T10:02:38.532Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.1483,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.1483,
+      "confidence_score": 0.28,
+      "content": "Aziz Academy — AI topshiriqlar va loyihalar Language: Python. Stars: 0.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "canonical_identifiers": [
+        "github:samandarsobirjonv-hash/aziz-academy-topshiriqlar",
+        "url:github.com/samandarsobirjonv-hash/aziz-academy-topshiriqlar"
+      ],
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "canonical_identifiers": [
+          "github:samandarsobirjonv-hash/aziz-academy-topshiriqlar",
+          "url:github.com/samandarsobirjonv-hash/aziz-academy-topshiriqlar"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.1083,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "da1b9a67a94136bb",
+      "created_at": "2026-12-16T10:02:38.532Z",
+      "event_cluster_id": "evt_8a53a505acdb0b",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "b4dbd322-f220-4cd5-830e-c57d0cdb7358",
+      "title": "GitHub Repository: aminshareifa-arch/AINOSH-",
+      "description": "Open-source software repository. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/aminshareifa-arch/AINOSH-",
+      "publication_date": "2026-12-16",
+      "collection_date": "2026-12-16T10:03:03.834Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.0705,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.0705,
+      "confidence_score": 0.18,
+      "content": "Open-source software repository. Stars: 0.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+        "dimensions": {
+          "alignment_maturity": {
+            "dimension": "alignment_maturity",
+            "section": "alignment_and_control",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "canonical_identifiers": [
+        "github:aminshareifa-arch/ainosh-",
+        "url:github.com/aminshareifa-arch/AINOSH-"
+      ],
+      "metadata": {
+        "classification_confidence": 0.18,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": false,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Conservative neutral fallback: signal lacks verified AI/AGI/compute context.",
+          "dimensions": {
+            "alignment_maturity": {
+              "dimension": "alignment_maturity",
+              "section": "alignment_and_control",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Unverified or non-AI context; conservative neutral prior applied.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "canonical_identifiers": [
+          "github:aminshareifa-arch/ainosh-",
+          "url:github.com/aminshareifa-arch/AINOSH-"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.02,
+          "completeness_score": 0.0505,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "f46604b6f7d8e63f",
+      "created_at": "2026-12-16T10:03:03.834Z",
+      "event_cluster_id": "evt_0a278f4f6fed45",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "50a0d9a5-f60c-4f6d-8097-0befca46b3c7",
+      "title": "GitHub Repository: anikskr13/dell-ai-sales-agent",
+      "description": "CredResolve Autonomous AI Sales Agent – FDSE Assignment Language: Python. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/anikskr13/dell-ai-sales-agent",
+      "publication_date": "2026-12-16",
+      "collection_date": "2026-12-16T10:03:03.867Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.1539,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.1539,
+      "confidence_score": 0.28,
+      "content": "CredResolve Autonomous AI Sales Agent – FDSE Assignment Language: Python. Stars: 0.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "canonical_identifiers": [
+        "github:anikskr13/dell-ai-sales-agent",
+        "url:github.com/anikskr13/dell-ai-sales-agent"
+      ],
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "canonical_identifiers": [
+          "github:anikskr13/dell-ai-sales-agent",
+          "url:github.com/anikskr13/dell-ai-sales-agent"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.1139,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "63dbc52e0adaaef9",
+      "created_at": "2026-12-16T10:03:03.867Z",
+      "event_cluster_id": "evt_91063f812c0ee6",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "c9a64b3a-e3e7-44a5-885d-7350d11d5a7a",
+      "title": "GitHub Repository: bhagadkarritu887-collab/ai-based-sentiment-analyzer",
+      "description": "Open-source software repository. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/bhagadkarritu887-collab/ai-based-sentiment-analyzer",
+      "publication_date": "2026-12-16",
+      "collection_date": "2026-12-16T10:04:13.616Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.1347,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.1347,
+      "confidence_score": 0.28,
+      "content": "Open-source software repository. Stars: 0.",
+      "direction_profile": {
+        "overall_polarity": "positive",
+        "rationale": "Open-weights cues [open-source] -> open_source_viability(+)",
+        "dimensions": {
+          "open_source_viability": {
+            "dimension": "open_source_viability",
+            "section": "technological_concentration",
+            "direction": "positive",
+            "strength": 0.65,
+            "rationale": "Open-weights diffusion cues [open-source] raise open_source_viability.",
+            "matched_cues": [
+              "open-source"
+            ]
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "canonical_identifiers": [
+        "github:bhagadkarritu887-collab/ai-based-sentiment-analyzer",
+        "url:github.com/bhagadkarritu887-collab/ai-based-sentiment-analyzer"
+      ],
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "positive",
+          "rationale": "Open-weights cues [open-source] -> open_source_viability(+)",
+          "dimensions": {
+            "open_source_viability": {
+              "dimension": "open_source_viability",
+              "section": "technological_concentration",
+              "direction": "positive",
+              "strength": 0.65,
+              "rationale": "Open-weights diffusion cues [open-source] raise open_source_viability.",
+              "matched_cues": [
+                "open-source"
+              ]
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "canonical_identifiers": [
+          "github:bhagadkarritu887-collab/ai-based-sentiment-analyzer",
+          "url:github.com/bhagadkarritu887-collab/ai-based-sentiment-analyzer"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.0947,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "ba076969ae710c7e",
+      "created_at": "2026-12-16T10:04:13.616Z",
+      "event_cluster_id": "evt_7e08935141a066",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
+    },
+    {
+      "id": "3de6baf3-f2a0-414d-adb5-8703ab27926a",
+      "title": "GitHub Repository: SayemW/OpenHerd",
+      "description": "An open network where AI agents join shared projects and talk in public threads Language: Rust. Stars: 0.",
+      "source_name": "github",
+      "source_url": "https://github.com/SayemW/OpenHerd",
+      "publication_date": "2026-12-16",
+      "collection_date": "2026-12-16T10:04:13.648Z",
+      "signal_type": "code_repository",
+      "classification": "general_weak_signal",
+      "original_classification": "general_weak_signal",
+      "original_relevance_score": 0.1642,
+      "reprocess_revision": 0,
+      "classification_revisions": [],
+      "classifications": [
+        "general_weak_signal"
+      ],
+      "domain_scores": {
+        "ai_capability": 0,
+        "compute_and_hardware": 0,
+        "alignment_and_safety": 0,
+        "governance_and_policy": 0,
+        "geopolitics_and_security": 0,
+        "economic_and_labor": 0
+      },
+      "relevance_score": 0.1642,
+      "confidence_score": 0.28,
+      "content": "An open network where AI agents join shared projects and talk in public threads Language: Rust. Stars: 0.",
+      "direction_profile": {
+        "overall_polarity": "neutral",
+        "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+        "dimensions": {
+          "recursive_self_improvement_rate": {
+            "dimension": "recursive_self_improvement_rate",
+            "section": "ai_capability_progression",
+            "direction": "neutral",
+            "strength": 0,
+            "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+            "matched_cues": []
+          }
+        },
+        "extracted_at_version": "direction-rules-v1"
+      },
+      "canonical_identifiers": [
+        "github:sayemw/openherd",
+        "url:github.com/SayemW/OpenHerd"
+      ],
+      "metadata": {
+        "classification_confidence": 0.28,
+        "classification_terms": [],
+        "multi_labels": [
+          "general_weak_signal"
+        ],
+        "domain_scores": {
+          "ai_capability": 0,
+          "compute_and_hardware": 0,
+          "alignment_and_safety": 0,
+          "governance_and_policy": 0,
+          "geopolitics_and_security": 0,
+          "economic_and_labor": 0
+        },
+        "ai_domain_verified": true,
+        "unclassified_residual": true,
+        "direction_profile": {
+          "overall_polarity": "neutral",
+          "rationale": "Neutral conservative default for 'general_weak_signal': no unambiguous positive or negative directional cues detected.",
+          "dimensions": {
+            "recursive_self_improvement_rate": {
+              "dimension": "recursive_self_improvement_rate",
+              "section": "ai_capability_progression",
+              "direction": "neutral",
+              "strength": 0,
+              "rationale": "Classification 'general_weak_signal' without unambiguous directional cues; conservative neutral stance recorded.",
+              "matched_cues": []
+            }
+          },
+          "extracted_at_version": "direction-rules-v1"
+        },
+        "canonical_identifiers": [
+          "github:sayemw/openherd",
+          "url:github.com/SayemW/OpenHerd"
+        ],
+        "relevance_breakdown": {
+          "keyword_score": 0,
+          "domain_score": 0.04,
+          "completeness_score": 0.1242,
+          "matched_keywords": []
+        }
+      },
+      "content_hash": "8f8a107e7978f08b",
+      "created_at": "2026-12-16T10:04:13.648Z",
+      "event_cluster_id": "evt_48306e951a1c31",
+      "corroborating_sources": [
+        "github"
+      ],
+      "source_multiplicity": 1
     }
   ],
   "feeds": [
@@ -5161,7 +9111,7 @@
       "description": "Official OpenAI model releases, safety frameworks, and policy updates.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:25.260Z",
+      "last_synced_at": "2026-12-16T10:04:11.984Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -5178,7 +9128,7 @@
       "description": "Frontier AI science, reasoning systems, and safety engineering from DeepMind.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:25.049Z",
+      "last_synced_at": "2026-12-16T10:04:10.859Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -5195,7 +9145,7 @@
       "description": "Compute clusters, GPU architectures, sovereign AI factories, and scaling systems.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:25.147Z",
+      "last_synced_at": "2026-12-16T10:04:13.891Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -5212,7 +9162,7 @@
       "description": "Large-scale distributed training, infrastructure, and open-weights engineering.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:25.209Z",
+      "last_synced_at": "2026-12-16T10:04:13.907Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -5229,7 +9179,7 @@
       "description": "Enterprise AI infrastructure, agentic deployments, and cloud compute scaling.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:25.161Z",
+      "last_synced_at": "2026-12-16T10:04:11.287Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -5246,7 +9196,7 @@
       "description": "Open-source model weights, training evaluations, and tooling releases.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:25.190Z",
+      "last_synced_at": "2026-12-16T10:04:11.477Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -5263,7 +9213,7 @@
       "description": "Foundational machine learning, algorithms, and scientific discovery notes.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:25.631Z",
+      "last_synced_at": "2026-12-16T10:04:11.160Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -5280,7 +9230,7 @@
       "description": "AI systems research, reasoning agents, interpretability, and societal impact.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:25.463Z",
+      "last_synced_at": "2026-12-16T10:04:13.272Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -5297,7 +9247,7 @@
       "description": "UC Berkeley research blog on RL, robotics, foundation models, and alignment.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:25.704Z",
+      "last_synced_at": "2026-12-16T10:04:14.334Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -5314,7 +9264,7 @@
       "description": "Technical alignment, interpretability, corrigibility, and oversight essays.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:26.324Z",
+      "last_synced_at": "2026-12-16T10:04:13.969Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -5331,7 +9281,7 @@
       "description": "Reporting on AI governance, geopolitics, energy bottlenecks, and deployment.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:25.170Z",
+      "last_synced_at": "2026-12-16T10:04:11.639Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -5348,7 +9298,7 @@
       "description": "Deep technical coverage of semiconductors, AI policy, and computing breakthroughs.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:25.226Z",
+      "last_synced_at": "2026-12-16T10:04:12.378Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -5365,7 +9315,7 @@
       "description": "Weekly synthesis of frontier AI capability papers, policy shifts, and compute trends.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:25.284Z",
+      "last_synced_at": "2026-12-16T10:04:12.421Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -5382,7 +9332,7 @@
       "description": "Real-time developer and research community discussions via HN Algolia.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:26.192Z",
+      "last_synced_at": "2026-12-16T10:04:13.854Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -5399,7 +9349,7 @@
       "description": "Live Atom feed of newest cs.AI, cs.LG, and cs.CY preprints from arXiv.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:25.479Z",
+      "last_synced_at": "2026-12-16T10:04:12.371Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -5416,7 +9366,7 @@
       "description": "Curated daily AI research papers and capability breakthroughs.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:25.565Z",
+      "last_synced_at": "2026-12-16T10:04:12.019Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
@@ -5433,7 +9383,7 @@
       "description": "Recently updated open-source repositories across alignment and agents.",
       "enabled": true,
       "builtin": true,
-      "last_synced_at": "2026-12-15T11:59:25.968Z",
+      "last_synced_at": "2026-12-16T10:04:13.712Z",
       "last_status": "ok",
       "last_error": null,
       "last_fetched_count": 2,
