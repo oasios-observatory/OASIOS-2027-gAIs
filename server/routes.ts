@@ -52,6 +52,10 @@ import type {
   SignalRecord,
   ValidationRecord,
 } from "./types.ts";
+import {
+  planAndValidateDatabaseMerge,
+  type TransferScope,
+} from "./transferEngine.ts";
 import { validateScenarioWithRepair } from "./validationEngine.ts";
 
 export function createApiRouter(): express.Router {
@@ -220,6 +224,7 @@ export function createApiRouter(): express.Router {
       count?: number;
       use_ollama?: boolean;
       model?: string;
+      temperature?: number | null;
       classification?: string | null;
       min_relevance?: number | null;
       max_signals?: number | null;
@@ -247,6 +252,7 @@ export function createApiRouter(): express.Router {
         count,
         useOllama: Boolean(body?.use_ollama),
         model: body?.model,
+        temperature: body?.temperature,
         classification: body?.classification ?? null,
         min_relevance: body?.min_relevance ?? null,
         max_signals: body?.max_signals ?? null,
@@ -290,6 +296,7 @@ export function createApiRouter(): express.Router {
       count?: number;
       use_ollama?: boolean;
       model?: string;
+      temperature?: number | null;
       evidence_weight?: number | null;
       classification?: string | null;
       min_relevance?: number | null;
@@ -300,6 +307,7 @@ export function createApiRouter(): express.Router {
         count: body?.count,
         useOllama: Boolean(body?.use_ollama),
         model: body?.model,
+        temperature: body?.temperature,
         evidence_weight: body?.evidence_weight ?? null,
         classification: body?.classification ?? null,
         min_relevance: body?.min_relevance ?? null,
@@ -915,6 +923,7 @@ export function createApiRouter(): express.Router {
       signals?: SignalRecord[];
       use_ollama?: boolean;
       model?: string;
+      temperature?: number | null;
       classification?: string | null;
       min_relevance?: number | null;
       max_signals?: number | null;
@@ -997,6 +1006,7 @@ export function createApiRouter(): express.Router {
         signals: Array.isArray(body.signals) ? body.signals : [],
         use_ollama: Boolean(body.use_ollama),
         model: body.model,
+        temperature: body.temperature,
         classification: body.classification ?? null,
         min_relevance: body.min_relevance ?? null,
         max_signals: body.max_signals ?? null,
@@ -1029,6 +1039,7 @@ export function createApiRouter(): express.Router {
           signals: Array.isArray(body.signals) ? body.signals : [],
           use_ollama: Boolean(body.use_ollama),
           model: body.model,
+          temperature: body.temperature,
           classification: body.classification ?? null,
           min_relevance: body.min_relevance ?? null,
           max_signals: body.max_signals ?? null,
@@ -1059,6 +1070,7 @@ export function createApiRouter(): express.Router {
       signals?: SignalRecord[];
       use_ollama?: boolean;
       model?: string;
+      temperature?: number | null;
       classification?: string | null;
       min_relevance?: number | null;
       max_signals?: number | null;
@@ -1081,6 +1093,7 @@ export function createApiRouter(): express.Router {
         signals: body.signals,
         use_ollama: Boolean(body.use_ollama),
         model: body.model,
+        temperature: body.temperature,
         classification: body.classification ?? null,
         min_relevance: body.min_relevance ?? null,
         max_signals: body.max_signals ?? null,
@@ -1398,6 +1411,7 @@ export function createApiRouter(): express.Router {
       random_seed?: number | null;
       use_ollama?: boolean;
       model?: string;
+      temperature?: number | null;
     };
 
     const parents = Array.isArray(body?.parent_scenarios)
@@ -1436,6 +1450,7 @@ export function createApiRouter(): express.Router {
         random_seed: body?.random_seed ?? null,
         use_ollama: Boolean(body?.use_ollama),
         model: body?.model,
+        temperature: body?.temperature,
       });
       const diagnosticGate = evaluateDiagnosticGate({
         scope: "batch",
@@ -1477,6 +1492,7 @@ export function createApiRouter(): express.Router {
       random_seed?: number | null;
       use_ollama?: boolean;
       model?: string;
+      temperature?: number | null;
     };
 
     const allScenarios = [...store.scenarios.values()];
@@ -1520,6 +1536,7 @@ export function createApiRouter(): express.Router {
         random_seed: body?.random_seed ?? null,
         use_ollama: Boolean(body?.use_ollama),
         model: body?.model,
+        temperature: body?.temperature,
       });
 
       const diagnosticGate = evaluateDiagnosticGate({
@@ -1577,6 +1594,7 @@ export function createApiRouter(): express.Router {
       random_seed?: number | null;
       use_ollama?: boolean;
       model?: string;
+      temperature?: number | null;
     };
 
     const hasRoster = Array.isArray(body?.asi_instances) && body.asi_instances.length >= 2;
@@ -1600,6 +1618,7 @@ export function createApiRouter(): express.Router {
         random_seed: body?.random_seed ?? null,
         use_ollama: Boolean(body?.use_ollama),
         model: body?.model,
+        temperature: body?.temperature,
       });
 
       const diagnosticGate = evaluateDiagnosticGate({
@@ -1638,6 +1657,7 @@ export function createApiRouter(): express.Router {
       random_seed?: number | null;
       use_ollama?: boolean;
       model?: string;
+      temperature?: number | null;
     };
 
     const sourceScenarios = Array.isArray(body?.source_scenario_ids)
@@ -1667,6 +1687,7 @@ export function createApiRouter(): express.Router {
         random_seed: body?.random_seed ?? null,
         use_ollama: Boolean(body?.use_ollama),
         model: body?.model,
+        temperature: body?.temperature,
       });
 
       const diagnosticGate = evaluateDiagnosticGate({
@@ -1701,6 +1722,100 @@ export function createApiRouter(): express.Router {
       const msg =
         err instanceof Error ? err.message : "Multi-ASI pipeline execution failed.";
       return res.status(500).json({ error: msg });
+    }
+  });
+
+  // Database Export / Import with Duplicate Checking (local store + stateless Firestore planner)
+  router.get("/database/export", (req, res) => {
+    const rawScope = typeof req.query.scope === "string" ? req.query.scope : "all";
+    const scope: TransferScope =
+      rawScope === "scenarios" || rawScope === "signals" || rawScope === "all"
+        ? rawScope
+        : "all";
+    const bundle = store.exportDatabaseBundle({ scope });
+    if (req.query.download === "1" || req.query.download === "true") {
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="oasios-db-${scope}-${dateStamp}.json"`
+      );
+    }
+    return res.json(bundle);
+  });
+
+  router.post("/database/import", (req, res) => {
+    const body = req.body as {
+      bundle?: unknown;
+      dry_run?: boolean;
+      scope?: TransferScope;
+    } | null;
+    const rawScope = body?.scope ?? (typeof req.query.scope === "string" ? req.query.scope : undefined);
+    const scope: TransferScope | undefined =
+      rawScope === "scenarios" || rawScope === "signals" || rawScope === "all"
+        ? rawScope
+        : undefined;
+    const dryRun =
+      typeof body?.dry_run === "boolean"
+        ? body.dry_run
+        : req.query.dry_run === "1" || req.query.dry_run === "true";
+    const bundlePayload =
+      body && typeof body === "object" && "bundle" in body && body.bundle !== undefined
+        ? body.bundle
+        : body;
+
+    try {
+      const plan = store.importDatabaseBundle(bundlePayload, { dryRun, scope });
+      return res.json(plan);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Database import validation failed.";
+      return res.status(400).json({ error: msg });
+    }
+  });
+
+  router.post("/pipeline/prepare-database-merge", (req, res) => {
+    const body = req.body as {
+      existing?: {
+        experiments?: unknown[];
+        parameterSets?: unknown[];
+        scenarios?: unknown[];
+        signals?: unknown[];
+        validationRecords?: unknown[];
+      };
+      bundle?: unknown;
+      scope?: TransferScope;
+      dry_run?: boolean;
+    } | null;
+
+    if (!body?.existing || !body?.bundle) {
+      return res.status(400).json({
+        error: "Both 'existing' workspace arrays and 'bundle' JSON are required.",
+      });
+    }
+
+    const scope: TransferScope | undefined =
+      body.scope === "scenarios" || body.scope === "signals" || body.scope === "all"
+        ? body.scope
+        : undefined;
+
+    try {
+      const plan = planAndValidateDatabaseMerge({
+        existing: {
+          experiments: (body.existing.experiments ?? []) as typeof store.experiments extends Map<string, infer T> ? T[] : never,
+          parameterSets: (body.existing.parameterSets ?? []) as typeof store.parameterSets extends Map<string, infer T> ? T[] : never,
+          scenarios: (body.existing.scenarios ?? []) as typeof store.scenarios extends Map<string, infer T> ? T[] : never,
+          signals: (body.existing.signals ?? []) as typeof store.signals extends Map<string, infer T> ? T[] : never,
+          validationRecords: (body.existing.validationRecords ?? []) as typeof store.validationResults,
+        },
+        bundle: body.bundle,
+        scope,
+        dryRun: body.dry_run ?? true,
+      });
+      return res.json(plan);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Failed to prepare database merge plan.";
+      return res.status(400).json({ error: msg });
     }
   });
 

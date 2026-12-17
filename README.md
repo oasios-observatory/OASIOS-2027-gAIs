@@ -281,179 +281,100 @@ The visualization interface is intended to support:
 
 # 7. Technical Stack
 
-OASIOS is designed to operate locally on consumer-grade hardware.
+OASIOS runs as a full-stack TypeScript web platform optimized for deterministic local/offline execution with optional local LLM inference and optional cloud sync.
 
 | Component | Technology |
-|------------|------------|
-| Programming Language | Python |
-| Local LLM Runtime | Ollama |
-| Language Models | Lightweight quantized local models |
-| Database | SQLite |
-| Data Interchange | JSON |
-| Data Validation | Pydantic / JSON Schema |
-| Genetic Algorithms | DEAP / Custom Python |
-| Web Scraping | Requests / BeautifulSoup |
-| Data Processing | Pandas / NumPy |
-| Visualization | Plotly |
-| User Interface | Streamlit |
-| Testing | Pytest |
+|---|---|
+| Language & Runtime | TypeScript, Node.js >= 20 (`v22 LTS` recommended), `tsx` |
+| Backend HTTP Server | Express 5 (`server.ts`, `server/routes.ts`) |
+| Frontend & Bundler | React 19, Vite 8, Tailwind CSS v4, Lucide icons |
+| PDF & Visual Analytics | jsPDF (`src/utils/generateOasiosPdf.ts`), SVG phase-space & chart components |
+| Local LLM Runtime (Optional) | Ollama (`config/ollama.json`, `/api/generate`) with deterministic template fallback |
+| Primary Persistence | Atomic JSON store (`data/processed/oasios_store.json`) |
+| Cloud Sync (Optional) | Firebase Auth + Cloud Firestore (`src/services/firestoreOasios.ts`, `firestore.rules`) |
+| Schema & Rule Validation | Ajv Draft-07 (`config/schemas/*.json`) + cross-field & semantic validators |
+| Evolution & Simulation | Custom seeded NSGA-II genetic engine (`server/evolutionEngine.ts`) & Multi-ASI topology engine (`server/multiAsiEngine.ts`) |
+| Live Feed Connectors | Built-in SSRF-safe RSS/Atom/arXiv/HN/API connectors (`server/feedConnectors.ts`) |
+| Testing | Node built-in test runner via `tsx --test server/__tests__/*.test.ts` |
 
 ## Hardware Requirements
 
-Target development environment:
-
-- CPU: Intel Core i7 or equivalent
-- RAM: 16 GB
-- GPU: Not required
-- Operating System: Windows or Linux
-- Python: 3.10 or newer
-- Local LLM Runtime: Ollama
+- **Deterministic / Offline Mode**: Any modern Linux, macOS, or Windows machine with Node.js >= 20 and ~512 MB RAM.
+- **With Local Ollama LLM (`qwen2.5:3b` default)**: 8–16 GB RAM recommended (GPU optional).
 
 ## Performance Considerations
 
-To accommodate CPU-only execution and limited memory:
-
-- Use lightweight quantized language models.
-- Execute LLM requests sequentially.
-- Avoid loading multiple large models simultaneously.
-- Limit unnecessary narrative generation.
-- Use deterministic Python operations whenever possible.
-- Cache intermediate results.
-- Implement experiment resumption.
-- Monitor inference latency and memory consumption.
-
-Actual performance depends on CPU generation, model size, quantization, and context length.
+- Core scenario synthesis, evolution, signal classification, cross-feed event clustering, and statistical reporting run deterministically in Node.js with Mulberry32 PRNG (`server/prng.ts`).
+- When Ollama inference is enabled per run, requests execute sequentially with configurable timeout, digest tracking, temperature control, and automatic fallback to `oasios-deterministic-template-v2`.
+- Diagnostic publication gates enforce evidence effective sample size (`n_eff`), source-concentration ceilings, and boilerplate/semantic validation thresholds before clearing batches.
 
 ---
 
 # 8. Project Architecture
 
 ```text
-OASIOS/
+oasios-observatory/
 │
-├── main.py
-├── requirements.txt
-├── pyproject.toml
-├── README.md
-├── .env
+├── server.ts                        # Express 5 + Vite dev / static prod entrypoint
+├── index.html
+├── package.json
+├── tsconfig.json
+├── vite.config.ts
+├── eslint.config.mjs
 ├── .env.example
-├── .gitignore
+├── README.md
 │
 ├── config/
-│   ├── settings.json
-│   ├── models.json
-│   ├── ollama.json
-│   ├── database.json
-│   ├── experiments.json
-│   ├── logging.json
-│   └── schemas/
-│
-├── core/
-│   ├── experiment_manager.py
-│   ├── execution_manager.py
-│   ├── ollama_client.py
-│   ├── logging_manager.py
-│   └── resource_manager.py
-│
-├── parameter_engine/
-│   ├── parameter_generator.py
-│   ├── speculative_generator.py
-│   ├── evidence_generator.py
-│   ├── genetic_generator.py
-│   ├── parameter_mapper.py
-│   └── parameter_validator.py
-│
-├── genetic_algorithm/
-│   ├── population.py
-│   ├── selection.py
-│   ├── crossover.py
-│   ├── mutation.py
-│   ├── fitness.py
-│   └── evolution_manager.py
-│
-├── scenario_engine/
-│   ├── scenario_generator.py
-│   ├── narrative_generator.py
-│   ├── information_extractor.py
-│   ├── scenario_assembler.py
-│   ├── scenario_corrector.py
-│   ├── scenario_manager.py
-│   └── provenance_manager.py
-│
-├── validation/
-│   ├── structural_validator.py
-│   ├── semantic_validator.py
-│   ├── consistency_validator.py
-│   └── validation_manager.py
-│
-├── signal_intelligence/
-│   ├── scraper.py
-│   ├── signal_extractor.py
-│   ├── signal_normalizer.py
-│   ├── duplicate_detector.py
-│   ├── signal_classifier.py
-│   ├── relevance_scorer.py
-│   ├── signal_analyzer.py
-│   ├── trend_detector.py
-│   └── signal_manager.py
-│
-├── analysis/
-│   ├── comparative_analysis.py
-│   ├── evolutionary_analysis.py
-│   ├── evidence_analysis.py
-│   ├── diversity_analysis.py
-│   ├── novelty_analysis.py
-│   ├── parameter_analysis.py
-│   └── analysis_manager.py
-│
-├── database/
-│   ├── database.py
-│   ├── schema.sql
-│   ├── repositories/
-│   └── migrations/
-│
-├── interface/
-│   ├── dashboard.py
-│   ├── experiment_view.py
-│   ├── scenario_view.py
-│   ├── signal_view.py
-│   ├── evolution_view.py
-│   └── analysis_view.py
+│   ├── experiments.json             # Canonical evolution/generation defaults
+│   ├── ollama.json                  # Local Ollama host, model, temperature & timeout
+│   ├── settings.json                # Validation thresholds & diagnostic gates
+│   ├── benchmarks/                  # External signal classifier evaluation fixtures
+│   └── schemas/                     # Draft-07 JSON Schemas (parameter_schema.json, scenario_schema.json)
 │
 ├── prompts/
-│   ├── parameter_generation.txt
-│   ├── evidence_interpretation.txt
-│   ├── scenario_generation.txt
-│   ├── narrative_generation.txt
-│   ├── information_extraction.txt
-│   ├── semantic_validation.txt
-│   └── targeted_correction.txt
+│   └── speculative_narrative.txt    # Prompt template used when Ollama inference is enabled
+│
+├── server/
+│   ├── analysisEngine.ts            # Statistical analysis, 30D Gower n_eff, bootstrap CIs, provenance manifest
+│   ├── diagnosticGate.ts            # Publication gate rules & remediation checks
+│   ├── evolutionEngine.ts           # Rank-normalized NSGA-II evolution & lineage tracking
+│   ├── feedConnectors.ts            # SSRF-guarded live feed ingestion (arXiv, HN, RSS/Atom)
+│   ├── multiAsiEngine.ts            # Continuous Multi-ASI ecosystem topology synthesis
+│   ├── ollamaClient.ts              # Ollama model discovery, config, digest lookup & temperature clamping
+│   ├── parameterEngine.ts           # Speculative & evidence-conditioned 30-parameter synthesis
+│   ├── parameterRules.ts            # Cross-field structural/domain invariants
+│   ├── pipelineShared.ts            # Shared validation & provenance record builder
+│   ├── pipelineStateless.ts         # Stateless execution & report payload assembly (for Firestore mode)
+│   ├── prng.ts                      # Seeded Mulberry32 PRNG
+│   ├── routes.ts                    # Express API router (/api/*)
+│   ├── scenarioEngine.ts            # Narrative synthesis, Ollama integration & deterministic templates
+│   ├── signalEngine.ts              # Signal scoring, directionality, cross-feed event clustering & trends
+│   ├── store.ts                     # Stateful store & atomic JSON persistence (oasios_store.json)
+│   ├── types.ts                     # Canonical backend TypeScript interfaces
+│   ├── validationEngine.ts          # Structural, semantic & consistency validation with repair
+│   └── __tests__/                   # Automated backend & schema parity tests
+│
+├── src/
+│   ├── App.tsx
+│   ├── firebase.ts                  # Optional Firebase Auth + Firestore initialization
+│   ├── types.ts
+│   ├── components/                  # Tabs (Overview, Experiments, Signals, Evolution, Multi-ASI, Scenarios, Analysis, Reports, Docs)
+│   ├── services/firestoreOasios.ts  # Client Firestore read/write layer
+│   └── utils/                       # Report analytics, phase-space catalog, PDF generator
+│
+├── scripts/
+│   ├── check-schemas.ts             # Draft-07 schema <-> TypeScript enum parity check
+│   ├── install.mjs                  # Cross-platform setup & health check (`npm run setup`)
+│   ├── start-local.mjs              # Local runner (`npm run start:local`)
+│   ├── install-linux.sh             # Linux installer with optional Ollama & systemd setup
+│   └── uninstall-linux.sh
 │
 ├── data/
-│   ├── raw/
-│   ├── processed/
-│   ├── exports/
-│   └── backups/
-│
-├── logs/
-│
-├── tests/
-│   ├── conftest.py
-│   ├── test_parameters.py
-│   ├── test_genetic_algorithm.py
-│   ├── test_scenarios.py
-│   ├── test_validation.py
-│   ├── test_signals.py
-│   ├── test_database.py
-│   └── test_experiments.py
-│
-└── docs/
-    ├── architecture.md
-    ├── methodology.md
-    ├── data_model.md
-    ├── experiments.md
-    ├── installation.md
-    └── development.md
+│   └── processed/                   # Runtime JSON store (oasios_store.json)
+├── reports/                         # Calibration reports & exported artifacts
+├── firestore.rules                  # Firestore security rules & schema guards
+├── firestore.rules.test.ts          # Adversarial security rule test cases
+└── security_spec.md                 # Security design & threat-model specification
 ```
 
 ---
@@ -641,11 +562,9 @@ Scenario generation and scenario evaluation are treated as distinct processes, a
 
 # 13. Project Status
 
-**Development Stage:** Initial architecture and project infrastructure.
+**Development Stage:** Active full-stack TypeScript implementation.
 
-OASIOS is currently under development. The project structure, generation methodology, and technical architecture are being established before implementation of the complete experimental pipeline.
-
-Features and capabilities described in this document represent the intended system design and should not be interpreted as already implemented functionality.
+Core pipelines—speculative, evidence-based, NSGA-II genetic evolution, and Multi-ASI synthesis—along with Draft-07 schema parity checks, semantic/consistency validation, diagnostic publication gates, cross-feed event clustering, interactive phase-space visualization, PDF/HTML scientific reporting, local JSON storage, optional Ollama LLM synthesis, and optional Firestore synchronization are implemented and covered by automated backend tests (`npm test`).
 
 ---
 

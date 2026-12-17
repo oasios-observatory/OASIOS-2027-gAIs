@@ -53,10 +53,13 @@ export interface FitnessBreakdown {
     consistency: number;
     significance: number;
   };
+  pareto_rank?: number;
+  crowding_distance?: number;
 }
 
 export interface EvolutionCohortQuality {
   rank_normalization_applied: boolean;
+  nsga2_applied: boolean;
   clone_distance_epsilon: number;
   clones_filtered_count: number;
   selected_count: number;
@@ -64,6 +67,7 @@ export interface EvolutionCohortQuality {
   min_pairwise_distance: number;
   distinct_regimes: number;
   pareto_non_dominated_count: number;
+  pareto_front_ranks?: number[];
   nsga2_warranted: boolean;
   nsga2_assessment: string;
 }
@@ -538,6 +542,150 @@ function rankNormalizeRawCohort(rawList: RawFitnessComponents[]): FitnessBreakdo
   });
 }
 
+function objectiveVector(f: FitnessBreakdown): [number, number, number, number] {
+  const src = f.rank_normalized ?? f;
+  return [src.novelty, src.diversity, src.consistency, src.significance];
+}
+
+function dominatesObjectives(
+  a: [number, number, number, number],
+  b: [number, number, number, number]
+): boolean {
+  let strictlyBetter = false;
+  for (let i = 0; i < 4; i += 1) {
+    if (a[i] < b[i] - 1e-12) return false;
+    if (a[i] > b[i] + 1e-12) strictlyBetter = true;
+  }
+  return strictlyBetter;
+}
+
+/**
+ * Deb et al. (2002) Fast Non-Dominated Sort over the 4 objectives
+ * (novelty, diversity, consistency, significance). Returns 1-indexed front ranks.
+ */
+export function fastNonDominatedSort<T extends { fitness: FitnessBreakdown }>(
+  items: T[]
+): { ranks: number[]; fronts: number[][] } {
+  const n = items.length;
+  if (n === 0) return { ranks: [], fronts: [] };
+
+  const vectors = items.map((item) => objectiveVector(item.fitness));
+  const dominatedBy: number[][] = Array.from({ length: n }, () => []);
+  const dominationCount = new Array<number>(n).fill(0);
+  const ranks = new Array<number>(n).fill(1);
+  const fronts: number[][] = [];
+  let firstFront: number[] = [];
+
+  for (let p = 0; p < n; p += 1) {
+    for (let q = 0; q < n; q += 1) {
+      if (p === q) continue;
+      if (dominatesObjectives(vectors[p], vectors[q])) {
+        dominatedBy[p].push(q);
+      } else if (dominatesObjectives(vectors[q], vectors[p])) {
+        dominationCount[p] += 1;
+      }
+    }
+    if (dominationCount[p] === 0) {
+      ranks[p] = 1;
+      firstFront.push(p);
+    }
+  }
+
+  let currentFront = firstFront;
+  let frontIdx = 1;
+  while (currentFront.length > 0) {
+    fronts.push(currentFront);
+    const nextFront: number[] = [];
+    for (const p of currentFront) {
+      for (const q of dominatedBy[p]) {
+        dominationCount[q] -= 1;
+        if (dominationCount[q] === 0) {
+          ranks[q] = frontIdx + 1;
+          nextFront.push(q);
+        }
+      }
+    }
+    frontIdx += 1;
+    currentFront = nextFront;
+  }
+
+  return { ranks, fronts };
+}
+
+/**
+ * 4D NSGA-II crowding distance assignment per Pareto front.
+ * Boundary candidates receive 999 (finite JSON-safe infinity sentinel) so edge diversity is preserved.
+ */
+export function computeNsga2CrowdingDistances<T extends { fitness: FitnessBreakdown }>(
+  frontIndices: number[],
+  items: T[]
+): Map<number, number> {
+  const distances = new Map<number, number>();
+  if (frontIndices.length === 0) return distances;
+  if (frontIndices.length <= 2) {
+    for (const idx of frontIndices) distances.set(idx, 999);
+    return distances;
+  }
+
+  for (const idx of frontIndices) distances.set(idx, 0);
+  const vectors = items.map((item) => objectiveVector(item.fitness));
+
+  for (let objIdx = 0; objIdx < 4; objIdx += 1) {
+    const sorted = [...frontIndices].sort(
+      (a, b) => vectors[a][objIdx] - vectors[b][objIdx]
+    );
+    const minVal = vectors[sorted[0]][objIdx];
+    const maxVal = vectors[sorted[sorted.length - 1]][objIdx];
+    const span = maxVal - minVal;
+
+    distances.set(sorted[0], 999);
+    distances.set(sorted[sorted.length - 1], 999);
+
+    if (span <= 1e-12) continue;
+
+    for (let k = 1; k < sorted.length - 1; k += 1) {
+      const prevDist = distances.get(sorted[k]) ?? 0;
+      if (prevDist >= 999) continue;
+      const gap =
+        (vectors[sorted[k + 1]][objIdx] - vectors[sorted[k - 1]][objIdx]) / span;
+      distances.set(sorted[k], prevDist + gap);
+    }
+  }
+
+  for (const [idx, val] of distances.entries()) {
+    distances.set(idx, val >= 999 ? 999 : ROUND3(val));
+  }
+  return distances;
+}
+
+export function annotatePopulationNsga2<T extends { fitness: FitnessBreakdown }>(
+  items: T[]
+): void {
+  const { ranks, fronts } = fastNonDominatedSort(items);
+  for (let i = 0; i < items.length; i += 1) {
+    items[i].fitness.pareto_rank = ranks[i];
+  }
+  for (const front of fronts) {
+    const cd = computeNsga2CrowdingDistances(front, items);
+    for (const idx of front) {
+      items[idx].fitness.crowding_distance = cd.get(idx) ?? 0;
+    }
+  }
+}
+
+export function compareNsga2Candidates<T extends { fitness: FitnessBreakdown }>(
+  a: T,
+  b: T
+): number {
+  const rankA = a.fitness.pareto_rank ?? 1;
+  const rankB = b.fitness.pareto_rank ?? 1;
+  if (rankA !== rankB) return rankA - rankB;
+  const crowdA = a.fitness.crowding_distance ?? 0;
+  const crowdB = b.fitness.crowding_distance ?? 0;
+  if (Math.abs(crowdB - crowdA) > 1e-9) return crowdB - crowdA;
+  return b.fitness.composite - a.fitness.composite;
+}
+
 export function evaluateChromosomeFitness(
   candidate: ParameterConfig,
   archive: ParameterConfig[],
@@ -820,6 +968,7 @@ export async function runEvolutionPipeline(input: {
   random_seed?: number | null;
   use_ollama?: boolean;
   model?: string;
+  temperature?: number | null;
 }): Promise<{
   experiment: ExperimentRecord;
   parameterSets: ParameterSetRecord[];
@@ -924,6 +1073,7 @@ export async function runEvolutionPipeline(input: {
       fitness: gen0Norm[idx],
     };
   });
+  annotatePopulationNsga2(population);
 
   const generationHistory: GenerationMetric[] = [];
   const allOffspringArchive: CandidateIndividual[] = [];
@@ -945,7 +1095,7 @@ export async function runEvolutionPipeline(input: {
     let best = pool[rng.randint(0, pool.length - 1)];
     for (let i = 1; i < k; i += 1) {
       const challenger = pool[rng.randint(0, pool.length - 1)];
-      if (challenger.fitness.composite > best.fitness.composite) {
+      if (compareNsga2Candidates(challenger, best) < 0) {
         best = challenger;
       }
     }
@@ -953,9 +1103,7 @@ export async function runEvolutionPipeline(input: {
   };
 
   for (let gen = 1; gen <= generations; gen += 1) {
-    const sortedPrev = [...population].sort(
-      (a, b) => b.fitness.composite - a.fitness.composite
-    );
+    const sortedPrev = [...population].sort(compareNsga2Candidates);
     const prevGenOffspring = sortedPrev.filter((c) => c.generation === gen - 1);
     const breedingPool =
       gen >= 2 &&
@@ -1117,14 +1265,13 @@ export async function runEvolutionPipeline(input: {
     for (let idx = 0; idx < nextPop.length; idx += 1) {
       nextPop[idx].fitness = genNorm[idx];
     }
+    annotatePopulationNsga2(nextPop);
 
     population = nextPop;
 
     const genOnly = population.filter((c) => c.generation === gen);
     const metricsPool = genOnly.length > 0 ? genOnly : population;
-    const sortedGen = [...metricsPool].sort(
-      (a, b) => b.fitness.composite - a.fitness.composite
-    );
+    const sortedGen = [...metricsPool].sort(compareNsga2Candidates);
     const meanFit =
       metricsPool.reduce((acc, c) => acc + c.fitness.composite, 0) / metricsPool.length;
     const meanNov =
@@ -1145,7 +1292,7 @@ export async function runEvolutionPipeline(input: {
     });
   }
 
-  // Rank-normalize the offspring archive globally before final selection
+  // Rank-normalize and run NSGA-II non-dominated sorting + crowding distance across the offspring archive
   if (allOffspringArchive.length >= 2) {
     const offRaw = allOffspringArchive.map((ind, idx) =>
       evaluateRawFitnessComponents(
@@ -1163,12 +1310,13 @@ export async function runEvolutionPipeline(input: {
       allOffspringArchive[idx].fitness = offNorm[idx];
     }
   }
+  annotatePopulationNsga2(allOffspringArchive);
 
-  // Pick top distinct evolved offspring (prefer latest generation, fill from archive if needed)
-  // Enforce exact-signature deduplication AND epsilon minimum distance in novelty-archive metric space.
+  // Pick top distinct evolved offspring prioritizing latest generation + NSGA-II front rank + crowding distance
+  // while enforcing exact-signature deduplication and epsilon minimum distance in novelty-archive metric space.
   const sortedOffspring = [...allOffspringArchive].sort((a, b) => {
     if (b.generation !== a.generation) return b.generation - a.generation;
-    return b.fitness.composite - a.fitness.composite;
+    return compareNsga2Candidates(a, b);
   });
 
   const selectedOffspring: CandidateIndividual[] = [];
@@ -1227,26 +1375,12 @@ export async function runEvolutionPipeline(input: {
   const distinctRegimes = new Set(
     selectedOffspring.map((c) => deriveRegimeTags(c.parameters).join("|"))
   ).size;
-  const dominates = (a: FitnessBreakdown, b: FitnessBreakdown) =>
-    a.novelty >= b.novelty &&
-    a.diversity >= b.diversity &&
-    a.consistency >= b.consistency &&
-    a.significance >= b.significance &&
-    (a.novelty > b.novelty ||
-      a.diversity > b.diversity ||
-      a.consistency > b.consistency ||
-      a.significance > b.significance);
-  const nonDominatedCount = selectedOffspring.filter(
-    (c, idx) =>
-      !selectedOffspring.some(
-        (other, jdx) => idx !== jdx && dominates(other.fitness, c.fitness)
-      )
-  ).length;
-  const nsga2Warranted =
-    selectedOffspring.length >= 3 &&
-    (distinctRegimes < Math.min(selectedOffspring.length, 2) || minPairDist < 0.06);
+  const { ranks: selectedRanks } = fastNonDominatedSort(selectedOffspring);
+  const nonDominatedCount = selectedRanks.filter((r) => r === 1).length;
+  const nsga2Warranted = true;
   const cohortQuality: EvolutionCohortQuality = {
     rank_normalization_applied: true,
+    nsga2_applied: true,
     clone_distance_epsilon: cloneDistanceEpsilon,
     clones_filtered_count: clonesFilteredCount,
     selected_count: selectedOffspring.length,
@@ -1254,10 +1388,9 @@ export async function runEvolutionPipeline(input: {
     min_pairwise_distance: minPairDist,
     distinct_regimes: distinctRegimes,
     pareto_non_dominated_count: nonDominatedCount,
+    pareto_front_ranks: selectedRanks,
     nsga2_warranted: nsga2Warranted,
-    nsga2_assessment: nsga2Warranted
-      ? `Rank-normalized scalarization left compressed diversity (distinct_regimes=${distinctRegimes}, min_dist=${minPairDist}); full NSGA-II crowding distance warranted.`
-      : `Rank-normalized components + epsilon clone filter (${cloneDistanceEpsilon}) already maintain broad Pareto coverage (${nonDominatedCount}/${selectedOffspring.length} non-dominated, min_dist=${minPairDist}, regimes=${distinctRegimes}); NSGA-II deferred.`,
+    nsga2_assessment: `Full NSGA-II fast non-dominated sorting + 4D crowding distance + epsilon clone filter (${cloneDistanceEpsilon}) active (${nonDominatedCount}/${selectedOffspring.length} Front-1 non-dominated, min_dist=${minPairDist}, regimes=${distinctRegimes}).`,
   };
 
   const parameterSets: ParameterSetRecord[] = [];
@@ -1311,7 +1444,8 @@ export async function runEvolutionPipeline(input: {
       "genetic",
       child.seed,
       Boolean(input.use_ollama),
-      input.model || ollamaCfg.pipeline_default_model
+      input.model || ollamaCfg.pipeline_default_model,
+      { temperature: input.temperature }
     );
 
     const built = buildScenarioRecordWithValidation({
@@ -1327,6 +1461,7 @@ export async function runEvolutionPipeline(input: {
       generatorVersion: "1.1.0",
       ollamaRequested: Boolean(input.use_ollama),
       ollamaTargetModel: genOut.ollamaTargetModel,
+      ollamaTemperature: genOut.temperatureUsed,
       ollamaFallbackTriggered: genOut.ollamaFallbackTriggered,
       ollamaError: genOut.ollamaError,
       seed: child.seed,

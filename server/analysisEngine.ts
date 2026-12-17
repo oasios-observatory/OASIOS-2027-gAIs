@@ -80,7 +80,7 @@ export function getGitCommitManifest(forceRefresh = false): GitManifest {
       git_tracked: false,
       git_dirty: true,
       git_warning:
-        "UNTRACKED SNAPSHOT (no .git repository detected). Exact code revision cannot be checked out via git; rely on corpus_sha256 and snapshot_id.",
+        "UNTRACKED SNAPSHOT (exported workspace archive without .git metadata). Code revision relies on corpus_sha256, snapshot_id, and package configuration instead of git checkout.",
     };
     return cachedGitManifest;
   }
@@ -1540,21 +1540,36 @@ export function buildAnalysisSuite(input: {
     .sort();
 
   const observedModelsMap = new Map<string, number>();
+  const observedTempsMap = new Map<string, Set<number>>();
   for (const s of scenarios) {
     observedModelsMap.set(
       s.model_name,
       (observedModelsMap.get(s.model_name) ?? 0) + 1
     );
+    const prov = s.assembled_data?.provenance as Record<string, unknown> | undefined;
+    const temp = prov?.llm_temperature;
+    if (typeof temp === "number" && Number.isFinite(temp)) {
+      const set = observedTempsMap.get(s.model_name) ?? new Set<number>();
+      set.add(Math.round(temp * 100) / 100);
+      observedTempsMap.set(s.model_name, set);
+    }
   }
   const isDeterministicModelName = (name: string) =>
     /deterministic|template|mock|synthesizer/i.test(name);
 
   const observedModels = [...observedModelsMap.entries()]
-    .map(([model, scenarios_count]) => ({
-      model,
-      scenarios_count,
-      is_llm: !isDeterministicModelName(model),
-    }))
+    .map(([model, scenarios_count]) => {
+      const isLlm = !isDeterministicModelName(model);
+      const temps = isLlm
+        ? [...(observedTempsMap.get(model) ?? [])].sort((a, b) => a - b)
+        : [];
+      return {
+        model,
+        scenarios_count,
+        is_llm: isLlm,
+        ...(temps.length > 0 ? { temperatures: temps } : {}),
+      };
+    })
     .sort((a, b) => b.scenarios_count - a.scenarios_count);
 
   const llmScenariosCount = observedModels
@@ -1566,10 +1581,16 @@ export function buildAnalysisSuite(input: {
   const observedModelsText =
     observedModels.length > 0
       ? observedModels
-          .map(
-            (m) =>
-              `${m.model} (${m.scenarios_count}${m.is_llm ? ", LLM" : ", offline deterministic"})`
-          )
+          .map((m) => {
+            if (!m.is_llm) {
+              return `${m.model} (${m.scenarios_count}, offline deterministic)`;
+            }
+            const tempNote =
+              m.temperatures && m.temperatures.length > 0
+                ? `, T=${m.temperatures.join("/")}`
+                : "";
+            return `${m.model} (${m.scenarios_count}, LLM${tempNote})`;
+          })
           .join(", ")
       : "none";
 
@@ -1611,8 +1632,8 @@ export function buildAnalysisSuite(input: {
     seeds_recorded: [...new Set(experiments.map((e) => e.random_seed).filter((v) => v != null))].slice(0, 12),
     reproduction_steps: [
       gitManifest.git_tracked && !gitManifest.git_dirty
-        ? `Checkout git commit ${gitCommit} and install dependencies (npm ci).`
-        : `WARNING (${gitCommit}): ${gitManifest.git_warning ?? "Working tree is untracked or dirty."} Install dependencies (npm ci) from the exported workspace snapshot.`,
+        ? `Checkout git commit ${gitCommit} and run 'npm run setup' (or 'npm ci').`
+        : `Snapshot replay (${gitCommit}): run 'npm run setup' (or 'npm install && npm run build') and 'npm run start:local' inside the exported workspace archive (${gitManifest.git_warning ?? "working tree snapshot"}).`,
       `Verify signal corpus SHA-256 prefix ${corpusSha256.slice(0, 12)} and config/ollama.json (model=${modelConfig.default_model}).`,
       `Replay experiments via POST /api/experiments + POST /api/experiments/:id/run using recorded random_seed values, or export JSON snapshot from GET /api/report-data.`,
     ],

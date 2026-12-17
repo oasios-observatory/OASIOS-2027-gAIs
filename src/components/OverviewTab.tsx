@@ -1,5 +1,13 @@
+import type { User } from "firebase/auth";
 import { Activity, CheckCircle2, Database, FlaskConical, Radio, ShieldCheck } from "lucide-react";
-import type { ExperimentSummary, ScenarioItem } from "../types";
+import type { ParameterSetDoc } from "../services/firestoreOasios";
+import type {
+  ExperimentSummary,
+  ScenarioItem,
+  SignalItem,
+  ValidationRecord,
+} from "../types";
+import { DatabaseTransferPanel } from "./DatabaseTransferPanel";
 
 interface OverviewData {
   totals: {
@@ -20,10 +28,24 @@ interface OverviewData {
 
 export function OverviewTab({
   data,
+  user,
+  experiments,
+  parameterSets,
+  scenarios,
+  signals,
+  validationRecords,
+  onRefresh,
   onSelectScenario,
   onNavigate,
 }: {
   data: OverviewData | null;
+  user: User | null;
+  experiments: ExperimentSummary[];
+  parameterSets: ParameterSetDoc[];
+  scenarios: ScenarioItem[];
+  signals: SignalItem[];
+  validationRecords: ValidationRecord[];
+  onRefresh: () => Promise<void>;
   onSelectScenario: (id: string) => void;
   onNavigate: (tab: "experiments" | "scenarios" | "signals" | "analysis") => void;
 }) {
@@ -211,6 +233,16 @@ export function OverviewTab({
           ))}
         </div>
       </div>
+
+      <DatabaseTransferPanel
+        user={user}
+        experiments={experiments}
+        parameterSets={parameterSets}
+        scenarios={scenarios}
+        signals={signals}
+        validationRecords={validationRecords}
+        onRefresh={onRefresh}
+      />
     </div>
   );
 }

@@ -2834,6 +2834,10 @@ export function PdfReportTab({
                               <span aria-hidden="true">·</span>
                               <span>
                                 gen={sc.model_name === "oasios-deterministic-template-v2" ? "deterministic-template-v2" : sc.model_name}
+                                {typeof sc.assembled_data.provenance?.llm_temperature === "number" &&
+                                !/deterministic|template|mock|synthesizer/i.test(sc.model_name)
+                                  ? ` (T=${Number.isInteger(sc.assembled_data.provenance.llm_temperature * 10) ? sc.assembled_data.provenance.llm_temperature.toFixed(1) : sc.assembled_data.provenance.llm_temperature.toFixed(2)})`
+                                  : ""}
                               </span>
                             </div>
                             <h3 className="mt-1 font-editorial text-lg font-semibold text-slate-900">

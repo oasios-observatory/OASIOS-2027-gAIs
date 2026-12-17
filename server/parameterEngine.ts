@@ -941,16 +941,31 @@ export function generateEvidenceParameters(
     Math.round(Math.max(1.1, Math.min(19.5, prodPrior + boundedProdDelta + prodJitter)) * 100) /
     100;
 
-  // Content-informed categorical defaults (falling back cleanly to balanced draws when uncued)
+  // Content- and domain-informed categorical conditioning (falling back to posterior-consistent draws when uncued)
   const corpusCueText = cueTextParts.join(" ");
-  if (/\b(power grid|energy|electricity|gigawatt|interconnect)\b/i.test(corpusCueText)) {
-    params.technological_development.hardware_bottleneck = "energy";
-  } else if (/\b(semiconductor|wafer|tsmc|chip|euv|fab)\b/i.test(corpusCueText)) {
-    params.technological_development.hardware_bottleneck = "semiconductor_supply";
-  } else if (/\b(hbm|memory bandwidth|dram|sram)\b/i.test(corpusCueText)) {
-    params.technological_development.hardware_bottleneck = "memory_bandwidth";
+  const hasCue = (re: RegExp) => re.test(corpusCueText);
+  const classCounts = new Map<string, number>();
+  for (const sig of selected) {
+    classCounts.set(sig.classification, (classCounts.get(sig.classification) ?? 0) + 1);
+  }
+
+  const cap = params.ai_capability_progression;
+  const tech = params.technological_development;
+  const gov = params.governance_regime;
+  const align = params.alignment_and_control;
+  const geo = params.geopolitical_competition;
+  const conc = params.technological_concentration;
+  const emergence = params.asi_emergence;
+
+  // Hardware bottleneck
+  if (hasCue(/\b(power grid|energy|electricity|gigawatt|interconnect|power allocation)\b/i)) {
+    tech.hardware_bottleneck = "energy";
+  } else if (hasCue(/\b(semiconductor|wafer|tsmc|chip|euv|fab|lithography)\b/i)) {
+    tech.hardware_bottleneck = "semiconductor_supply";
+  } else if (hasCue(/\b(hbm|memory bandwidth|dram|sram|kv cache)\b/i)) {
+    tech.hardware_bottleneck = "memory_bandwidth";
   } else {
-    params.technological_development.hardware_bottleneck = rng.choice([
+    tech.hardware_bottleneck = rng.choice([
       "none",
       "energy",
       "semiconductor_supply",
@@ -958,12 +973,28 @@ export function generateEvidenceParameters(
     ] as const);
   }
 
-  if (/\b(neuro[- ]symbolic|formal verification|symbolic)\b/i.test(corpusCueText)) {
+  // Compute scaling regime conditioned by both text cues and algorithmic efficiency posterior
+  if (hasCue(/\b(paradigm shift|non[- ]transformer|state space|mamba|test[- ]time compute|inference scaling|novel architecture)\b/i)) {
+    tech.compute_scaling = "paradigm_shift";
+  } else if (hasCue(/\b(diminishing returns|compute wall|scaling plateau|data wall|plateau)\b/i)) {
+    tech.compute_scaling = "plateauing";
+  } else if (hasCue(/\b(gigawatt|scaling law|hyper-scal|exascale|cluster expansion)\b/i) || tech.algorithmic_efficiency_gain >= 0.65) {
+    tech.compute_scaling = "exponential";
+  } else if (tech.algorithmic_efficiency_gain <= 0.35) {
+    tech.compute_scaling = "linear";
+  } else {
+    tech.compute_scaling = rng.choice(["linear", "exponential", "paradigm_shift"] as const);
+  }
+
+  // Architecture paradigm
+  if (hasCue(/\b(neuro[- ]symbolic|formal verification|formal proof|symbolic)\b/i)) {
     params.ai_architecture.paradigm = "neuro_symbolic";
-  } else if (/\b(world model|embodied|spatial reasoning)\b/i.test(corpusCueText)) {
+  } else if (hasCue(/\b(world model|embodied|spatial reasoning|robotics|humanoid)\b/i)) {
     params.ai_architecture.paradigm = "world_model_agents";
-  } else if (/\b(multi[- ]agent|collective|swarm)\b/i.test(corpusCueText)) {
+  } else if (hasCue(/\b(multi[- ]agent|collective|swarm|agentic network)\b/i)) {
     params.ai_architecture.paradigm = "hybrid_collective";
+  } else if (hasCue(/\b(non[- ]transformer|ssm|neuromorphic|photonic neural)\b/i)) {
+    params.ai_architecture.paradigm = "novel_non_transformer";
   } else {
     params.ai_architecture.paradigm = rng.choice([
       "scaled_transformers",
@@ -973,13 +1004,14 @@ export function generateEvidenceParameters(
     ] as const);
   }
 
-  if (/\b(universal basic income|ubi|dividend|commons|redistribut)\b/i.test(corpusCueText)) {
-    params.economic_transformation.distribution_model = rng.choice([
-      "universal_basic_income",
-      "public_compute_dividends",
-      "post_scarcity_commons",
-    ] as const);
-  } else if (params.technological_concentration.open_source_viability <= 0.38) {
+  // Economic distribution model
+  if (hasCue(/\b(universal basic income|ubi|citizen dividend)\b/i)) {
+    params.economic_transformation.distribution_model = "universal_basic_income";
+  } else if (hasCue(/\b(public compute dividend|sovereign compute fund|compute dividend)\b/i)) {
+    params.economic_transformation.distribution_model = "public_compute_dividends";
+  } else if (hasCue(/\b(post[- ]scarcity|commons|cooperative ownership)\b/i)) {
+    params.economic_transformation.distribution_model = "post_scarcity_commons";
+  } else if (conc.open_source_viability <= 0.38 || hasCue(/\b(market concentrated|winner-take-all|monopoly rent)\b/i)) {
     params.economic_transformation.distribution_model = "market_concentrated";
   } else {
     params.economic_transformation.distribution_model = rng.choice([
@@ -989,7 +1021,16 @@ export function generateEvidenceParameters(
     ] as const);
   }
 
-  if (params.human_ai_relationship.human_agency_preservation >= 0.65) {
+  // Human-AI integration mode
+  if (hasCue(/\b(symbiotic|coevolution|co[- ]intelligence)\b/i)) {
+    params.human_ai_relationship.integration_mode = "symbiotic_coevolution";
+  } else if (hasCue(/\b(human[- ]in[- ]the[- ]loop|cognitive augmentation|copilot|human stewardship)\b/i)) {
+    params.human_ai_relationship.integration_mode = "cognitive_augmentation";
+  } else if (hasCue(/\b(delegated governance|automated administration|autonomous administration)\b/i)) {
+    params.human_ai_relationship.integration_mode = "delegated_governance";
+  } else if (hasCue(/\b(labor replacement|human marginalization|obsolescence)\b/i)) {
+    params.human_ai_relationship.integration_mode = "marginalization";
+  } else if (params.human_ai_relationship.human_agency_preservation >= 0.65) {
     params.human_ai_relationship.integration_mode = rng.choice([
       "cognitive_augmentation",
       "symbiotic_coevolution",
@@ -1007,28 +1048,132 @@ export function generateEvidenceParameters(
     ] as const);
   }
 
-  if (params.asi_emergence.strategic_decisiveness >= 0.72) {
-    params.asi_emergence.emergence_mode = "single_system_breakout";
-  } else if (params.technological_concentration.open_source_viability >= 0.65) {
-    params.asi_emergence.emergence_mode = "distributed_collective_intelligence";
+  // Governance regulatory model & international coordination from weak-signal cues + enforcement posterior
+  if (hasCue(/\b(compute[- ]cap|flop threshold|hardware quota|cluster registry|compute governance)\b/i) && gov.enforcement_capacity >= 0.42) {
+    gov.regulatory_model = "compute_cap_regime";
+  } else if (hasCue(/\b(international treaty|multilateral treaty|arms[- ]control|global accord|unscr|verified pause)\b/i) && gov.enforcement_capacity >= 0.42) {
+    gov.regulatory_model = "international_treaty";
+  } else if (hasCue(/\b(laissez[- ]faire|deregulat|no regulation|anti[- ]regulation|moratorium on regulation)\b/i) && gov.enforcement_capacity <= 0.55) {
+    gov.regulatory_model = "laissez_faire";
+  } else if (hasCue(/\b(self[- ]regulation|voluntary commitment|industry compact|frontier safety forum)\b/i)) {
+    gov.regulatory_model = "industry_self_regulation";
+  } else if (hasCue(/\b(licensing|statutory|ai act|executive order|national audit)\b/i)) {
+    gov.regulatory_model = "national_licensing";
+  } else if (gov.enforcement_capacity >= 0.68) {
+    gov.regulatory_model = rng.choice([
+      "international_treaty",
+      "compute_cap_regime",
+      "national_licensing",
+    ] as const);
+  } else if (gov.enforcement_capacity <= 0.36) {
+    gov.regulatory_model = rng.choice([
+      "laissez_faire",
+      "industry_self_regulation",
+    ] as const);
+  }
+
+  if (hasCue(/\b(global consensus|worldwide treaty|un treaty|global oversight panel)\b/i)) {
+    gov.international_coordination = "global_consensus";
+  } else if (hasCue(/\b(bilateral|two-party|summit dialogue|us[- ]china talk)\b/i)) {
+    gov.international_coordination = "bilateral";
+  } else if (hasCue(/\b(fragmented|splintered|sanction|decoupl|unilateralism)\b/i)) {
+    gov.international_coordination = "fragmented";
+  } else if (hasCue(/\b(multilateral|coalition|allied standard|oecd|g7)\b/i)) {
+    gov.international_coordination = "multilateral_partial";
+  } else if (gov.enforcement_capacity >= 0.68) {
+    gov.international_coordination = rng.choice([
+      "multilateral_partial",
+      "global_consensus",
+    ] as const);
+  } else if (gov.enforcement_capacity <= 0.36) {
+    gov.international_coordination = rng.choice(["fragmented", "bilateral"] as const);
+  }
+
+  // Geopolitical polarity & proliferation conditioned by signals + posterior
+  if (hasCue(/\b(bipolar|duopoly|two blocs|us[- ]china|rival superpowers)\b/i)) {
+    geo.polarity = "bipolar";
+  } else if (hasCue(/\b(non[- ]state|decentralized collective|open[- ]source syndicate|volunteer swarm)\b/i)) {
+    geo.polarity = "non_state_dominated";
+  } else if (hasCue(/\b(unipolar|single hegemon|sole frontier leader|monopoly lead)\b/i) && geo.race_intensity <= 0.72) {
+    geo.polarity = "unipolar";
+  } else if (hasCue(/\b(multipolar|regional blocs|middle powers|sovereign coalitions)\b/i)) {
+    geo.polarity = "multipolar";
+  } else if (geo.race_intensity >= 0.68) {
+    geo.polarity = rng.choice(["bipolar", "multipolar"] as const);
+  } else if (conc.open_source_viability >= 0.65) {
+    geo.polarity = rng.choice(["multipolar", "non_state_dominated"] as const);
+  }
+
+  if (hasCue(/\b(open[- ]weights|open weights|weight release|distillation|huggingface)\b/i)) {
+    geo.espionage_and_proliferation = "open_weights_diffusion";
+  } else if (hasCue(/\b(exfiltration|uncontrolled proliferation|trafficking|jailbroken weights)\b/i)) {
+    geo.espionage_and_proliferation = "uncontrolled";
+  } else if (hasCue(/\b(contained|air[- ]gapped|confidence[- ]building|arms[- ]control|non[- ]proliferation)\b/i) && geo.race_intensity <= 0.62) {
+    geo.espionage_and_proliferation = "contained";
+  } else if (geo.race_intensity >= 0.68) {
+    geo.espionage_and_proliferation = rng.choice([
+      "moderate_leakage",
+      "uncontrolled",
+    ] as const);
+  } else if (conc.open_source_viability >= 0.65) {
+    geo.espionage_and_proliferation = "open_weights_diffusion";
+  } else if (geo.race_intensity <= 0.35) {
+    geo.espionage_and_proliferation = "contained";
+  }
+
+  // Market structure & frontier actor count
+  if (hasCue(/\b(decentralized mesh|peer training|federated compute|volunteer cloud)\b/i) && conc.open_source_viability >= 0.5) {
+    conc.market_structure = "decentralized_mesh";
+  } else if (hasCue(/\b(monopoly|winner[- ]take[- ]all|single provider)\b/i) && conc.open_source_viability <= 0.45) {
+    conc.market_structure = "monopoly";
+  } else if (hasCue(/\b(competitive ecosystem|open market|startup boom|commoditiz)\b/i) && conc.open_source_viability >= 0.45) {
+    conc.market_structure = "competitive_ecosystem";
+  } else if (conc.open_source_viability <= 0.28) {
+    conc.market_structure = "monopoly";
+  } else if (conc.open_source_viability <= 0.5) {
+    conc.market_structure = "oligopoly";
+  } else if (conc.open_source_viability <= 0.72) {
+    conc.market_structure = "competitive_ecosystem";
   } else {
-    params.asi_emergence.emergence_mode = rng.choice([
+    conc.market_structure = "decentralized_mesh";
+  }
+
+  if (conc.market_structure === "monopoly") {
+    conc.frontier_actor_count = 1;
+  } else if (conc.market_structure === "oligopoly") {
+    conc.frontier_actor_count = rng.randint(2, 6);
+  } else if (conc.market_structure === "competitive_ecosystem") {
+    conc.frontier_actor_count = rng.randint(5, 16);
+  } else {
+    conc.frontier_actor_count = rng.randint(8, 28);
+  }
+  if (geo.polarity === "unipolar" && conc.frontier_actor_count > 5) {
+    conc.frontier_actor_count = rng.randint(1, 4);
+  }
+
+  // Emergence mode & pace / takeoff speed
+  if (hasCue(/\b(oracle architecture|constrained oracle|question-answering gate)\b/i)) {
+    emergence.emergence_mode = "constrained_oracle_architecture";
+  } else if (hasCue(/\b(institutional cyborg|organizational intelligence|networked stewardship)\b/i)) {
+    emergence.emergence_mode = "institutional_cyborg_network";
+  } else if (hasCue(/\b(distributed collective|swarm intelligence|multi[- ]agent ecosystem)\b/i)) {
+    emergence.emergence_mode = "distributed_collective_intelligence";
+  } else if (hasCue(/\b(single system breakout|monolithic breakout|unitary takeoff)\b/i) || emergence.strategic_decisiveness >= 0.72) {
+    emergence.emergence_mode = "single_system_breakout";
+  } else if (conc.open_source_viability >= 0.65) {
+    emergence.emergence_mode = "distributed_collective_intelligence";
+  } else {
+    emergence.emergence_mode = rng.choice([
       "distributed_collective_intelligence",
       "institutional_cyborg_network",
       "constrained_oracle_architecture",
     ] as const);
   }
 
-  // Enforce consistency invariants across categorical and continuous dimensions
-  const cap = params.ai_capability_progression;
-  const tech = params.technological_development;
-  const gov = params.governance_regime;
-  const align = params.alignment_and_control;
-  const geo = params.geopolitical_competition;
-  const conc = params.technological_concentration;
-  const emergence = params.asi_emergence;
-
-  if (cap.recursive_self_improvement_rate >= 0.7) {
+  if (hasCue(/\b(discontinuous|step[- ]change|intelligence explosion|foom)\b/i) && cap.recursive_self_improvement_rate >= 0.58) {
+    cap.pace = "discontinuous";
+    emergence.takeoff_speed = cap.horizon_years <= 7 ? "acute_days" : "hard_months";
+  } else if (cap.recursive_self_improvement_rate >= 0.7 || hasCue(/\b(rapid acceleration|recursive self[- ]improvement)\b/i)) {
     cap.pace = "rapid";
     emergence.takeoff_speed = cap.horizon_years <= 7 ? "hard_months" : "moderate_years";
   } else if (cap.recursive_self_improvement_rate <= 0.32) {
@@ -1040,64 +1185,10 @@ export function generateEvidenceParameters(
     emergence.takeoff_speed = "moderate_years";
   }
 
-  if (tech.algorithmic_efficiency_gain >= 0.65) {
-    tech.compute_scaling = "exponential";
-  } else if (tech.algorithmic_efficiency_gain <= 0.35) {
-    tech.compute_scaling = "linear";
-  } else {
-    tech.compute_scaling = rng.choice(["linear", "exponential", "paradigm_shift"] as const);
-  }
-
-  if (gov.enforcement_capacity >= 0.68) {
-    gov.regulatory_model = rng.choice([
-      "international_treaty",
-      "compute_cap_regime",
-      "national_licensing",
-    ] as const);
-    gov.international_coordination = rng.choice([
-      "multilateral_partial",
-      "global_consensus",
-    ] as const);
-  } else if (gov.enforcement_capacity <= 0.36) {
-    gov.regulatory_model = rng.choice([
-      "laissez_faire",
-      "industry_self_regulation",
-    ] as const);
-    gov.international_coordination = rng.choice(["fragmented", "bilateral"] as const);
-  }
-
-  if (geo.race_intensity >= 0.68) {
-    geo.polarity = rng.choice(["bipolar", "multipolar"] as const);
-    geo.espionage_and_proliferation = rng.choice([
-      "moderate_leakage",
-      "uncontrolled",
-    ] as const);
-  } else if (conc.open_source_viability >= 0.65) {
-    geo.polarity = rng.choice(["multipolar", "non_state_dominated"] as const);
-    geo.espionage_and_proliferation = "open_weights_diffusion";
-  } else if (geo.race_intensity <= 0.35) {
-    geo.espionage_and_proliferation = "contained";
-  }
-
-  if (conc.open_source_viability <= 0.28) {
-    conc.market_structure = "monopoly";
-    conc.frontier_actor_count = 1;
-  } else if (conc.open_source_viability <= 0.5) {
-    conc.market_structure = "oligopoly";
-    conc.frontier_actor_count = rng.randint(2, 6);
-  } else if (conc.open_source_viability <= 0.72) {
-    conc.market_structure = "competitive_ecosystem";
-    conc.frontier_actor_count = rng.randint(5, 16);
-  } else {
-    conc.market_structure = "decentralized_mesh";
-    conc.frontier_actor_count = rng.randint(8, 28);
-  }
-
-  if (geo.polarity === "unipolar" && conc.frontier_actor_count > 5) {
-    conc.frontier_actor_count = rng.randint(1, 4);
-  }
-
-  if (align.alignment_maturity >= 0.68 && align.deception_risk <= 0.45) {
+  // Alignment corrigibility regime
+  if (hasCue(/\b(unaligned|loss of control|rogue ai)\b/i) && (align.alignment_maturity < 0.45 || align.deception_risk >= 0.65)) {
+    align.corrigibility = "unaligned";
+  } else if (align.alignment_maturity >= 0.68 && align.deception_risk <= 0.45) {
     align.corrigibility = "verified_corrigible";
   } else if (align.alignment_maturity < 0.38 || align.deception_risk >= 0.62) {
     align.corrigibility = "fragile";

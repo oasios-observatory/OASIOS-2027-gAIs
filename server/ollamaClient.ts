@@ -36,8 +36,20 @@ export interface OllamaDiscoveryResult {
     pipeline_default: string;
     config_model: string;
     config_source: string;
+    temperature: number;
   };
   models: OllamaInstalledModel[];
+}
+
+export function sanitizeLlmTemperature(value: unknown, fallback = 0.7): number {
+  const safeFallback =
+    typeof fallback === "number" && Number.isFinite(fallback)
+      ? Math.max(0, Math.min(2, Math.round(fallback * 100) / 100))
+      : 0.7;
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return safeFallback;
+  }
+  return Math.max(0, Math.min(2, Math.round(value * 100) / 100));
 }
 
 function readJsonFile(filePath: string): Record<string, unknown> {
@@ -160,6 +172,7 @@ export async function discoverInstalledOllamaModels(
           pipeline_default: cfg.pipeline_default_model,
           config_model: cfg.config_default_model,
           config_source: cfg.config_source,
+          temperature: cfg.temperature,
         },
         models: [],
       };
@@ -238,6 +251,7 @@ export async function discoverInstalledOllamaModels(
         pipeline_default: cfg.pipeline_default_model,
         config_model: cfg.config_default_model,
         config_source: cfg.config_source,
+        temperature: cfg.temperature,
       },
       models,
     };
@@ -258,6 +272,7 @@ export async function discoverInstalledOllamaModels(
         pipeline_default: cfg.pipeline_default_model,
         config_model: cfg.config_default_model,
         config_source: cfg.config_source,
+        temperature: cfg.temperature,
       },
       models: [],
     };

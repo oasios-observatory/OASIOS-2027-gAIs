@@ -4,7 +4,9 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { createOasiosApp, loadDotEnvFile } from "../../server.ts";
+import { createOasiosApp, loadDotEnvFile, resolveHost } from "../../server.ts";
+import { renderNarrativePrompt } from "../scenarioEngine.ts";
+import { isStartupFeedSyncEnabled } from "../store.ts";
 
 test("Express 5 production mode boots without wildcard crash and serves /api/health + SPA routes", async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "oasios-prod-dist-"));
@@ -107,4 +109,42 @@ test("loadDotEnvFile loads .env keys without overwriting explicit process.env ov
 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test("resolveHost respects HOST env var while keeping 0.0.0.0 container default", () => {
+  const prevHost = process.env.HOST;
+  try {
+    delete process.env.HOST;
+    assert.equal(resolveHost(), "0.0.0.0");
+
+    process.env.HOST = "127.0.0.1";
+    assert.equal(resolveHost(), "127.0.0.1");
+  } finally {
+    if (prevHost === undefined) delete process.env.HOST;
+    else process.env.HOST = prevHost;
+  }
+});
+
+test("isStartupFeedSyncEnabled defaults to false and respects OASIOS_AUTO_SYNC_ON_START", () => {
+  const prevFlag = process.env.OASIOS_AUTO_SYNC_ON_START;
+  try {
+    delete process.env.OASIOS_AUTO_SYNC_ON_START;
+    assert.equal(isStartupFeedSyncEnabled(), false);
+
+    process.env.OASIOS_AUTO_SYNC_ON_START = "true";
+    assert.equal(isStartupFeedSyncEnabled(), true);
+
+    process.env.OASIOS_AUTO_SYNC_ON_START = "false";
+    assert.equal(isStartupFeedSyncEnabled(), false);
+  } finally {
+    if (prevFlag === undefined) delete process.env.OASIOS_AUTO_SYNC_ON_START;
+    else process.env.OASIOS_AUTO_SYNC_ON_START = prevFlag;
+  }
+});
+
+test("renderNarrativePrompt loads prompts/speculative_narrative.txt and substitutes context", () => {
+  const rendered = renderNarrativePrompt("HORIZON=12y\nMODE=single_system_breakout");
+  assert.ok(rendered.includes("HORIZON=12y"));
+  assert.ok(rendered.includes("How to write each remaining field:"));
+  assert.equal(rendered.includes("{prompt_context}"), false);
 });

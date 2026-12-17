@@ -198,6 +198,7 @@ export interface EvolutionProvenance {
   multi_asi?: MultiAsiComposition;
   ollama_requested?: boolean;
   ollama_target_model?: string | null;
+  llm_temperature?: number | null;
   ollama_fallback_triggered?: boolean;
   ollama_error?: string | null;
   model_version?: string;
@@ -730,7 +731,12 @@ export interface ReportProvenanceManifest {
     top_p: number | null;
     config_source?: string;
   };
-  observed_models: Array<{ model: string; scenarios_count: number; is_llm?: boolean }>;
+  observed_models: Array<{
+    model: string;
+    scenarios_count: number;
+    is_llm?: boolean;
+    temperatures?: number[];
+  }>;
   llm_runtime?: {
     configured_provider: string;
     configured_default_model: string;
@@ -1016,6 +1022,7 @@ export interface OllamaDiscoveryResult {
     pipeline_default: string;
     config_model: string;
     config_source?: string;
+    temperature?: number;
   };
   models: OllamaInstalledModel[];
 }

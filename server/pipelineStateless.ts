@@ -75,6 +75,7 @@ export async function executeExperimentStateless(input: {
   signals: SignalRecord[];
   use_ollama?: boolean;
   model?: string;
+  temperature?: number | null;
   classification?: string | null;
   min_relevance?: number | null;
   max_signals?: number | null;
@@ -154,6 +155,7 @@ export async function executeExperimentStateless(input: {
           : expDefaults.random_seed ?? expDefaults.default_random_seed,
       use_ollama: Boolean(input.use_ollama),
       model: input.model,
+      temperature: input.temperature,
     });
 
     if (input.created_at) {
@@ -208,6 +210,7 @@ export async function executeExperimentStateless(input: {
         created_at: input.created_at || startedIso,
         use_ollama: Boolean(input.use_ollama),
         model: input.model,
+        temperature: input.temperature,
       });
       parameterSets.push(...out.parameterSets);
       scenarios.push(...out.scenarios.map((s) => ({ ...s, linked_signals: [] })));
@@ -347,7 +350,8 @@ export async function executeExperimentStateless(input: {
       input.generation_method,
       seed,
       Boolean(input.use_ollama),
-      input.model || ollamaCfg.pipeline_default_model
+      input.model || ollamaCfg.pipeline_default_model,
+      { temperature: input.temperature }
     );
 
     const built = buildScenarioRecordWithValidation({
@@ -360,6 +364,7 @@ export async function executeExperimentStateless(input: {
       modelVersion: genOut.modelVersion,
       ollamaRequested: Boolean(input.use_ollama),
       ollamaTargetModel: genOut.ollamaTargetModel,
+      ollamaTemperature: genOut.temperatureUsed,
       ollamaFallbackTriggered: genOut.ollamaFallbackTriggered,
       ollamaError: genOut.ollamaError,
       corpusSha256,
@@ -438,6 +443,7 @@ export async function resampleBlockedEvidenceStateless(input: {
   signals: SignalRecord[];
   use_ollama?: boolean;
   model?: string;
+  temperature?: number | null;
   classification?: string | null;
   min_relevance?: number | null;
   max_signals?: number | null;
@@ -477,6 +483,7 @@ export async function resampleBlockedEvidenceStateless(input: {
       signals: input.signals,
       use_ollama: Boolean(input.use_ollama),
       model: input.model,
+      temperature: input.temperature,
       classification: attemptClassification,
       min_relevance: input.min_relevance ?? 0.15,
       max_signals: input.max_signals ?? null,

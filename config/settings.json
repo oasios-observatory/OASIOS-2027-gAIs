@@ -31,5 +31,8 @@
         "advisory_min_n_eff": 10.0,
         "max_resample_attempts": 2,
         "min_resample_batch_count": 5
+    },
+    "feeds": {
+        "auto_sync_on_startup": false
     }
 }

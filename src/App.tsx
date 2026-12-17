@@ -472,6 +472,13 @@ export function App() {
         {activeTab === "overview" && (
           <OverviewTab
             data={overview}
+            user={user}
+            experiments={experiments}
+            parameterSets={parameterSets}
+            scenarios={scenarios}
+            signals={signals}
+            validationRecords={validationRecords}
+            onRefresh={refreshAll}
             onSelectScenario={(id) => {
               setSelectedScenarioId(id);
               setActiveTab("scenarios");

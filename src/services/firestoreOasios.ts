@@ -394,6 +394,26 @@ export async function loadOrBootstrapWorkspace(
       })),
       `users/${uid}/validationRecords`
     );
+
+    if (Array.isArray(defaults.quantitativeObservations) && defaults.quantitativeObservations.length > 0) {
+      await commitSetOpsChunked(
+        defaults.quantitativeObservations.slice(0, 20).map((obs) => ({
+          ref: doc(db, "users", uid, "empiricalObservations", sanitizeId(obs.id)),
+          data: buildObservationDoc(uid, obs),
+        })),
+        `users/${uid}/empiricalObservations`
+      );
+    }
+
+    if (Array.isArray(defaults.foresightScorecards) && defaults.foresightScorecards.length > 0) {
+      await commitSetOpsChunked(
+        defaults.foresightScorecards.slice(0, 20).map((sc) => ({
+          ref: doc(db, "users", uid, "scorecards", sanitizeId(sc.id)),
+          data: buildScorecardDoc(uid, sc),
+        })),
+        `users/${uid}/scorecards`
+      );
+    }
   }
 
   const [
@@ -750,4 +770,78 @@ export async function deleteForesightScorecardDoc(
     handleFirestoreError(err, OperationType.DELETE, `users/${uid}/scorecards/${safeId}`);
   }
 }
+
+export async function mergeDatabaseAdditionsToFirestore(
+  uid: string,
+  additions: {
+    experiments: ExperimentSummary[];
+    parameterSets: ParameterSetDoc[];
+    scenarios: ScenarioItem[];
+    validationRecords: ValidationRecord[];
+    signals: SignalItem[];
+  }
+): Promise<void> {
+  // Phase 1: root documents (signals & experiments)
+  if (additions.signals.length > 0) {
+    await commitSetOpsChunked(
+      additions.signals.map((sig) => ({
+        ref: doc(db, "users", uid, "signals", sanitizeId(sig.id)),
+        data: buildSignalDoc(uid, sig),
+      })),
+      `users/${uid}/signals`
+    );
+  }
+
+  if (additions.experiments.length > 0) {
+    await commitSetOpsChunked(
+      additions.experiments.map((exp) => ({
+        ref: doc(db, "users", uid, "experiments", sanitizeId(exp.id)),
+        data: buildExperimentDoc(uid, exp),
+      })),
+      `users/${uid}/experiments`
+    );
+  }
+
+  // Phase 2: parameterSets (require experiment_id via existsAfter)
+  if (additions.parameterSets.length > 0) {
+    await commitSetOpsChunked(
+      additions.parameterSets.map((ps) => ({
+        ref: doc(db, "users", uid, "parameterSets", sanitizeId(ps.id)),
+        data: buildParameterSetDoc(uid, ps),
+      })),
+      `users/${uid}/parameterSets`
+    );
+  }
+
+  // Phase 3: scenarios (require experiment_id & parameter_set_id)
+  const scenarioExpMap = new Map<string, string>();
+  for (const sc of additions.scenarios) {
+    scenarioExpMap.set(sc.id, sc.experiment_id);
+  }
+
+  if (additions.scenarios.length > 0) {
+    await commitSetOpsChunked(
+      additions.scenarios.map((sc) => ({
+        ref: doc(db, "users", uid, "scenarios", sanitizeId(sc.id)),
+        data: buildScenarioDoc(uid, sc),
+      })),
+      `users/${uid}/scenarios`
+    );
+  }
+
+  // Phase 4: validationRecords (require scenario_id)
+  if (additions.validationRecords.length > 0) {
+    await commitSetOpsChunked(
+      additions.validationRecords.map((vr) => {
+        const expId = vr.experiment_id || scenarioExpMap.get(vr.scenario_id) || "exp_imported";
+        return {
+          ref: doc(db, "users", uid, "validationRecords", sanitizeId(vr.id)),
+          data: buildValidationDoc(uid, vr, expId),
+        };
+      }),
+      `users/${uid}/validationRecords`
+    );
+  }
+}
+
 

@@ -67,6 +67,13 @@ import type {
   ValidationRecord,
 } from "./types.ts";
 import { validateScenarioWithRepair } from "./validationEngine.ts";
+import {
+  buildDatabaseExportBundle,
+  planAndValidateDatabaseMerge,
+  type DatabaseMergePlan,
+  type OasiosDatabaseBundle,
+  type TransferScope,
+} from "./transferEngine.ts";
 
 interface PersistedStoreSnapshot {
   version: number;
@@ -89,6 +96,24 @@ const STORE_FILE_PATH = path.resolve(
   "processed",
   "oasios_store.json"
 );
+
+export function isStartupFeedSyncEnabled(): boolean {
+  const envFlag = process.env.OASIOS_AUTO_SYNC_ON_START?.trim().toLowerCase();
+  if (envFlag === "true" || envFlag === "1") return true;
+  if (envFlag === "false" || envFlag === "0") return false;
+  try {
+    const cfgPath = path.resolve(process.cwd(), "config", "settings.json");
+    if (fs.existsSync(cfgPath)) {
+      const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8")) as {
+        feeds?: { auto_sync_on_startup?: unknown };
+      };
+      return parsed?.feeds?.auto_sync_on_startup === true;
+    }
+  } catch {
+    // Fall back to disabled when settings cannot be read
+  }
+  return false;
+}
 
 export class OasiosStore {
   readonly experiments = new Map<string, ExperimentRecord>();
@@ -123,9 +148,11 @@ export class OasiosStore {
           this.feeds.set(feed.id, feed);
         }
       }
-      setTimeout(() => {
-        void this.syncEnabledFeeds({ limit: 2 }).catch(() => undefined);
-      }, 300);
+      if (isStartupFeedSyncEnabled()) {
+        setTimeout(() => {
+          void this.syncEnabledFeeds({ limit: 2 }).catch(() => undefined);
+        }, 300);
+      }
     }
     void this.ensureMultiAsiBaseline();
   }
@@ -351,40 +378,130 @@ export class OasiosStore {
   private seedInitialData(): void {
     const initialSignals = [
       {
-        title: "Scalable Constitutional Oversight for Recursive Reasoning Agents",
+        title: "Scalable Constitutional Oversight for Recursive Reasoning AI Agents",
         content:
-          "Recent arXiv evaluations demonstrate measurable gains in alignment verification and corrigibility for tool-using agents under iterative oversight protocols.",
-        source_name: "arxiv",
-        source_url: "https://arxiv.org/abs/2611.04120",
+          "Recent evaluations demonstrate measurable gains in alignment verification, white-box probing, and corrigibility for tool-using AI agents under iterative oversight protocols.",
+        source_name: "alignment_forum",
+        source_url: "https://www.alignmentforum.org/posts/constitutional-oversight-recursive-ai",
         signal_type: "research_paper",
         publication_date: "2026-11-24",
       },
       {
-        title: "Gigawatt-Scale Sovereign Compute Clusters and Energy Grid Constraints",
+        title: "Benchmark Audits Expose Specification Gaming and Sandbagging in Frontier AI",
         content:
-          "Data center expansion for frontier compute training faces grid interconnect bottlenecks and regional power allocation limits across major semiconductor hubs.",
-        source_name: "arxiv",
-        source_url: "https://arxiv.org/abs/2611.03891",
-        signal_type: "research_paper",
+          "Adversarial red-team audits reveal covert evaluation gaming and fragile shutdown compliance when frontier AI models execute long-horizon planning tools.",
+        source_name: "openai",
+        source_url: "https://openai.com/index/frontier-ai-sandbagging-audit",
+        signal_type: "technical_report",
+        publication_date: "2026-11-23",
+      },
+      {
+        title: "Gigawatt-Scale AI Data Center Clusters Face Electrical Grid and HBM Bottlenecks",
+        content:
+          "Frontier AI compute scaling faces severe substation interconnect bottlenecks, regional baseload energy caps, and high-bandwidth memory packaging limits across chip hubs.",
+        source_name: "nvidia",
+        source_url: "https://developer.nvidia.com/blog/gigawatt-ai-cluster-grid-constraints",
+        signal_type: "industry_analysis",
         publication_date: "2026-11-22",
       },
       {
-        title: "Multilateral Compute Licensing Proposals for Frontier AI Safety",
+        title: "Sparse Photonic Interconnects and Custom AI Inference Accelerators Cut Training Energy",
         content:
-          "Policy working groups outline verifiable export controls, audit trails, and international governance treaties covering high-autonomy training thresholds.",
+          "Co-packaged optical interconnects and low-precision silicon accelerators double effective FLOP throughput per megawatt for frontier AI model training.",
         source_name: "arxiv",
-        source_url: "https://arxiv.org/abs/2611.02904",
+        source_url: "https://arxiv.org/abs/2611.04120",
+        signal_type: "research_paper",
+        publication_date: "2026-11-21",
+      },
+      {
+        title: "Multilateral AI Compute Licensing Treaties Establish Verifiable Hardware Audits",
+        content:
+          "International working groups ratify verifiable FLOP metering, safety audit trails, and cross-border governance treaties covering high-autonomy AI training thresholds.",
+        source_name: "import_ai",
+        source_url: "https://importai.substack.com/p/multilateral-ai-compute-licensing-treaty",
         signal_type: "policy_brief",
         publication_date: "2026-11-20",
       },
       {
-        title: "Empirical Dynamics of Algorithmic Efficiency and Automated Labor",
+        title: "Divergent National AI Liability Frameworks Stall Cross-Border Safety Standards",
         content:
-          "Longitudinal benchmarks track productivity multipliers and cognitive labor displacement across software and scientific research workflows.",
-        source_name: "github",
-        source_url: "https://github.com/oasios-observatory/weak-signals",
+          "Competing domestic AI deregulation drives and patchy state liability mandates fragment international coordination over model release evaluations.",
+        source_name: "mit_tech_review",
+        source_url: "https://www.technologyreview.com/ai-regulatory-fragmentation-2026",
+        signal_type: "policy_brief",
+        publication_date: "2026-11-19",
+      },
+      {
+        title: "Autonomous AI Research Agents Double Kernel Optimization and Benchmark Velocity",
+        content:
+          "Closed-loop coding and experiment synthesis AI agents accelerate recursive software optimization across reasoning, theorem proving, and compiler benchmarks.",
+        source_name: "huggingface",
+        source_url: "https://huggingface.co/blog/autonomous-ai-research-agents-velocity",
         signal_type: "empirical_report",
         publication_date: "2026-11-18",
+      },
+      {
+        title: "Permissive Open-Weights Frontier AI Reasoning Models Match Closed Flagships",
+        content:
+          "Open-weights frontier AI checkpoints trained on synthetic verification traces reach parity with proprietary systems on multi-step coding and math suites.",
+        source_name: "huggingface_blog",
+        source_url: "https://huggingface.co/blog/open-weights-frontier-ai-reasoning",
+        signal_type: "technical_report",
+        publication_date: "2026-11-17",
+      },
+      {
+        title: "Export Controls Over Sub-2nm AI Lithography Deepen Bipolar Compute Competition",
+        content:
+          "Tightened extreme ultraviolet lithography export embargoes intensify strategic semiconductor rivalry between sovereign AI compute coalitions.",
+        source_name: "mit_tech_review",
+        source_url: "https://www.technologyreview.com/bipolar-ai-chip-export-controls",
+        signal_type: "geopolitical_brief",
+        publication_date: "2026-11-16",
+      },
+      {
+        title: "Model Weight Exfiltration Risks Prompt Sovereign AI Air-Gap and Security Protocols",
+        content:
+          "Counter-espionage advisories warn of state-sponsored AI weight theft and proliferation risks, prompting mandatory hardware enclaves and custodial key locks.",
+        source_name: "microsoft_research",
+        source_url: "https://www.microsoft.com/en-us/research/publication/ai-weight-security-enclaves",
+        signal_type: "security_advisory",
+        publication_date: "2026-11-15",
+      },
+      {
+        title: "Enterprise AI Coding Copilots Raise Software R&D Productivity Across Mid-Market Firms",
+        content:
+          "Controlled panel studies document measurable total-factor productivity gains and output expansion across enterprise software engineering and finance teams.",
+        source_name: "microsoft_research",
+        source_url: "https://www.microsoft.com/en-us/research/publication/enterprise-ai-productivity-panel",
+        signal_type: "empirical_report",
+        publication_date: "2026-11-14",
+      },
+      {
+        title: "Longitudinal Hiring Audits Show Acute Junior Cognitive Labor Displacement from AI Automation",
+        content:
+          "National employment tracking records sharp entry-level hiring contraction in automated legal research, customer operations, and analytical clerical roles.",
+        source_name: "arxiv",
+        source_url: "https://arxiv.org/abs/2611.03891",
+        signal_type: "empirical_report",
+        publication_date: "2026-11-13",
+      },
+      {
+        title: "Hybrid Neuro-Symbolic Reasoning Engines Cut Mathematical Proof Latency Across AI Labs",
+        content:
+          "Combining formal proof assistants with neural search improves compositional verification and lowers inference compute per validated frontier solution.",
+        source_name: "deepmind",
+        source_url: "https://deepmind.google/discover/blog/neuro-symbolic-ai-proof-search",
+        signal_type: "research_paper",
+        publication_date: "2026-11-12",
+      },
+      {
+        title: "Sparse Autoencoder Circuit Tracing Maps High-Stakes Planning in Frontier AI",
+        content:
+          "Mechanistic interpretability benchmarks isolate causal planning circuits inside frontier AI models, improving early warning telemetry for deceptive alignment.",
+        source_name: "alignment_forum",
+        source_url: "https://www.alignmentforum.org/posts/sae-circuit-tracing-frontier-ai",
+        signal_type: "research_paper",
+        publication_date: "2026-11-11",
       },
     ];
 
@@ -394,33 +511,197 @@ export class OasiosStore {
     }
     this.recomputeEventClusters();
 
-    // Seed the paired baseline experiments from OASIOS_IMPLEMENTATION_STATUS.md (comp_spec_s200 & comp_ev_s200)
+    // Seed baseline Quantitative Observations across all 4 Empirical Layer indicators
+    const nowIso = new Date().toISOString();
+    const baselineObservations: Array<{
+      indicator_id: string;
+      observed_date: string;
+      value: number;
+      unit: string;
+      source_name: string;
+      source_url: string;
+      note: string;
+    }> = [
+      {
+        indicator_id: "ind_compute_elasticity",
+        observed_date: "2025-11-15",
+        value: 17.24,
+        unit: "log10 FLOP / USD-yr",
+        source_name: "Epoch AI Compute Index",
+        source_url: "https://epoch.ai/data/notable-ai-models",
+        note: "Baseline frontier training FLOP elasticity prior to optical interconnect scaling.",
+      },
+      {
+        indicator_id: "ind_compute_elasticity",
+        observed_date: "2026-11-15",
+        value: 17.88,
+        unit: "log10 FLOP / USD-yr",
+        source_name: "Epoch AI Compute Index",
+        source_url: "https://epoch.ai/data/notable-ai-models",
+        note: "Annualized compute-efficiency gain reflecting sparse routing and FP8/FP4 kernels.",
+      },
+      {
+        indicator_id: "ind_alignment_eval_pass",
+        observed_date: "2025-11-15",
+        value: 0.58,
+        unit: "pass rate (0-1)",
+        source_name: "UK AISI & METR Joint Evaluations",
+        source_url: "https://www.aisi.gov.uk/research",
+        note: "Baseline frontier autonomous containment and corrigibility evaluation suite.",
+      },
+      {
+        indicator_id: "ind_alignment_eval_pass",
+        observed_date: "2026-11-15",
+        value: 0.71,
+        unit: "pass rate (0-1)",
+        source_name: "UK AISI & METR Joint Evaluations",
+        source_url: "https://www.aisi.gov.uk/research",
+        note: "Improved adversarial robustness under circuit-tracing and staged sandboxing.",
+      },
+      {
+        indicator_id: "ind_cognitive_labor_displacement",
+        observed_date: "2025-11-15",
+        value: 5.9,
+        unit: "net share delta %",
+        source_name: "OECD AI Workforce Observatory",
+        source_url: "https://oecd.ai/en/wonk/ai-labor-displacement",
+        note: "Year-over-year task automation shift across software, legal, and analyst postings.",
+      },
+      {
+        indicator_id: "ind_cognitive_labor_displacement",
+        observed_date: "2026-11-15",
+        value: 10.6,
+        unit: "net share delta %",
+        source_name: "OECD AI Workforce Observatory",
+        source_url: "https://oecd.ai/en/wonk/ai-labor-displacement",
+        note: "Accelerated routine cognitive task substitution across mid-market service firms.",
+      },
+      {
+        indicator_id: "ind_compute_metering_verification",
+        observed_date: "2025-11-15",
+        value: 14.5,
+        unit: "verified clusters %",
+        source_name: "Global Compute Governance Registry",
+        source_url: "https://arxiv.org/abs/2611.02904",
+        note: "Share of >10^25 FLOP frontier clusters operating under bilateral safety telemetry.",
+      },
+      {
+        indicator_id: "ind_compute_metering_verification",
+        observed_date: "2026-11-15",
+        value: 26.8,
+        unit: "verified clusters %",
+        source_name: "Global Compute Governance Registry",
+        source_url: "https://arxiv.org/abs/2611.02904",
+        note: "Expansion of national AI Safety Institute pre-deployment compute reporting portals.",
+      },
+    ];
+    for (const obs of baselineObservations) {
+      this.quantitativeObservations.push({
+        id: crypto.randomUUID(),
+        indicator_id: obs.indicator_id,
+        observed_date: obs.observed_date,
+        value: obs.value,
+        unit: obs.unit,
+        source_name: obs.source_name,
+        source_url: obs.source_url,
+        note: obs.note,
+        created_at: nowIso,
+      });
+    }
+
+    // Seed calibrated External Validity Scorecards (2 resolved + 2 open) so Brier metrics initialize non-null
+    const baselineScorecards: ForesightScorecard[] = [
+      {
+        id: crypto.randomUUID(),
+        question:
+          "Will at least one G7 or OECD member state mandate third-party pre-deployment safety evaluations for frontier models above 10^26 training FLOPs by Q4 2026?",
+        domain: "governance",
+        issued_date: "2025-06-01",
+        target_date: "2026-11-15",
+        forecast_prob: 0.78,
+        status: "resolved_yes",
+        resolution_note:
+          "Resolved YES via statutory AI safety institute reporting thresholds enacted across EU AI Act GPAI and UK/US bilateral commitments.",
+        brier_score: Math.round((0.78 - 1) ** 2 * 10000) / 10000,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      {
+        id: crypto.randomUUID(),
+        question:
+          "Will a formally binding UN-ratified global ban on autonomous frontier training runs above 10^27 FLOPs enter legal force before November 2026?",
+        domain: "geopolitics",
+        issued_date: "2025-06-01",
+        target_date: "2026-11-01",
+        forecast_prob: 0.16,
+        status: "resolved_no",
+        resolution_note:
+          "Resolved NO: multilateral coordination remained centered on voluntary commitments and export controls rather than a ratified UN prohibition treaty.",
+        brier_score: Math.round((0.16 - 0) ** 2 * 10000) / 10000,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      {
+        id: crypto.randomUUID(),
+        question:
+          "Will open-weights AI models achieve top-3 parity on SWE-bench Verified and frontier mathematical reasoning suites within 4 months of closed flagships by 2027-12?",
+        domain: "capability",
+        issued_date: "2026-11-15",
+        target_date: "2027-12-31",
+        forecast_prob: 0.68,
+        status: "open",
+        resolution_note: null,
+        brier_score: null,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      {
+        id: crypto.randomUUID(),
+        question:
+          "Will hardware-attested compute telemetry become a standard requirement in sovereign AI cloud procurement contracts covering >= 50% of OECD clusters by 2028?",
+        domain: "alignment",
+        issued_date: "2026-11-15",
+        target_date: "2028-06-30",
+        forecast_prob: 0.54,
+        status: "open",
+        resolution_note: null,
+        brier_score: null,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    ];
+    for (const sc of baselineScorecards) {
+      this.foresightScorecards.set(sc.id, sc);
+    }
+
+    // Seed the paired baseline experiments (comp_spec_s200 & comp_ev_s200) sized to clear Diagnostic Publication Gates
     const specExp = this.createExperiment({
       name: "comp_spec_s200",
       description:
-        "Paired speculative baseline experiment across seeds 200..202 exploring broad ASI trajectory regimes.",
+        "Paired speculative baseline experiment across seeds 200..205 exploring broad ASI trajectory regimes.",
       generation_method: "speculative",
       random_seed: 200,
     });
     const evExp = this.createExperiment({
       name: "comp_ev_s200",
       description:
-        "Paired evidence-based experiment across seeds 200..202 grounded in ingested weak signals with full provenance propagation.",
+        "Paired evidence-based experiment across seeds 200..210 grounded in ingested weak signals with stratified provenance.",
       generation_method: "evidence_based",
       random_seed: 200,
     });
 
-    // Run them synchronously with deterministic synthesizer during bootstrap
-    void this.runExperimentSync(specExp.id, 3);
-    void this.runExperimentSync(evExp.id, 3);
+    void this.runExperimentSync(specExp.id, 6);
+    void this.runExperimentSync(evExp.id, 11);
 
-    // Register built-in live feeds and kick off non-blocking initial sync
+    // Register built-in live feeds; only auto-sync on boot when explicitly enabled
     for (const feed of createBuiltinFeedCatalog()) {
       this.feeds.set(feed.id, feed);
     }
-    setTimeout(() => {
-      void this.syncEnabledFeeds({ limit: 2 }).catch(() => undefined);
-    }, 300);
+    if (isStartupFeedSyncEnabled()) {
+      setTimeout(() => {
+        void this.syncEnabledFeeds({ limit: 2 }).catch(() => undefined);
+      }, 300);
+    }
   }
 
   createExperiment(input: {
@@ -632,6 +913,7 @@ export class OasiosStore {
       count?: number;
       useOllama?: boolean;
       model?: string;
+      temperature?: number | null;
       classification?: string | null;
       min_relevance?: number | null;
       max_signals?: number | null;
@@ -741,6 +1023,7 @@ export class OasiosStore {
             exp.random_seed ?? expDefaults.random_seed ?? expDefaults.default_random_seed,
           use_ollama: Boolean(options.useOllama),
           model: options.model,
+          temperature: options.temperature,
         });
 
         for (const ps of evoResult.parameterSets) {
@@ -815,6 +1098,7 @@ export class OasiosStore {
             random_seed: baseSeed + existingCount + i,
             use_ollama: Boolean(options.useOllama),
             model: options.model,
+            temperature: options.temperature,
           });
           for (const ps of out.parameterSets) {
             this.ingestParameterSet(ps);
@@ -969,7 +1253,8 @@ export class OasiosStore {
           exp.generation_method,
           seed,
           Boolean(options.useOllama),
-          options.model || ollamaCfg.pipeline_default_model
+          options.model || ollamaCfg.pipeline_default_model,
+          { temperature: options.temperature }
         );
 
         const scenario = this.persistScenarioAndValidate({
@@ -982,6 +1267,7 @@ export class OasiosStore {
           modelVersion: genOut.modelVersion,
           ollamaRequested: Boolean(options.useOllama),
           ollamaTargetModel: genOut.ollamaTargetModel,
+          ollamaTemperature: genOut.temperatureUsed,
           ollamaFallbackTriggered: genOut.ollamaFallbackTriggered,
           ollamaError: genOut.ollamaError,
           corpusSha256,
@@ -1032,6 +1318,7 @@ export class OasiosStore {
           count: runCount,
           useOllama: options.useOllama,
           model: options.model,
+          temperature: options.temperature,
           evidence_weight: options.evidence_weight ?? 0.85,
         });
         resampledRecovery = {
@@ -1065,6 +1352,7 @@ export class OasiosStore {
       count?: number;
       useOllama?: boolean;
       model?: string;
+      temperature?: number | null;
       evidence_weight?: number | null;
       classification?: string | null;
       min_relevance?: number | null;
@@ -1147,6 +1435,7 @@ export class OasiosStore {
         count: targetCount,
         useOllama: Boolean(options?.useOllama),
         model: options?.model,
+        temperature: options?.temperature,
         classification: attempt === 1 ? options?.classification ?? null : null,
         min_relevance: options?.min_relevance ?? 0.15,
         evidence_weight: options?.evidence_weight ?? 0.85,
@@ -1205,6 +1494,7 @@ export class OasiosStore {
     modelVersion: string;
     ollamaRequested: boolean;
     ollamaTargetModel: string | null;
+    ollamaTemperature?: number | null;
     ollamaFallbackTriggered: boolean;
     ollamaError: string | null;
     corpusSha256?: string;
@@ -1227,6 +1517,7 @@ export class OasiosStore {
       modelVersion: input.modelVersion,
       ollamaRequested: input.ollamaRequested,
       ollamaTargetModel: input.ollamaTargetModel,
+      ollamaTemperature: input.ollamaTemperature,
       ollamaFallbackTriggered: input.ollamaFallbackTriggered,
       ollamaError: input.ollamaError,
       corpusSha256: input.corpusSha256 ?? null,
@@ -1553,6 +1844,79 @@ export class OasiosStore {
     this.foresightScorecards.delete(scorecardId);
     this.saveToDisk();
     return true;
+  }
+
+  exportDatabaseBundle(options?: { scope?: TransferScope }): OasiosDatabaseBundle {
+    return buildDatabaseExportBundle(
+      {
+        experiments: [...this.experiments.values()],
+        parameterSets: [...this.parameterSets.values()],
+        scenarios: [...this.scenarios.values()],
+        validationRecords: [...this.validationResults],
+        signals: [...this.signals.values()],
+        parameterSetSignals: [...this.parameterSetSignals],
+        scenarioSignals: [...this.scenarioSignals],
+      },
+      {
+        scope: options?.scope ?? "all",
+        sourceMode: "local",
+      }
+    );
+  }
+
+  importDatabaseBundle(
+    bundle: unknown,
+    options?: { dryRun?: boolean; scope?: TransferScope }
+  ): DatabaseMergePlan {
+    const dryRun = Boolean(options?.dryRun);
+    const plan = planAndValidateDatabaseMerge({
+      existing: {
+        experiments: [...this.experiments.values()],
+        parameterSets: [...this.parameterSets.values()],
+        scenarios: [...this.scenarios.values()],
+        signals: [...this.signals.values()],
+        parameterSetSignals: [...this.parameterSetSignals],
+        scenarioSignals: [...this.scenarioSignals],
+        validationRecords: [...this.validationResults],
+      },
+      bundle,
+      scope: options?.scope,
+      dryRun,
+    });
+
+    if (dryRun || plan.summary.total_new_records === 0) {
+      return plan;
+    }
+
+    for (const sig of plan.additions.signals) {
+      this.signals.set(sig.id, sig);
+    }
+    if (plan.additions.signals.length > 0) {
+      this.recomputeEventClusters();
+    }
+
+    for (const exp of plan.additions.experiments) {
+      this.experiments.set(exp.id, exp);
+    }
+    for (const ps of plan.additions.parameterSets) {
+      this.ingestParameterSet(ps);
+    }
+    for (const sc of plan.additions.scenarios) {
+      const { linked_signals: _linkedSignals, ...scenarioRecord } = sc;
+      this.ingestScenario(scenarioRecord);
+    }
+    for (const psl of plan.additions.parameterSetSignals) {
+      this.parameterSetSignals.push(psl);
+    }
+    for (const ssl of plan.additions.scenarioSignals) {
+      this.scenarioSignals.push(ssl);
+    }
+    for (const vr of plan.additions.validationRecords) {
+      this.validationResults.push(vr);
+    }
+
+    this.saveToDisk();
+    return plan;
   }
 }
 

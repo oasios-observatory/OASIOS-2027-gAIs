@@ -46,7 +46,17 @@ export function resolvePort(): number {
   return 3000;
 }
 
-const HOST = "0.0.0.0";
+export function resolveHost(): string {
+  const hostArgIdx = process.argv.indexOf("--host");
+  if (hostArgIdx !== -1 && process.argv[hostArgIdx + 1]?.trim()) {
+    return process.argv[hostArgIdx + 1].trim();
+  }
+  const envHost = process.env.HOST?.trim();
+  if (envHost) {
+    return envHost;
+  }
+  return "0.0.0.0";
+}
 
 const VITE_CLIENT_NOOP_SHIM = `
 const sheetsMap = new Map();
@@ -192,12 +202,13 @@ export function createOasiosApp(options?: {
 export function startServer(): void {
   loadDotEnvFile();
   const port = resolvePort();
+  const host = resolveHost();
   const isProd = process.env.NODE_ENV === "production";
   const app = createOasiosApp({ isProd });
 
-  const server = app.listen(port, HOST, () => {
+  const server = app.listen(port, host, () => {
     console.log(
-      `OASIOS Observatory listening on http://localhost:${port} (http://${HOST}:${port}, mode=${isProd ? "prod" : "dev"})`
+      `OASIOS Observatory listening on http://${host === "0.0.0.0" ? "localhost" : host}:${port} (http://${host}:${port}, mode=${isProd ? "prod" : "dev"})`
     );
   });
 

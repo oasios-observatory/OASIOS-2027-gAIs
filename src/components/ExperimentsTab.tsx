@@ -54,6 +54,7 @@ export function ExperimentsTab({
   const [excludeUnverifiedSources, setExcludeUnverifiedSources] = useState(true);
   const [useOllama, setUseOllama] = useState(false);
   const [ollamaModel, setOllamaModel] = useState("qwen2.5:3b");
+  const [ollamaTemperature, setOllamaTemperature] = useState(0.7);
 
   function computeExistingSignalUsage(): Record<string, number> {
     const counts: Record<string, number> = {};
@@ -217,6 +218,7 @@ export function ExperimentsTab({
               random_seed: Number(seed) || 200,
               use_ollama: useOllama,
               model: ollamaModel,
+              temperature: useOllama ? ollamaTemperature : undefined,
             }),
           });
           const evoJson = await res.json();
@@ -260,6 +262,7 @@ export function ExperimentsTab({
             signals,
             use_ollama: useOllama,
             model: ollamaModel,
+            temperature: useOllama ? ollamaTemperature : undefined,
             classification: classification || null,
             min_relevance: Number(minRelevance),
             evidence_weight: Number(evidenceWeight),
@@ -315,6 +318,7 @@ export function ExperimentsTab({
             random_seed: Number(seed) || 200,
             use_ollama: useOllama,
             model: ollamaModel,
+            temperature: useOllama ? ollamaTemperature : undefined,
           }),
         });
         const evoJson = await res.json();
@@ -354,6 +358,7 @@ export function ExperimentsTab({
           count: Number(runCount) || 3,
           use_ollama: useOllama,
           model: ollamaModel,
+          temperature: useOllama ? ollamaTemperature : undefined,
           classification: classification || null,
           min_relevance: Number(minRelevance),
           evidence_weight: Number(evidenceWeight),
@@ -411,6 +416,7 @@ export function ExperimentsTab({
               random_seed: (exp.random_seed ?? 400) + existingParamCount * 17,
               use_ollama: useOllama,
               model: ollamaModel,
+              temperature: useOllama ? ollamaTemperature : undefined,
             }),
           });
           const evoJson = await res.json();
@@ -458,6 +464,7 @@ export function ExperimentsTab({
             signals,
             use_ollama: useOllama,
             model: ollamaModel,
+            temperature: useOllama ? ollamaTemperature : undefined,
             exclude_unverified_sources: excludeUnverifiedSources,
             existing_signal_usage: computeExistingSignalUsage(),
           }),
@@ -493,6 +500,7 @@ export function ExperimentsTab({
           count: 2,
           use_ollama: useOllama,
           model: ollamaModel,
+          temperature: useOllama ? ollamaTemperature : undefined,
           exclude_unverified_sources: excludeUnverifiedSources,
         }),
       });
@@ -529,6 +537,7 @@ export function ExperimentsTab({
             signals,
             use_ollama: useOllama,
             model: ollamaModel,
+            temperature: useOllama ? ollamaTemperature : undefined,
             exclude_unverified_sources: excludeUnverifiedSources,
             previous_publication_state: currentGateState ?? "blocked",
           }),
@@ -564,6 +573,7 @@ export function ExperimentsTab({
           count: Math.max(5, exp.counts?.scenarios_total ?? 5),
           use_ollama: useOllama,
           model: ollamaModel,
+          temperature: useOllama ? ollamaTemperature : undefined,
           exclude_unverified_sources: excludeUnverifiedSources,
         }),
       });
@@ -776,6 +786,8 @@ export function ExperimentsTab({
               onToggleUseOllama={setUseOllama}
               selectedModel={ollamaModel}
               onSelectModel={setOllamaModel}
+              temperature={ollamaTemperature}
+              onChangeTemperature={setOllamaTemperature}
               checkboxLabel="Attempt local Ollama inference (fallback: oasios-deterministic-template-v2)"
               accent="indigo"
             />

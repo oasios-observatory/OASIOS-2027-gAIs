@@ -167,7 +167,13 @@ export function ScenariosTab({
                     <span>{sc.generation_method}</span>
                     <span>seed={sc.random_seed ?? "—"}</span>
                     <span>{sc.assembled_data.scenario.target_horizon_years}y</span>
-                    <span className="truncate">{sc.model_name}</span>
+                    <span className="truncate">
+                      {sc.model_name}
+                      {typeof sc.assembled_data.provenance?.llm_temperature === "number" &&
+                      !/deterministic|template|mock|synthesizer/i.test(sc.model_name)
+                        ? ` (T=${Number.isInteger(sc.assembled_data.provenance.llm_temperature * 10) ? sc.assembled_data.provenance.llm_temperature.toFixed(1) : sc.assembled_data.provenance.llm_temperature.toFixed(2)})`
+                        : ""}
+                    </span>
                   </div>
                 </button>
               );
@@ -196,8 +202,21 @@ export function ScenariosTab({
                       {/deterministic|template|mock|synthesizer/i.test(
                         detail.scenario.model_name
                       )
-                        ? " (offline fallback — no LLM)"
-                        : " (Ollama LLM)"}
+                        ? detail.scenario.assembled_data.provenance?.ollama_fallback_triggered
+                          ? " (offline fallback — deterministic template)"
+                          : " (offline fallback — no LLM)"
+                        : ` (Ollama LLM${
+                            typeof detail.scenario.assembled_data.provenance?.llm_temperature ===
+                            "number"
+                              ? `, T=${
+                                  Number.isInteger(
+                                    detail.scenario.assembled_data.provenance.llm_temperature * 10
+                                  )
+                                    ? detail.scenario.assembled_data.provenance.llm_temperature.toFixed(1)
+                                    : detail.scenario.assembled_data.provenance.llm_temperature.toFixed(2)
+                                }`
+                              : ""
+                          })`}
                     </span>
                     <span>•</span>
                     <span>prompt={detail.scenario.prompt_version}</span>

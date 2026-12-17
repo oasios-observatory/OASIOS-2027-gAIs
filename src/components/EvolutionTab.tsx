@@ -266,6 +266,7 @@ export function EvolutionTab({
   const [randomSeed, setRandomSeed] = useState("420");
   const [useOllama, setUseOllama] = useState(false);
   const [ollamaModel, setOllamaModel] = useState("qwen2.5:3b");
+  const [ollamaTemperature, setOllamaTemperature] = useState(0.7);
 
   const [running, setRunning] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -391,6 +392,7 @@ export function EvolutionTab({
             random_seed: Number(randomSeed) || 420,
             use_ollama: useOllama,
             model: ollamaModel,
+            temperature: useOllama ? ollamaTemperature : undefined,
           }),
         });
         const data = await res.json();
@@ -433,6 +435,7 @@ export function EvolutionTab({
           random_seed: Number(randomSeed) || 420,
           use_ollama: useOllama,
           model: ollamaModel,
+          temperature: useOllama ? ollamaTemperature : undefined,
         }),
       });
       const data = await res.json();
@@ -780,6 +783,8 @@ export function EvolutionTab({
                   onToggleUseOllama={setUseOllama}
                   selectedModel={ollamaModel}
                   onSelectModel={setOllamaModel}
+                  temperature={ollamaTemperature}
+                  onChangeTemperature={setOllamaTemperature}
                   checkboxLabel="Attempt local Ollama narrative synthesis (fallback: oasios-deterministic-template-v2)"
                   accent="amber"
                 />

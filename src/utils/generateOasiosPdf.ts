@@ -1997,9 +1997,13 @@ function drawScenarioBriefingCard(
   doc.text(titleLines, margin + 4, c.y + 5.5);
 
   const metaY = c.y + 5.5 + titleLines.length * 4.4;
+  const tempVal = sc.assembled_data.provenance?.llm_temperature;
+  const isDet = /deterministic|template|mock|synthesizer/i.test(sc.model_name);
   const genLabel =
     sc.model_name === "oasios-deterministic-template-v2"
       ? "deterministic-template-v2"
+      : typeof tempVal === "number" && !isDet
+      ? `${sc.model_name} (T=${Number.isInteger(tempVal * 10) ? tempVal.toFixed(1) : tempVal.toFixed(2)})`
       : sc.model_name;
   const wfStatus = sc.status === "validated" ? "well-formed" : sc.status;
   doc.setFont("courier", "normal");

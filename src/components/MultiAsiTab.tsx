@@ -222,6 +222,7 @@ export function MultiAsiTab({
   const [randomSeed, setRandomSeed] = useState("452");
   const [useOllama, setUseOllama] = useState(false);
   const [ollamaModel, setOllamaModel] = useState("qwen2.5:3b");
+  const [ollamaTemperature, setOllamaTemperature] = useState(0.7);
 
   const [instances, setInstances] = useState<AsiInstanceSpec[]>([
     {
@@ -445,6 +446,7 @@ export function MultiAsiTab({
             random_seed: seedNum,
             use_ollama: useOllama,
             model: ollamaModel,
+            temperature: useOllama ? ollamaTemperature : undefined,
           }),
         });
         const data = (await res.json()) as {
@@ -491,6 +493,7 @@ export function MultiAsiTab({
           random_seed: seedNum,
           use_ollama: useOllama,
           model: ollamaModel,
+          temperature: useOllama ? ollamaTemperature : undefined,
         }),
       });
       const data = (await res.json()) as {
@@ -991,6 +994,8 @@ export function MultiAsiTab({
               onToggleUseOllama={setUseOllama}
               selectedModel={ollamaModel}
               onSelectModel={setOllamaModel}
+              temperature={ollamaTemperature}
+              onChangeTemperature={setOllamaTemperature}
               checkboxLabel="Use local Ollama LLM for Multi-ASI narrative synthesis (fallback: deterministic synthesizer)"
               accent="violet"
             />

@@ -30,7 +30,7 @@ export const SCENARIO_PARAMETER_CATALOG: readonly ScenarioParameterMeta[] = [
     shortLabel: "Pace",
     kind: "categorical",
     categories: ["gradual", "steady", "rapid", "discontinuous"],
-    signalInfluence: "indirect",
+    signalInfluence: "direct_indirect",
   },
   {
     key: "recursive_self_improvement_rate",
@@ -63,7 +63,7 @@ export const SCENARIO_PARAMETER_CATALOG: readonly ScenarioParameterMeta[] = [
     shortLabel: "Compute Scaling",
     kind: "categorical",
     categories: ["plateauing", "linear", "exponential", "paradigm_shift"],
-    signalInfluence: "indirect",
+    signalInfluence: "direct_indirect",
   },
   {
     key: "algorithmic_efficiency_gain",
@@ -178,7 +178,7 @@ export const SCENARIO_PARAMETER_CATALOG: readonly ScenarioParameterMeta[] = [
       "international_treaty",
       "compute_cap_regime",
     ],
-    signalInfluence: "indirect",
+    signalInfluence: "direct_indirect",
   },
   {
     key: "enforcement_capacity",
@@ -204,7 +204,7 @@ export const SCENARIO_PARAMETER_CATALOG: readonly ScenarioParameterMeta[] = [
       "multilateral_partial",
       "global_consensus",
     ],
-    signalInfluence: "indirect",
+    signalInfluence: "direct_indirect",
   },
   // 6. alignment_and_control
   {
@@ -231,7 +231,7 @@ export const SCENARIO_PARAMETER_CATALOG: readonly ScenarioParameterMeta[] = [
       "fragile",
       "unaligned",
     ],
-    signalInfluence: "indirect",
+    signalInfluence: "direct_indirect",
   },
   {
     key: "deception_risk",
@@ -264,7 +264,7 @@ export const SCENARIO_PARAMETER_CATALOG: readonly ScenarioParameterMeta[] = [
     shortLabel: "Polarity",
     kind: "categorical",
     categories: ["unipolar", "bipolar", "multipolar", "non_state_dominated"],
-    signalInfluence: "indirect",
+    signalInfluence: "direct_indirect",
   },
   {
     key: "espionage_and_proliferation",
@@ -279,7 +279,7 @@ export const SCENARIO_PARAMETER_CATALOG: readonly ScenarioParameterMeta[] = [
       "open_weights_diffusion",
       "uncontrolled",
     ],
-    signalInfluence: "indirect",
+    signalInfluence: "direct_indirect",
   },
   // 8. human_ai_relationship
   {
@@ -296,7 +296,7 @@ export const SCENARIO_PARAMETER_CATALOG: readonly ScenarioParameterMeta[] = [
       "marginalization",
       "symbiotic_coevolution",
     ],
-    signalInfluence: "indirect",
+    signalInfluence: "direct_indirect",
   },
   {
     key: "human_agency_preservation",
@@ -334,7 +334,7 @@ export const SCENARIO_PARAMETER_CATALOG: readonly ScenarioParameterMeta[] = [
       "competitive_ecosystem",
       "decentralized_mesh",
     ],
-    signalInfluence: "indirect",
+    signalInfluence: "direct_indirect",
   },
   {
     key: "open_source_viability",
@@ -372,7 +372,7 @@ export const SCENARIO_PARAMETER_CATALOG: readonly ScenarioParameterMeta[] = [
       "institutional_cyborg_network",
       "constrained_oracle_architecture",
     ],
-    signalInfluence: "indirect",
+    signalInfluence: "direct_indirect",
   },
   {
     key: "takeoff_speed",
@@ -387,7 +387,7 @@ export const SCENARIO_PARAMETER_CATALOG: readonly ScenarioParameterMeta[] = [
       "hard_months",
       "acute_days",
     ],
-    signalInfluence: "indirect",
+    signalInfluence: "direct_indirect",
   },
   {
     key: "strategic_decisiveness",

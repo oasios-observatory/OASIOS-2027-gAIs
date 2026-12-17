@@ -232,6 +232,7 @@ async function smokeTestProductionServer() {
       env: {
         ...process.env,
         NODE_ENV: "production",
+        HOST: "127.0.0.1",
         PORT: String(probePort),
       },
       stdio: ["ignore", "pipe", "pipe"],

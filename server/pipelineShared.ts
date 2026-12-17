@@ -145,6 +145,7 @@ export function buildScenarioRecordWithValidation(input: {
   generatorVersion?: string;
   ollamaRequested: boolean;
   ollamaTargetModel: string | null;
+  ollamaTemperature?: number | null;
   ollamaFallbackTriggered: boolean;
   ollamaError: string | null;
   corpusSha256?: string | null;
@@ -176,6 +177,7 @@ export function buildScenarioRecordWithValidation(input: {
     model_version: input.modelVersion,
     ollama_requested: input.ollamaRequested,
     ollama_target_model: input.ollamaTargetModel,
+    llm_temperature: input.ollamaTemperature ?? null,
     ollama_fallback_triggered: input.ollamaFallbackTriggered,
     ollama_error: input.ollamaError,
   };
@@ -236,6 +238,7 @@ export function buildScenarioRecordWithValidation(input: {
           termination_reason: validation.terminationReason,
           model_used: input.modelUsed,
           model_version: input.modelVersion,
+          llm_temperature: input.ollamaTemperature ?? null,
           ollama_fallback_triggered: input.ollamaFallbackTriggered,
           ollama_error: input.ollamaError,
         },
