@@ -15,6 +15,11 @@ import type {
   SignalRecord,
   ValidationRecord,
 } from "./types.ts";
+import {
+  buildScenarioTrajectory,
+  buildUncertaintyQuantification,
+  type EvidenceDimensionSummaryInput,
+} from "./trajectoryEngine.ts";
 import { validateScenarioWithRepair } from "./validationEngine.ts";
 
 export interface ExperimentDefaultsConfig {
@@ -152,6 +157,10 @@ export function buildScenarioRecordWithValidation(input: {
   seed: number | null;
   parentScenarioIds?: string[];
   extraProvenance?: Record<string, unknown>;
+  evidenceSummary?: {
+    selected_count?: number;
+    dimension_summaries?: Record<string, EvidenceDimensionSummaryInput>;
+  } | null;
   peerPayloads?: ScenarioPayload[];
   timestamp?: string;
 }): {
@@ -182,6 +191,20 @@ export function buildScenarioRecordWithValidation(input: {
     ollama_error: input.ollamaError,
   };
 
+  const uncertaintyQuantification = buildUncertaintyQuantification({
+    parameters: input.parameters,
+    method: input.method,
+    evidenceSummary: input.evidenceSummary ?? null,
+    provenance,
+  });
+
+  const trajectory = buildScenarioTrajectory({
+    parameters: input.parameters,
+    uncertainty: uncertaintyQuantification,
+    createdAtIso: now,
+    provenance,
+  });
+
   const scenario: ScenarioRecord = {
     id: scenarioId,
     experiment_id: input.experimentId,
@@ -203,6 +226,8 @@ export function buildScenarioRecordWithValidation(input: {
         fields_changed: validation.fieldsChanged,
         conflict_types: validation.conflictTypes,
       },
+      uncertainty_quantification: uncertaintyQuantification,
+      trajectory,
     },
     generation_method: input.method,
     model_name: input.modelUsed,

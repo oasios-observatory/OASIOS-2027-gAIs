@@ -56,6 +56,7 @@ import {
   planAndValidateDatabaseMerge,
   type TransferScope,
 } from "./transferEngine.ts";
+import { ensureScenarioTemporalAndUncertainty } from "./trajectoryEngine.ts";
 import { validateScenarioWithRepair } from "./validationEngine.ts";
 
 export function createApiRouter(): express.Router {
@@ -347,10 +348,11 @@ export function createApiRouter(): express.Router {
   });
 
   router.get("/scenarios/:id", (req, res) => {
-    const scenario = store.scenarios.get(req.params.id);
-    if (!scenario) {
+    const rawScenario = store.scenarios.get(req.params.id);
+    if (!rawScenario) {
       return res.status(404).json({ error: "Scenario not found." });
     }
+    const scenario = ensureScenarioTemporalAndUncertainty(rawScenario);
     const validationHistory = store.validationResults.filter(
       (v) => v.scenario_id === scenario.id
     );
@@ -1817,6 +1819,18 @@ export function createApiRouter(): express.Router {
         err instanceof Error ? err.message : "Failed to prepare database merge plan.";
       return res.status(400).json({ error: msg });
     }
+  });
+
+  router.post("/pipeline/scenario-trajectory", (req, res) => {
+    const body = req.body as { scenario?: ScenarioRecord } | null;
+    if (!body?.scenario || typeof body.scenario !== "object" || !body.scenario.structured_data) {
+      return res.status(400).json({ error: "Valid scenario payload with structured_data is required." });
+    }
+    const enriched = ensureScenarioTemporalAndUncertainty(body.scenario);
+    return res.json({
+      uncertainty_quantification: enriched.assembled_data.uncertainty_quantification,
+      trajectory: enriched.assembled_data.trajectory,
+    });
   });
 
   router.post("/analysis/deep", (_req, res) => {

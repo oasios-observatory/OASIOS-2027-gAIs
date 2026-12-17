@@ -369,6 +369,7 @@ export async function executeExperimentStateless(input: {
       ollamaError: genOut.ollamaError,
       corpusSha256,
       seed,
+      evidenceSummary: evResult?.evidenceSummary ?? null,
       peerPayloads: batchPayloads,
     });
     batchPayloads.push(built.finalPayload);

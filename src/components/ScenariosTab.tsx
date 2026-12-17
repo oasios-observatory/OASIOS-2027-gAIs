@@ -10,7 +10,14 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { MultiAsiTopology } from "./MultiAsiTopology";
-import type { ScenarioItem, SignalItem, ValidationRecord } from "../types";
+import { ScenarioTrajectoryPanel } from "./ScenarioTrajectoryPanel";
+import type {
+  ScenarioItem,
+  ScenarioTrajectory,
+  ScenarioUncertaintyQuantification,
+  SignalItem,
+  ValidationRecord,
+} from "../types";
 
 interface ScenarioDetailResponse {
   scenario: ScenarioItem;
@@ -44,6 +51,12 @@ export function ScenariosTab({
   const [methodFilter, setMethodFilter] = useState<string>("all");
   const [detail, setDetail] = useState<ScenarioDetailResponse | null>(null);
   const [auditMessage, setAuditMessage] = useState<string | null>(null);
+  const [trajectoryFallback, setTrajectoryFallback] = useState<{
+    scenarioId: string;
+    trajectory?: ScenarioTrajectory;
+    uncertainty?: ScenarioUncertaintyQuantification;
+  } | null>(null);
+  const [trajectoryLoading, setTrajectoryLoading] = useState(false);
 
   const filtered = scenarios.filter((s) => {
     if (experimentFilter && s.experiment_id !== experimentFilter) return false;
@@ -59,6 +72,7 @@ export function ScenariosTab({
   useEffect(() => {
     if (!activeId) {
       setDetail(null);
+      setTrajectoryFallback(null);
       return;
     }
     setAuditMessage(null);
@@ -77,9 +91,48 @@ export function ScenariosTab({
         validation_history: history,
         linked_signals: linked,
       });
+
+      if (
+        !localScenario.assembled_data.trajectory ||
+        !localScenario.assembled_data.uncertainty_quantification
+      ) {
+        let cancelled = false;
+        setTrajectoryLoading(true);
+        fetch("/api/pipeline/scenario-trajectory", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scenario: localScenario }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then(
+            (
+              out: {
+                trajectory?: ScenarioTrajectory;
+                uncertainty_quantification?: ScenarioUncertaintyQuantification;
+              } | null
+            ) => {
+              if (!cancelled && out) {
+                setTrajectoryFallback({
+                  scenarioId: activeId,
+                  trajectory: out.trajectory,
+                  uncertainty: out.uncertainty_quantification,
+                });
+              }
+            }
+          )
+          .catch(() => undefined)
+          .finally(() => {
+            if (!cancelled) setTrajectoryLoading(false);
+          });
+        return () => {
+          cancelled = true;
+        };
+      }
+      setTrajectoryLoading(false);
       return;
     }
 
+    setTrajectoryLoading(false);
     fetch(`/api/scenarios/${activeId}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data: ScenarioDetailResponse | null) => setDetail(data))
@@ -308,6 +361,22 @@ export function ScenariosTab({
                 </div>
               </div>
             </div>
+
+            <ScenarioTrajectoryPanel
+              trajectory={
+                detail.scenario.assembled_data.trajectory ??
+                (trajectoryFallback?.scenarioId === detail.scenario.id
+                  ? trajectoryFallback.trajectory
+                  : undefined)
+              }
+              uncertainty={
+                detail.scenario.assembled_data.uncertainty_quantification ??
+                (trajectoryFallback?.scenarioId === detail.scenario.id
+                  ? trajectoryFallback.uncertainty
+                  : undefined)
+              }
+              loading={trajectoryLoading}
+            />
 
             {detail.scenario.generation_method === "genetic" &&
               detail.scenario.assembled_data.provenance && (

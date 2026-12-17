@@ -481,6 +481,97 @@ export interface ScenarioSignalLink {
   relationship_description: string;
 }
 
+export type EpistemicSource =
+  | "empirical_signal"
+  | "structural_prior"
+  | "speculative"
+  | "evolved_hybrid"
+  | "ecosystem_derived";
+
+export interface DimensionUncertaintyEntry {
+  section: keyof ParameterConfig;
+  field: string;
+  label: string;
+  point_estimate: number;
+  lower_bound: number;
+  upper_bound: number;
+  normalized_width: number;
+  unit: string;
+  epistemic_source: EpistemicSource;
+  support_count: number;
+  disagreement: number;
+  confidence_score: number;
+}
+
+export interface ScenarioUncertaintyQuantification {
+  schema_version: string;
+  epistemic_regime:
+    | "evidence_anchored"
+    | "evolutionary_hybrid"
+    | "multi_asi_composed"
+    | "speculative_prior";
+  overall_confidence: number;
+  mean_interval_width: number;
+  empirical_coverage_ratio: number;
+  epistemic_breakdown: Record<EpistemicSource, number>;
+  entries: DimensionUncertaintyEntry[];
+}
+
+export interface TrajectoryBandMetric {
+  value: number;
+  low: number;
+  high: number;
+}
+
+export interface TrajectoryPoint {
+  phase_id: "baseline" | "catalyst" | "acceleration" | "inflection_point" | "stabilization";
+  label: string;
+  year: number;
+  years_from_start: number;
+  ai_capability_index: TrajectoryBandMetric;
+  alignment_maturity: TrajectoryBandMetric;
+  governance_enforcement: TrajectoryBandMetric;
+  flashpoint_risk: TrajectoryBandMetric;
+  human_agency: TrajectoryBandMetric;
+  dominant_driver: string;
+}
+
+export interface TrajectoryInflectionEvent {
+  id: string;
+  year: number;
+  phase_id: TrajectoryPoint["phase_id"];
+  title: string;
+  trigger_condition: string;
+  capability_governance_gap: number;
+  severity: "low" | "moderate" | "high" | "critical";
+}
+
+export interface TrajectoryCausalEdge {
+  source_dimension: string;
+  target_dimension: string;
+  polarity: "reinforcing" | "dampening";
+  strength: number;
+  mechanism: string;
+}
+
+export interface ScenarioTrajectory {
+  schema_version: string;
+  start_year: number;
+  horizon_years: number;
+  end_year: number;
+  transition_regime:
+    | "logistic_takeoff"
+    | "discontinuous_jump"
+    | "s_curve_diffusion"
+    | "oscillatory_deterrence";
+  peak_flashpoint_risk: number;
+  peak_flashpoint_year: number;
+  max_alignment_lag: number;
+  phases: TrajectoryPoint[];
+  inflection_events: TrajectoryInflectionEvent[];
+  causal_links: TrajectoryCausalEdge[];
+}
+
 export interface ScenarioRecord {
   id: string;
   experiment_id: string;
@@ -494,6 +585,8 @@ export interface ScenarioRecord {
     provenance: Record<string, unknown>;
     correction_attempts: number;
     validation: Record<string, unknown>;
+    uncertainty_quantification?: ScenarioUncertaintyQuantification;
+    trajectory?: ScenarioTrajectory;
   };
   generation_method: GenerationMethod;
   model_name: string;

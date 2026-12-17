@@ -74,6 +74,10 @@ import {
   type OasiosDatabaseBundle,
   type TransferScope,
 } from "./transferEngine.ts";
+import {
+  ensureScenarioTemporalAndUncertainty,
+  type EvidenceDimensionSummaryInput,
+} from "./trajectoryEngine.ts";
 
 interface PersistedStoreSnapshot {
   version: number;
@@ -269,7 +273,7 @@ export class OasiosStore {
       for (const sc of parsed.scenarios ?? []) {
         const check = validateScenarioForIngestion(sc);
         if (check.valid) {
-          this.ingestScenario(sc);
+          this.ingestScenario(ensureScenarioTemporalAndUncertainty(sc));
         } else {
           const paramCheck = validateParametersDetailed(sc.structured_data);
           if (paramCheck.schemaIssues.length === 0 && paramCheck.crossFieldIssues.length > 0) {
@@ -279,14 +283,16 @@ export class OasiosStore {
               sc.assembled_data.scenario,
               repairedParams
             );
-            this.ingestScenario({
-              ...sc,
-              structured_data: repairedParams,
-              assembled_data: {
-                ...sc.assembled_data,
-                scenario: revalidated.finalPayload,
-              },
-            });
+            this.ingestScenario(
+              ensureScenarioTemporalAndUncertainty({
+                ...sc,
+                structured_data: repairedParams,
+                assembled_data: {
+                  ...sc.assembled_data,
+                  scenario: revalidated.finalPayload,
+                },
+              })
+            );
             legacyMigrated = true;
           } else {
             console.error(
@@ -884,6 +890,7 @@ export class OasiosStore {
         seed,
         selectedSignals,
         anchorMetadata,
+        evidenceSummary: evResult?.evidenceSummary ?? null,
         peerPayloads: batchPayloads,
       });
       batchPayloads.push(persistedScenario.assembled_data.scenario);
@@ -1274,6 +1281,7 @@ export class OasiosStore {
           seed,
           selectedSignals,
           anchorMetadata,
+          evidenceSummary: evResult?.evidenceSummary ?? null,
           peerPayloads: batchPayloads,
         });
         batchPayloads.push(scenario.assembled_data.scenario);
@@ -1505,6 +1513,10 @@ export class OasiosStore {
       influence_weight: number;
       overall_polarity?: string;
     }>;
+    evidenceSummary?: {
+      selected_count?: number;
+      dimension_summaries?: Record<string, EvidenceDimensionSummaryInput>;
+    } | null;
     peerPayloads?: ScenarioRecord["assembled_data"]["scenario"][];
   }): ScenarioRecord {
     const built = buildScenarioRecordWithValidation({
@@ -1522,6 +1534,7 @@ export class OasiosStore {
       ollamaError: input.ollamaError,
       corpusSha256: input.corpusSha256 ?? null,
       seed: input.seed,
+      evidenceSummary: input.evidenceSummary ?? null,
       peerPayloads: input.peerPayloads,
     });
 
