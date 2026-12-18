@@ -236,7 +236,7 @@ OASIOS runs as a full-stack TypeScript web platform optimized for deterministic 
 ## Hardware Requirements
 
 - **Deterministic / Offline Mode**: Any modern Linux, macOS, or Windows machine with Node.js >= 20 and ~512 MB RAM.
-- **With Local Ollama LLM (`qwen2.5:3b` default)**: 8–16 GB RAM recommended (GPU optional).
+- **With Local Ollama LLM (`Gemma3:4b` default)**: 8–16 GB RAM recommended (GPU optional).
 
 ## Performance Considerations
 
@@ -383,7 +383,7 @@ What `npm run setup` does automatically:
 Useful flags:
 ```bash
 npm run doctor                  # Run environment diagnostics & live startup smoke test
-npm run setup -- --with-ollama  # Also verify/pull Ollama model (default: qwen2.5:3b)
+npm run setup -- --with-ollama  # Also verify/pull Ollama model (default: Gemma3:4b)
 npm run setup -- --port 3001 -y # Non-interactive install configured for port 3001
 ```
 
@@ -405,8 +405,8 @@ Common installer options:
 # Install in-place inside the cloned/downloaded repository:
 bash scripts/install-linux.sh --in-place
 
-# Install Node.js 22 LTS automatically (via nvm) + Ollama + qwen2.5:3b + systemd user service:
-bash scripts/install-linux.sh --install-node --with-ollama --model qwen2.5:3b --systemd
+# Install Node.js 22 LTS automatically (via nvm) + Ollama + Gemma3:4b + systemd user service:
+bash scripts/install-linux.sh --install-node --with-ollama --model Gemma3:4b --systemd
 ```
 
 After installation, manage the local server with the `oasios` CLI (installed to `~/.local/bin/oasios`):
@@ -447,12 +447,12 @@ oasios uninstall  # Remove launcher & services (add --purge to remove data)
 
 ## Optional Local LLM Setup (Ollama)
 
-To use a real local LLM instead of offline deterministic templates (`oasios-deterministic-template-v2`), install Ollama and pull the configured pipeline model (`qwen2.5:3b` in `config/ollama.json`):
+To use a real local LLM instead of offline deterministic templates (`oasios-deterministic-template-v2`), install Ollama and pull the configured pipeline model (`Gemma3:4b` in `config/ollama.json`):
 
 ```bash
 curl -fsSL https://ollama.com/install.sh | sh   # Linux (see https://ollama.com for macOS/Windows)
 ollama serve
-ollama pull qwen2.5:3b
+ollama pull Gemma3:4b
 ollama list
 ```
 

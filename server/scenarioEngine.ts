@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -15,11 +16,150 @@ const FALLBACK_SPECULATIVE_PROMPT = `You are a rigorous Artificial Superintellig
 
 Return only a valid JSON object matching title, executive_summary, target_horizon_years, emergence_profile, narrative_arcs (catalyst, acceleration, inflection_point, stabilization), implications (economic, geopolitical, societal, alignment), wildcards, regime_tags.`;
 
-export function renderNarrativePrompt(promptContext: string): string {
+const NARRATIVE_ANALYST_PERSONAS = [
+  {
+    id: "macro_economist",
+    label: "Monetary & Industrial Economist",
+    instruction:
+      "Write from the perspective of a macro-economist tracking capital allocation, labor substitution, sovereign debt capacity, and industrial bottlenecks.",
+  },
+  {
+    id: "treaty_diplomat",
+    label: "Arms-Control & Treaty Negotiator",
+    instruction:
+      "Write from the perspective of a diplomatic strategist focused on verification regimes, dual-use export controls, coalition stability, and escalation off-ramps.",
+  },
+  {
+    id: "hardware_systems",
+    label: "Semiconductor & Energy Systems Engineer",
+    instruction:
+      "Write from the perspective of a compute-infrastructure architect emphasizing lithography supply, grid load, data-center siting, cooling limits, and hardware reliability.",
+  },
+  {
+    id: "safety_researcher",
+    label: "Empirical Alignment & Verification Researcher",
+    instruction:
+      "Write from the perspective of a safety researcher examining interpretability blind spots, evaluation gaming, deceptive compliance, and auditing protocols.",
+  },
+  {
+    id: "civic_historian",
+    label: "Institutional & Civic Historian",
+    instruction:
+      "Write from the perspective of an institutional historian tracing public legitimacy, legal adaptation, civic backlash, education shifts, and social trust.",
+  },
+  {
+    id: "frontier_lab_ops",
+    label: "Frontier Lab Operations & Security Lead",
+    instruction:
+      "Write from the perspective of an operations director managing weight security, red-teaming cadence, talent concentration, and internal deployment thresholds.",
+  },
+];
+
+const NARRATIVE_MORPHOLOGICAL_LENSES = [
+  {
+    id: "chokepoint_cascade",
+    label: "Chokepoint Cascade",
+    instruction:
+      "Organize the causal arc around unexpected bottlenecks, supply shocks, and compounding adaptation pressures.",
+  },
+  {
+    id: "institutional_drift",
+    label: "Institutional Drift",
+    instruction:
+      "Foreground slow procedural mismatches between fast technical deployment and lagging regulatory or judicial mandates.",
+  },
+  {
+    id: "coalition_realignment",
+    label: "Coalition Realignment",
+    instruction:
+      "Center how competing states, firms, and civil alliances reorganize incentives as capability advantages widen or narrow.",
+  },
+  {
+    id: "information_asymmetry",
+    label: "Information Asymmetry",
+    instruction:
+      "Emphasize what different actors can observe versus what stays opaque behind proprietary evaluations, secrecy, or interpretability gaps.",
+  },
+  {
+    id: "local_to_global",
+    label: "Regional Shock to Global Regime",
+    instruction:
+      "Open with concrete regional or sector-specific pressures that spill over into global coordination and economic restructuring.",
+  },
+];
+
+const NARRATIVE_STYLE_CUES = [
+  "Use crisp analytical prose anchored in concrete institutional mechanisms and third-order effects.",
+  "Adopt a sober intelligence-briefing cadence with distinct opening imagery for every section.",
+  "Write in a spare historical-retrospective register that contrasts expectations with operational reality.",
+  "Employ a systems-dynamics narrative style connecting feedback loops across economics, politics, and safety.",
+];
+
+export interface NarrativeVariationGuidance {
+  personaId: string;
+  personaLabel: string;
+  lensId: string;
+  lensLabel: string;
+  styleCue: string;
+  guidanceText: string;
+}
+
+export function buildNarrativeVariationGuidance(
+  parameters: ParameterConfig,
+  generationMethod: GenerationMethod,
+  randomSeed: number | null
+): NarrativeVariationGuidance {
+  const methodOffset =
+    generationMethod === "evidence_based"
+      ? 1009
+      : generationMethod === "genetic"
+      ? 2017
+      : generationMethod === "multi_asi"
+      ? 3023
+      : 0;
+  const rng = new SeededRandom((randomSeed ?? 42) + methodOffset + 547);
+  const persona = rng.choice(NARRATIVE_ANALYST_PERSONAS);
+  const lens = rng.choice(NARRATIVE_MORPHOLOGICAL_LENSES);
+  const styleCue = rng.choice(NARRATIVE_STYLE_CUES);
+  const emergence = parameters.asi_emergence.emergence_mode.replace(/_/g, " ");
+  const bottleneck =
+    parameters.technological_development.hardware_bottleneck === "none"
+      ? "software and coordination constraints rather than physical compute limits"
+      : `${parameters.technological_development.hardware_bottleneck.replace(/_/g, " ")} bottlenecks`;
+  const polarity = parameters.geopolitical_competition.polarity.replace(/_/g, " ");
+
+  const guidanceText = [
+    "Narrative differentiation directive:",
+    `- Analytical voice: ${persona.label}. ${persona.instruction}`,
+    `- Morphological framing axis: ${lens.label}. ${lens.instruction}`,
+    `- Register: ${styleCue}`,
+    `- Anchor concrete details around ${emergence} emergence, ${polarity} geopolitics, and ${bottleneck}. Vary sentence openings and avoid generic phrases across all sections.`,
+  ].join("\n");
+
+  return {
+    personaId: persona.id,
+    personaLabel: persona.label,
+    lensId: lens.id,
+    lensLabel: lens.label,
+    styleCue,
+    guidanceText,
+  };
+}
+
+export function renderNarrativePrompt(
+  promptContext: string,
+  variationGuidance?: string
+): string {
+  const safeVariation = variationGuidance?.trim() ?? "";
   try {
     const promptPath = path.resolve(process.cwd(), "prompts", "speculative_narrative.txt");
     if (fs.existsSync(promptPath)) {
-      const tpl = fs.readFileSync(promptPath, "utf-8").trim();
+      let tpl = fs.readFileSync(promptPath, "utf-8").trim();
+      if (tpl.includes("{variation_guidance}")) {
+        tpl = tpl.replace("{variation_guidance}", safeVariation);
+      } else if (safeVariation) {
+        tpl = `${tpl}\n\n${safeVariation}`;
+      }
       if (tpl.includes("{prompt_context}")) {
         return tpl.replace("{prompt_context}", promptContext);
       }
@@ -30,7 +170,56 @@ export function renderNarrativePrompt(promptContext: string): string {
   } catch {
     // Fall back cleanly to embedded template
   }
-  return FALLBACK_SPECULATIVE_PROMPT.replace("{prompt_context}", promptContext);
+  const base = FALLBACK_SPECULATIVE_PROMPT.replace("{prompt_context}", promptContext);
+  return safeVariation ? `${base}\n\n${safeVariation}` : base;
+}
+
+export interface ScenarioReproducibilityMetadata {
+  prompt_sha256: string;
+  variation_persona: string;
+  variation_lens: string;
+  seed_hash: string;
+}
+
+export function computeScenarioReproducibilityMetadata(
+  parameters: ParameterConfig,
+  parameterSetId: string,
+  generationMethod: GenerationMethod,
+  randomSeed: number | null,
+  promptContextOverride?: string
+): ScenarioReproducibilityMetadata {
+  const spec = mapToScenarioSpecification(
+    parameters,
+    parameterSetId,
+    generationMethod,
+    randomSeed
+  );
+  const variation = buildNarrativeVariationGuidance(
+    parameters,
+    generationMethod,
+    randomSeed
+  );
+  const promptContext = promptContextOverride
+    ? `${spec.prompt_context}\n\n${promptContextOverride}`
+    : spec.prompt_context;
+  const renderedPrompt = renderNarrativePrompt(promptContext, variation.guidanceText);
+  const promptSha256 = crypto
+    .createHash("sha256")
+    .update(renderedPrompt)
+    .digest("hex");
+  const seedHash = crypto
+    .createHash("sha256")
+    .update(
+      `${generationMethod}|${parameterSetId}|seed=${randomSeed ?? "null"}|${variation.personaId}|${variation.lensId}`
+    )
+    .digest("hex")
+    .slice(0, 16);
+  return {
+    prompt_sha256: promptSha256,
+    variation_persona: variation.personaId,
+    variation_lens: variation.lensId,
+    seed_hash: seedHash,
+  };
 }
 
 const TITLE_PREFIXES = [
@@ -1172,6 +1361,10 @@ export interface NarrativeGenerationResult {
   ollamaFallbackTriggered: boolean;
   ollamaError: string | null;
   ollamaTargetModel: string | null;
+  variationPersona?: string | null;
+  variationLens?: string | null;
+  promptSha256?: string | null;
+  seedHash?: string | null;
 }
 
 export async function generateNarrativeWithOptionalOllama(
@@ -1195,6 +1388,13 @@ export async function generateNarrativeWithOptionalOllama(
       generationMethod,
       randomSeed
     );
+  const repro = computeScenarioReproducibilityMetadata(
+    parameters,
+    parameterSetId,
+    generationMethod,
+    randomSeed,
+    options?.promptContextOverride
+  );
 
   if (useOllama) {
     const cfg = resolveOllamaConfig();
@@ -1223,12 +1423,21 @@ export async function generateNarrativeWithOptionalOllama(
         ollamaFallbackTriggered: true,
         ollamaError,
         ollamaTargetModel: targetModel,
+        variationPersona: repro.variation_persona,
+        variationLens: repro.variation_lens,
+        promptSha256: repro.prompt_sha256,
+        seedHash: repro.seed_hash,
       };
     }
 
     const spec = mapToScenarioSpecification(
       parameters,
       parameterSetId,
+      generationMethod,
+      randomSeed
+    );
+    const variation = buildNarrativeVariationGuidance(
+      parameters,
       generationMethod,
       randomSeed
     );
@@ -1239,7 +1448,7 @@ export async function generateNarrativeWithOptionalOllama(
     const timeoutMs = Math.min(300_000, Math.max(15_000, cfg.timeout_seconds * 1000));
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const prompt = renderNarrativePrompt(promptContext);
+      const prompt = renderNarrativePrompt(promptContext, variation.guidanceText);
       const res = await fetch(`${cfg.host}/api/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1340,6 +1549,10 @@ export async function generateNarrativeWithOptionalOllama(
               ollamaFallbackTriggered: false,
               ollamaError: null,
               ollamaTargetModel: targetModel,
+              variationPersona: variation.personaId,
+              variationLens: variation.lensId,
+              promptSha256: repro.prompt_sha256,
+              seedHash: repro.seed_hash,
             };
           }
           ollamaError = `Ollama JSON response from ${targetModel} omitted a valid scenario title.`;
@@ -1369,6 +1582,10 @@ export async function generateNarrativeWithOptionalOllama(
       ollamaFallbackTriggered: true,
       ollamaError: recordedError,
       ollamaTargetModel: targetModel,
+      variationPersona: repro.variation_persona,
+      variationLens: repro.variation_lens,
+      promptSha256: repro.prompt_sha256,
+      seedHash: repro.seed_hash,
     };
   }
 
@@ -1381,5 +1598,9 @@ export async function generateNarrativeWithOptionalOllama(
     ollamaFallbackTriggered: false,
     ollamaError: null,
     ollamaTargetModel: null,
+    variationPersona: repro.variation_persona,
+    variationLens: repro.variation_lens,
+    promptSha256: repro.prompt_sha256,
+    seedHash: repro.seed_hash,
   };
 }

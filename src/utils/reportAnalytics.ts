@@ -11,6 +11,7 @@ import type {
   PublicationState,
   QuantitativeObservation,
   ReportProvenanceManifest,
+  ResearchQuestionBalanceSummary,
   ScenarioItem,
   SignalItem,
   SignalTrend,
@@ -99,8 +100,12 @@ export interface ReportDataPayload {
     n_eff_total?: number;
     validated_scenarios: number;
     well_formed_scenarios?: number;
+    raw_first_pass_scenarios?: number;
+    repaired_to_pass_scenarios?: number;
     rejected_scenarios: number;
     validation_pass_rate: number;
+    raw_first_pass_rate?: number;
+    post_repair_pass_rate?: number;
     well_formed_rate?: number;
     rejection_rate?: number;
     signals: number;
@@ -113,6 +118,9 @@ export interface ReportDataPayload {
     distinct_regimes: number;
     validated_trends: number;
     total_repairs_applied: number;
+    metadata_repairs_applied?: number;
+    substantive_repairs_applied?: number;
+    rejected_colliding_repairs?: number;
     calibration_runs: number;
     non_mock_calibration_runs?: number;
   };
@@ -170,6 +178,7 @@ export interface ReportDataPayload {
   empirical_layer?: EmpiricalLayerData;
   quantitative_observations?: QuantitativeObservation[];
   external_validity?: ExternalValiditySummary;
+  research_question_balance?: ResearchQuestionBalanceSummary;
   trajectory_uncertainty_summary?: TrajectoryUncertaintyReportSummary;
   exemplar_scenarios: ExemplarScenarioItem[];
   scenarios: EnrichedScenarioItem[];
@@ -437,16 +446,16 @@ export function summarizeScenarioGeneratorModels(
   const pipelineOllama =
     data.provenance?.llm_runtime?.pipeline_ollama_model ??
     cfgModel?.default_model ??
-    "qwen2.5:3b";
+    "Gemma3:4b";
   const configuredTarget = cfgModel
     ? `Ollama ${pipelineOllama} (${cfgSource}: ${cfgModel.provider}:${cfgModel.default_model}, T=${cfgModel.temperature ?? 0.7}, top_p=${cfgModel.top_p ?? 0.9})`
-    : `Ollama ${pipelineOllama} (${cfgSource}: ollama:qwen2.5:3b)`;
+    : `Ollama ${pipelineOllama} (${cfgSource}: ollama:Gemma3:4b)`;
 
   const byModel = data.scenario_analysis.calibration_summary?.by_model ?? [];
   const calibrationModels =
     byModel.length > 0
       ? byModel.map((m) => `${m.model} (${m.total_scenarios} runs)`).join(", ")
-      : "qwen2.5:3b, Gemma3:4b";
+      : "Gemma3:4b, qwen2.5:3b";
 
   const shortLabel =
     llmCount > 0
@@ -785,6 +794,32 @@ export function buildReportExplanations(
 
   const wellFormedCount = summary.well_formed_scenarios ?? summary.validated_scenarios;
   const wellFormedRate = summary.well_formed_rate ?? summary.validation_pass_rate;
+  const rawFirstPassCount =
+    summary.raw_first_pass_scenarios ??
+    data.scenario_analysis.validation_disclosure?.raw_first_pass_scenarios ??
+    wellFormedCount;
+  const rawFirstPassRate =
+    summary.raw_first_pass_rate ??
+    data.scenario_analysis.validation_disclosure?.raw_first_pass_rate_pct ??
+    (summary.scenarios > 0
+      ? Math.round((rawFirstPassCount / summary.scenarios) * 1000) / 10
+      : 0);
+  const metadataRepairs =
+    summary.metadata_repairs_applied ??
+    data.scenario_analysis.validation_disclosure?.metadata_repairs_applied ??
+    0;
+  const substantiveRepairs =
+    summary.substantive_repairs_applied ??
+    data.scenario_analysis.validation_disclosure?.substantive_repairs_applied ??
+    0;
+  const rejectedCollidingRepairs =
+    summary.rejected_colliding_repairs ??
+    data.scenario_analysis.validation_disclosure?.rejected_colliding_repairs ??
+    0;
+  const repairBreakdownText =
+    metadataRepairs > 0 || substantiveRepairs > 0 || rejectedCollidingRepairs > 0
+      ? ` (${metadataRepairs} metadata sync, ${substantiveRepairs} substantive rewrite${rejectedCollidingRepairs > 0 ? `, ${rejectedCollidingRepairs} colliding rejected` : ""})`
+      : "";
   const rejectionRate =
     summary.rejection_rate ??
     (summary.scenarios > 0
@@ -804,13 +839,15 @@ export function buildReportExplanations(
 
   const genModelSummary = summarizeScenarioGeneratorModels(data, filteredScenarios);
 
+  const reconciliationNote = buildHistoricalReconciliationNote(data);
   const executiveSynthesis = [
-    `This dossier synthesizes ${summary.scenarios} structured scenario runs (similarity-adjusted n_eff=${formatNum(summary.n_eff_total ?? summary.scenarios, 1)}) across ${summary.experiments} experiments (${wellFormedCount}/${summary.scenarios} schema-conformant / well-formed at ${wellFormedRate}%, ${rejectionRate}% rejected) alongside ${summary.signals} external weak signals from ${summary.active_sources} sources (${summary.independence_groups ?? "?"} independence groups) and ${summary.provenance_links} provenance links.`,
+    `This dossier synthesizes ${summary.scenarios} structured scenario runs (similarity-adjusted n_eff=${formatNum(summary.n_eff_total ?? summary.scenarios, 1)}) across ${summary.experiments} experiments (raw first-pass: ${rawFirstPassCount}/${summary.scenarios} [${rawFirstPassRate}%], post-repair pass: ${wellFormedCount}/${summary.scenarios} [${wellFormedRate}%], unresolved failures: ${summary.rejected_scenarios} [${rejectionRate}%]; ${summary.total_repairs_applied} repairs${repairBreakdownText}) alongside ${summary.signals} external weak signals from ${summary.active_sources} sources (${summary.independence_groups ?? "?"} independence groups) and ${summary.provenance_links} provenance links.`,
     genModelSummary.detailText,
     crossMethod.insightNarrative,
     leadingDomainClass
       ? `Among substantive domain classes, ${leadingDomainClass.classification} leads (${leadingDomainClass.count} signals, ${leadingDomainClass.share}% share, mean relevance ${formatNum(leadingDomainClass.mean_relevance, 3)}), while ${residualClass?.count ?? 0} non-domain or unclassified residual items fall into general_weak_signal (${residualClass?.share ?? 0}%) and are excluded from substantive anchoring in ${methodFilter === "all" ? "prior generation" : methodLabel}.`
       : "",
+    reconciliationNote,
   ]
     .filter(Boolean)
     .join(" ");
@@ -820,13 +857,23 @@ export function buildReportExplanations(
     benchmark?.ai_context_gate !== undefined
       ? `; AI-context gate false-negative rate is ${benchmark.ai_context_gate.false_negative_rate_pct}% (${benchmark.ai_context_gate.false_negatives}/${benchmark.ai_context_gate.ai_positive_count} positive items missed)`
       : "";
+  const substF1Text =
+    benchmark?.macro_f1_substantive_pct !== undefined
+      ? `, substantive-class Macro F1 (excl. general_weak_signal) ${benchmark.macro_f1_substantive_pct}%`
+      : "";
+  const bootCiText = benchmark?.bootstrap_ci95
+    ? ` (95% bootstrap CI [${benchmark.bootstrap_ci95.macro_f1_pct[0]}%, ${benchmark.bootstrap_ci95.macro_f1_pct[1]}%], B=${benchmark.bootstrap_ci95.iterations})`
+    : "";
+  const clfVerText = benchmark?.classifier_version
+    ? ` [${benchmark.classifier_version}, sha256:${benchmark.classifier_sha256?.slice(0, 10) ?? "n/a"}, leakage=${benchmark.leakage_audit?.status ?? "n/a"}]`
+    : "";
   const uniqueEvents = sig.summary.unique_event_count ?? sig.summary.total_signals;
   const syndicatedEvents = sig.summary.syndicated_event_count ?? 0;
   const meanMult = sig.summary.mean_source_multiplicity ?? 1;
   const signalGraph = [
     `Figures 1A and 1B inspect all ${sig.summary.total_signals} signals clustered into ${uniqueEvents} unique underlying events (${syndicatedEvents} syndicated multi-source clusters, mean source multiplicity ${formatNum(meanMult, 2)}x) across ${sig.classifications.length} classes (corpus mean relevance ${formatNum(avgSigRelevance, 3)}, mean confidence ${formatNum(avgSigConfidence, 3)}).`,
     benchmark
-      ? `On the ${benchmark.total_cases}-item external multi-label benchmark (${benchmark.benchmark_name}, across all 6 connectors; legacy 24-item self-authored gold set excluded), the rule classifier achieves Macro F1 ${benchmark.macro_f1_pct}%, Micro F1 ${benchmark.micro_f1_pct ?? benchmark.macro_f1_pct}%, and primary-class accuracy ${benchmark.primary_accuracy_pct ?? benchmark.overall_accuracy_pct}%${gateFnrText}.`
+      ? `On the ${benchmark.total_cases}-item external multi-label benchmark (${benchmark.benchmark_name}, across all 6 connectors; legacy 24-item self-authored gold set excluded)${clfVerText}, the rule classifier achieves Macro F1 ${benchmark.macro_f1_pct}%${bootCiText}${substF1Text}, Micro F1 ${benchmark.micro_f1_pct ?? benchmark.macro_f1_pct}%, and primary-class accuracy ${benchmark.primary_accuracy_pct ?? benchmark.overall_accuracy_pct}%${gateFnrText}.`
       : "",
     `${highImpactCount} signals fall inside the High-Impact Anchor quadrant (Relevance >= 0.50 and Confidence >= 0.55), while ${specWatchCount} sit in Speculative Watch.`,
     residualClass
@@ -981,7 +1028,7 @@ export function buildReportExplanations(
     .join(" ");
 
   const calibrationTable = [
-    `Tables 5A and 5B separate live schema/consistency checks (${totalChecks} checks, ${totalStageErrors} errors, ${totalStageWarnings} warnings, ${summary.total_repairs_applied} deterministic parameter repairs; ${wellFormedRate}% well-formed vs. ${rejectionRate}% rejected) from historical calibration benchmarks${calDateRangeLabel ? ` (${calDateRangeLabel})` : ""}.`,
+    `Tables 5A and 5B separate live schema/consistency checks (${totalChecks} checks, ${totalStageErrors} errors, ${totalStageWarnings} warnings; raw first-pass ${rawFirstPassCount}/${summary.scenarios} [${rawFirstPassRate}%], post-repair pass ${wellFormedCount}/${summary.scenarios} [${wellFormedRate}%], unresolved failures ${summary.rejected_scenarios} [${rejectionRate}%]; ${summary.total_repairs_applied} repairs${repairBreakdownText}) from historical calibration benchmarks${calDateRangeLabel ? ` (${calDateRangeLabel})` : ""}.`,
     `In Table 5B, Repair Calls counts post-generation validation retry re-prompts (0 indicates every scenario passed schema validation on its initial synthesis LLM call despite 91s–278s generation latency). Validators verify Draft-07 schema compliance, numeric bounds, and intra-scenario text-parameter alignment; they cannot validate real-world forecasting accuracy, external base rates, or post-generation signal truth.`,
   ].join(" ");
 
@@ -998,6 +1045,18 @@ export function buildReportExplanations(
     calibrationGraph,
     calibrationTable,
   };
+}
+
+export const COMPARATIVE_MIN_N = 10;
+export const COMPARATIVE_MIN_NEFF = 5;
+
+export function buildHistoricalReconciliationNote(data: ReportDataPayload): string {
+  const clfVer = data.signal_analysis.classifier_benchmark?.classifier_version ?? "current";
+  const genModels = (data.provenance?.observed_models ?? [])
+    .map((m) => m.model)
+    .slice(0, 2)
+    .join(", ") || "recorded runtime";
+  return `Historical Reconciliation Note: Before comparing this corpus (n=${data.summary.scenarios}, ${data.summary.signals} signals, classifier=${clfVer}, models=${genModels}) numerically against earlier 139- or 84-scenario reports, reconcile cohort size, generator mode (deterministic vs. live LLM), classifier revision (earlier reports used legacy ~39.7% Macro F1 taxonomy), and feed governance coverage.`;
 }
 
 export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodInsight {
@@ -1077,14 +1136,20 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
     const dDecep = genDecep - evDecep;
     const dHor = genHor - evHor;
 
-    const sampleCaveat = `Effective sample sizes: Genetic n_eff=${genNEff.toFixed(1)} (raw n=${sc.genetic_count}) vs. Evidence-Based n_eff=${evNEff.toFixed(1)} (raw n=${sc.evidence_count}).${evNEff < 10 ? " Evidence-Based cohort has n_eff < 10 due to near-replicate clustering; treat deltas and ±95% CI bounds directionally." : ""}`;
+    const genIsPilot = sc.genetic_count < COMPARATIVE_MIN_N || genNEff < COMPARATIVE_MIN_NEFF;
+    const evIsPilot = sc.evidence_count < COMPARATIVE_MIN_N || evNEff < COMPARATIVE_MIN_NEFF;
+    const pilotGateActive = genIsPilot || evIsPilot;
+    const genTag = genIsPilot ? " [PILOT]" : "";
+    const evTag = evIsPilot ? " [PILOT]" : "";
+
+    const sampleCaveat = `Effective sample sizes: Genetic n_eff=${genNEff.toFixed(1)} (raw n=${sc.genetic_count}${genTag}) vs. Evidence-Based n_eff=${evNEff.toFixed(1)} (raw n=${sc.evidence_count}${evTag}).${pilotGateActive ? ` Minimum-n guard triggered (requires n>=${COMPARATIVE_MIN_N} and n_eff>=${COMPARATIVE_MIN_NEFF} per arm); smaller cohort labeled PILOT—do not treat deltas as definitive comparative optimizer claims.` : evNEff < 10 ? " Evidence-Based cohort has n_eff < 10 due to near-replicate clustering; treat deltas and ±95% CI bounds directionally." : ""}`;
 
     return {
-      headline: `Optimizer vs. Prior Baseline: Genetic (n=${sc.genetic_count}, n_eff=${genNEff.toFixed(1)}) vs. Evidence-Based (n=${sc.evidence_count}, n_eff=${evNEff.toFixed(1)})`,
+      headline: `${pilotGateActive ? "Pilot " : ""}Optimizer vs. Prior Baseline: Genetic (n=${sc.genetic_count}, n_eff=${genNEff.toFixed(1)}${genTag}) vs. Evidence-Based (n=${sc.evidence_count}, n_eff=${evNEff.toFixed(1)}${evTag})`,
       comparisonPair: "genetic_vs_evidence",
-      primaryLabel: `Genetic (n_eff=${genNEff.toFixed(1)})`,
-      baselineLabel: `Evidence (n_eff=${evNEff.toFixed(1)})`,
-      insightNarrative: `Key Optimizer Comparison: Relative to Evidence-Based baselines (${effectiveSampleLabel(sc.evidence_count, evNEff)}), Genetic optimization (${effectiveSampleLabel(sc.genetic_count, genNEff)}) shifts generator outputs by ${fmtDelta(dAuto)} ± ${ciAuto.toFixed(3)} on agentic autonomy (${formatNum(genAuto, 3)} vs. ${formatNum(evAuto, 3)}), ${fmtDelta(dAlign)} ± ${ciAlign.toFixed(3)} on alignment maturity (${formatNum(genAlign, 3)} vs. ${formatNum(evAlign, 3)}), ${fmtDelta(dHuman)} ± ${ciHuman.toFixed(3)} on human agency (${formatNum(genHuman, 3)} vs. ${formatNum(evHuman, 3)}), ${fmtDelta(dDecep)} ± ${ciDecep.toFixed(3)} on deception risk (${formatNum(genDecep, 3)} vs. ${formatNum(evDecep, 3)}), and ${fmtDelta(dHor, 1)}y ± ${ciHor.toFixed(1)}y on target horizon (${formatNum(genHor, 1)}y vs. ${formatNum(evHor, 1)}y). Because Genetic runs optimize fitness score, these shifts measure optimizer search behavior rather than empirical likelihoods.`,
+      primaryLabel: `Genetic (n_eff=${genNEff.toFixed(1)}${genTag})`,
+      baselineLabel: `Evidence (n_eff=${evNEff.toFixed(1)}${evTag})`,
+      insightNarrative: `${pilotGateActive ? "Pilot Optimizer Comparison (under n>=10 / n_eff>=5 guard; exploratory only): " : "Key Optimizer Comparison: "}Relative to Evidence-Based baselines (${effectiveSampleLabel(sc.evidence_count, evNEff)}${evTag}), Genetic optimization (${effectiveSampleLabel(sc.genetic_count, genNEff)}${genTag}) shifts generator outputs by ${fmtDelta(dAuto)} ± ${ciAuto.toFixed(3)} on agentic autonomy (${formatNum(genAuto, 3)} vs. ${formatNum(evAuto, 3)}), ${fmtDelta(dAlign)} ± ${ciAlign.toFixed(3)} on alignment maturity (${formatNum(genAlign, 3)} vs. ${formatNum(evAlign, 3)}), ${fmtDelta(dHuman)} ± ${ciHuman.toFixed(3)} on human agency (${formatNum(genHuman, 3)} vs. ${formatNum(evHuman, 3)}), ${fmtDelta(dDecep)} ± ${ciDecep.toFixed(3)} on deception risk (${formatNum(genDecep, 3)} vs. ${formatNum(evDecep, 3)}), and ${fmtDelta(dHor, 1)}y ± ${ciHor.toFixed(1)}y on target horizon (${formatNum(genHor, 1)}y vs. ${formatNum(evHor, 1)}y). Because Genetic runs optimize fitness score, these shifts measure optimizer search behavior rather than empirical likelihoods.`,
       optimizerEffectNote,
       sampleCaveat,
       metrics: [
@@ -1276,6 +1341,28 @@ export function buildObservatoryHealth(
 
   const wellFormedCount = summary.well_formed_scenarios ?? summary.validated_scenarios;
   const wellFormedRate = summary.well_formed_rate ?? summary.validation_pass_rate;
+  const rawFirstPassCount =
+    summary.raw_first_pass_scenarios ??
+    sc.validation_disclosure?.raw_first_pass_scenarios ??
+    wellFormedCount;
+  const rawFirstPassRate =
+    summary.raw_first_pass_rate ??
+    sc.validation_disclosure?.raw_first_pass_rate_pct ??
+    (summary.scenarios > 0
+      ? Math.round((rawFirstPassCount / summary.scenarios) * 1000) / 10
+      : 0);
+  const metadataRepairs =
+    summary.metadata_repairs_applied ??
+    sc.validation_disclosure?.metadata_repairs_applied ??
+    0;
+  const substantiveRepairs =
+    summary.substantive_repairs_applied ??
+    sc.validation_disclosure?.substantive_repairs_applied ??
+    0;
+  const rejectedCollidingRepairs =
+    summary.rejected_colliding_repairs ??
+    sc.validation_disclosure?.rejected_colliding_repairs ??
+    0;
   const rejectionRate =
     summary.rejection_rate ??
     (summary.scenarios > 0
@@ -1330,7 +1417,7 @@ export function buildObservatoryHealth(
 
   const gate = data.diagnostic_gate;
   const gateState: PublicationState = gate?.publication_state ?? "cleared";
-  const top1MaxPct = gate?.thresholds.top1_provenance_capture_max_pct ?? 40;
+  const top1MaxPct = gate?.thresholds.top1_provenance_capture_max_pct ?? 35;
   const evMinNEff = gate?.thresholds.evidence_min_n_eff ?? 3.0;
   const advisoryMinNEff = gate?.thresholds.advisory_min_n_eff ?? 10;
   const top1BlockedByGate = Boolean(
@@ -1391,11 +1478,16 @@ export function buildObservatoryHealth(
   const toolDiagnostics: HealthMetricItem[] = [
     ...gateMetricRow,
     {
-      label: "Schema & Coherence Well-Formedness",
-      value: `${wellFormedRate}% (${rejectionRate}% rej.)`,
-      benchmark: `${wellFormedCount}/${summary.scenarios} well-formed`,
-      status: wellFormedStatus,
-      note: `${totalChecks} internal schema/coherence checks (${totalErrors} errors, ${totalWarnings} warnings; does not test external predictive truth)`,
+      label: "Raw vs. Post-Repair Validation",
+      value: `Raw ${rawFirstPassRate}% · Post ${wellFormedRate}% · Fail ${rejectionRate}%`,
+      benchmark: `Raw ${rawFirstPassCount}/${summary.scenarios} | Post ${wellFormedCount}/${summary.scenarios}`,
+      status:
+        rejectionRate > 10 || rawFirstPassRate < 60
+          ? "Critical"
+          : rawFirstPassRate < 85 || substantiveRepairs > 0
+          ? "Attention"
+          : wellFormedStatus,
+      note: `${totalChecks} internal checks (${totalErrors} errors, ${totalWarnings} warnings); ${summary.total_repairs_applied} repairs (${metadataRepairs} metadata sync, ${substantiveRepairs} substantive rewrite${rejectedCollidingRepairs > 0 ? `, ${rejectedCollidingRepairs} colliding rejected` : ""}). Does not test external predictive truth.`,
     },
     {
       label: "Evidence Provenance Concentration",
@@ -1429,8 +1521,8 @@ export function buildObservatoryHealth(
       benchmark: ">=90% valid | <1.0 rep/scen",
       status: calibrationStatus,
       note: calSummary
-        ? `${calLatestDate ? `As of ${calLatestDate} (${calDateRange}); ` : ""}${calSummary.non_mock_runs} real run(s), ${calSummary.non_mock_scenarios} scen (${calSummary.mock_runs_excluded} mock excl.); ${summary.total_repairs_applied} live repairs applied.`
-        : `${summary.total_repairs_applied} deterministic repairs applied`,
+        ? `${calLatestDate ? `As of ${calLatestDate} (${calDateRange}); ` : ""}${calSummary.non_mock_runs} real run(s), ${calSummary.non_mock_scenarios} scen (${calSummary.mock_runs_excluded} mock excl.); ${summary.total_repairs_applied} live repairs (${metadataRepairs} meta / ${substantiveRepairs} subst${rejectedCollidingRepairs > 0 ? ` / ${rejectedCollidingRepairs} rej` : ""}).`
+        : `${summary.total_repairs_applied} live repairs (${metadataRepairs} meta / ${substantiveRepairs} subst)`,
     },
   ];
 
@@ -1580,7 +1672,7 @@ export function buildObservatoryHealth(
       }. `
     : "";
 
-  const summaryText = `${gatePrefix}Observatory health is ${overallStatus}: Section 02 separates Pipeline & Generator Diagnostics (${wellFormedCount}/${summary.scenarios} schema well-formed [${wellFormedRate}%, ${rejectionRate}% rejected], Evidence n_eff=${evNEff.toFixed(1)}, non-mock weighted calibration=${calSummary?.weighted_first_pass_pct ?? "n/a"}%) from External World-Signal Coverage (${sig.summary.total_signals} signals across ${gov?.independence_group_count ?? sig.summary.active_sources} independence groups; empirical indicators remain insufficient_data).`;
+  const summaryText = `${gatePrefix}Observatory health is ${overallStatus}: Section 02 separates Pipeline & Generator Diagnostics (raw first-pass ${rawFirstPassCount}/${summary.scenarios} [${rawFirstPassRate}%], post-repair ${wellFormedCount}/${summary.scenarios} [${wellFormedRate}%], unresolved ${summary.rejected_scenarios} [${rejectionRate}%], Evidence n_eff=${evNEff.toFixed(1)}, non-mock weighted calibration=${calSummary?.weighted_first_pass_pct ?? "n/a"}%) from External World-Signal Coverage (${sig.summary.total_signals} signals across ${gov?.independence_group_count ?? sig.summary.active_sources} independence groups; empirical indicators remain insufficient_data).`;
 
   return {
     overallStatus,

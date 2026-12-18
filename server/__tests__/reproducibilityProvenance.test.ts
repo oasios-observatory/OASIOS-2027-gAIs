@@ -91,7 +91,7 @@ test("Ollama configuration is consolidated into config/ollama.json with no model
   assert.equal(resolved.config_source, "config/ollama.json");
   assert.equal(resolved.pipeline_default_model, String(raw.model));
   assert.equal(resolved.config_default_model, String(raw.model));
-  assert.equal(resolved.pipeline_default_model, "qwen2.5:3b");
+  assert.equal(resolved.pipeline_default_model, "Gemma3:4b");
 });
 
 test("config/experiments.json defaults (generations=10, population_size=20) wire into evolution pipeline", async () => {

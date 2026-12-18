@@ -1177,8 +1177,18 @@ export function buildReportDataPayload(input: {
       n_eff_total: suite.totals.n_eff_total,
       validated_scenarios: validatedCount,
       well_formed_scenarios: validatedCount,
+      raw_first_pass_scenarios: suite.totals.raw_first_pass_scenarios,
+      repaired_to_pass_scenarios: suite.totals.repaired_to_pass_scenarios,
       rejected_scenarios: rejectedCount,
       validation_pass_rate:
+        scenarios.length > 0
+          ? Math.round((validatedCount / scenarios.length) * 1000) / 10
+          : 0,
+      raw_first_pass_rate:
+        scenarios.length > 0
+          ? Math.round((suite.totals.raw_first_pass_scenarios / scenarios.length) * 1000) / 10
+          : 0,
+      post_repair_pass_rate:
         scenarios.length > 0
           ? Math.round((validatedCount / scenarios.length) * 1000) / 10
           : 0,
@@ -1200,6 +1210,9 @@ export function buildReportDataPayload(input: {
       distinct_regimes: distinctRegimes,
       validated_trends: suite.totals.validated_trends,
       total_repairs_applied: totalRepairsApplied,
+      metadata_repairs_applied: suite.totals.metadata_repairs_applied,
+      substantive_repairs_applied: suite.totals.substantive_repairs_applied,
+      rejected_colliding_repairs: suite.totals.rejected_colliding_repairs,
       calibration_runs: calibrationReports.length,
       non_mock_calibration_runs: suite.totals.non_mock_calibration_runs,
     },
@@ -1243,6 +1256,7 @@ export function buildReportDataPayload(input: {
     empirical_layer: suite.empirical_layer,
     quantitative_observations: suite.quantitative_observations,
     external_validity: suite.external_validity,
+    research_question_balance: suite.research_question_balance,
     trajectory_uncertainty_summary:
       summarizeCorpusTrajectoryAndUncertainty(scenarios),
     exemplar_scenarios: exemplarScenarios,

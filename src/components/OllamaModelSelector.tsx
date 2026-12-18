@@ -80,10 +80,10 @@ export function OllamaModelSelector({
       name:
         discovery?.configured_defaults.pipeline_default ??
         discovery?.configured_defaults.config_model ??
-        "qwen2.5:3b",
+        "Gemma3:4b",
       note: discovery?.configured_defaults.config_source ?? "config/ollama.json",
     },
-    { name: "Gemma3:4b", note: "calibrated" },
+    { name: "qwen2.5:3b", note: "alternate" },
   ].filter(
     (item, idx, arr) =>
       arr.findIndex((other) => other.name === item.name) === idx &&
@@ -226,7 +226,7 @@ export function OllamaModelSelector({
                 Ollama{discovery.version ? ` v${discovery.version}` : ""} ready at{" "}
                 <code className="font-mono">{discovery.host}</code> ·{" "}
                 {installedModels.length === 0
-                  ? "0 models installed (run: ollama pull qwen2.5:3b)"
+                  ? "0 models installed (run: ollama pull Gemma3:4b)"
                   : `${installedModels.length} installed model${
                       installedModels.length === 1 ? "" : "s"
                     }`}

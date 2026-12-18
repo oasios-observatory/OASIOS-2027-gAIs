@@ -314,6 +314,7 @@ export function registerSignalsAndAnalysisRoutes(
       source_name?: string;
       source_url?: string | null;
       note?: string | null;
+      data_origin?: "verified_external" | "illustrative_seed";
     };
     const allowedIndicators = new Set([
       "ind_compute_elasticity",
@@ -350,6 +351,10 @@ export function registerSignalsAndAnalysisRoutes(
         return res.status(400).json({ error: "Invalid source_url." });
       }
     }
+    const dataOrigin =
+      body.data_origin === "illustrative_seed"
+        ? "illustrative_seed"
+        : "verified_external";
     const created = store.addQuantitativeObservation({
       indicator_id: body.indicator_id,
       observed_date: body.observed_date,
@@ -358,8 +363,161 @@ export function registerSignalsAndAnalysisRoutes(
       source_name: body.source_name,
       source_url: cleanUrl,
       note: body.note ?? null,
+      data_origin: dataOrigin,
     });
     return res.status(201).json({ observation: created });
+  });
+
+  router.post("/empirical/observations/import", (req, res) => {
+    const allowedIndicators = new Set([
+      "ind_compute_elasticity",
+      "ind_alignment_eval_pass",
+      "ind_cognitive_labor_displacement",
+      "ind_compute_metering_verification",
+    ]);
+    const body = req.body as {
+      observations?: Array<Record<string, unknown>>;
+      csv?: string;
+      default_origin?: "verified_external" | "illustrative_seed";
+    };
+
+    const parseCsvLine = (line: string): string[] => {
+      const cells: string[] = [];
+      let cur = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i += 1) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i += 1;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === "," && !inQuotes) {
+          cells.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      cells.push(cur.trim());
+      return cells;
+    };
+
+    let rawRows: Array<Record<string, unknown>>;
+    if (Array.isArray(body?.observations)) {
+      rawRows = body.observations;
+    } else if (typeof body?.csv === "string" && body.csv.trim()) {
+      const lines = body.csv
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.length < 2) {
+        return res
+          .status(400)
+          .json({ error: "CSV must include a header row and at least one data row." });
+      }
+      const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase().trim());
+      rawRows = lines.slice(1).map((line) => {
+        const vals = parseCsvLine(line);
+        const rec: Record<string, unknown> = {};
+        headers.forEach((h, idx) => {
+          rec[h] = vals[idx] ?? "";
+        });
+        return rec;
+      });
+    } else {
+      return res
+        .status(400)
+        .json({ error: "Provide either an 'observations' array or a 'csv' string." });
+    }
+
+    const validRows: Array<{
+      indicator_id: string;
+      observed_date: string;
+      value: number;
+      unit: string;
+      source_name: string;
+      source_url: string | null;
+      note: string | null;
+      data_origin: "verified_external" | "illustrative_seed";
+    }> = [];
+    const rejected: Array<{ row: number; reason: string }> = [];
+    const defaultOrigin =
+      body.default_origin === "illustrative_seed"
+        ? "illustrative_seed"
+        : "verified_external";
+
+    rawRows.forEach((row, idx) => {
+      const rowNum = idx + 1;
+      const indicatorId = String(row.indicator_id ?? "").trim();
+      const observedDate = String(row.observed_date ?? "").trim();
+      const valueNum = Number(row.value);
+      const sourceName = String(row.source_name ?? "").trim();
+      const unit = String(row.unit ?? "").trim() || "units";
+      const note = row.note ? String(row.note).trim() || null : null;
+      const originRaw = String(row.data_origin ?? "").trim();
+      const dataOrigin: "verified_external" | "illustrative_seed" =
+        originRaw === "illustrative_seed"
+          ? "illustrative_seed"
+          : originRaw === "verified_external"
+          ? "verified_external"
+          : defaultOrigin;
+
+      if (!allowedIndicators.has(indicatorId)) {
+        rejected.push({ row: rowNum, reason: `Unknown indicator_id '${indicatorId}'` });
+        return;
+      }
+      if (!/^\d{4}-\d{2}-\d{2}/.test(observedDate)) {
+        rejected.push({ row: rowNum, reason: `Invalid observed_date '${observedDate}'` });
+        return;
+      }
+      if (!Number.isFinite(valueNum)) {
+        rejected.push({ row: rowNum, reason: `Non-numeric value '${String(row.value ?? "")}'` });
+        return;
+      }
+      if (!sourceName) {
+        rejected.push({ row: rowNum, reason: "Missing source_name" });
+        return;
+      }
+
+      let cleanUrl: string | null = null;
+      const rawUrl = String(row.source_url ?? "").trim();
+      if (rawUrl) {
+        try {
+          const parsed = new URL(rawUrl);
+          if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            rejected.push({ row: rowNum, reason: "source_url must use http:// or https://" });
+            return;
+          }
+          cleanUrl = parsed.toString();
+        } catch {
+          rejected.push({ row: rowNum, reason: `Invalid source_url '${rawUrl}'` });
+          return;
+        }
+      }
+
+      validRows.push({
+        indicator_id: indicatorId,
+        observed_date: observedDate.slice(0, 10),
+        value: valueNum,
+        unit,
+        source_name: sourceName,
+        source_url: cleanUrl,
+        note,
+        data_origin: dataOrigin,
+      });
+    });
+
+    const result = store.bulkAddQuantitativeObservations(validRows);
+    return res.status(201).json({
+      imported_count: result.added.length,
+      duplicate_count: result.duplicates,
+      rejected_count: rejected.length,
+      rejected,
+      observations: result.added,
+    });
   });
 
   router.delete("/empirical/observations/:id", (req, res) => {
@@ -385,6 +543,8 @@ export function registerSignalsAndAnalysisRoutes(
       issued_date?: string;
       target_date?: string;
       forecast_prob?: number;
+      resolution_criteria?: string | null;
+      is_backfill?: boolean;
     };
     if (!body?.question?.trim() || body.question.trim().length < 10) {
       return res
@@ -413,6 +573,8 @@ export function registerSignalsAndAnalysisRoutes(
       issued_date: body.issued_date,
       target_date: body.target_date,
       forecast_prob: body.forecast_prob,
+      resolution_criteria: body.resolution_criteria ?? null,
+      is_backfill: body.is_backfill,
     });
     return res.status(201).json({ scorecard: created });
   });
@@ -431,14 +593,19 @@ export function registerSignalsAndAnalysisRoutes(
     if (!body?.status || !allowed.includes(body.status)) {
       return res.status(400).json({ error: "Invalid scorecard status." });
     }
-    const updated = store.updateForesightScorecard(req.params.id, {
-      status: body.status,
-      resolution_note: body.resolution_note,
-    });
-    if (!updated) {
-      return res.status(404).json({ error: "Scorecard not found." });
+    try {
+      const updated = store.updateForesightScorecard(req.params.id, {
+        status: body.status,
+        resolution_note: body.resolution_note,
+      });
+      if (!updated) {
+        return res.status(404).json({ error: "Scorecard not found." });
+      }
+      return res.json({ scorecard: updated });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Scorecard is locked.";
+      return res.status(409).json({ error: msg });
     }
-    return res.json({ scorecard: updated });
   });
 
   router.delete("/validity/scorecards/:id", (req, res) => {

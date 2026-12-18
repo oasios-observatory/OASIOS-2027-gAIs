@@ -202,6 +202,46 @@ const SOURCE_GOVERNANCE_REGISTRY: Record<string, SourceGovernanceEntry> = {
     independence_group: "uc_berkeley_bair",
     editorial_note: "University research group blog.",
   },
+  lesswrong: {
+    source_name: "lesswrong",
+    display_name: "LessWrong",
+    license_terms: "Author-Retained / CC BY-NC-SA RSS Abstract",
+    review_status: "community_curated",
+    independence_group: "lesswrong_community",
+    editorial_note: "Community-curated rationality and AI strategy forum; distinct from Alignment Forum.",
+  },
+  simon_willison_s_weblog: {
+    source_name: "simon_willison_s_weblog",
+    display_name: "Simon Willison's Weblog",
+    license_terms: "Author Weblog / RSS Abstract Only",
+    review_status: "analyst_curated_newsletter",
+    independence_group: "simon_willison_blog",
+    editorial_note: "Independent practitioner commentary on LLM engineering and open-weights tools.",
+  },
+  electronic_frontier_foundation: {
+    source_name: "electronic_frontier_foundation",
+    display_name: "Electronic Frontier Foundation (EFF)",
+    license_terms: "CC BY 3.0 US / EFF RSS Abstract",
+    review_status: "editorial_journalism",
+    independence_group: "eff_digital_rights",
+    editorial_note: "Nonprofit digital rights policy analysis and legal commentary.",
+  },
+  singularity_hub: {
+    source_name: "singularity_hub",
+    display_name: "Singularity Hub",
+    license_terms: "All Rights Reserved (RSS Abstract Only)",
+    review_status: "editorial_journalism",
+    independence_group: "singularity_university_media",
+    editorial_note: "Edited science and technology media; commercial copyright applies.",
+  },
+  ai_impacts: {
+    source_name: "ai_impacts",
+    display_name: "AI Impacts",
+    license_terms: "Research Nonprofit Publication (RSS Abstract Only)",
+    review_status: "academic_lab_blog",
+    independence_group: "ai_impacts_research",
+    editorial_note: "Independent research organization studying AI timelines and historical analogies.",
+  },
   manual_feed: {
     source_name: "manual_feed",
     display_name: "Manual Observatory Entry",
@@ -239,6 +279,13 @@ export function normalizeSourceSlug(rawSourceName: string): string {
   if (s.includes("meta_engineering")) return "meta_engineering";
   if (s.includes("aws_ml") || s.includes("aws_machine_learning")) return "aws_ml";
   if (s.includes("bair") || s.includes("berkeley_ai")) return "bair";
+  if (s.includes("lesswrong") || s.includes("less_wrong")) return "lesswrong";
+  if (s.includes("simon_willison")) return "simon_willison_s_weblog";
+  if (s.includes("electronic_frontier_foundation") || s === "eff") {
+    return "electronic_frontier_foundation";
+  }
+  if (s.includes("singularity_hub")) return "singularity_hub";
+  if (s.includes("ai_impacts")) return "ai_impacts";
   return s || "unknown";
 }
 

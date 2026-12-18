@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { getSourceGovernance } from "./feedConnectors.ts";
 import type {
   DiagnosticGateAssessment,
   DiagnosticGateReason,
@@ -22,6 +23,8 @@ export interface DiagnosticGateConfig {
   top1_provenance_capture_max_pct: number;
   max_semantic_warnings_validated: number;
   max_boilerplate_rate_pct: number;
+  max_unverified_source_share_pct: number;
+  max_single_source_share_pct: number;
   advisory_min_n_eff: number;
   max_resample_attempts: number;
   min_resample_batch_count: number;
@@ -29,9 +32,11 @@ export interface DiagnosticGateConfig {
 
 const DEFAULT_GATE_CONFIG: DiagnosticGateConfig = {
   evidence_min_n_eff: 3.0,
-  top1_provenance_capture_max_pct: 40,
+  top1_provenance_capture_max_pct: 35,
   max_semantic_warnings_validated: 0,
   max_boilerplate_rate_pct: 10,
+  max_unverified_source_share_pct: 25,
+  max_single_source_share_pct: 30,
   advisory_min_n_eff: 10.0,
   max_resample_attempts: 2,
   min_resample_batch_count: 5,
@@ -66,6 +71,16 @@ export function resolveDiagnosticGateConfig(): DiagnosticGateConfig {
         g.max_boilerplate_rate_pct,
         DEFAULT_GATE_CONFIG.max_boilerplate_rate_pct,
         0
+      ),
+      max_unverified_source_share_pct: num(
+        g.max_unverified_source_share_pct,
+        DEFAULT_GATE_CONFIG.max_unverified_source_share_pct,
+        1
+      ),
+      max_single_source_share_pct: num(
+        g.max_single_source_share_pct,
+        DEFAULT_GATE_CONFIG.max_single_source_share_pct,
+        1
       ),
       advisory_min_n_eff: num(g.advisory_min_n_eff, DEFAULT_GATE_CONFIG.advisory_min_n_eff, 1),
       max_resample_attempts: Math.trunc(
@@ -586,6 +601,63 @@ export function evaluateDiagnosticGate(input: {
     });
   }
 
+  // 5. Per-source unverified feed cap (report scope with >= 10 signals)
+  const gateSignals = input.signals ?? [];
+  const UNVERIFIED_STATUSES = new Set([
+    "crowd_submitted_unverified",
+    "unreviewed_code_artifact",
+    "unverified_external",
+  ]);
+  let unverifiedCount = 0;
+  const unverifiedBySource = new Map<string, number>();
+  for (const sig of gateSignals) {
+    const gov = getSourceGovernance(sig.source_name);
+    if (UNVERIFIED_STATUSES.has(gov.review_status)) {
+      unverifiedCount += 1;
+      const key = sig.source_name || "unknown";
+      unverifiedBySource.set(key, (unverifiedBySource.get(key) ?? 0) + 1);
+    }
+  }
+  let top1UnverifiedSource: string | null = null;
+  let top1UnverifiedCount = 0;
+  for (const [src, cnt] of unverifiedBySource.entries()) {
+    if (cnt > top1UnverifiedCount) {
+      top1UnverifiedCount = cnt;
+      top1UnverifiedSource = src;
+    }
+  }
+  const unverifiedSourceSharePct =
+    gateSignals.length > 0 ? ROUND1((unverifiedCount / gateSignals.length) * 100) : 0;
+  const top1UnverifiedSourceSharePct =
+    gateSignals.length > 0 ? ROUND1((top1UnverifiedCount / gateSignals.length) * 100) : 0;
+
+  if (input.scope === "report" && gateSignals.length >= 10) {
+    if (unverifiedSourceSharePct > cfg.max_unverified_source_share_pct) {
+      flagReasons.push({
+        code: "UNVERIFIED_SOURCE_SHARE_EXCEEDED",
+        metric: "unverified_source_share_pct",
+        severity: "advisory",
+        observed: unverifiedSourceSharePct,
+        threshold: cfg.max_unverified_source_share_pct,
+        operator: ">",
+        message: `Unverified/crowd/code-artifact signals represent ${unverifiedSourceSharePct.toFixed(1)}% (${unverifiedCount}/${gateSignals.length}) of the corpus, exceeding the ${cfg.max_unverified_source_share_pct}% cap (top unverified source: ${top1UnverifiedSource ?? "n/a"} at ${top1UnverifiedSourceSharePct.toFixed(1)}%).`,
+      });
+    } else if (
+      top1UnverifiedSource &&
+      top1UnverifiedSourceSharePct > cfg.max_single_source_share_pct
+    ) {
+      flagReasons.push({
+        code: "SINGLE_UNVERIFIED_SOURCE_CAP_EXCEEDED",
+        metric: "unverified_source_share_pct",
+        severity: "advisory",
+        observed: top1UnverifiedSourceSharePct,
+        threshold: cfg.max_single_source_share_pct,
+        operator: ">",
+        message: `Unverified source "${top1UnverifiedSource}" represents ${top1UnverifiedSourceSharePct.toFixed(1)}% (${top1UnverifiedCount}/${gateSignals.length}) of signals, exceeding the ${cfg.max_single_source_share_pct}% per-source cap.`,
+      });
+    }
+  }
+
   const publicationState: PublicationState =
     blockingReasons.length > 0
       ? "blocked"
@@ -605,6 +677,8 @@ export function evaluateDiagnosticGate(input: {
       top1_provenance_capture_max_pct: cfg.top1_provenance_capture_max_pct,
       max_semantic_warnings_validated: cfg.max_semantic_warnings_validated,
       max_boilerplate_rate_pct: cfg.max_boilerplate_rate_pct,
+      max_unverified_source_share_pct: cfg.max_unverified_source_share_pct,
+      max_single_source_share_pct: cfg.max_single_source_share_pct,
       advisory_min_n_eff: cfg.advisory_min_n_eff,
     },
     metrics: {
@@ -620,6 +694,9 @@ export function evaluateDiagnosticGate(input: {
       semantic_warnings_on_validated: semanticWarningsOnValidated,
       boilerplate_scenarios: boilerplateScenarios,
       boilerplate_rate_pct: boilerplateRatePct,
+      unverified_source_share_pct: unverifiedSourceSharePct,
+      top1_unverified_source: top1UnverifiedSource,
+      top1_unverified_source_share_pct: top1UnverifiedSourceSharePct,
     },
     blocking_reasons: blockingReasons,
     flag_reasons: flagReasons,

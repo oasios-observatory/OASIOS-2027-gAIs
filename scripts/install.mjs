@@ -33,7 +33,7 @@ function parseArgs(argv) {
     noBuild: false,
     yes: false,
     port: null,
-    model: "qwen2.5:3b",
+    model: "Gemma3:4b",
     help: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -59,12 +59,12 @@ function parseArgs(argv) {
 
 function readOllamaDefaultModel() {
   const cfgPath = path.join(ROOT_DIR, "config", "ollama.json");
-  if (!fs.existsSync(cfgPath)) return "qwen2.5:3b";
+  if (!fs.existsSync(cfgPath)) return "Gemma3:4b";
   try {
     const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8"));
-    return parsed?.models?.pipeline_default || "qwen2.5:3b";
+    return parsed?.model || parsed?.default_model || parsed?.models?.pipeline_default || "Gemma3:4b";
   } catch {
-    return "qwen2.5:3b";
+    return "Gemma3:4b";
   }
 }
 

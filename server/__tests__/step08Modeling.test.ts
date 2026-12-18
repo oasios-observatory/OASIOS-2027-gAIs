@@ -592,7 +592,13 @@ test("Baseline Store Bootstrap: initial corpus clears Diagnostic Publication Gat
     assert.equal(suite.diagnostic_gate.metrics.boilerplate_rate_pct, 0);
     assert.equal(suite.totals.rejected_scenarios, 0);
     assert.ok(suite.external_validity.resolved_count >= 2);
-    assert.equal(typeof suite.external_validity.mean_brier_score, "number");
+    assert.equal(suite.external_validity.prospective_resolved_count, 0);
+    assert.equal(suite.external_validity.backfill_resolved_count, 2);
+    assert.equal(suite.external_validity.mean_brier_score, null);
+    assert.equal(typeof suite.external_validity.backfill_brier_score, "number");
+    assert.equal(suite.empirical_layer.verified_observations_count, 0);
+    assert.equal(suite.empirical_layer.illustrative_seed_count, 8);
+    assert.equal(suite.empirical_layer.summary_status, "insufficient_data");
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

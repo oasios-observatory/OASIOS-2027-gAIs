@@ -265,7 +265,7 @@ export function EvolutionTab({
   const [mutationStrength, setMutationStrength] = useState("0.22");
   const [randomSeed, setRandomSeed] = useState("420");
   const [useOllama, setUseOllama] = useState(false);
-  const [ollamaModel, setOllamaModel] = useState("qwen2.5:3b");
+  const [ollamaModel, setOllamaModel] = useState("Gemma3:4b");
   const [ollamaTemperature, setOllamaTemperature] = useState(0.7);
 
   const [running, setRunning] = useState(false);

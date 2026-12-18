@@ -10,7 +10,7 @@ APP_NAME="OASIOS Observatory"
 DEFAULT_INSTALL_DIR="${HOME}/.local/share/oasios-observatory"
 DEFAULT_BIN_DIR="${HOME}/.local/bin"
 DEFAULT_PORT="3000"
-DEFAULT_MODEL="qwen2.5:3b"
+DEFAULT_MODEL="Gemma3:4b"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -40,7 +40,7 @@ Options:
   --bin-dir <path>    Launcher binary directory (default: ~/.local/bin)
   --port <port>       HTTP port for Express + Vite server (default: 3000)
   --with-ollama       Install Ollama (if missing) and pull the configured LLM
-  --model <name>      Ollama model to pull with --with-ollama (default: qwen2.5:3b)
+  --model <name>      Ollama model to pull with --with-ollama (default: Gemma3:4b)
   --install-node      Install Node.js 22 LTS via nvm if Node >= 20 is not present
   --systemd           Create and start a systemd --user service (oasios.service)
   --no-build          Skip production Vite build (npm run build)
@@ -49,7 +49,7 @@ Options:
 
 Examples:
   bash scripts/install-linux.sh
-  bash scripts/install-linux.sh --with-ollama --model qwen2.5:3b --systemd
+  bash scripts/install-linux.sh --with-ollama --model Gemma3:4b --systemd
   bash scripts/install-linux.sh --in-place --port 3000
 EOF
 }

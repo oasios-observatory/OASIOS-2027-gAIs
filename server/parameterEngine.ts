@@ -396,6 +396,12 @@ const UNVERIFIED_GOVERNANCE_STATUSES = new Set([
   "unverified_external",
 ]);
 
+function governanceWeightMultiplier(reviewStatus: string): number {
+  if (reviewStatus === "unreviewed_code_artifact") return 0.45;
+  if (UNVERIFIED_GOVERNANCE_STATUSES.has(reviewStatus)) return 0.65;
+  return 1.05;
+}
+
 function roundRobinStratifiedPick(
   candidatePool: SignalRecord[],
   cap: number,
@@ -421,7 +427,7 @@ function roundRobinStratifiedPick(
     const globalFactor = 1 / (1 + 0.35 * globalUsed);
     const jitter = 0.8 + rng.uniform(0, 0.4);
     const gov = getSourceGovernance(sig.source_name);
-    const govBonus = UNVERIFIED_GOVERNANCE_STATUSES.has(gov.review_status) ? 0.65 : 1.05;
+    const govBonus = governanceWeightMultiplier(gov.review_status);
     const sigPol = sig.direction_profile?.overall_polarity ?? "neutral";
     const polarityBonus =
       focalStratumMode === "domain_stratified" && sigPol === preferredPolarity
@@ -745,7 +751,7 @@ export function generateEvidenceParameters(
 
     const rel = sig.relevance_score ?? 0.35;
     const conf = sig.confidence_score ?? 0.5;
-    const govFactor = UNVERIFIED_GOVERNANCE_STATUSES.has(gov.review_status) ? 0.65 : 1.05;
+    const govFactor = governanceWeightMultiplier(gov.review_status);
     const sigWeight = Math.max(
       0.08,
       Math.min(1, rel * (0.5 + 0.5 * Math.max(0.15, conf)) * govFactor)

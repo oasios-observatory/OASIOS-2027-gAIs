@@ -378,6 +378,8 @@ export interface SignalRecord {
   content: string;
   direction_profile?: SignalDirectionProfile;
   canonical_identifiers?: string[];
+  research_question_ids?: string[];
+  ontology_status?: "mapped" | "quarantined";
   event_cluster_id?: string;
   corroborating_sources?: string[];
   source_multiplicity?: number;
@@ -396,6 +398,7 @@ export interface DiagnosticGateReason {
     | "top1_provenance_capture_pct"
     | "semantic_warnings_validated"
     | "boilerplate_rate_pct"
+    | "unverified_source_share_pct"
     | "batch_sample_size"
     | "rejected_scenarios";
   severity: "blocking" | "advisory";
@@ -414,6 +417,8 @@ export interface DiagnosticGateAssessment {
     top1_provenance_capture_max_pct: number;
     max_semantic_warnings_validated: number;
     max_boilerplate_rate_pct: number;
+    max_unverified_source_share_pct?: number;
+    max_single_source_share_pct?: number;
     advisory_min_n_eff: number;
   };
   metrics: {
@@ -429,6 +434,9 @@ export interface DiagnosticGateAssessment {
     semantic_warnings_on_validated: number;
     boilerplate_scenarios: number;
     boilerplate_rate_pct: number;
+    unverified_source_share_pct?: number;
+    top1_unverified_source?: string | null;
+    top1_unverified_source_share_pct?: number;
   };
   blocking_reasons: DiagnosticGateReason[];
   flag_reasons: DiagnosticGateReason[];
@@ -671,11 +679,15 @@ export interface ScenarioRecord {
   schema_version: string;
   random_seed: number | null;
   parent_scenario_ids: string[];
+  research_question_ids?: string[];
+  ontology_status?: "mapped" | "quarantined";
   status: ScenarioStatus;
   created_at: string;
   updated_at: string;
   validated_at: string | null;
 }
+
+export type ObservationDataOrigin = "verified_external" | "illustrative_seed";
 
 export interface QuantitativeObservation {
   id: string;
@@ -686,6 +698,7 @@ export interface QuantitativeObservation {
   source_name: string;
   source_url: string | null;
   note: string | null;
+  data_origin?: ObservationDataOrigin;
   created_at: string;
 }
 
@@ -700,9 +713,21 @@ export interface ForesightScorecard {
   forecast_prob: number;
   status: ScorecardStatus;
   resolution_note: string | null;
+  resolution_criteria?: string | null;
+  pre_registered?: boolean;
+  is_backfill?: boolean;
   brier_score: number | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface CalibrationBin {
+  label: string;
+  min_prob: number;
+  max_prob: number;
+  count: number;
+  mean_forecast_prob: number | null;
+  empirical_yes_rate: number | null;
 }
 
 export interface CohortTierSummary {
@@ -717,6 +742,8 @@ export interface CohortTierSummary {
   avg_decisiveness: number;
   avg_autonomy: number;
   avg_productivity: number;
+  is_pilot?: boolean;
+  comparative_eligible?: boolean;
 }
 
 export interface CentralVsFrontierSummary {
@@ -731,8 +758,13 @@ export interface ExternalValiditySummary {
   total_questions: number;
   open_count: number;
   resolved_count: number;
+  prospective_resolved_count?: number;
+  backfill_resolved_count?: number;
   ambiguous_count: number;
   mean_brier_score: number | null;
+  brier_skill_score?: number | null;
+  backfill_brier_score?: number | null;
+  calibration_bins?: CalibrationBin[];
   calibration_status: "insufficient_data" | "preliminary" | "active";
   note: string;
   scorecards: ForesightScorecard[];

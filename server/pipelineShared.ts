@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { evaluateDiagnosticGate } from "./diagnosticGate.ts";
+import { classifyScenarioResearchQuestions } from "./researchQuestionOntology.ts";
+import { computeScenarioReproducibilityMetadata } from "./scenarioEngine.ts";
 import type {
   DiagnosticGateAssessment,
   ExperimentRecord,
@@ -177,12 +179,39 @@ export function buildScenarioRecordWithValidation(input: {
   const scenarioId = input.scenarioId || crypto.randomUUID();
   const passed = validation.passed;
 
+  const repro = computeScenarioReproducibilityMetadata(
+    input.parameters,
+    input.parameterSetId,
+    input.method,
+    input.seed
+  );
+
+  const ontologyTag = classifyScenarioResearchQuestions({
+    generation_method: input.method,
+    parameters: input.parameters as unknown as Record<string, any>,
+    linked_signal_ids: Array.isArray(input.extraProvenance?.linked_signal_ids)
+      ? (input.extraProvenance.linked_signal_ids as string[])
+      : undefined,
+    evidence_count:
+      typeof input.extraProvenance?.evidence_signal_count === "number"
+        ? input.extraProvenance.evidence_signal_count
+        : undefined,
+    research_question_ids: input.extraProvenance?.research_question_ids,
+    narrative_text: finalScenario.executive_summary,
+  });
+
   const provenance: Record<string, unknown> = {
     generator_class: input.generatorClass ?? "ScenarioGenerator",
     generator_version: input.generatorVersion ?? "0.1.0",
     random_seed: input.seed,
+    prompt_sha256: repro.prompt_sha256,
+    variation_persona: repro.variation_persona,
+    variation_lens: repro.variation_lens,
+    seed_hash: repro.seed_hash,
     ...(input.corpusSha256 !== undefined ? { corpus_sha256: input.corpusSha256 } : {}),
     ...(input.extraProvenance ?? {}),
+    research_question_ids: ontologyTag.research_question_ids,
+    ontology_status: ontologyTag.ontology_status,
     model_version: input.modelVersion,
     ollama_requested: input.ollamaRequested,
     ollama_target_model: input.ollamaTargetModel,
@@ -225,10 +254,15 @@ export function buildScenarioRecordWithValidation(input: {
       correction_attempts: validation.attemptCount,
       validation: {
         passed,
+        raw_first_pass_passed: validation.rawFirstPassPassed,
+        post_repair_passed: passed,
         termination_reason: validation.terminationReason,
         iterations: validation.reports.length,
         attempt_count: validation.attemptCount,
         repairs_applied: validation.repairsApplied,
+        metadata_repairs_applied: validation.metadataRepairsApplied,
+        substantive_repairs_applied: validation.substantiveRepairsApplied,
+        rejected_colliding_repairs: validation.rejectedCollidingRepairs,
         fields_changed: validation.fieldsChanged,
         conflict_types: validation.conflictTypes,
       },
@@ -243,6 +277,8 @@ export function buildScenarioRecordWithValidation(input: {
     schema_version: input.schemaVersion ?? "0.1.0",
     random_seed: input.seed,
     parent_scenario_ids: input.parentScenarioIds ?? [],
+    research_question_ids: ontologyTag.research_question_ids,
+    ontology_status: ontologyTag.ontology_status,
     status: passed ? "validated" : "rejected",
     created_at: now,
     updated_at: now,
@@ -263,8 +299,13 @@ export function buildScenarioRecordWithValidation(input: {
         correction_iteration: report.iteration,
         execution_metadata: {
           duration_seconds: vr.duration_seconds,
+          raw_first_pass_passed: validation.rawFirstPassPassed,
+          post_repair_passed: passed,
           attempt_count: validation.attemptCount,
           repairs_applied: validation.repairsApplied,
+          metadata_repairs_applied: validation.metadataRepairsApplied,
+          substantive_repairs_applied: validation.substantiveRepairsApplied,
+          rejected_colliding_repairs: validation.rejectedCollidingRepairs,
           fields_changed: validation.fieldsChanged,
           conflict_types: validation.conflictTypes,
           termination_reason: validation.terminationReason,

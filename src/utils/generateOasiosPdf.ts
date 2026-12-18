@@ -1978,14 +1978,47 @@ function drawObservatoryHealthSection(
         disc.blind_spots[i] ?? "",
       ]);
     }
+    const rawPct = disc.raw_first_pass_rate_pct ?? disc.well_formed_rate_pct;
+    const postPct = disc.post_repair_pass_rate_pct ?? disc.well_formed_rate_pct;
+    const metaRep = disc.metadata_repairs_applied ?? 0;
+    const substRep = disc.substantive_repairs_applied ?? 0;
+    const rejColl = disc.rejected_colliding_repairs ?? 0;
+    const repLabel =
+      metaRep > 0 || substRep > 0 || rejColl > 0
+        ? ` | ${metaRep} meta / ${substRep} subst${rejColl > 0 ? ` / ${rejColl} rej` : ""}`
+        : "";
     drawTable(
       c,
-      `Table 0C: Schema & Coherence Validator Capabilities (${disc.well_formed_rate_pct}% Well-Formed, ${disc.rejection_rate_pct}% Rejected)`,
+      `Table 0C: Validator Capabilities (Raw 1st-Pass ${rawPct}%, Post-Repair ${postPct}%, Unresolved ${disc.rejection_rate_pct}%${repLabel})`,
       [
         { header: "What Validators Can Catch", width: 89 },
         { header: "What Validators Cannot Catch (Blind Spots)", width: 89 },
       ],
       rows
+    );
+  }
+
+  const rqb = data.research_question_balance;
+  if (rqb && rqb.rows.length > 0) {
+    drawTable(
+      c,
+      `Table 0D: Seven-Question Ontology Balance (Balance ${rqb.balance_score_pct.toFixed(0)}% | Signals ${rqb.mapped_signals}/${rqb.total_signals}, ${rqb.quarantined_signals} q. | Scenarios ${rqb.mapped_scenarios}/${rqb.total_scenarios}, ${rqb.quarantined_scenarios} q.)`,
+      [
+        { header: "RQ", width: 12, mono: true },
+        { header: "Research Focus", width: 46 },
+        { header: "Core Question", width: 68 },
+        { header: "Sig.", width: 17, mono: true },
+        { header: "Scen.", width: 17, mono: true },
+        { header: "Status", width: 18, mono: true },
+      ],
+      rqb.rows.map((r) => [
+        r.code,
+        r.label,
+        r.question,
+        `${r.signals_count} (${r.signals_share_pct.toFixed(0)}%)`,
+        `${r.scenarios_count} (${r.scenarios_share_pct.toFixed(0)}%)`,
+        r.coverage_status.toUpperCase(),
+      ])
     );
   }
 
@@ -2410,9 +2443,19 @@ function drawEmpiricalAndProvenanceSection(
         ? "MIT License"
         : prov.attribution.license || "MIT License";
     const cfgSource = prov.config_model.config_source ?? "config/ollama.json";
+    const scList = data.scenarios ?? [];
+    const hashCount = scList.filter((s) =>
+      Boolean((s.assembled_data?.provenance as Record<string, unknown> | undefined)?.prompt_sha256)
+    ).length;
+    const gitStateNote = prov.git_tracked
+      ? prov.git_dirty
+        ? " [DIRTY TREE: run cleared reports from clean git commit]"
+        : " [clean git tree]"
+      : " [untracked snapshot: run cleared reports from clean git tree when available]";
     const provText = [
       `Attribution: Author=${prov.attribution.author} | Software License=${licenseText}`,
-      `Commit & Snapshot: git=${prov.git_commit}${prov.git_warning ? ` (${prov.git_warning})` : ""} | snapshot=${prov.snapshot_id} | corpus_sha256=${prov.corpus_sha256}`,
+      `Commit & Snapshot: git=${prov.git_commit}${gitStateNote}${prov.git_warning ? ` (${prov.git_warning})` : ""} | snapshot=${prov.snapshot_id} | corpus_sha256=${prov.corpus_sha256}`,
+      `Per-Scenario Reproducibility: ${hashCount}/${scList.length} scenario(s) carry prompt_sha256, variation_persona, variation_lens, and seed_hash.`,
       `Scenario Generator / LLM: ${cfgSource}=${prov.config_model.provider}:${prov.config_model.default_model} (T=${prov.config_model.temperature}, top_p=${prov.config_model.top_p}) | ${prov.llm_runtime?.observed_summary ?? prov.observed_models.map((m) => `${m.model} (${m.scenarios_count})`).join(", ")}`,
       `Date Ranges: signals=${prov.signal_date_range.min ?? "--"} to ${prov.signal_date_range.max ?? "--"} | scenarios=${prov.scenario_date_range.min?.slice(0, 10) ?? "--"} to ${prov.scenario_date_range.max?.slice(0, 10) ?? "--"}`,
       `Reproducibility: ${prov.reproduction_steps.join(" -> ")}`,
@@ -2550,6 +2593,25 @@ export function generateOasiosPdfReport(input: {
       ? Math.round((data.summary.rejected_scenarios / data.summary.scenarios) * 1000) / 10
       : 0);
 
+  const rawFirstPassCount =
+    data.summary.raw_first_pass_scenarios ??
+    data.scenario_analysis.validation_disclosure?.raw_first_pass_scenarios ??
+    wellFormedCount;
+  const rawFirstPassRate =
+    data.summary.raw_first_pass_rate ??
+    data.scenario_analysis.validation_disclosure?.raw_first_pass_rate_pct ??
+    (data.summary.scenarios > 0
+      ? Math.round((rawFirstPassCount / data.summary.scenarios) * 1000) / 10
+      : 0);
+  const metadataRepairs =
+    data.summary.metadata_repairs_applied ??
+    data.scenario_analysis.validation_disclosure?.metadata_repairs_applied ??
+    0;
+  const substantiveRepairs =
+    data.summary.substantive_repairs_applied ??
+    data.scenario_analysis.validation_disclosure?.substantive_repairs_applied ??
+    0;
+
   // Executive Brief 1-2 Page Decision Mode
   if (config.reportMode === "executive_brief") {
     drawSectionHeading(c, "Executive Brief", "Key Findings, Frontier Separation & Actions");
@@ -2562,9 +2624,9 @@ export function generateOasiosPdfReport(input: {
         `div=${divTotal.toFixed(2)} | S=${data.scenario_analysis.speculative_count} E=${data.scenario_analysis.evidence_count} G=${data.scenario_analysis.genetic_count} M=${data.scenario_analysis.multi_asi_count ?? 0}`,
       ],
       [
-        "Schema Conformity",
-        `${wellFormedRate}% (${wellFormedCount}/${data.summary.scenarios})`,
-        `${rejectionRate}% rejected | ${data.summary.total_repairs_applied} repairs`,
+        "Raw / Post-Repair",
+        `${rawFirstPassRate}% / ${wellFormedRate}%`,
+        `${data.summary.rejected_scenarios} fail | ${metadataRepairs}m/${substantiveRepairs}s rep`,
       ],
       [
         "Empirical Panel",
@@ -2669,9 +2731,9 @@ export function generateOasiosPdfReport(input: {
         `S=${data.scenario_analysis.speculative_count} E=${data.scenario_analysis.evidence_count} G=${data.scenario_analysis.genetic_count} M=${data.scenario_analysis.multi_asi_count ?? 0} (n_eff=${(data.summary.n_eff_total ?? data.summary.scenarios).toFixed(1)})`,
       ],
       [
-        "Well-Formed Runs",
-        `${wellFormedCount} / ${data.summary.scenarios}`,
-        `${wellFormedRate}% well-formed | ${rejectionRate}% rej`,
+        "Raw / Post-Repair",
+        `${rawFirstPassCount} / ${wellFormedCount} of ${data.summary.scenarios}`,
+        `raw ${rawFirstPassRate}% | post ${wellFormedRate}% | ${rejectionRate}% fail`,
       ],
       [
         "Weak Signal Corpus",
@@ -2819,10 +2881,20 @@ export function generateOasiosPdfReport(input: {
       const gatePart = gate
         ? ` | AI-Context Gate FNR: ${gate.false_negative_rate_pct}% (${gate.false_negatives}/${gate.ai_positive_count} missed), FPR: ${gate.false_positive_rate_pct}% (${gate.false_positives}/${gate.non_ai_count})`
         : "";
+      const substPart =
+        cb.macro_f1_substantive_pct !== undefined
+          ? ` | Substantive Macro F1 (excl. general_weak_signal): ${cb.macro_f1_substantive_pct}%`
+          : "";
+      const ciPart = cb.bootstrap_ci95
+        ? ` | 95% Boot CI Macro F1: [${cb.bootstrap_ci95.macro_f1_pct[0]}%, ${cb.bootstrap_ci95.macro_f1_pct[1]}%] (B=${cb.bootstrap_ci95.iterations})`
+        : "";
+      const verPart = cb.classifier_version
+        ? ` | Classifier: ${cb.classifier_version} (sha256:${cb.classifier_sha256?.slice(0, 10) ?? "n/a"}, leakage=${cb.leakage_audit?.status ?? "n/a"})`
+        : "";
       drawExplanationBox(
         c,
         `External Multi-Label Classifier Evaluation (${cb.benchmark_name}, n=${cb.total_cases})`,
-        `Macro F1: ${cb.macro_f1_pct}% | Micro F1: ${cb.micro_f1_pct ?? cb.macro_f1_pct}% | Primary Acc: ${cb.primary_accuracy_pct ?? cb.overall_accuracy_pct}% | Multi-Label Jaccard: ${cb.multi_label_jaccard_pct ?? "n/a"}%${gatePart}. Sampled across all 6 feed connectors; frozen legacy 24-item self-authored fixture excluded.`
+        `Macro F1: ${cb.macro_f1_pct}%${substPart}${ciPart} | Micro F1: ${cb.micro_f1_pct ?? cb.macro_f1_pct}% | Primary Acc: ${cb.primary_accuracy_pct ?? cb.overall_accuracy_pct}% | Multi-Label Jaccard: ${cb.multi_label_jaccard_pct ?? "n/a"}%${gatePart}${verPart}. Sampled across all 6 feed connectors; frozen legacy 24-item self-authored fixture excluded.`
       );
 
       if (cb.per_class && cb.per_class.length > 0) {

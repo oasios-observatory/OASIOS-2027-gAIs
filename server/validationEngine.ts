@@ -1025,6 +1025,8 @@ function setSectionValue(
   }
 }
 
+export type RepairClass = "metadata_sync" | "substantive_rewrite";
+
 export interface RepairAttemptSummary {
   attempt: number;
   conflict_types: string[];
@@ -1034,6 +1036,7 @@ export interface RepairAttemptSummary {
     before: unknown;
     after: unknown;
     reason_codes: string[];
+    repair_class: RepairClass;
   }>;
 }
 
@@ -1051,7 +1054,11 @@ export function validateScenarioWithRepair(
   finalPayload: ScenarioPayload;
   reports: ValidationReport[];
   passed: boolean;
+  rawFirstPassPassed: boolean;
   repairsApplied: number;
+  metadataRepairsApplied: number;
+  substantiveRepairsApplied: number;
+  rejectedCollidingRepairs: number;
   attemptCount: number;
   fieldsChanged: string[];
   conflictTypes: string[];
@@ -1105,9 +1112,13 @@ export function validateScenarioWithRepair(
   };
 
   let report = runPass(0);
+  const rawFirstPassPassed = report.passed;
   reports.push(report);
 
   let repairsApplied = 0;
+  let metadataRepairsApplied = 0;
+  let substantiveRepairsApplied = 0;
+  let rejectedCollidingRepairs = 0;
   let attemptCount = 0;
   const fieldsChangedSet = new Set<string>();
   const conflictTypesSet = new Set<string>();
@@ -1165,6 +1176,7 @@ export function validateScenarioWithRepair(
           before: current.target_horizon_years,
           after: expected.target_horizon_years,
           reason_codes: ["PARAMETER_MISMATCH"],
+          repair_class: "metadata_sync",
         });
         current.target_horizon_years = expected.target_horizon_years;
       }
@@ -1178,6 +1190,7 @@ export function validateScenarioWithRepair(
           before: current.emergence_profile,
           after: expected.emergence_profile,
           reason_codes: ["PARAMETER_MISMATCH"],
+          repair_class: "metadata_sync",
         });
         current.emergence_profile = { ...expected.emergence_profile };
       }
@@ -1188,18 +1201,21 @@ export function validateScenarioWithRepair(
           before: current.regime_tags,
           after: expected.regime_tags,
           reason_codes: ["TAG_MISSING", "TAG_CONTRADICTION"],
+          repair_class: "metadata_sync",
         });
         current.regime_tags = [...expected.regime_tags];
       }
     }
 
     // 2. Targeted narrative prose re-synthesis ONLY for failing sections (only if parameters schema-valid)
+    // Substantive repairs that still collide with peers are REJECTED rather than accepted to prevent homogenization.
     if (sectionReasonCodes.size > 0 && paramValidation.schemaIssues.length === 0) {
       let secIdx = 0;
       for (const [secPath, reasons] of sectionReasonCodes.entries()) {
         secIdx += 1;
         const beforeVal = getSectionValue(current, secPath);
         let chosenValue: string | string[] | null = null;
+        let sawPeerCollision = false;
 
         // Try multiple shifted seeds to avoid peer boilerplate collisions or accidental phrase overlap
         for (let trial = 0; trial < 8; trial += 1) {
@@ -1214,7 +1230,9 @@ export function validateScenarioWithRepair(
                   (p as Record<string, unknown>).wildcards
                 ) > settings.semantic.batch_duplicate_threshold
             );
-            if (!overlapsPeer && JSON.stringify(candidate) !== JSON.stringify(beforeVal)) {
+            if (overlapsPeer) {
+              sawPeerCollision = true;
+            } else if (JSON.stringify(candidate) !== JSON.stringify(beforeVal)) {
               chosenValue = candidate;
               break;
             }
@@ -1229,13 +1247,12 @@ export function validateScenarioWithRepair(
                     settings.semantic.batch_duplicate_threshold
                 : false;
             });
-            if (!overlapsPeer && candidate !== beforeVal) {
+            if (overlapsPeer) {
+              sawPeerCollision = true;
+            } else if (candidate !== beforeVal) {
               chosenValue = candidate;
               break;
             }
-          }
-          if (chosenValue === null && trial === 7) {
-            chosenValue = candidate;
           }
         }
 
@@ -1249,7 +1266,21 @@ export function validateScenarioWithRepair(
             before: beforeVal,
             after: chosenValue,
             reason_codes: [...reasons],
+            repair_class: "substantive_rewrite",
           });
+        } else if (sawPeerCollision) {
+          rejectedCollidingRepairs += 1;
+          conflictTypesSet.add("SUBSTANTIVE_REPAIR_COLLISION_REJECTED");
+          const semanticStage = report.results.find((r) => r.stage === "semantic");
+          if (semanticStage) {
+            semanticStage.passed = false;
+            semanticStage.errors.push({
+              code: "SUBSTANTIVE_REPAIR_COLLISION_REJECTED",
+              message: `Substantive repair for '${secPath}' rejected because all 8 candidate rewrites exceeded the ${(settings.semantic.batch_duplicate_threshold * 100).toFixed(0)}% peer similarity threshold.`,
+              path: secPath,
+              severity: "error",
+            });
+          }
         }
       }
     }
@@ -1260,6 +1291,13 @@ export function validateScenarioWithRepair(
 
     attemptCount = attempt;
     repairsApplied += changes.length;
+    for (const c of changes) {
+      if (c.repair_class === "metadata_sync") {
+        metadataRepairsApplied += 1;
+      } else {
+        substantiveRepairsApplied += 1;
+      }
+    }
     const passFieldsChanged = changes.map((c) => c.field);
     for (const f of passFieldsChanged) fieldsChangedSet.add(f);
 
@@ -1290,6 +1328,8 @@ export function validateScenarioWithRepair(
 
   const terminationReason = report.passed
     ? "passed"
+    : rejectedCollidingRepairs > 0 && substantiveRepairsApplied === 0
+    ? "substantive_repair_collision_rejected"
     : attemptCount >= maxAttempts && maxAttempts > 0
     ? "max_correction_attempts_reached"
     : "validation_errors_remaining";
@@ -1298,7 +1338,11 @@ export function validateScenarioWithRepair(
     finalPayload: current,
     reports,
     passed: report.passed,
+    rawFirstPassPassed,
     repairsApplied,
+    metadataRepairsApplied,
+    substantiveRepairsApplied,
+    rejectedCollidingRepairs,
     attemptCount,
     fieldsChanged: [...fieldsChangedSet],
     conflictTypes: [...conflictTypesSet],

@@ -284,6 +284,7 @@ export interface DiagnosticGateReason {
     | "top1_provenance_capture_pct"
     | "semantic_warnings_validated"
     | "boilerplate_rate_pct"
+    | "unverified_source_share_pct"
     | "batch_sample_size"
     | "rejected_scenarios";
   severity: "blocking" | "advisory";
@@ -302,6 +303,8 @@ export interface DiagnosticGateAssessment {
     top1_provenance_capture_max_pct: number;
     max_semantic_warnings_validated: number;
     max_boilerplate_rate_pct: number;
+    max_unverified_source_share_pct?: number;
+    max_single_source_share_pct?: number;
     advisory_min_n_eff: number;
   };
   metrics: {
@@ -317,6 +320,9 @@ export interface DiagnosticGateAssessment {
     semantic_warnings_on_validated: number;
     boilerplate_scenarios: number;
     boilerplate_rate_pct: number;
+    unverified_source_share_pct?: number;
+    top1_unverified_source?: string | null;
+    top1_unverified_source_share_pct?: number;
   };
   blocking_reasons: DiagnosticGateReason[];
   flag_reasons: DiagnosticGateReason[];
@@ -483,9 +489,14 @@ export interface ScenarioItem {
     };
     validation: {
       passed: boolean;
+      raw_first_pass_passed?: boolean;
+      post_repair_passed?: boolean;
       termination_reason: string;
       iterations: number;
       repairs_applied: number;
+      metadata_repairs_applied?: number;
+      substantive_repairs_applied?: number;
+      rejected_colliding_repairs?: number;
     };
     provenance?: EvolutionProvenance;
     uncertainty_quantification?: ScenarioUncertaintyQuantification;
@@ -493,6 +504,8 @@ export interface ScenarioItem {
     structured_wildcards?: StructuredWildcardShock[];
   };
   parent_scenario_ids?: string[];
+  research_question_ids?: string[];
+  ontology_status?: "mapped" | "quarantined";
   linked_signals?: Array<{
     signal_id: string;
     title: string;
@@ -537,6 +550,8 @@ export interface SignalItem {
   content: string;
   content_hash?: string;
   canonical_identifiers?: string[];
+  research_question_ids?: string[];
+  ontology_status?: "mapped" | "quarantined";
   event_cluster_id?: string;
   corroborating_sources?: string[];
   source_multiplicity?: number;
@@ -720,6 +735,8 @@ export interface SourceGovernanceEntry {
 export interface ClassifierBenchmarkSummary {
   benchmark_name: string;
   benchmark_version?: string;
+  classifier_version?: string;
+  classifier_sha256?: string;
   legacy_fixture_excluded?: boolean;
   total_cases: number;
   multi_label_cases?: number;
@@ -730,8 +747,24 @@ export interface ClassifierBenchmarkSummary {
   ai_domain_accuracy_pct: number;
   noise_rejection_rate_pct: number;
   macro_f1_pct: number;
+  macro_f1_substantive_pct?: number;
   ai_domain_macro_f1_pct?: number;
   micro_f1_pct?: number;
+  bootstrap_ci95?: {
+    iterations: number;
+    seed: number;
+    macro_f1_pct: [number, number];
+    macro_f1_substantive_pct: [number, number];
+    micro_f1_pct: [number, number];
+    primary_accuracy_pct: [number, number];
+  };
+  leakage_audit?: {
+    status: "pass" | "warning";
+    self_authored_fixture_excluded: boolean;
+    duplicate_titles_count: number;
+    exact_content_duplicates_count: number;
+    notes: string[];
+  };
   ai_context_gate?: {
     ai_positive_count: number;
     non_ai_count: number;
@@ -780,6 +813,8 @@ export interface ClassifierBenchmarkSummary {
   }>;
 }
 
+export type ObservationDataOrigin = "verified_external" | "illustrative_seed";
+
 export interface QuantitativeObservation {
   id: string;
   indicator_id: string;
@@ -789,6 +824,7 @@ export interface QuantitativeObservation {
   source_name: string;
   source_url: string | null;
   note: string | null;
+  data_origin?: ObservationDataOrigin;
   created_at: string;
 }
 
@@ -803,9 +839,21 @@ export interface ForesightScorecard {
   forecast_prob: number;
   status: ScorecardStatus;
   resolution_note: string | null;
+  resolution_criteria?: string | null;
+  pre_registered?: boolean;
+  is_backfill?: boolean;
   brier_score: number | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface CalibrationBin {
+  label: string;
+  min_prob: number;
+  max_prob: number;
+  count: number;
+  mean_forecast_prob: number | null;
+  empirical_yes_rate: number | null;
 }
 
 export interface CohortTierSummary {
@@ -820,6 +868,8 @@ export interface CohortTierSummary {
   avg_decisiveness: number;
   avg_autonomy: number;
   avg_productivity: number;
+  is_pilot?: boolean;
+  comparative_eligible?: boolean;
 }
 
 export interface CentralVsFrontierSummary {
@@ -834,8 +884,13 @@ export interface ExternalValiditySummary {
   total_questions: number;
   open_count: number;
   resolved_count: number;
+  prospective_resolved_count?: number;
+  backfill_resolved_count?: number;
   ambiguous_count: number;
   mean_brier_score: number | null;
+  brier_skill_score?: number | null;
+  backfill_brier_score?: number | null;
+  calibration_bins?: CalibrationBin[];
   calibration_status: "insufficient_data" | "preliminary" | "active";
   note: string;
   scorecards: ForesightScorecard[];
@@ -844,6 +899,8 @@ export interface ExternalValiditySummary {
 export interface EmpiricalLayerData {
   summary_status: "insufficient_data" | "partial" | "adequate";
   observations_count?: number;
+  verified_observations_count?: number;
+  illustrative_seed_count?: number;
   note: string;
   indicators: Array<{
     id: string;
@@ -851,6 +908,7 @@ export interface EmpiricalLayerData {
     unit: string;
     observed_signal_mentions: number;
     observation_count?: number;
+    seed_observation_count?: number;
     distinct_dates?: number;
     latest_value?: number | null;
     latest_date?: string | null;
@@ -928,7 +986,12 @@ export interface AnalysisSuiteData {
     n_eff_total?: number;
     validated_scenarios: number;
     well_formed_scenarios?: number;
+    raw_first_pass_scenarios?: number;
+    repaired_to_pass_scenarios?: number;
     rejected_scenarios?: number;
+    metadata_repairs_applied?: number;
+    substantive_repairs_applied?: number;
+    rejected_colliding_repairs?: number;
     signals: number;
     provenance_links: number;
     validated_trends: number;
@@ -1093,10 +1156,19 @@ export interface AnalysisSuiteData {
     validation_disclosure?: {
       checks_enforced: string[];
       blind_spots: string[];
+      raw_first_pass_scenarios?: number;
+      raw_first_pass_rate_pct?: number;
+      repaired_to_pass_scenarios?: number;
       well_formed_scenarios: number;
+      post_repair_pass_scenarios?: number;
+      post_repair_pass_rate_pct?: number;
       rejected_scenarios: number;
+      unresolved_failures?: number;
       well_formed_rate_pct: number;
       rejection_rate_pct: number;
+      metadata_repairs_applied?: number;
+      substantive_repairs_applied?: number;
+      rejected_colliding_repairs?: number;
     };
     calibration_series: Array<{
       filename: string;
@@ -1166,6 +1238,7 @@ export interface AnalysisSuiteData {
   empirical_layer?: EmpiricalLayerData;
   quantitative_observations?: QuantitativeObservation[];
   external_validity?: ExternalValiditySummary;
+  research_question_balance?: ResearchQuestionBalanceSummary;
 }
 
 export interface OllamaInstalledModel {
@@ -1281,3 +1354,33 @@ export interface CustomPhaseSpaceConfig {
   sizeKey: NumericScenarioParameterKey | "none";
   includeInReport: boolean;
 }
+
+export interface ResearchQuestionCoverageRow {
+  id: string;
+  code: string;
+  label: string;
+  question: string;
+  signals_count: number;
+  signals_share_pct: number;
+  scenarios_count: number;
+  scenarios_share_pct: number;
+  total_count: number;
+  coverage_status: "balanced" | "thin" | "empty";
+}
+
+export interface ResearchQuestionBalanceSummary {
+  total_questions: number;
+  total_signals: number;
+  mapped_signals: number;
+  quarantined_signals: number;
+  total_scenarios: number;
+  mapped_scenarios: number;
+  quarantined_scenarios: number;
+  quarantined_signal_ids: string[];
+  quarantined_scenario_ids: string[];
+  thin_questions: string[];
+  empty_questions: string[];
+  balance_score_pct: number;
+  rows: ResearchQuestionCoverageRow[];
+}
+

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { getSourceGovernance } from "./feedConnectors.ts";
+import { classifySignalResearchQuestions } from "./researchQuestionOntology.ts";
 import type {
   DimensionDirectionAnnotation,
   EventClusteringSummary,
@@ -22,6 +23,7 @@ export const ALL_CLASSIFICATION_OUTCOMES = [
   "general_weak_signal",
 ] as const;
 
+export const CLASSIFIER_VERSION = "rule-multilabel-v2.1";
 const MULTI_LABEL_SCORE_THRESHOLD = 1.05;
 
 const DEFAULT_CATEGORIES: Record<string, string[]> = {
@@ -1866,6 +1868,12 @@ export function processRawSignal(input: {
     content,
     input.source_url ?? null
   );
+  const ontologyTag = classifySignalResearchQuestions({
+    classification: cls.classification,
+    secondary_classifications: cls.predictedLabels,
+    title,
+    content,
+  });
   const contentHash = crypto
     .createHash("sha256")
     .update(`${title.toLowerCase()}|${content.toLowerCase()}`)
@@ -1893,6 +1901,8 @@ export function processRawSignal(input: {
     content,
     direction_profile: directionProfile,
     canonical_identifiers: canonicalIdentifiers,
+    research_question_ids: ontologyTag.research_question_ids,
+    ontology_status: ontologyTag.ontology_status,
     metadata: {
       classification_confidence: cls.confidence,
       classification_terms: cls.matchedTerms,
@@ -1900,6 +1910,8 @@ export function processRawSignal(input: {
       domain_scores: cls.normalizedScores,
       ai_domain_verified: cls.aiContextVerified,
       unclassified_residual: cls.classification === "general_weak_signal",
+      research_question_ids: ontologyTag.research_question_ids,
+      ontology_status: ontologyTag.ontology_status,
       direction_profile: directionProfile,
       canonical_identifiers: canonicalIdentifiers,
       relevance_breakdown: {
@@ -2482,9 +2494,28 @@ export interface ExternalBenchmarkFixture {
   items: ExternalBenchmarkItem[];
 }
 
+export interface ClassifierBootstrapCi95 {
+  iterations: number;
+  seed: number;
+  macro_f1_pct: [number, number];
+  macro_f1_substantive_pct: [number, number];
+  micro_f1_pct: [number, number];
+  primary_accuracy_pct: [number, number];
+}
+
+export interface ClassifierLeakageAudit {
+  status: "pass" | "warning";
+  self_authored_fixture_excluded: boolean;
+  duplicate_titles_count: number;
+  exact_content_duplicates_count: number;
+  notes: string[];
+}
+
 export interface ClassifierBenchmarkResult {
   benchmark_name: string;
   benchmark_version: string;
+  classifier_version: string;
+  classifier_sha256: string;
   legacy_fixture_excluded: boolean;
   total_cases: number;
   multi_label_cases: number;
@@ -2495,8 +2526,11 @@ export interface ClassifierBenchmarkResult {
   ai_domain_accuracy_pct: number;
   noise_rejection_rate_pct: number;
   macro_f1_pct: number;
+  macro_f1_substantive_pct: number;
   ai_domain_macro_f1_pct: number;
   micro_f1_pct: number;
+  bootstrap_ci95: ClassifierBootstrapCi95;
+  leakage_audit: ClassifierLeakageAudit;
   ai_context_gate: {
     ai_positive_count: number;
     non_ai_count: number;
@@ -2758,6 +2792,42 @@ export function loadExternalBenchmarkFixture(): ExternalBenchmarkFixture {
 
 let cachedBenchmark: ClassifierBenchmarkResult | null = null;
 
+export function computeClassifierSha256(): string {
+  const canonicalCategories = Object.fromEntries(
+    Object.keys(DEFAULT_CATEGORIES)
+      .sort()
+      .map((k) => [k, [...DEFAULT_CATEGORIES[k]].sort()])
+  );
+  const payload = JSON.stringify({
+    version: CLASSIFIER_VERSION,
+    outcomes: [...ALL_CLASSIFICATION_OUTCOMES],
+    multi_label_threshold: MULTI_LABEL_SCORE_THRESHOLD,
+    categories: canonicalCategories,
+  });
+  return crypto.createHash("sha256").update(payload).digest("hex");
+}
+
+function deterministicUnitRng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function percentile95(values: number[]): [number, number] {
+  if (values.length === 0) return [0, 0];
+  const sorted = [...values].sort((a, b) => a - b);
+  const loIdx = Math.max(0, Math.floor(sorted.length * 0.025));
+  const hiIdx = Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.975) - 1);
+  return [
+    Math.round(sorted[loIdx] * 10) / 10,
+    Math.round(sorted[hiIdx] * 10) / 10,
+  ];
+}
+
 export function clearClassifierBenchmarkCache(): void {
   cachedBenchmark = null;
 }
@@ -2810,8 +2880,24 @@ export function evaluateClassifierBenchmark(
   let gateTn = 0;
 
   const misclassified: ClassifierBenchmarkResult["misclassified_cases"] = [];
+  const itemOutcomes: Array<{
+    primaryCorrect: boolean;
+    expectedSet: Set<string>;
+    predictedSet: Set<string>;
+  }> = [];
+  const seenTitles = new Set<string>();
+  const seenContents = new Set<string>();
+  let duplicateTitlesCount = 0;
+  let exactContentDuplicatesCount = 0;
 
   for (const item of fixture.items) {
+    const normTitle = item.title.trim().toLowerCase();
+    const normContent = item.content.trim().toLowerCase();
+    if (normTitle && seenTitles.has(normTitle)) duplicateTitlesCount += 1;
+    else seenTitles.add(normTitle);
+    if (normContent && seenContents.has(normContent)) exactContentDuplicatesCount += 1;
+    else seenContents.add(normContent);
+
     const cleaned = sanitizeLegacyConnectorBoilerplate(item.content);
     const cls = classifySignal(item.title, cleaned, item.signal_type || "", item.source_name);
     const rel = scoreSignalRelevance(
@@ -2837,6 +2923,11 @@ export function evaluateClassifierBenchmark(
     if (predPrimary === expPrimary) {
       primaryCorrect += 1;
     }
+    itemOutcomes.push({
+      primaryCorrect: predPrimary === expPrimary,
+      expectedSet,
+      predictedSet,
+    });
 
     // Multi-label per-class TP / FP / FN
     let itemTp = 0;
@@ -2974,9 +3065,86 @@ export function evaluateClassifierBenchmark(
   const gateFnrPct = Math.round((gateFn / Math.max(1, gateTp + gateFn)) * 1000) / 10;
   const gateFprPct = Math.round((gateFp / Math.max(1, gateFp + gateTn)) * 1000) / 10;
 
+  // Deterministic bootstrap 95% CIs (B=400) for Macro F1, substantive-class Macro F1, Micro F1, Primary Acc
+  const BOOTSTRAP_ITERS = 400;
+  const BOOTSTRAP_SEED = 20261218;
+  const bRng = deterministicUnitRng(BOOTSTRAP_SEED);
+  const bMacro: number[] = [];
+  const bMacroSubst: number[] = [];
+  const bMicro: number[] = [];
+  const bAcc: number[] = [];
+  const substantiveClasses = classes.filter((c) => c !== "general_weak_signal");
+
+  for (let b = 0; b < BOOTSTRAP_ITERS; b += 1) {
+    const bTp = new Map<string, number>();
+    const bFp = new Map<string, number>();
+    const bFn = new Map<string, number>();
+    let corr = 0;
+    let tTp = 0;
+    let tFp = 0;
+    let tFn = 0;
+    for (let k = 0; k < itemOutcomes.length; k += 1) {
+      const idx = Math.floor(bRng() * itemOutcomes.length);
+      const rec = itemOutcomes[idx];
+      if (rec.primaryCorrect) corr += 1;
+      for (const c of classes) {
+        const inE = rec.expectedSet.has(c);
+        const inP = rec.predictedSet.has(c);
+        if (inE && inP) {
+          bTp.set(c, (bTp.get(c) ?? 0) + 1);
+          tTp += 1;
+        } else if (!inE && inP) {
+          bFp.set(c, (bFp.get(c) ?? 0) + 1);
+          tFp += 1;
+        } else if (inE && !inP) {
+          bFn.set(c, (bFn.get(c) ?? 0) + 1);
+          tFn += 1;
+        }
+      }
+    }
+    const f1For = (c: string) => {
+      const tp = bTp.get(c) ?? 0;
+      const fp = bFp.get(c) ?? 0;
+      const fn = bFn.get(c) ?? 0;
+      const p = tp + fp > 0 ? tp / (tp + fp) : 0;
+      const r = tp + fn > 0 ? tp / (tp + fn) : 0;
+      return p + r > 0 ? ((2 * p * r) / (p + r)) * 100 : 0;
+    };
+    const mAll = classes.reduce((acc, c) => acc + f1For(c), 0) / Math.max(1, classes.length);
+    const mSub =
+      substantiveClasses.reduce((acc, c) => acc + f1For(c), 0) /
+      Math.max(1, substantiveClasses.length);
+    const mp = tTp + tFp > 0 ? tTp / (tTp + tFp) : 0;
+    const mr = tTp + tFn > 0 ? tTp / (tTp + tFn) : 0;
+    const mi = mp + mr > 0 ? ((2 * mp * mr) / (mp + mr)) * 100 : 0;
+    bMacro.push(mAll);
+    bMacroSubst.push(mSub);
+    bMicro.push(mi);
+    bAcc.push((corr / Math.max(1, itemOutcomes.length)) * 100);
+  }
+
+  const macroF1Rounded = Math.round(macroF1 * 10) / 10;
+  const macroF1SubstRounded = Math.round(aiDomainMacroF1 * 10) / 10;
+  const leakageNotes: string[] = [];
+  if (duplicateTitlesCount > 0) {
+    leakageNotes.push(`${duplicateTitlesCount} duplicate title(s) detected in benchmark fixture.`);
+  }
+  if (exactContentDuplicatesCount > 0) {
+    leakageNotes.push(
+      `${exactContentDuplicatesCount} exact content duplicate(s) detected in benchmark fixture.`
+    );
+  }
+  if (leakageNotes.length === 0) {
+    leakageNotes.push(
+      "Zero duplicate titles or exact content overlaps within OASIOS-External-Eval-v1; legacy 24-item self-authored gold set excluded."
+    );
+  }
+
   cachedBenchmark = {
     benchmark_name: fixture.benchmark_name,
     benchmark_version: fixture.version,
+    classifier_version: CLASSIFIER_VERSION,
+    classifier_sha256: computeClassifierSha256(),
     legacy_fixture_excluded: true,
     total_cases: fixture.items.length,
     multi_label_cases: multiLabelCases,
@@ -2986,9 +3154,25 @@ export function evaluateClassifierBenchmark(
     multi_label_jaccard_pct: Math.round((jaccardSum / n) * 1000) / 10,
     ai_domain_accuracy_pct: Math.round((aiPrimaryCorrect / Math.max(1, aiTotal)) * 1000) / 10,
     noise_rejection_rate_pct: Math.round((noiseRejected / Math.max(1, noiseTotal)) * 1000) / 10,
-    macro_f1_pct: Math.round(macroF1 * 10) / 10,
-    ai_domain_macro_f1_pct: Math.round(aiDomainMacroF1 * 10) / 10,
+    macro_f1_pct: macroF1Rounded,
+    macro_f1_substantive_pct: macroF1SubstRounded,
+    ai_domain_macro_f1_pct: macroF1SubstRounded,
     micro_f1_pct: Math.round(microF1 * 10) / 10,
+    bootstrap_ci95: {
+      iterations: BOOTSTRAP_ITERS,
+      seed: BOOTSTRAP_SEED,
+      macro_f1_pct: percentile95(bMacro),
+      macro_f1_substantive_pct: percentile95(bMacroSubst),
+      micro_f1_pct: percentile95(bMicro),
+      primary_accuracy_pct: percentile95(bAcc),
+    },
+    leakage_audit: {
+      status: duplicateTitlesCount === 0 && exactContentDuplicatesCount === 0 ? "pass" : "warning",
+      self_authored_fixture_excluded: true,
+      duplicate_titles_count: duplicateTitlesCount,
+      exact_content_duplicates_count: exactContentDuplicatesCount,
+      notes: leakageNotes,
+    },
     ai_context_gate: {
       ai_positive_count: gateTp + gateFn,
       non_ai_count: gateFp + gateTn,

@@ -5,6 +5,7 @@ import path from "node:path";
 import { EVOLUTION_OBJECTIVE_SPECS } from "./evolutionEngine.ts";
 import { getSourceGovernance, type SourceReviewStatus } from "./feedConnectors.ts";
 import { SeededRandom } from "./prng.ts";
+import { computeResearchQuestionBalance } from "./researchQuestionOntology.ts";
 import {
   clusterSignalEvents,
   detectValidatedTrendsReport,
@@ -148,7 +149,7 @@ function readModelConfigSummary(): {
         string,
         unknown
       >;
-      const unifiedModel = String(parsed.model ?? parsed.default_model ?? "qwen2.5:3b");
+      const unifiedModel = String(parsed.model ?? parsed.default_model ?? "Gemma3:4b");
       return {
         provider: String(parsed.provider ?? "ollama"),
         default_model: unifiedModel,
@@ -166,7 +167,7 @@ function readModelConfigSummary(): {
   }
   return {
     provider: "ollama",
-    default_model: "qwen2.5:3b",
+    default_model: "Gemma3:4b",
     temperature: 0.7,
     top_p: 0.9,
     host: "http://localhost:11434",
@@ -1109,18 +1110,91 @@ export function buildAnalysisSuite(input: {
     }
   );
 
+  const METADATA_REPAIR_FIELDS = new Set([
+    "target_horizon_years",
+    "emergence_profile",
+    "regime_tags",
+  ]);
+  const iter0ByScenario = new Map<string, ValidationRecord[]>();
+  for (const vr of validationResults) {
+    if ((vr.correction_iteration ?? 0) === 0) {
+      const list = iter0ByScenario.get(vr.scenario_id) ?? [];
+      list.push(vr);
+      iter0ByScenario.set(vr.scenario_id, list);
+    }
+  }
+
+  let rawFirstPassCount = 0;
+  let repairedToPassCount = 0;
+  let metadataRepairsTotal = 0;
+  let substantiveRepairsTotal = 0;
+  let rejectedCollidingRepairsTotal = 0;
+  for (const s of scenarios) {
+    const valMeta = (s.assembled_data?.validation ?? {}) as {
+      raw_first_pass_passed?: boolean;
+      repairs_applied?: number;
+      metadata_repairs_applied?: number;
+      substantive_repairs_applied?: number;
+      rejected_colliding_repairs?: number;
+      fields_changed?: string[];
+    };
+    const iter0 = iter0ByScenario.get(s.id);
+    const rawPassed =
+      typeof valMeta.raw_first_pass_passed === "boolean"
+        ? valMeta.raw_first_pass_passed
+        : iter0 && iter0.length > 0
+        ? iter0.every((v) => v.passed)
+        : s.status === "validated" &&
+          Number(s.assembled_data?.correction_attempts ?? 0) === 0;
+    if (rawPassed) {
+      rawFirstPassCount += 1;
+    } else if (s.status === "validated") {
+      repairedToPassCount += 1;
+    }
+
+    if (
+      typeof valMeta.metadata_repairs_applied === "number" ||
+      typeof valMeta.substantive_repairs_applied === "number"
+    ) {
+      metadataRepairsTotal += Number(valMeta.metadata_repairs_applied ?? 0);
+      substantiveRepairsTotal += Number(valMeta.substantive_repairs_applied ?? 0);
+    } else if (Array.isArray(valMeta.fields_changed) && valMeta.fields_changed.length > 0) {
+      for (const f of valMeta.fields_changed) {
+        if (METADATA_REPAIR_FIELDS.has(f)) metadataRepairsTotal += 1;
+        else substantiveRepairsTotal += 1;
+      }
+    } else {
+      const legacyRepairs = Number(valMeta.repairs_applied ?? 0);
+      if (Number.isFinite(legacyRepairs) && legacyRepairs > 0) {
+        substantiveRepairsTotal += legacyRepairs;
+      }
+    }
+    rejectedCollidingRepairsTotal += Number(valMeta.rejected_colliding_repairs ?? 0);
+  }
+
   const wellFormedCount = scenarios.filter((s) => s.status === "validated").length;
   const rejectedCount = scenarios.filter((s) => s.status === "rejected").length;
   const validationDisclosure = {
     checks_enforced: VALIDATOR_CAPABILITY_DISCLOSURE.can_catch,
     blind_spots: VALIDATOR_CAPABILITY_DISCLOSURE.cannot_catch,
     ...VALIDATOR_CAPABILITY_DISCLOSURE,
+    raw_first_pass_scenarios: rawFirstPassCount,
+    raw_first_pass_rate_pct:
+      scenarios.length > 0 ? ROUND1((rawFirstPassCount / scenarios.length) * 100) : 0,
+    repaired_to_pass_scenarios: repairedToPassCount,
     well_formed_scenarios: wellFormedCount,
+    post_repair_pass_scenarios: wellFormedCount,
+    post_repair_pass_rate_pct:
+      scenarios.length > 0 ? ROUND1((wellFormedCount / scenarios.length) * 100) : 0,
     rejected_scenarios: rejectedCount,
+    unresolved_failures: rejectedCount,
     well_formed_rate_pct:
       scenarios.length > 0 ? ROUND1((wellFormedCount / scenarios.length) * 100) : 0,
     rejection_rate_pct:
       scenarios.length > 0 ? ROUND1((rejectedCount / scenarios.length) * 100) : 0,
+    metadata_repairs_applied: metadataRepairsTotal,
+    substantive_repairs_applied: substantiveRepairsTotal,
+    rejected_colliding_repairs: rejectedCollidingRepairsTotal,
   };
 
   // 12. Calibration Series & Scenario-Weighted Non-Mock Breakdown Per Model
@@ -1316,27 +1390,41 @@ export function buildAnalysisSuite(input: {
     },
   ];
 
+  const verifiedObsCountTotal = quantitativeObservations.filter(
+    (o) => o.data_origin !== "illustrative_seed"
+  ).length;
+  const seedObsCountTotal = quantitativeObservations.length - verifiedObsCountTotal;
+
   const dynamicIndicators = indicatorMeta.map((meta) => {
-    const series = [...(obsByIndicator.get(meta.id) ?? [])].sort((a, b) =>
+    const allSeries = [...(obsByIndicator.get(meta.id) ?? [])].sort((a, b) =>
       a.observed_date.localeCompare(b.observed_date)
     );
-    const distinctDates = new Set(series.map((o) => o.observed_date.slice(0, 10))).size;
-    const obsCount = series.length;
-    const latest = obsCount > 0 ? series[obsCount - 1] : null;
-    const prev = obsCount > 1 ? series[obsCount - 2] : null;
+    const verifiedSeries = allSeries.filter(
+      (o) => o.data_origin !== "illustrative_seed"
+    );
+    const seedCount = allSeries.length - verifiedSeries.length;
+    const distinctDates = new Set(
+      verifiedSeries.map((o) => o.observed_date.slice(0, 10))
+    ).size;
+    const obsCount = verifiedSeries.length;
+    const latest = obsCount > 0 ? verifiedSeries[obsCount - 1] : null;
+    const prev = obsCount > 1 ? verifiedSeries[obsCount - 2] : null;
     const trendDelta =
       latest && prev ? ROUND3(latest.value - prev.value) : null;
 
     let adequacy: "insufficient_data" | "partial" | "adequate" = "insufficient_data";
-    let reason = meta.emptyReason;
+    let reason =
+      seedCount > 0
+        ? `${seedCount} illustrative seed point(s) excluded from adequacy scoring; log >=3 verified external observations for partial status.`
+        : meta.emptyReason;
     if (obsCount >= 6 && distinctDates >= 2) {
       adequacy = "adequate";
-      reason = `${obsCount} measured observations spanning ${distinctDates} distinct dates (latest ${latest?.value} ${latest?.unit || meta.unit} on ${latest?.observed_date}).`;
+      reason = `${obsCount} verified external observations spanning ${distinctDates} distinct dates (latest ${latest?.value} ${latest?.unit || meta.unit} on ${latest?.observed_date}).`;
     } else if (obsCount >= 3) {
       adequacy = "partial";
-      reason = `${obsCount} quantitative observations logged across ${distinctDates} distinct date(s); >=6 across >=2 dates required for adequate calibration.`;
+      reason = `${obsCount} verified external observations logged across ${distinctDates} distinct date(s); >=6 across >=2 dates required for adequate calibration.`;
     } else if (obsCount > 0) {
-      reason = `Only ${obsCount} quantitative observation(s) logged so far; >=3 observations needed for partial status.`;
+      reason = `Only ${obsCount} verified external observation(s) logged so far; >=3 observations needed for partial status.`;
     }
 
     return {
@@ -1345,6 +1433,7 @@ export function buildAnalysisSuite(input: {
       unit: meta.unit,
       observed_signal_mentions: meta.observed_signal_mentions,
       observation_count: obsCount,
+      seed_observation_count: seedCount,
       distinct_dates: distinctDates,
       latest_value: latest ? ROUND3(latest.value) : null,
       latest_date: latest ? latest.observed_date : null,
@@ -1362,7 +1451,7 @@ export function buildAnalysisSuite(input: {
   const empiricalSummaryStatus: "insufficient_data" | "partial" | "adequate" =
     adequateIndCount >= 2 && partialOrAdequateCount === dynamicIndicators.length
       ? "adequate"
-      : partialOrAdequateCount > 0 || quantitativeObservations.length > 0
+      : partialOrAdequateCount > 0 || verifiedObsCountTotal > 0
       ? "partial"
       : "insufficient_data";
 
@@ -1376,10 +1465,14 @@ export function buildAnalysisSuite(input: {
   const empiricalLayer = {
     summary_status: empiricalSummaryStatus,
     observations_count: quantitativeObservations.length,
+    verified_observations_count: verifiedObsCountTotal,
+    illustrative_seed_count: seedObsCountTotal,
     note:
-      quantitativeObservations.length === 0
+      verifiedObsCountTotal === 0 && seedObsCountTotal === 0
         ? "OASIOS currently ingests text abstracts/metadata without logged quantitative time-series points; indicators carry explicit 'insufficient_data' flags until measured panel observations are ingested."
-        : `${quantitativeObservations.length} quantitative observation(s) logged (${adequateIndCount}/4 indicators adequate, ${partialOrAdequateCount}/4 partial+adequate). Unpopulated indicators remain flagged 'insufficient_data'.`,
+        : verifiedObsCountTotal === 0
+        ? `${seedObsCountTotal} illustrative seed point(s) present, but 0 verified external observations logged — indicators remain 'insufficient_data' until real source-cited measurements are imported.`
+        : `${verifiedObsCountTotal} verified external observation(s) logged${seedObsCountTotal > 0 ? ` (${seedObsCountTotal} illustrative seed excluded)` : ""} (${adequateIndCount}/4 indicators adequate, ${partialOrAdequateCount}/4 partial+adequate).`,
     indicators: dynamicIndicators,
     claims: [
       {
@@ -1394,10 +1487,10 @@ export function buildAnalysisSuite(input: {
           | "adequate",
         verdict:
           alignObsCount >= 6
-            ? `Backed by ${alignObsCount} logged eval observations (latest ${indMap.get("ind_alignment_eval_pass")?.latest_value ?? "n/a"}%).`
+            ? `Backed by ${alignObsCount} verified eval observations (latest ${indMap.get("ind_alignment_eval_pass")?.latest_value ?? "n/a"}%).`
             : alignObsCount > 0
-            ? `${alignObsCount} eval observation(s) logged; insufficient longitudinal panel density to resolve claim.`
-            : "Unresolved empirical claim: generator assumptions vary widely across methods and lack longitudinal eval calibration.",
+            ? `${alignObsCount} verified eval observation(s) logged; insufficient longitudinal panel density to resolve claim.`
+            : "Unresolved empirical claim: generator assumptions vary widely across methods and lack verified longitudinal eval calibration.",
       },
       {
         id: "claim_compute_concentration",
@@ -1412,9 +1505,9 @@ export function buildAnalysisSuite(input: {
           : "insufficient_data") as "insufficient_data" | "partial" | "adequate",
         verdict:
           computePlusTreatyObsCount >= 6
-            ? `${computePlusTreatyObsCount} quantitative compute and metering observations logged across tracked hubs.`
+            ? `${computePlusTreatyObsCount} verified compute and metering observations logged across tracked hubs.`
             : computePlusTreatyObsCount > 0
-            ? `${computePlusTreatyObsCount} quantitative compute/metering observations logged; macro concentration panel still sparse.`
+            ? `${computePlusTreatyObsCount} verified compute/metering observations logged; macro concentration panel still sparse.`
             : "Supported only by qualitative preprint/blog frequency; open-weights diffusion benchmarks remain incomplete.",
       },
     ],
@@ -1447,42 +1540,89 @@ export function buildAnalysisSuite(input: {
     trends: {
       validated_theme_count: validatedTrends.trends.length,
       adequacy:
-        quantitativeObservations.length > 0
+        verifiedObsCountTotal > 0
           ? "text_abstract_cooccurrence_plus_panel"
           : ("text_abstract_cooccurrence_only" as const),
       status_label:
-        quantitativeObservations.length > 0
-          ? `Text co-occurrence validated · ${quantitativeObservations.length} panel points (${empiricalSummaryStatus})`
+        verifiedObsCountTotal > 0
+          ? `Text co-occurrence validated · ${verifiedObsCountTotal} verified panel points (${empiricalSummaryStatus})`
           : validatedTrends.trends.length > 0
-          ? "Text co-occurrence validated (time-series baseline insufficient_data)"
+          ? "Text co-occurrence validated (verified time-series baseline insufficient_data)"
           : "insufficient_data",
     },
   };
 
-  // 14b. Lightweight External Validity Layer (Foresight Scorecards & Brier Calibration)
+  // 14b. External Validity Layer (Prospective Pre-Registered Foresight Scorecards & Brier Calibration)
   const sortedScorecards = [...foresightScorecards].sort((a, b) =>
     b.issued_date.localeCompare(a.issued_date)
   );
   const resolvedBinary = sortedScorecards.filter(
     (s) => s.status === "resolved_yes" || s.status === "resolved_no"
   );
+  const prospectiveResolved = resolvedBinary.filter((s) => !s.is_backfill);
+  const backfillResolved = resolvedBinary.filter((s) => Boolean(s.is_backfill));
   const openCount = sortedScorecards.filter((s) => s.status === "open").length;
   const ambiguousCount = sortedScorecards.filter((s) => s.status === "ambiguous").length;
-  const brierValues = resolvedBinary.map((s) => {
+
+  const scoreItem = (s: ForesightScorecard): number => {
     if (typeof s.brier_score === "number" && Number.isFinite(s.brier_score)) {
       return s.brier_score;
     }
     const outcome = s.status === "resolved_yes" ? 1 : 0;
     return (s.forecast_prob - outcome) ** 2;
-  });
+  };
+
+  const prospectiveBriers = prospectiveResolved.map(scoreItem);
+  const backfillBriers = backfillResolved.map(scoreItem);
   const meanBrier =
-    brierValues.length > 0
-      ? ROUND4(brierValues.reduce((a, b) => a + b, 0) / brierValues.length)
+    prospectiveBriers.length > 0
+      ? ROUND4(prospectiveBriers.reduce((a, b) => a + b, 0) / prospectiveBriers.length)
       : null;
+  const brierSkillScore =
+    meanBrier !== null ? ROUND4(1 - meanBrier / 0.25) : null;
+  const backfillBrier =
+    backfillBriers.length > 0
+      ? ROUND4(backfillBriers.reduce((a, b) => a + b, 0) / backfillBriers.length)
+      : null;
+
+  const calibrationBins = [
+    { label: "0–19%", min_prob: 0, max_prob: 0.2 },
+    { label: "20–39%", min_prob: 0.2, max_prob: 0.4 },
+    { label: "40–59%", min_prob: 0.4, max_prob: 0.6 },
+    { label: "60–79%", min_prob: 0.6, max_prob: 0.8 },
+    { label: "80–100%", min_prob: 0.8, max_prob: 1.01 },
+  ].map((bin) => {
+    const members = prospectiveResolved.filter(
+      (s) => s.forecast_prob >= bin.min_prob && s.forecast_prob < bin.max_prob
+    );
+    if (members.length === 0) {
+      return {
+        label: bin.label,
+        min_prob: bin.min_prob,
+        max_prob: bin.max_prob > 1 ? 1 : bin.max_prob,
+        count: 0,
+        mean_forecast_prob: null,
+        empirical_yes_rate: null,
+      };
+    }
+    const meanProb =
+      members.reduce((sum, s) => sum + s.forecast_prob, 0) / members.length;
+    const yesRate =
+      members.filter((s) => s.status === "resolved_yes").length / members.length;
+    return {
+      label: bin.label,
+      min_prob: bin.min_prob,
+      max_prob: bin.max_prob > 1 ? 1 : bin.max_prob,
+      count: members.length,
+      mean_forecast_prob: ROUND3(meanProb),
+      empirical_yes_rate: ROUND3(yesRate),
+    };
+  });
+
   const calibrationStatus: "insufficient_data" | "preliminary" | "active" =
-    resolvedBinary.length === 0
+    prospectiveResolved.length === 0
       ? "insufficient_data"
-      : resolvedBinary.length < 5
+      : prospectiveResolved.length < 5
       ? "preliminary"
       : "active";
 
@@ -1490,15 +1630,20 @@ export function buildAnalysisSuite(input: {
     total_questions: sortedScorecards.length,
     open_count: openCount,
     resolved_count: resolvedBinary.length,
+    prospective_resolved_count: prospectiveResolved.length,
+    backfill_resolved_count: backfillResolved.length,
     ambiguous_count: ambiguousCount,
     mean_brier_score: meanBrier,
+    brier_skill_score: brierSkillScore,
+    backfill_brier_score: backfillBrier,
+    calibration_bins: calibrationBins,
     calibration_status: calibrationStatus,
     note:
       sortedScorecards.length === 0
-        ? "No external foresight calibration questions recorded yet (0 resolved). Add dated falsifiable predictions below to anchor Brier scoring without claiming predictive accuracy."
-        : resolvedBinary.length === 0
-        ? `${sortedScorecards.length} foresight question(s) open; 0 resolved so Brier calibration remains insufficient_data until target dates resolve.`
-        : `${resolvedBinary.length} resolved foresight question(s) scored (mean Brier ${meanBrier?.toFixed(4) ?? "n/a"}, lower is better; 0.2500 = uniform coin flip baseline).`,
+        ? "No external foresight calibration questions recorded yet (0 resolved). Add pre-registered dated predictions below to anchor prospective Brier scoring."
+        : prospectiveResolved.length === 0
+        ? `${openCount} pre-registered question(s) open; 0 prospective resolved${backfillResolved.length > 0 ? ` (${backfillResolved.length} backfilled excluded from live calibration, Brier=${backfillBrier?.toFixed(4)})` : ""} — live Brier calibration remains insufficient_data.`
+        : `${prospectiveResolved.length} prospective resolved question(s) scored (Brier=${meanBrier?.toFixed(4)}, skill vs. 0.25 coin flip=${brierSkillScore !== null ? `${brierSkillScore >= 0 ? "+" : ""}${brierSkillScore.toFixed(3)}` : "n/a"})${backfillResolved.length > 0 ? ` · ${backfillResolved.length} backfill excluded` : ""}.`,
     scorecards: sortedScorecards,
   };
 
@@ -1729,11 +1874,14 @@ export function buildAnalysisSuite(input: {
     );
 
     const validatedInGroup = group.filter((s) => s.status === "validated").length;
+    const isPilot = count < 10 || effN < 5;
     return {
       count,
       n_eff: ROUND1(effN),
       diversity_ratio: ROUND3(effN / count),
-      low_sample_warning: effN < 10,
+      low_sample_warning: isPilot,
+      is_pilot: isPilot,
+      comparative_eligible: !isPilot,
       validated_count: validatedInGroup,
       rejected_count: count - validatedInGroup,
       distinct_regimes: regimes.size,
@@ -1785,10 +1933,11 @@ export function buildAnalysisSuite(input: {
       };
     }
     const effN = computeEffectiveSampleSize(group, scenarios);
+    const isPilot = count < 10 || effN < 5;
     const meanOf = (fn: (s: ScenarioRecord) => number) =>
       ROUND3(group.reduce((acc, s) => acc + fn(s), 0) / count);
     return {
-      label,
+      label: isPilot ? `${label} [PILOT]` : label,
       methods,
       count,
       n_eff: ROUND1(effN),
@@ -1799,6 +1948,8 @@ export function buildAnalysisSuite(input: {
       avg_decisiveness: meanOf((s) => s.structured_data.asi_emergence.strategic_decisiveness),
       avg_autonomy: meanOf((s) => s.structured_data.ai_architecture.agentic_autonomy),
       avg_productivity: ROUND2(meanOf((s) => s.structured_data.economic_transformation.productivity_multiplier)),
+      is_pilot: isPilot,
+      comparative_eligible: !isPilot,
     };
   };
 
@@ -1850,7 +2001,12 @@ export function buildAnalysisSuite(input: {
       n_eff_total: nEffAll,
       validated_scenarios: wellFormedCount,
       well_formed_scenarios: wellFormedCount,
+      raw_first_pass_scenarios: rawFirstPassCount,
+      repaired_to_pass_scenarios: repairedToPassCount,
       rejected_scenarios: rejectedCount,
+      metadata_repairs_applied: metadataRepairsTotal,
+      substantive_repairs_applied: substantiveRepairsTotal,
+      rejected_colliding_repairs: rejectedCollidingRepairsTotal,
       signals: signals.length,
       unique_events: eventClustering.summary.unique_event_count,
       provenance_links: effectiveScenarioSignals.length,
@@ -1897,5 +2053,6 @@ export function buildAnalysisSuite(input: {
     empirical_layer: empiricalLayer,
     quantitative_observations: quantitativeObservations,
     external_validity: externalValidity,
+    research_question_balance: computeResearchQuestionBalance(signals, scenarios),
   };
 }

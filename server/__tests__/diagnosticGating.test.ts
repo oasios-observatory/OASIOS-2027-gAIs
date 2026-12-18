@@ -83,7 +83,7 @@ function buildDiverseCorpus(): SignalRecord[] {
 test("diagnostic gate thresholds load cleanly from config/settings.json", () => {
   const cfg = resolveDiagnosticGateConfig();
   assert.equal(cfg.evidence_min_n_eff, 3.0);
-  assert.equal(cfg.top1_provenance_capture_max_pct, 40);
+  assert.equal(cfg.top1_provenance_capture_max_pct, 35);
   assert.equal(cfg.max_semantic_warnings_validated, 0);
   assert.equal(cfg.max_boilerplate_rate_pct, 10);
 });

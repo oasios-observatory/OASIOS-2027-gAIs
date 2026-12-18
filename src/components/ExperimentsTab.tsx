@@ -53,7 +53,7 @@ export function ExperimentsTab({
   const [classification, setClassification] = useState("");
   const [excludeUnverifiedSources, setExcludeUnverifiedSources] = useState(true);
   const [useOllama, setUseOllama] = useState(false);
-  const [ollamaModel, setOllamaModel] = useState("qwen2.5:3b");
+  const [ollamaModel, setOllamaModel] = useState("Gemma3:4b");
   const [ollamaTemperature, setOllamaTemperature] = useState(0.7);
 
   function computeExistingSignalUsage(): Record<string, number> {

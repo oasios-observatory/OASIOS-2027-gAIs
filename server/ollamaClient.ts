@@ -82,7 +82,7 @@ export function resolveOllamaConfig(): OllamaRuntimeConfig {
   const unifiedModel =
     (typeof ollamaCfg.model === "string" && ollamaCfg.model.trim()) ||
     (typeof ollamaCfg.default_model === "string" && ollamaCfg.default_model.trim()) ||
-    "qwen2.5:3b";
+    "Gemma3:4b";
 
   const timeoutSec =
     typeof ollamaCfg.timeout === "number" && Number.isFinite(ollamaCfg.timeout)

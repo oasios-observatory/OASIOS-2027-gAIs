@@ -1,7 +1,16 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import type { User } from "firebase/auth";
 import {
   BarChart3,
+  Download,
   ExternalLink,
   Plus,
   Radio,
@@ -11,6 +20,7 @@ import {
   ShieldCheck,
   Trash2,
   TrendingUp,
+  Upload,
 } from "lucide-react";
 import {
   deleteCustomFeedDoc,
@@ -40,6 +50,67 @@ function isSafeExternalUrl(url: string | null): url is string {
   } catch {
     return false;
   }
+}
+
+interface CustomFeedBackupEntry {
+  name: string;
+  url: string;
+  description?: string;
+  enabled?: boolean;
+}
+
+function normalizeFeedUrl(raw: string): string {
+  try {
+    const parsed = new URL(raw.trim());
+    parsed.hash = "";
+    const normalizedPath = parsed.pathname.replace(/\/+$/, "") || "/";
+    return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}${normalizedPath}${parsed.search}`;
+  } catch {
+    return raw.trim().toLowerCase().replace(/\/+$/, "");
+  }
+}
+
+function parseCustomFeedsBackup(rawText: string): {
+  entries: CustomFeedBackupEntry[];
+  invalidCount: number;
+} {
+  const parsed = JSON.parse(rawText) as unknown;
+  const list = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === "object" && Array.isArray((parsed as { feeds?: unknown }).feeds)
+      ? ((parsed as { feeds: unknown[] }).feeds)
+      : null;
+
+  if (!list) {
+    throw new Error(
+      "Invalid backup file: expected an OASIOS custom feeds backup JSON object or an array of feeds."
+    );
+  }
+
+  const entries: CustomFeedBackupEntry[] = [];
+  let invalidCount = 0;
+
+  for (const item of list) {
+    if (!item || typeof item !== "object") {
+      invalidCount += 1;
+      continue;
+    }
+    const rec = item as Record<string, unknown>;
+    const name = typeof rec.name === "string" ? rec.name.trim() : "";
+    const url = typeof rec.url === "string" ? rec.url.trim() : "";
+    if (!name || !isSafeExternalUrl(url)) {
+      invalidCount += 1;
+      continue;
+    }
+    const description =
+      typeof rec.description === "string" && rec.description.trim()
+        ? rec.description.trim()
+        : undefined;
+    const enabled = typeof rec.enabled === "boolean" ? rec.enabled : true;
+    entries.push({ name, url, description, enabled });
+  }
+
+  return { entries, invalidCount };
 }
 
 export function SignalsTab({
@@ -84,6 +155,10 @@ export function SignalsTab({
   const [customFeedName, setCustomFeedName] = useState("");
   const [customFeedUrl, setCustomFeedUrl] = useState("");
   const [addingFeed, setAddingFeed] = useState(false);
+  const [importingFeeds, setImportingFeeds] = useState(false);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  const customFeeds = useMemo(() => feeds.filter((f) => !f.builtin), [feeds]);
 
   // Manual ingest state
   const [title, setTitle] = useState("");
@@ -427,6 +502,159 @@ export function SignalsTab({
     }
   }
 
+  function handleExportCustomFeeds() {
+    setFeedError(null);
+    if (customFeeds.length === 0) {
+      setFeedError("No custom RSS/Atom feeds to export yet.");
+      return;
+    }
+    const payload = {
+      format: "oasios-custom-feeds-backup",
+      version: 1,
+      exported_at: new Date().toISOString(),
+      feeds: customFeeds.map((f) => ({
+        name: f.name,
+        url: f.url,
+        ...(f.description ? { description: f.description } : {}),
+        enabled: f.enabled,
+      })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objectUrl;
+    a.download = `oasios-custom-feeds-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(objectUrl);
+    setFeedMessage(
+      `Exported ${customFeeds.length} custom RSS/Atom feed${customFeeds.length === 1 ? "" : "s"} to JSON backup.`
+    );
+  }
+
+  async function handleImportCustomFeeds(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setImportingFeeds(true);
+    setFeedMessage(null);
+    setFeedError(null);
+
+    try {
+      const text = await file.text();
+      const { entries, invalidCount } = parseCustomFeedsBackup(text);
+      if (entries.length === 0) {
+        throw new Error(
+          invalidCount > 0
+            ? `No valid custom feed entries found (${invalidCount} invalid).`
+            : "Backup file contains no custom feeds."
+        );
+      }
+
+      const seenUrls = new Set(feeds.map((f) => normalizeFeedUrl(f.url)));
+      let duplicates = 0;
+      let failed = 0;
+      const addedCloudFeeds: FeedSourceItem[] = [];
+      let importedCount = 0;
+
+      for (const entry of entries) {
+        const key = normalizeFeedUrl(entry.url);
+        if (seenUrls.has(key)) {
+          duplicates += 1;
+          continue;
+        }
+        seenUrls.add(key);
+
+        try {
+          if (user) {
+            const res = await fetch("/api/pipeline/register-feed", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name: entry.name,
+                url: entry.url,
+                description: entry.description,
+                sync_now: false,
+              }),
+            });
+            const json = (await res.json()) as { error?: string; feed?: FeedSourceItem };
+            if (!res.ok || !json.feed) {
+              failed += 1;
+              continue;
+            }
+            addedCloudFeeds.push({
+              ...json.feed,
+              enabled: entry.enabled !== false,
+            });
+            importedCount += 1;
+          } else {
+            const res = await fetch("/api/signals/feeds", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name: entry.name,
+                url: entry.url,
+                description: entry.description,
+                sync_now: false,
+              }),
+            });
+            const json = (await res.json()) as { error?: string; feed?: FeedSourceItem };
+            if (!res.ok || !json.feed) {
+              failed += 1;
+              continue;
+            }
+            if (entry.enabled === false) {
+              await fetch(`/api/signals/feeds/${json.feed.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ enabled: false }),
+              });
+            }
+            importedCount += 1;
+          }
+        } catch {
+          failed += 1;
+        }
+      }
+
+      if (user && addedCloudFeeds.length > 0) {
+        const existingIds = new Set(feeds.map((f) => f.id));
+        await upsertSyncedFeeds(user.uid, addedCloudFeeds, existingIds);
+        setFeeds((prev) => {
+          const existing = new Set(prev.map((f) => f.id));
+          return [...prev, ...addedCloudFeeds.filter((f) => !existing.has(f.id))];
+        });
+      } else if (!user && importedCount > 0) {
+        await loadFeeds();
+      }
+
+      const details = [
+        `${duplicates} duplicate${duplicates === 1 ? "" : "s"} skipped`,
+        invalidCount > 0 ? `${invalidCount} invalid` : null,
+        failed > 0 ? `${failed} failed` : null,
+      ]
+        .filter(Boolean)
+        .join(", ");
+
+      setFeedMessage(
+        `Imported ${importedCount} custom RSS/Atom feed${importedCount === 1 ? "" : "s"}${details ? ` (${details})` : ""}.`
+      );
+      if (importedCount > 0) {
+        await onRefresh();
+      }
+    } catch (err) {
+      setFeedError(
+        err instanceof Error ? err.message : "Failed to import custom feeds backup."
+      );
+    } finally {
+      setImportingFeeds(false);
+    }
+  }
+
   async function handleIngest(e: FormEvent) {
     e.preventDefault();
     if (!title.trim() || !content.trim()) return;
@@ -504,6 +732,37 @@ export function SignalsTab({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleImportCustomFeeds}
+              className="hidden"
+              aria-label="Import custom RSS/Atom feeds JSON backup"
+            />
+            <button
+              type="button"
+              onClick={handleExportCustomFeeds}
+              disabled={customFeeds.length === 0}
+              title={
+                customFeeds.length === 0
+                  ? "No custom feeds to export"
+                  : `Export ${customFeeds.length} custom feed(s) as JSON`
+              }
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export Custom ({customFeeds.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => importInputRef.current?.click()}
+              disabled={importingFeeds}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              {importingFeeds ? "Importing..." : "Import Custom"}
+            </button>
             <button
               type="button"
               onClick={() => setShowAddFeed((v) => !v)}

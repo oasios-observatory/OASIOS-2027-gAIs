@@ -2,9 +2,17 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { evaluateDiagnosticGate } from "../diagnosticGate.ts";
+import { getSourceGovernance, normalizeSourceSlug } from "../feedConnectors.ts";
 import { generateSpeculativeParameters } from "../parameterEngine.ts";
 import { executeExperimentStateless } from "../pipelineStateless.ts";
-import { synthesizeScenarioPayload } from "../scenarioEngine.ts";
+import {
+  buildNarrativeVariationGuidance,
+  computeScenarioReproducibilityMetadata,
+  renderNarrativePrompt,
+  synthesizeScenarioPayload,
+} from "../scenarioEngine.ts";
+import { evaluateClassifierBenchmark } from "../signalEngine.ts";
 import type { ParameterConfig, ScenarioPayload, SignalRecord } from "../types.ts";
 import {
   loadValidationSettings,
@@ -282,5 +290,191 @@ test("stateless batch pipeline passes cross-scenario integrity checks and record
     assert.ok(Array.isArray(vr.execution_metadata.fields_changed));
     assert.ok(Array.isArray(vr.execution_metadata.conflict_types));
     assert.equal(typeof vr.execution_metadata.termination_reason, "string");
+  }
+});
+
+test("validateScenarioWithRepair splits raw first-pass vs post-repair and classifies metadata_sync vs substantive_rewrite", () => {
+  const params = generateSpeculativeParameters(511, true);
+  const base = synthesizeScenarioPayload(params, "ps-p1-split", "speculative", 511);
+
+  const mutated = structuredClone(base);
+  mutated.target_horizon_years = mutated.target_horizon_years + 5; // metadata_sync
+  mutated.narrative_arcs.catalyst = "Too short."; // substantive_rewrite
+
+  const res = validateScenarioWithRepair(mutated, params, { randomSeed: 511 });
+  assert.equal(res.rawFirstPassPassed, false);
+  assert.equal(res.passed, true);
+  assert.ok(res.metadataRepairsApplied >= 1);
+  assert.ok(res.substantiveRepairsApplied >= 1);
+
+  const allChanges = res.repairHistory.flatMap((h) => h.changes);
+  assert.ok(
+    allChanges.some((c) => c.field === "target_horizon_years" && c.repair_class === "metadata_sync")
+  );
+  assert.ok(
+    allChanges.some(
+      (c) => c.field === "narrative_arcs.catalyst" && c.repair_class === "substantive_rewrite"
+    )
+  );
+});
+
+test("prompt variation guidance injects persona, lens, and anti-boilerplate instructions deterministically", () => {
+  const params = generateSpeculativeParameters(611, true);
+  const v1 = buildNarrativeVariationGuidance(params, "speculative", 611);
+  const v1Repeat = buildNarrativeVariationGuidance(params, "speculative", 611);
+  assert.equal(v1.personaId, v1Repeat.personaId);
+  assert.equal(v1.lensId, v1Repeat.lensId);
+
+  const personas = new Set<string>();
+  const lenses = new Set<string>();
+  for (let s = 1; s <= 12; s += 1) {
+    const v = buildNarrativeVariationGuidance(params, "evidence_based", 700 + s * 37);
+    personas.add(v.personaId);
+    lenses.add(v.lensId);
+  }
+  assert.ok(personas.size >= 3, `Expected diverse personas across seeds, got ${personas.size}`);
+  assert.ok(lenses.size >= 3, `Expected diverse lenses across seeds, got ${lenses.size}`);
+
+  const rendered = renderNarrativePrompt("Sample scenario spec.", v1.guidanceText);
+  assert.ok(rendered.includes(v1.personaLabel));
+  assert.ok(rendered.includes(v1.lensLabel));
+  assert.ok(!rendered.includes("{variation_guidance}"));
+  assert.ok(!rendered.includes("{prompt_context}"));
+});
+
+test("all 5 newly registered feed governance sources resolve without unverified_external fallback", () => {
+  const cases: Array<[string, string]> = [
+    ["lesswrong", "lesswrong"],
+    ["LessWrong", "lesswrong"],
+    ["simon_willison_s_weblog", "simon_willison_s_weblog"],
+    ["Simon Willison's Weblog", "simon_willison_s_weblog"],
+    ["electronic_frontier_foundation", "electronic_frontier_foundation"],
+    ["Electronic Frontier Foundation", "electronic_frontier_foundation"],
+    ["singularity_hub", "singularity_hub"],
+    ["Singularity Hub", "singularity_hub"],
+    ["ai_impacts", "ai_impacts"],
+    ["AI Impacts", "ai_impacts"],
+  ];
+
+  const groups = new Set<string>();
+  for (const [raw, expectedSlug] of cases) {
+    assert.equal(normalizeSourceSlug(raw), expectedSlug);
+    const gov = getSourceGovernance(raw);
+    assert.notEqual(gov.review_status, "unverified_external", `${raw} should not be unverified_external`);
+    assert.ok(!gov.independence_group.startsWith("external_"), `${raw} should have explicit independence_group`);
+    groups.add(gov.independence_group);
+  }
+  assert.equal(groups.size, 5);
+});
+
+test("classifier benchmark reports version, SHA-256 hash, substantive-class Macro F1, bootstrap 95% CIs, and leakage audit", () => {
+  const res = evaluateClassifierBenchmark(true);
+  assert.equal(typeof res.classifier_version, "string");
+  assert.match(res.classifier_sha256, /^[a-f0-9]{64}$/);
+  assert.equal(typeof res.macro_f1_substantive_pct, "number");
+  assert.ok(res.bootstrap_ci95.iterations >= 200);
+  const [lo, hi] = res.bootstrap_ci95.macro_f1_pct;
+  assert.ok(lo <= res.macro_f1_pct && res.macro_f1_pct <= hi, `Expected ${lo} <= ${res.macro_f1_pct} <= ${hi}`);
+  const [slo, shi] = res.bootstrap_ci95.macro_f1_substantive_pct;
+  assert.ok(
+    slo <= res.macro_f1_substantive_pct && res.macro_f1_substantive_pct <= shi,
+    `Expected ${slo} <= ${res.macro_f1_substantive_pct} <= ${shi}`
+  );
+  assert.equal(res.leakage_audit.self_authored_fixture_excluded, true);
+  assert.equal(typeof res.leakage_audit.duplicate_titles_count, "number");
+});
+
+test("diagnostic gate flags high-volume unverified source share (>25%) in report scope", () => {
+  const params = generateSpeculativeParameters(811, true);
+  const payload = synthesizeScenarioPayload(params, "ps-unver", "speculative", 811);
+  const now = new Date().toISOString();
+  const signals: SignalRecord[] = Array.from({ length: 12 }, (_, i) => ({
+    id: `sig-u-${i}`,
+    title: `Signal ${i}`,
+    description: null,
+    source_name: i < 5 ? "github" : "arxiv", // 5/12 = 41.7% unreviewed_code_artifact
+    source_url: null,
+    publication_date: now,
+    collection_date: now,
+    signal_type: "code",
+    classification: "ai_capability",
+    relevance_score: 0.6,
+    confidence_score: 0.6,
+    content: "Test AI model capability benchmark evaluation.",
+    metadata: {},
+    content_hash: `hash-${i}`,
+    created_at: now,
+  }));
+
+  const gate = evaluateDiagnosticGate({
+    scope: "report",
+    scenarios: [
+      {
+        id: "sc-u-1",
+        experiment_id: "exp-u-1",
+        parameter_set_id: "ps-unver",
+        title: payload.title,
+        summary: payload.executive_summary,
+        narrative: "",
+        structured_data: params,
+        assembled_data: {
+          scenario: payload,
+          provenance: {},
+          correction_attempts: 0,
+          validation: {
+            passed: true,
+            termination_reason: "passed",
+            iterations: 1,
+            attempt_count: 0,
+            repairs_applied: 0,
+            fields_changed: [],
+            conflict_types: [],
+          },
+        },
+        generation_method: "speculative",
+        model_name: "oasios-deterministic-template-v2",
+        model_version: "deterministic-v2",
+        prompt_version: "v1.1",
+        schema_version: "0.1.0",
+        random_seed: 811,
+        parent_scenario_ids: [],
+        status: "validated",
+        created_at: now,
+        updated_at: now,
+        validated_at: now,
+      },
+    ],
+    signals,
+  });
+
+  assert.equal(gate.metrics.top1_unverified_source, "github");
+  assert.ok((gate.metrics.unverified_source_share_pct ?? 0) > 25);
+  assert.ok(
+    gate.flag_reasons.some((r) => r.code === "UNVERIFIED_SOURCE_SHARE_EXCEEDED")
+  );
+});
+
+test("computeScenarioReproducibilityMetadata and stateless pipeline record per-scenario prompt/persona/seed hashes", async () => {
+  const params = generateSpeculativeParameters(911, true);
+  const m1 = computeScenarioReproducibilityMetadata(params, "ps-r1", "speculative", 911);
+  const m2 = computeScenarioReproducibilityMetadata(params, "ps-r1", "speculative", 911);
+  assert.equal(m1.prompt_sha256, m2.prompt_sha256);
+  assert.equal(m1.seed_hash, m2.seed_hash);
+  assert.match(m1.prompt_sha256, /^[a-f0-9]{64}$/);
+  assert.match(m1.seed_hash, /^[a-f0-9]{16}$/);
+
+  const run = await executeExperimentStateless({
+    name: "Repro Hash Check",
+    generation_method: "speculative",
+    count: 2,
+    random_seed: 912,
+    signals: [],
+  });
+  for (const sc of run.scenarios) {
+    const prov = sc.assembled_data.provenance ?? {};
+    assert.match(String(prov.prompt_sha256 ?? ""), /^[a-f0-9]{64}$/);
+    assert.match(String(prov.seed_hash ?? ""), /^[a-f0-9]{16}$/);
+    assert.equal(typeof prov.variation_persona, "string");
+    assert.equal(typeof prov.variation_lens, "string");
   }
 });

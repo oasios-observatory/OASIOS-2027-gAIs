@@ -364,6 +364,24 @@ export function PdfReportTab({
     data.summary.well_formed_scenarios ?? data.summary.validated_scenarios;
   const wellFormedRate =
     data.summary.well_formed_rate ?? data.summary.validation_pass_rate;
+  const rawFirstPassCount =
+    data.summary.raw_first_pass_scenarios ??
+    data.scenario_analysis.validation_disclosure?.raw_first_pass_scenarios ??
+    wellFormedCount;
+  const rawFirstPassRate =
+    data.summary.raw_first_pass_rate ??
+    data.scenario_analysis.validation_disclosure?.raw_first_pass_rate_pct ??
+    (data.summary.scenarios > 0
+      ? Math.round((rawFirstPassCount / data.summary.scenarios) * 1000) / 10
+      : 0);
+  const metadataRepairs =
+    data.summary.metadata_repairs_applied ??
+    data.scenario_analysis.validation_disclosure?.metadata_repairs_applied ??
+    0;
+  const substantiveRepairs =
+    data.summary.substantive_repairs_applied ??
+    data.scenario_analysis.validation_disclosure?.substantive_repairs_applied ??
+    0;
   const rejectionRate =
     data.summary.rejection_rate ??
     (data.summary.scenarios > 0
@@ -770,9 +788,9 @@ export function PdfReportTab({
                     `div=${((data.summary.n_eff_total ?? data.summary.scenarios) / Math.max(1, data.summary.scenarios)).toFixed(2)} · S=${data.scenario_analysis.speculative_count} E=${data.scenario_analysis.evidence_count} G=${data.scenario_analysis.genetic_count} M=${multiAsiCount}`,
                   ],
                   [
-                    "Schema Conformity",
-                    `${wellFormedRate}% (${wellFormedCount}/${data.summary.scenarios})`,
-                    `${rejectionRate}% rejected · ${data.summary.total_repairs_applied} repairs`,
+                    "Raw / Post-Repair",
+                    `${rawFirstPassRate}% / ${wellFormedRate}%`,
+                    `${data.summary.rejected_scenarios} fail · ${metadataRepairs}m/${substantiveRepairs}s rep`,
                   ],
                   [
                     "Empirical Panel",
@@ -936,9 +954,9 @@ export function PdfReportTab({
                       `S=${data.scenario_analysis.speculative_count} · E=${data.scenario_analysis.evidence_count} · G=${data.scenario_analysis.genetic_count} · M=${multiAsiCount} (n_eff=${(data.summary.n_eff_total ?? data.summary.scenarios).toFixed(1)})`,
                     ],
                     [
-                      "Well-Formed Scenarios",
-                      `${wellFormedCount} / ${data.summary.scenarios}`,
-                      `${wellFormedRate}% schema well-formed · ${rejectionRate}% rej.`,
+                      "Raw / Post-Repair",
+                      `${rawFirstPassCount} / ${wellFormedCount} of ${data.summary.scenarios}`,
+                      `raw ${rawFirstPassRate}% · post ${wellFormedRate}% · ${rejectionRate}% fail`,
                     ],
                     [
                       "Weak Signal Corpus",
@@ -1750,9 +1768,19 @@ export function PdfReportTab({
                             External Multi-Label Classifier Evaluation ({cb.benchmark_name}, n={cb.total_cases}):{" "}
                           </span>
                           <span className="font-mono text-[11px] tabular-nums text-slate-700">
-                            Macro F1={cb.macro_f1_pct}% · Micro F1={cb.micro_f1_pct ?? cb.macro_f1_pct}% · Primary Acc={cb.primary_accuracy_pct ?? cb.overall_accuracy_pct}%
+                            Macro F1={cb.macro_f1_pct}%
+                            {cb.bootstrap_ci95
+                              ? ` [${cb.bootstrap_ci95.macro_f1_pct[0]}–${cb.bootstrap_ci95.macro_f1_pct[1]}%]`
+                              : ""}
+                            {cb.macro_f1_substantive_pct !== undefined
+                              ? ` · Subst F1=${cb.macro_f1_substantive_pct}%`
+                              : ""}
+                            {" "}· Micro F1={cb.micro_f1_pct ?? cb.macro_f1_pct}% · Primary Acc={cb.primary_accuracy_pct ?? cb.overall_accuracy_pct}%
                             {gate
                               ? ` · AI-Gate FNR=${gate.false_negative_rate_pct}% (${gate.false_negatives}/${gate.ai_positive_count}) · Gate FPR=${gate.false_positive_rate_pct}%`
+                              : ""}
+                            {cb.classifier_version
+                              ? ` · ${cb.classifier_version} (${cb.classifier_sha256?.slice(0, 8) ?? "n/a"}, leak=${cb.leakage_audit?.status ?? "n/a"})`
                               : ""}
                           </span>
                         </div>

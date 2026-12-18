@@ -932,7 +932,7 @@ npm run dev             # Development mode (Express + Vite middleware)
 npm run doctor          # Environment diagnostics & smoke test
 
 # Linux turnkey installer (with optional Ollama + systemd service):
-bash scripts/install-linux.sh --with-ollama --model qwen2.5:3b --systemd`}</pre>
+bash scripts/install-linux.sh --with-ollama --model Gemma3:4b --systemd`}</pre>
               </div>
               <div className="border-t border-slate-200 pt-2.5">
                 <div className="font-semibold text-slate-900">Environment Variables (.env.example)</div>

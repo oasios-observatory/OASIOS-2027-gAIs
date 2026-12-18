@@ -612,6 +612,7 @@ export class OasiosStore {
         source_name: obs.source_name,
         source_url: obs.source_url,
         note: obs.note,
+        data_origin: "illustrative_seed",
         created_at: nowIso,
       });
     }
@@ -629,6 +630,8 @@ export class OasiosStore {
         status: "resolved_yes",
         resolution_note:
           "Resolved YES via statutory AI safety institute reporting thresholds enacted across EU AI Act GPAI and UK/US bilateral commitments.",
+        pre_registered: false,
+        is_backfill: true,
         brier_score: Math.round((0.78 - 1) ** 2 * 10000) / 10000,
         created_at: nowIso,
         updated_at: nowIso,
@@ -644,6 +647,8 @@ export class OasiosStore {
         status: "resolved_no",
         resolution_note:
           "Resolved NO: multilateral coordination remained centered on voluntary commitments and export controls rather than a ratified UN prohibition treaty.",
+        pre_registered: false,
+        is_backfill: true,
         brier_score: Math.round((0.16 - 0) ** 2 * 10000) / 10000,
         created_at: nowIso,
         updated_at: nowIso,
@@ -658,6 +663,8 @@ export class OasiosStore {
         forecast_prob: 0.68,
         status: "open",
         resolution_note: null,
+        pre_registered: true,
+        is_backfill: false,
         brier_score: null,
         created_at: nowIso,
         updated_at: nowIso,
@@ -672,6 +679,8 @@ export class OasiosStore {
         forecast_prob: 0.54,
         status: "open",
         resolution_note: null,
+        pre_registered: true,
+        is_backfill: false,
         brier_score: null,
         created_at: nowIso,
         updated_at: nowIso,
@@ -1774,6 +1783,7 @@ export class OasiosStore {
     source_name: string;
     source_url?: string | null;
     note?: string | null;
+    data_origin?: "verified_external" | "illustrative_seed";
   }): QuantitativeObservation {
     const record: QuantitativeObservation = {
       id: crypto.randomUUID(),
@@ -1784,11 +1794,66 @@ export class OasiosStore {
       source_name: input.source_name.trim(),
       source_url: input.source_url?.trim() || null,
       note: input.note?.trim() || null,
+      data_origin: input.data_origin ?? "verified_external",
       created_at: new Date().toISOString(),
     };
     this.quantitativeObservations.push(record);
     this.saveToDisk();
     return record;
+  }
+
+  bulkAddQuantitativeObservations(
+    inputs: Array<{
+      indicator_id: string;
+      observed_date: string;
+      value: number;
+      unit: string;
+      source_name: string;
+      source_url?: string | null;
+      note?: string | null;
+      data_origin?: "verified_external" | "illustrative_seed";
+    }>
+  ): { added: QuantitativeObservation[]; duplicates: number } {
+    const makeKey = (o: {
+      indicator_id: string;
+      observed_date: string;
+      source_name: string;
+      value: number;
+    }) =>
+      `${o.indicator_id.trim()}|${o.observed_date.trim().slice(0, 10)}|${o.source_name.trim().toLowerCase()}|${Math.round(o.value * 10000) / 10000}`;
+
+    const existingKeys = new Set(this.quantitativeObservations.map(makeKey));
+    const added: QuantitativeObservation[] = [];
+    let duplicates = 0;
+    const nowIso = new Date().toISOString();
+
+    for (const input of inputs) {
+      const key = makeKey(input);
+      if (existingKeys.has(key)) {
+        duplicates += 1;
+        continue;
+      }
+      existingKeys.add(key);
+      const record: QuantitativeObservation = {
+        id: crypto.randomUUID(),
+        indicator_id: input.indicator_id.trim(),
+        observed_date: input.observed_date.trim().slice(0, 10),
+        value: Math.round(input.value * 10000) / 10000,
+        unit: input.unit.trim(),
+        source_name: input.source_name.trim(),
+        source_url: input.source_url?.trim() || null,
+        note: input.note?.trim() || null,
+        data_origin: input.data_origin ?? "verified_external",
+        created_at: nowIso,
+      };
+      this.quantitativeObservations.push(record);
+      added.push(record);
+    }
+
+    if (added.length > 0) {
+      this.saveToDisk();
+    }
+    return { added, duplicates };
   }
 
   deleteQuantitativeObservation(observationId: string): boolean {
@@ -1805,18 +1870,26 @@ export class OasiosStore {
     issued_date?: string;
     target_date: string;
     forecast_prob: number;
+    resolution_criteria?: string | null;
+    is_backfill?: boolean;
   }): ForesightScorecard {
     const now = new Date().toISOString();
     const prob = Math.max(0.01, Math.min(0.99, Math.round(input.forecast_prob * 1000) / 1000));
+    const issuedDate = (input.issued_date?.trim() || now.slice(0, 10)).slice(0, 10);
+    const targetDate = input.target_date.trim().slice(0, 10);
+    const isBackfill = Boolean(input.is_backfill) || targetDate <= issuedDate;
     const record: ForesightScorecard = {
       id: crypto.randomUUID(),
       question: input.question.trim(),
       domain: input.domain.trim() || "general",
-      issued_date: (input.issued_date?.trim() || now.slice(0, 10)).slice(0, 10),
-      target_date: input.target_date.trim().slice(0, 10),
+      issued_date: issuedDate,
+      target_date: targetDate,
       forecast_prob: prob,
       status: "open",
       resolution_note: null,
+      resolution_criteria: input.resolution_criteria?.trim() || null,
+      pre_registered: !isBackfill,
+      is_backfill: isBackfill,
       brier_score: null,
       created_at: now,
       updated_at: now,
@@ -1832,6 +1905,11 @@ export class OasiosStore {
   ): ForesightScorecard | null {
     const existing = this.foresightScorecards.get(scorecardId);
     if (!existing) return null;
+    if (existing.status !== "open") {
+      throw new Error(
+        `Scorecard is locked after resolution ('${existing.status}') to preserve calibration integrity.`
+      );
+    }
     let brierScore: number | null = null;
     if (patch.status === "resolved_yes") {
       brierScore = Math.round((existing.forecast_prob - 1) ** 2 * 10000) / 10000;

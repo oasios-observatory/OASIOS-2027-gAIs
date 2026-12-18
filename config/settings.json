@@ -25,9 +25,11 @@
     "diagnostic_gates": {
         "_note": "Initial automated diagnostic gate thresholds for batch & report clearance; subject to human review.",
         "evidence_min_n_eff": 3.0,
-        "top1_provenance_capture_max_pct": 40,
+        "top1_provenance_capture_max_pct": 35,
         "max_semantic_warnings_validated": 0,
         "max_boilerplate_rate_pct": 10,
+        "max_unverified_source_share_pct": 25,
+        "max_single_source_share_pct": 30,
         "advisory_min_n_eff": 10.0,
         "max_resample_attempts": 2,
         "min_resample_batch_count": 5
