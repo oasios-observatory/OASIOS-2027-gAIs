@@ -11,7 +11,9 @@ import type {
   TrajectoryCausalEdge,
   TrajectoryInflectionEvent,
   TrajectoryPoint,
+  TrajectoryUncertaintyReportSummary,
 } from "./types.ts";
+import { buildStructuredWildcards } from "./wildcardShockBuilder.ts";
 
 const ROUND3 = (n: number) => Math.round(n * 1000) / 1000;
 const ROUND2 = (n: number) => Math.round(n * 100) / 100;
@@ -277,8 +279,8 @@ export function buildUncertaintyQuantification(input: {
     const disagreement = ROUND3(CLAMP(dimSummary?.disagreement ?? (method === "speculative" ? 0.45 : 0.25), 0, 1));
     const hasStructuralRule = Boolean(spec.structuralRules?.(parameters));
 
-    let epistemicSource: EpistemicSource = "speculative";
-    let normHalfWidth = 0.22;
+    let epistemicSource: EpistemicSource;
+    let normHalfWidth: number;
 
     if (method === "evidence_based") {
       if (supportMass >= 0.3) {
@@ -441,7 +443,7 @@ function capabilityCurve(
           : 0.08;
   const ceiling = CLAMP(0.84 + 0.14 * rsiRate + 0.08 * efficiency - drag, 0.72, 0.99);
 
-  let s = t;
+  let s: number;
   if (regime === "discontinuous_jump") {
     // Slow buildup then sharp jump around t=0.65
     s = 1 / (1 + Math.exp(-10.5 * (t - 0.62)));
@@ -601,7 +603,7 @@ export function buildScenarioTrajectory(input: {
     }
     maxAlignmentLag = ROUND3(Math.max(maxAlignmentLag, Math.max(0, capVal - alignVal)));
 
-    let dominantDriver = "";
+    let dominantDriver: string;
     if (phase_id === "baseline") {
       dominantDriver = `Initial state anchored on ${arch.paradigm.replace(/_/g, " ")} with ${parameters.technological_concentration.frontier_actor_count} frontier actor(s).`;
     } else if (phase_id === "catalyst") {
@@ -772,7 +774,11 @@ export function ensureScenarioTemporalAndUncertainty(
   scenario: ScenarioRecord
 ): ScenarioRecord {
   const assembled = scenario.assembled_data;
-  if (assembled.uncertainty_quantification && assembled.trajectory) {
+  if (
+    assembled.uncertainty_quantification &&
+    assembled.trajectory &&
+    assembled.structured_wildcards
+  ) {
     return scenario;
   }
 
@@ -798,12 +804,122 @@ export function ensureScenarioTemporalAndUncertainty(
       provenance: assembled.provenance ?? null,
     });
 
+  const wildcards =
+    assembled.structured_wildcards && assembled.structured_wildcards.length > 0
+      ? assembled.structured_wildcards
+      : buildStructuredWildcards(
+          scenario.structured_data,
+          assembled.scenario.wildcards ?? [],
+          scenario.random_seed
+        );
+
   return {
     ...scenario,
     assembled_data: {
       ...assembled,
       uncertainty_quantification: uq,
       trajectory: traj,
+      structured_wildcards: wildcards,
     },
+  };
+}
+
+export function summarizeCorpusTrajectoryAndUncertainty(
+  rawScenarios: ScenarioRecord[]
+): TrajectoryUncertaintyReportSummary {
+  const scenarios = rawScenarios.map(ensureScenarioTemporalAndUncertainty);
+  const n = scenarios.length;
+
+  const epistemicCounts: Record<EpistemicSource, number> = {
+    empirical_signal: 0,
+    structural_prior: 0,
+    speculative: 0,
+    evolved_hybrid: 0,
+    ecosystem_derived: 0,
+  };
+
+  const regimeCounts = new Map<ScenarioTrajectory["transition_regime"], number>();
+  let confSum = 0;
+  let widthSum = 0;
+  let empCovSum = 0;
+  let flashSum = 0;
+  let lagSum = 0;
+
+  for (const sc of scenarios) {
+    const uq = sc.assembled_data.uncertainty_quantification!;
+    const tr = sc.assembled_data.trajectory!;
+    confSum += uq.overall_confidence;
+    widthSum += uq.mean_interval_width;
+    empCovSum += uq.empirical_coverage_ratio;
+    flashSum += tr.peak_flashpoint_risk;
+    lagSum += tr.max_alignment_lag;
+
+    for (const [k, v] of Object.entries(uq.epistemic_breakdown)) {
+      epistemicCounts[k as EpistemicSource] += Number(v) || 0;
+    }
+    regimeCounts.set(
+      tr.transition_regime,
+      (regimeCounts.get(tr.transition_regime) ?? 0) + 1
+    );
+  }
+
+  const methods: GenerationMethod[] = [
+    "speculative",
+    "evidence_based",
+    "genetic",
+    "multi_asi",
+  ];
+  const byMethod = methods
+    .map((method) => {
+      const sub = scenarios.filter((s) => s.generation_method === method);
+      if (sub.length === 0) return null;
+      const mRegimes = new Map<ScenarioTrajectory["transition_regime"], number>();
+      let mConf = 0;
+      let mEmp = 0;
+      let mFlash = 0;
+      let mLag = 0;
+      for (const sc of sub) {
+        const uq = sc.assembled_data.uncertainty_quantification!;
+        const tr = sc.assembled_data.trajectory!;
+        mConf += uq.overall_confidence;
+        mEmp += uq.empirical_coverage_ratio;
+        mFlash += tr.peak_flashpoint_risk;
+        mLag += tr.max_alignment_lag;
+        mRegimes.set(
+          tr.transition_regime,
+          (mRegimes.get(tr.transition_regime) ?? 0) + 1
+        );
+      }
+      const dom =
+        [...mRegimes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ??
+        "logistic_takeoff";
+      return {
+        method,
+        count: sub.length,
+        mean_confidence: ROUND3(mConf / sub.length),
+        empirical_coverage_ratio: ROUND3(mEmp / sub.length),
+        mean_peak_flashpoint_risk: ROUND3(mFlash / sub.length),
+        mean_alignment_lag: ROUND3(mLag / sub.length),
+        dominant_regime: dom,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  return {
+    scenarios_covered: n,
+    mean_overall_confidence: n > 0 ? ROUND3(confSum / n) : 0,
+    mean_interval_width: n > 0 ? ROUND3(widthSum / n) : 0,
+    empirical_coverage_ratio: n > 0 ? ROUND3(empCovSum / n) : 0,
+    mean_peak_flashpoint_risk: n > 0 ? ROUND3(flashSum / n) : 0,
+    mean_max_alignment_lag: n > 0 ? ROUND3(lagSum / n) : 0,
+    epistemic_source_counts: epistemicCounts,
+    transition_regimes: [...regimeCounts.entries()]
+      .map(([regime, count]) => ({
+        regime,
+        count,
+        share: n > 0 ? ROUND3(count / n) : 0,
+      }))
+      .sort((a, b) => b.count - a.count),
+    by_method: byMethod,
   };
 }

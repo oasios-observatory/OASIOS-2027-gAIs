@@ -35,6 +35,11 @@ import {
   processRawSignal,
   reprocessSignalRecord,
 } from "./signalEngine.ts";
+import {
+  ensureScenarioTemporalAndUncertainty,
+  summarizeCorpusTrajectoryAndUncertainty,
+} from "./trajectoryEngine.ts";
+import { branchScenarioFromWildcard } from "./wildcardEngine.ts";
 import type {
   DiagnosticGateAssessment,
   ExperimentRecord,
@@ -992,9 +997,12 @@ export function buildReportDataPayload(input: {
   foresightScorecards?: ForesightScorecard[];
 }) {
   const experiments = input.experiments;
-  const scenarios = [...input.scenarios].sort((a, b) =>
-    b.created_at.localeCompare(a.created_at)
-  );
+  const scenarios = [...input.scenarios]
+    .map((sc) => ({
+      ...ensureScenarioTemporalAndUncertainty(sc),
+      linked_signals: sc.linked_signals,
+    }))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
   const signals = input.signals
     .map((s) =>
       s.direction_profile ? s : reprocessSignalRecord(s, "direction_profile_enrichment")
@@ -1235,7 +1243,85 @@ export function buildReportDataPayload(input: {
     empirical_layer: suite.empirical_layer,
     quantitative_observations: suite.quantitative_observations,
     external_validity: suite.external_validity,
+    trajectory_uncertainty_summary:
+      summarizeCorpusTrajectoryAndUncertainty(scenarios),
     exemplar_scenarios: exemplarScenarios,
     scenarios: enrichedScenarios,
   };
 }
+
+export async function branchScenarioFromWildcardStateless(input: {
+  parentScenario: ScenarioRecord;
+  wildcardId?: string;
+  wildcardIndex?: number;
+  existingExperimentId?: string | null;
+  peerPayloads?: import("./types.ts").ScenarioPayload[];
+  signals?: SignalRecord[];
+  useOllama?: boolean;
+  model?: string | null;
+  temperature?: number | null;
+}) {
+  const { parentScenario } = input;
+  const now = new Date().toISOString();
+  const expId =
+    typeof input.existingExperimentId === "string" &&
+    input.existingExperimentId.trim().length > 0
+      ? input.existingExperimentId.trim()
+      : crypto.randomUUID();
+  const isNewExperiment = expId !== input.existingExperimentId;
+  const ollamaCfg = resolveOllamaConfig();
+  const seed = ((parentScenario.random_seed ?? 42) + 7919) % 1_000_000_000;
+
+  const experiment: ExperimentRecord = {
+    id: expId,
+    name: `Wildcard Branch: ${parentScenario.title.slice(0, 64)}`,
+    description: `Counterfactual wildcard shock branch derived from scenario '${parentScenario.title}' (${parentScenario.id}).`,
+    generation_method: parentScenario.generation_method,
+    status: "completed",
+    configuration: {
+      counterfactual_branch: true,
+      parent_scenario_id: parentScenario.id,
+      wildcard_id: input.wildcardId ?? null,
+      wildcard_index: input.wildcardIndex ?? null,
+    },
+    random_seed: seed,
+    created_at: now,
+    updated_at: now,
+    started_at: now,
+    completed_at: now,
+  };
+
+  const branched = await branchScenarioFromWildcard({
+    parentScenario,
+    wildcardId: input.wildcardId,
+    wildcardIndex: input.wildcardIndex,
+    experimentId: expId,
+    peerPayloads: input.peerPayloads,
+    useOllama: Boolean(input.useOllama),
+    model: input.model ?? ollamaCfg.pipeline_default_model,
+    temperature: input.temperature ?? null,
+  });
+
+  const gate = attachDiagnosticGateToExperiment({
+    experiment,
+    scenarios: [branched.scenario],
+    signals: input.signals ?? [],
+    parameterSetSignals: [],
+    scenarioSignals: [],
+    validationResults: branched.validationRecords,
+    persistedForAudit: true,
+  });
+
+  return {
+    experiment,
+    parameterSets: [branched.parameterSet],
+    scenarios: [branched.scenario],
+    validationRecords: branched.validationRecords,
+    shock: branched.shock,
+    mutation_diffs: branched.mutationDiffs,
+    parameter_repairs: branched.parameterRepairs,
+    diagnostic_gate: gate,
+    isNewExperiment,
+  };
+}
+

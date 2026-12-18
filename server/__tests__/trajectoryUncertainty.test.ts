@@ -6,7 +6,8 @@ import path from "node:path";
 import test from "node:test";
 import { createOasiosApp } from "../../server.ts";
 import { generateSpeculativeParameters } from "../parameterEngine.ts";
-import { executeExperimentStateless } from "../pipelineStateless.ts";
+import { validateParameterSchema, validateScenarioSchema } from "../parameterRules.ts";
+import { buildReportDataPayload, executeExperimentStateless } from "../pipelineStateless.ts";
 import { OasiosStore } from "../store.ts";
 import {
   buildScenarioTrajectory,
@@ -14,6 +15,7 @@ import {
   ensureScenarioTemporalAndUncertainty,
 } from "../trajectoryEngine.ts";
 import type { ScenarioRecord } from "../types.ts";
+import { buildStructuredWildcards } from "../wildcardEngine.ts";
 
 function makeTempStore(name: string): { store: OasiosStore; cleanup: () => void } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `oasios-traj-${name}-`));
@@ -185,6 +187,7 @@ test("All four pipelines attach trajectory + UQ and stateless/HTTP endpoints bac
     ]) {
       assert.ok(sc.assembled_data.uncertainty_quantification);
       assert.ok(sc.assembled_data.trajectory);
+      assert.ok((sc.assembled_data.structured_wildcards?.length ?? 0) >= 1);
     }
     assert.equal(
       genRes.scenarios[0].assembled_data.uncertainty_quantification?.epistemic_regime,
@@ -199,10 +202,12 @@ test("All four pipelines attach trajectory + UQ and stateless/HTTP endpoints bac
     const legacyScenario = JSON.parse(JSON.stringify(specRes.scenarios[0])) as ScenarioRecord;
     delete legacyScenario.assembled_data.trajectory;
     delete legacyScenario.assembled_data.uncertainty_quantification;
+    delete legacyScenario.assembled_data.structured_wildcards;
 
     const backfilled = ensureScenarioTemporalAndUncertainty(legacyScenario);
     assert.ok(backfilled.assembled_data.trajectory);
     assert.ok(backfilled.assembled_data.uncertainty_quantification);
+    assert.ok((backfilled.assembled_data.structured_wildcards?.length ?? 0) >= 1);
 
     const app = createOasiosApp({ isProd: true, distDir: tmpDist });
     const server = http.createServer(app);
@@ -221,6 +226,7 @@ test("All four pipelines attach trajectory + UQ and stateless/HTTP endpoints bac
       const detailJson = (await detailRes.json()) as { scenario: ScenarioRecord };
       assert.ok(detailJson.scenario.assembled_data.trajectory);
       assert.ok(detailJson.scenario.assembled_data.uncertainty_quantification);
+      assert.ok((detailJson.scenario.assembled_data.structured_wildcards?.length ?? 0) >= 1);
 
       const postRes = await fetch(`${base}/api/pipeline/scenario-trajectory`, {
         method: "POST",
@@ -231,9 +237,101 @@ test("All four pipelines attach trajectory + UQ and stateless/HTTP endpoints bac
       const postJson = (await postRes.json()) as {
         trajectory: unknown;
         uncertainty_quantification: unknown;
+        structured_wildcards: unknown[];
       };
       assert.ok(postJson.trajectory);
       assert.ok(postJson.uncertainty_quantification);
+      assert.ok(Array.isArray(postJson.structured_wildcards) && postJson.structured_wildcards.length >= 1);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  } finally {
+    tmp.cleanup();
+    fs.rmSync(tmpDist, { recursive: true, force: true });
+  }
+});
+
+test("Structured wildcards drive valid counterfactual branching (store + HTTP + report summary)", async () => {
+  const tmp = makeTempStore("wildcard-branch");
+  const tmpDist = fs.mkdtempSync(path.join(os.tmpdir(), "oasios-wc-http-"));
+
+  try {
+    const parentExp = tmp.store.createExperiment({
+      name: "Wildcard Source",
+      generation_method: "speculative",
+      random_seed: 912,
+    });
+    const runOut = await tmp.store.runExperiment(parentExp.id, { count: 1, useOllama: false });
+    const parent = runOut.scenarios[0];
+
+    const shocks =
+      parent.assembled_data.structured_wildcards ??
+      buildStructuredWildcards(
+        parent.structured_data,
+        parent.assembled_data.scenario.wildcards,
+        parent.random_seed
+      );
+    assert.ok(shocks.length >= 1);
+    assert.ok(shocks[0].deltas.length >= 1);
+
+    const branched = await tmp.store.branchScenarioFromWildcard(parent.id, {
+      wildcard_id: shocks[0].id,
+      wildcard_index: 0,
+    });
+    assert.equal(branched.scenario.status, "validated");
+    assert.deepEqual(branched.scenario.parent_scenario_ids, [parent.id]);
+    assert.equal(validateParameterSchema(branched.scenario.structured_data).valid, true);
+    assert.equal(
+      validateScenarioSchema(branched.scenario.assembled_data.scenario).valid,
+      true
+    );
+    assert.ok(branched.scenario.assembled_data.trajectory);
+    assert.ok(branched.scenario.assembled_data.uncertainty_quantification);
+
+    // Report payload aggregates trajectory + UQ stats across all scenarios
+    const reportPayload = buildReportDataPayload({
+      experiments: [...tmp.store.experiments.values()],
+      parameterSetsCount: tmp.store.parameterSets.size,
+      scenarios: [...tmp.store.scenarios.values()],
+      signals: [...tmp.store.signals.values()],
+      validationResults: tmp.store.validationResults,
+      scenarioSignals: tmp.store.scenarioSignals,
+      parameterSetSignals: tmp.store.parameterSetSignals,
+      calibrationReports: [],
+    });
+    assert.ok(reportPayload.trajectory_uncertainty_summary);
+    assert.equal(
+      reportPayload.trajectory_uncertainty_summary.scenarios_covered,
+      tmp.store.scenarios.size
+    );
+    assert.ok(reportPayload.trajectory_uncertainty_summary.by_method.length >= 1);
+
+    // HTTP stateless branching endpoint
+    const app = createOasiosApp({ isProd: true, distDir: tmpDist });
+    const server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    try {
+      const addr = server.address();
+      assert.ok(addr && typeof addr !== "string");
+      const base = `http://127.0.0.1:${addr.port}`;
+
+      const res = await fetch(`${base}/api/pipeline/branch-wildcard`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          parent_scenario: parent,
+          wildcard_id: shocks[0].id,
+          wildcard_index: 0,
+        }),
+      });
+      assert.equal(res.status, 201);
+      const body = (await res.json()) as {
+        scenarios: ScenarioRecord[];
+        shock: { id: string };
+      };
+      assert.equal(body.shock.id, shocks[0].id);
+      assert.equal(body.scenarios.length, 1);
+      assert.deepEqual(body.scenarios[0].parent_scenario_ids, [parent.id]);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

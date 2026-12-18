@@ -16,6 +16,7 @@ import {
   buildLimitationsGuide,
   buildObservatoryHealth,
   buildPhasedScenarioBriefings,
+  computeTrajectoryUncertaintySummary,
   summarizeScenarioGeneratorModels,
   type CrossMethodInsight,
   type EnrichedScenarioItem,
@@ -27,6 +28,7 @@ import {
   type ReportDataPayload,
   type ReportExplanations,
 } from "./reportAnalytics";
+import { drawTrajectoryAndUncertaintySection } from "./pdfSections/trajectoryUncertaintyPdf";
 
 function pdfSafe(input: string | number | null | undefined): string {
   if (input === null || input === undefined) return "";
@@ -2461,6 +2463,10 @@ export function generateOasiosPdfReport(input: {
   const observatoryHealth = buildObservatoryHealth(data);
   const phasedBriefings = buildPhasedScenarioBriefings(exemplarScenarios);
   const limitationsGuide = buildLimitationsGuide(data);
+  const trajUncertaintySummary = computeTrajectoryUncertaintySummary(
+    filteredScenarios,
+    data.trajectory_uncertainty_summary
+  );
 
   const wellFormedCount =
     data.summary.well_formed_scenarios ?? data.summary.validated_scenarios;
@@ -3121,6 +3127,19 @@ export function generateOasiosPdfReport(input: {
     }
 
     drawExplanationBox(c, "Commentary on Table 5", explanations.calibrationTable);
+  }
+
+  // 07B. Temporal Trajectories & Epistemic Uncertainty
+  if (config.includeTrajectoryAndUncertainty) {
+    drawTrajectoryAndUncertaintySection(c, trajUncertaintySummary, exemplarScenarios, {
+      pdfSafe,
+      ensureSpace,
+      formatReadableToken,
+      drawSectionHeading,
+      drawKpiRow,
+      drawExplanationBox,
+      drawTable,
+    });
   }
 
   // 08. Phased Exemplar Scenario Briefings

@@ -1065,7 +1065,7 @@ export async function generateNarrativeWithOptionalOllama(
       cfg.temperature
     );
 
-    let ollamaError: string | null = null;
+    let ollamaError: string | null;
     const probe = await getInstalledOllamaModelDigest(targetModel, 1500);
     if (!probe.reachable) {
       ollamaError = probe.error ?? `Ollama unreachable at ${cfg.host}.`;

@@ -1,6 +1,4 @@
 import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import { resolveOllamaConfig } from "./ollamaClient.ts";
 import { deriveRegimeTags } from "./parameterEngine.ts";
 import {
@@ -16,13 +14,14 @@ import { SeededRandom } from "./prng.ts";
 import { generateNarrativeWithOptionalOllama } from "./scenarioEngine.ts";
 import type {
   ExperimentRecord,
+  GeneMutation,
   ParameterConfig,
   ParameterSetRecord,
   ScenarioRecord,
   ValidationRecord,
 } from "./types.ts";
 
-export { resolveExperimentDefaults, type ExperimentDefaultsConfig };
+export { resolveExperimentDefaults, type ExperimentDefaultsConfig, type GeneMutation };
 
 export type BreedingMode = "crossover_and_mutation" | "crossover_only" | "mutation_only";
 export type CrossoverStrategy = "two_point_domain" | "uniform_domain" | "arithmetic_blend";
@@ -31,13 +30,6 @@ export type EvolutionObjective =
   | "max_novelty"
   | "alignment_resilience"
   | "tail_risk";
-
-export interface GeneMutation {
-  path: string;
-  kind: "continuous" | "integer" | "categorical";
-  from: string | number;
-  to: string | number;
-}
 
 export interface FitnessBreakdown {
   composite: number;
@@ -1133,10 +1125,10 @@ export async function runEvolutionPipeline(input: {
       let parentGenerations = [parentA.generation];
       let rootAncestorIds = [...parentA.rootAncestorIds];
       let rootAncestorTitles = [...parentA.rootAncestorTitles];
-      let inheritedFromA: string[] = [];
+      let inheritedFromA: string[];
       let inheritedFromB: string[] = [];
       let blendedDomains: string[] = [];
-      let operator: CandidateIndividual["operator"] = "mutated";
+      let operator: CandidateIndividual["operator"];
 
       if (breedingMode !== "mutation_only" && breedingPool.length >= 2) {
         let parentB = tournamentPick(breedingPool);

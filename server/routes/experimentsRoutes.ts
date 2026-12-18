@@ -1,0 +1,410 @@
+import type express from "express";
+import { evaluateDiagnosticGate } from "../diagnosticGate.ts";
+import {
+  resolveExperimentDefaults,
+  type BreedingMode,
+  type CrossoverStrategy,
+  type EvolutionObjective,
+} from "../evolutionEngine.ts";
+import { discoverInstalledOllamaModels } from "../ollamaClient.ts";
+import { store } from "../store.ts";
+import { ensureScenarioTemporalAndUncertainty } from "../trajectoryEngine.ts";
+import type { GenerationMethod, ScenarioPayload } from "../types.ts";
+import { validateScenarioWithRepair } from "../validationEngine.ts";
+
+export function registerExperimentsAndScenariosRoutes(
+  router: express.Router
+): void {
+  router.get("/health", (_req, res) => {
+    res.json({
+      status: "ok",
+      service: "oasios-observatory",
+      counts: {
+        experiments: store.experiments.size,
+        parameter_sets: store.parameterSets.size,
+        scenarios: store.scenarios.size,
+        signals: store.signals.size,
+      },
+    });
+  });
+
+  router.get("/ollama/models", async (_req, res) => {
+    const status = await discoverInstalledOllamaModels(2500);
+    res.json(status);
+  });
+
+  router.get("/overview", (_req, res) => {
+    const experiments = [...store.experiments.values()];
+    const scenarios = [...store.scenarios.values()];
+    const signals = [...store.signals.values()];
+
+    const validatedCount = scenarios.filter((s) => s.status === "validated").length;
+    const rejectedCount = scenarios.filter((s) => s.status === "rejected").length;
+
+    const methodCounts: Record<string, number> = {
+      speculative: 0,
+      evidence_based: 0,
+      genetic: 0,
+      multi_asi: 0,
+    };
+    const tagCounts = new Map<string, number>();
+
+    for (const s of scenarios) {
+      methodCounts[s.generation_method] =
+        (methodCounts[s.generation_method] ?? 0) + 1;
+      for (const tag of s.assembled_data.scenario.regime_tags) {
+        tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+      }
+    }
+
+    const classificationCounts = new Map<string, number>();
+    for (const sig of signals) {
+      classificationCounts.set(
+        sig.classification,
+        (classificationCounts.get(sig.classification) ?? 0) + 1
+      );
+    }
+
+    res.json({
+      totals: {
+        experiments: experiments.length,
+        parameter_sets: store.parameterSets.size,
+        scenarios: scenarios.length,
+        validated_scenarios: validatedCount,
+        rejected_scenarios: rejectedCount,
+        signals: signals.length,
+        provenance_links: store.scenarioSignals.length,
+      },
+      method_breakdown: methodCounts,
+      regime_tag_frequency: [...tagCounts.entries()]
+        .map(([tag, count]) => ({ tag, count }))
+        .sort((a, b) => b.count - a.count),
+      signal_classifications: [...classificationCounts.entries()]
+        .map(([classification, count]) => ({ classification, count }))
+        .sort((a, b) => b.count - a.count),
+      recent_experiments: experiments
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .slice(0, 6),
+      recent_scenarios: scenarios
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .slice(0, 6),
+    });
+  });
+
+  // Experiments
+  router.get("/experiments", (_req, res) => {
+    const allSignals = [...store.signals.values()];
+    const items = [...store.experiments.values()]
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((exp) => {
+        const expScenarios = [...store.scenarios.values()].filter(
+          (s) => s.experiment_id === exp.id
+        );
+        const expScenarioIds = new Set(expScenarios.map((s) => s.id));
+        const gate =
+          exp.diagnostic_gate ??
+          (expScenarios.length > 0
+            ? evaluateDiagnosticGate({
+                scope: "batch",
+                scenarios: expScenarios,
+                signals: allSignals,
+                parameterSetSignals: store.parameterSetSignals,
+                scenarioSignals: store.scenarioSignals,
+                validationResults: store.validationResults.filter((v) =>
+                  expScenarioIds.has(v.scenario_id)
+                ),
+                persistedForAudit: true,
+              })
+            : null);
+        return {
+          ...exp,
+          diagnostic_gate: gate,
+          counts: {
+            parameter_sets: [...store.parameterSets.values()].filter(
+              (p) => p.experiment_id === exp.id
+            ).length,
+            scenarios_total: expScenarios.length,
+            scenarios_validated: expScenarios.filter(
+              (s) => s.status === "validated"
+            ).length,
+            scenarios_rejected: expScenarios.filter(
+              (s) => s.status === "rejected"
+            ).length,
+          },
+        };
+      });
+    res.json({ experiments: items });
+  });
+
+  router.post("/experiments", (req, res) => {
+    const body = req.body as {
+      name?: string;
+      description?: string;
+      generation_method?: GenerationMethod;
+      random_seed?: number | null;
+    };
+
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const defaultTimestampName = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
+      now.getDate()
+    )} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+    const experimentName = body?.name?.trim() || defaultTimestampName;
+    const method = body?.generation_method ?? "speculative";
+    if (!["speculative", "evidence_based", "genetic", "multi_asi"].includes(method)) {
+      return res.status(400).json({ error: "Invalid generation_method." });
+    }
+
+    const expDefaults = resolveExperimentDefaults();
+    const created = store.createExperiment({
+      name: experimentName,
+      description: body?.description ?? null,
+      generation_method: method,
+      random_seed:
+        typeof body?.random_seed === "number"
+          ? Math.trunc(body.random_seed)
+          : method === "multi_asi"
+            ? expDefaults.default_multi_asi_seed
+            : expDefaults.random_seed ?? expDefaults.default_random_seed,
+    });
+    return res.status(201).json({ experiment: created });
+  });
+
+  router.post("/experiments/:id/run", async (req, res) => {
+    const exp = store.experiments.get(req.params.id);
+    if (!exp) {
+      return res.status(404).json({ error: "Experiment not found." });
+    }
+    const body = req.body as {
+      count?: number;
+      use_ollama?: boolean;
+      model?: string;
+      temperature?: number | null;
+      classification?: string | null;
+      min_relevance?: number | null;
+      max_signals?: number | null;
+      evidence_weight?: number | null;
+      exclude_unverified_sources?: boolean | null;
+      parent_scenario_ids?: string[];
+      generations?: number;
+      population_size?: number;
+      offspring_count?: number;
+      breeding_mode?: BreedingMode;
+      crossover_strategy?: CrossoverStrategy;
+      objective?: EvolutionObjective;
+      mutation_rate?: number;
+      mutation_strength?: number;
+      auto_resample?: boolean;
+    };
+
+    const expDefaults = resolveExperimentDefaults();
+    const count = Math.max(
+      1,
+      Math.min(20, Math.trunc(body?.count ?? expDefaults.default_count))
+    );
+    try {
+      const result = await store.runExperiment(exp.id, {
+        count,
+        useOllama: Boolean(body?.use_ollama),
+        model: body?.model,
+        temperature: body?.temperature,
+        classification: body?.classification ?? null,
+        min_relevance: body?.min_relevance ?? null,
+        max_signals: body?.max_signals ?? null,
+        evidence_weight: body?.evidence_weight ?? null,
+        exclude_unverified_sources: body?.exclude_unverified_sources ?? true,
+        auto_resample: Boolean(body?.auto_resample),
+        parent_scenario_ids: body?.parent_scenario_ids,
+        generations: body?.generations,
+        population_size: body?.population_size,
+        offspring_count: body?.offspring_count,
+        breeding_mode: body?.breeding_mode,
+        crossover_strategy: body?.crossover_strategy,
+        objective: body?.objective,
+        mutation_rate: body?.mutation_rate,
+        mutation_strength: body?.mutation_strength,
+      });
+      return res.json({
+        ...result,
+        publication_state: result.diagnostic_gate.publication_state,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Execution failed.";
+      const status =
+        exp.generation_method === "genetic" && /required/i.test(msg) ? 400 : 500;
+      return res.status(status).json({ error: msg });
+    }
+  });
+
+  // Programmatic Diagnostic Gate Recovery Re-sampling (stateful store)
+  router.post("/experiments/:id/resample", async (req, res) => {
+    const exp = store.experiments.get(req.params.id);
+    if (!exp) {
+      return res.status(404).json({ error: "Experiment not found." });
+    }
+    if (exp.generation_method !== "evidence_based") {
+      return res.status(400).json({
+        error: "Programmatic re-sampling is only supported for evidence_based experiments.",
+      });
+    }
+    const body = req.body as {
+      count?: number;
+      use_ollama?: boolean;
+      model?: string;
+      temperature?: number | null;
+      evidence_weight?: number | null;
+      classification?: string | null;
+      min_relevance?: number | null;
+      exclude_unverified_sources?: boolean | null;
+    };
+    try {
+      const result = await store.resampleBlockedEvidenceBatch(exp.id, {
+        count: body?.count,
+        useOllama: Boolean(body?.use_ollama),
+        model: body?.model,
+        temperature: body?.temperature,
+        evidence_weight: body?.evidence_weight ?? null,
+        classification: body?.classification ?? null,
+        min_relevance: body?.min_relevance ?? null,
+        exclude_unverified_sources: body?.exclude_unverified_sources ?? true,
+      });
+      return res.json({
+        ...result,
+        publication_state: result.diagnostic_gate.publication_state,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Re-sampling failed.";
+      return res.status(500).json({ error: msg });
+    }
+  });
+
+  router.delete("/experiments/:id", (req, res) => {
+    const deleted = store.deleteExperiment(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "Experiment not found." });
+    }
+    return res.json({ deleted: true, id: req.params.id });
+  });
+
+  // Scenarios & Validation
+  router.get("/scenarios", (req, res) => {
+    const experimentId = req.query.experiment_id as string | undefined;
+    const method = (req.query.method ??
+      req.query.generation_method) as string | undefined;
+    const status = req.query.status as string | undefined;
+
+    let items = [...store.scenarios.values()];
+    if (experimentId) items = items.filter((s) => s.experiment_id === experimentId);
+    if (method) items = items.filter((s) => s.generation_method === method);
+    if (status) items = items.filter((s) => s.status === status);
+
+    items.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    res.json({ scenarios: items });
+  });
+
+  router.get("/scenarios/:id", (req, res) => {
+    const rawScenario = store.scenarios.get(req.params.id);
+    if (!rawScenario) {
+      return res.status(404).json({ error: "Scenario not found." });
+    }
+    const scenario = ensureScenarioTemporalAndUncertainty(rawScenario);
+    const validationHistory = store.validationResults.filter(
+      (v) => v.scenario_id === scenario.id
+    );
+    const linkedSignals = store.scenarioSignals
+      .filter((link) => link.scenario_id === scenario.id)
+      .map((link) => ({
+        ...link,
+        signal: store.signals.get(link.signal_id) ?? null,
+      }));
+    const experiment = store.experiments.get(scenario.experiment_id) ?? null;
+
+    return res.json({
+      scenario,
+      experiment,
+      validation_history: validationHistory,
+      linked_signals: linkedSignals,
+    });
+  });
+
+  router.post("/scenarios/:id/audit", (req, res) => {
+    const scenario = store.scenarios.get(req.params.id);
+    if (!scenario) {
+      return res.status(404).json({ error: "Scenario not found." });
+    }
+    const peerPayloads = [...store.scenarios.values()]
+      .filter((s) => s.id !== scenario.id && s.experiment_id === scenario.experiment_id)
+      .map((s) => s.assembled_data.scenario);
+    const audit = validateScenarioWithRepair(
+      scenario.assembled_data.scenario,
+      scenario.structured_data,
+      { peerPayloads, randomSeed: scenario.random_seed }
+    );
+    return res.json({
+      scenario_id: scenario.id,
+      passed: audit.passed,
+      attempt_count: audit.attemptCount,
+      repairs_applied: audit.repairsApplied,
+      fields_changed: audit.fieldsChanged,
+      conflict_types: audit.conflictTypes,
+      repair_history: audit.repairHistory,
+      termination_reason: audit.terminationReason,
+      reports: audit.reports,
+    });
+  });
+
+  router.post("/scenarios/:id/branch-wildcard", async (req, res) => {
+    const body = (req.body ?? {}) as {
+      wildcard_id?: string;
+      wildcard_index?: number;
+      use_ollama?: boolean;
+      model?: string;
+      temperature?: number | null;
+    };
+    try {
+      const result = await store.branchScenarioFromWildcard(req.params.id, {
+        wildcard_id: body.wildcard_id,
+        wildcard_index: body.wildcard_index,
+        useOllama: body.use_ollama,
+        model: body.model,
+        temperature: body.temperature,
+      });
+      return res.status(201).json(result);
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Failed to branch scenario from wildcard.";
+      const code = /not found/i.test(msg) ? 404 : 400;
+      return res.status(code).json({ error: msg });
+    }
+  });
+
+  router.post("/scenarios/validate", (req, res) => {
+    const body = req.body as {
+      payload?: ScenarioPayload;
+      scenario_id?: string;
+      peer_payloads?: ScenarioPayload[];
+    };
+    if (!body?.payload) {
+      return res.status(400).json({ error: "payload is required." });
+    }
+    const refScenario = body.scenario_id
+      ? store.scenarios.get(body.scenario_id)
+      : [...store.scenarios.values()][0];
+    if (!refScenario) {
+      return res.status(400).json({ error: "Reference parameters not available." });
+    }
+
+    const result = validateScenarioWithRepair(
+      body.payload,
+      refScenario.structured_data,
+      {
+        peerPayloads: Array.isArray(body.peer_payloads) ? body.peer_payloads : undefined,
+        randomSeed: refScenario.random_seed,
+      }
+    );
+    return res.json(result);
+  });
+}

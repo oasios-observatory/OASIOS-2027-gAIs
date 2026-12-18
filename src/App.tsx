@@ -345,12 +345,12 @@ export function App() {
   const navItems: Array<{ key: TabKey; label: string; icon: typeof Compass }> = [
     { key: "overview", label: "Overview", icon: Compass },
     { key: "experiments", label: "Experiments", icon: FlaskConical },
-    { key: "scenarios", label: "Scenarios & Validation", icon: Layers },
+    { key: "evolution", label: "Evolution", icon: GitBranch },
     { key: "multi-asi", label: "Multi-ASI", icon: Network },
+    { key: "scenarios", label: "Scenarios & Validation", icon: Layers },
     { key: "signals", label: "Signal Intelligence", icon: Radio },
     { key: "analysis", label: "Calibration & Analysis", icon: BarChart3 },
     { key: "pdf-reports", label: "PDF Reports", icon: FileText },
-    { key: "evolution", label: "Evolution", icon: GitBranch },
     { key: "docs", label: "Documentation", icon: BookOpen },
   ];
 
@@ -513,6 +513,7 @@ export function App() {
             experimentFilter={experimentFilter}
             onClearExperimentFilter={() => setExperimentFilter(null)}
             onSelectScenario={(id) => setSelectedScenarioId(id)}
+            onRefresh={refreshAll}
           />
         )}
 

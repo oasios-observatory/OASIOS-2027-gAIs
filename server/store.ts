@@ -52,6 +52,7 @@ import {
   processRawSignal,
   reprocessSignalRecord,
 } from "./signalEngine.ts";
+import { branchScenarioFromWildcard as runWildcardBranch } from "./wildcardEngine.ts";
 import type {
   DiagnosticGateAssessment,
   ExperimentRecord,
@@ -1930,6 +1931,91 @@ export class OasiosStore {
 
     this.saveToDisk();
     return plan;
+  }
+
+  async branchScenarioFromWildcard(
+    scenarioId: string,
+    options: {
+      wildcard_id?: string;
+      wildcard_index?: number;
+      useOllama?: boolean;
+      model?: string | null;
+      temperature?: number | null;
+    } = {}
+  ) {
+    const parentScenario = this.scenarios.get(scenarioId);
+    if (!parentScenario) {
+      throw new Error(`Scenario '${scenarioId}' not found.`);
+    }
+
+    const now = new Date().toISOString();
+    const expId = crypto.randomUUID();
+    const ollamaCfg = resolveOllamaConfig();
+    const branchSeed = ((parentScenario.random_seed ?? 42) + 7919) % 1_000_000_000;
+    const experiment: ExperimentRecord = {
+      id: expId,
+      name: `Wildcard Branch: ${parentScenario.title.slice(0, 64)}`,
+      description: `Counterfactual wildcard shock branch derived from scenario '${parentScenario.title}' (${parentScenario.id}).`,
+      generation_method: parentScenario.generation_method,
+      status: "completed",
+      configuration: {
+        counterfactual_branch: true,
+        parent_scenario_id: parentScenario.id,
+        wildcard_id: options.wildcard_id ?? null,
+        wildcard_index: options.wildcard_index ?? null,
+      },
+      random_seed: branchSeed,
+      created_at: now,
+      updated_at: now,
+      started_at: now,
+      completed_at: now,
+    };
+
+    const peerPayloads = [...this.scenarios.values()]
+      .filter((s) => s.experiment_id === parentScenario.experiment_id)
+      .map((s) => s.assembled_data.scenario);
+
+    const branched = await runWildcardBranch({
+      parentScenario,
+      wildcardId: options.wildcard_id,
+      wildcardIndex: options.wildcard_index,
+      experimentId: expId,
+      peerPayloads,
+      useOllama: Boolean(options.useOllama),
+      model: options.model ?? ollamaCfg.pipeline_default_model,
+      temperature: options.temperature ?? null,
+    });
+
+    this.experiments.set(expId, experiment);
+    this.ingestParameterSet(branched.parameterSet);
+    this.ingestScenario(branched.scenario);
+    for (const vr of branched.validationRecords) {
+      this.validationResults.push(vr);
+    }
+
+    const gate = attachDiagnosticGateToExperiment({
+      experiment,
+      scenarios: [branched.scenario],
+      signals: [...this.signals.values()],
+      parameterSetSignals: this.parameterSetSignals,
+      scenarioSignals: this.scenarioSignals,
+      validationResults: this.validationResults,
+      persistedForAudit: true,
+    });
+
+    this.saveToDisk();
+
+    return {
+      experiment,
+      parameterSet: branched.parameterSet,
+      scenario: branched.scenario,
+      validationRecords: branched.validationRecords,
+      shock: branched.shock,
+      mutation_diffs: branched.mutationDiffs,
+      parameter_repairs: branched.parameterRepairs,
+      diagnostic_gate: gate,
+      isNewExperiment: true,
+    };
   }
 }
 

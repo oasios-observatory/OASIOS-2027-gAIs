@@ -12,22 +12,25 @@ OASIOS is an experimental platform designed to explore, generate, evolve, and an
 
 The project investigates how different approaches to parameter generation and evolutionary computation influence the development of possible ASI futures.
 
-OASIOS uses locally hosted Large Language Models (LLMs) to generate structured scenario narratives based on predefined parameter sets. Generated scenarios are validated, stored in a database, and made available for subsequent analysis and visualization.
+OASIOS uses deterministic scenario templates (`oasios-deterministic-template-v2`) with optional locally hosted Large Language Models (Ollama) to generate structured scenario narratives based on predefined parameter sets. Generated scenarios are validated, enriched with temporal trajectories and uncertainty quantification, stored in a local JSON database (with optional cloud sync), and made available for subsequent analysis and visualization.
 
-The system implements three complementary scenario-generation approaches:
+The system implements four complementary scenario-generation approaches:
 
 1. **Speculative Generation**  
-   Generates parameter sets through randomized sampling to explore a broad space of possible futures.
+   Generates parameter sets through seeded randomized sampling with cross-field coherence invariants to explore a broad space of possible futures.
 
 2. **Evidence-Based Generation**  
-   Generates parameter sets influenced by weak signals, emerging trends, and relevant information collected from external sources.
+   Generates parameter sets conditioned on weak signals using a bounded Bayesian log-odds pathway (`bounded_bayesian_log_odds_v1`) with polarity-aware extraction and a strict 35% per-signal reuse cap.
 
 3. **Genetic Generation**  
-   Uses genetic algorithms to evolve parameter sets through selection, crossover, and mutation.
+   Uses a seeded NSGA-II genetic algorithm with categorical-aware operators to evolve parameter sets through tournament selection, domain crossover, mutation, and repair.
 
-The resulting scenarios can be compared across generation methods, experiments, and evolutionary generations.
+4. **Multi-ASI Interaction Synthesis**  
+   Models 2–12 coexisting superintelligences spanning distinct origins, corporate/state/open sponsors, hardware substrates, architectures, capability shares, and autonomy levels, computing pairwise interaction topologies, capability concentration (HHI), and ecosystem stability.
 
-OASIOS is intended as a research and exploration platform rather than a predictive system. Its purpose is to investigate alternative futures, identify emerging patterns, and explore relationships between technological, economic, political, and societal developments.
+The resulting scenarios can be compared across generation methods, experiments, evolutionary lineages, and counterfactual wildcard branches.
+
+OASIOS is intended as a research and exploration platform rather than a predictive system. Its purpose is to investigate alternative futures, quantify epistemic vs. speculative uncertainty, identify emerging patterns, and explore relationships between technological, economic, political, and societal developments.
 
 ---
 
@@ -60,13 +63,11 @@ OASIOS aims to support investigations into questions such as:
 
 # 3. Generation Methodology
 
-OASIOS uses a common parameter schema and scenario-generation pipeline across its three generation approaches.
+OASIOS uses a common 10-dimension, 30-parameter ontology (`config/schemas/parameter_schema.json`) and downstream scenario pipeline across all four generation approaches.
 
 ## 3.1 Speculative Generation
 
-Speculative generation explores possible futures through randomized parameter sampling.
-
-Parameters describe relevant dimensions of ASI development, including:
+Speculative generation explores possible futures through deterministic Mulberry32 PRNG parameter sampling across all 10 dimensions of ASI development:
 
 - AI capability progression
 - Technological development
@@ -79,203 +80,138 @@ Parameters describe relevant dimensions of ASI development, including:
 - Technological concentration
 - ASI emergence
 
-Parameter values are generated using predefined distributions and constraints.
-
-The objective is to explore a broad possibility space without requiring every scenario to be directly supported by current evidence.
+Parameter values are generated using predefined distributions and enforced cross-field invariants (`server/parameterRules.ts`), exploring a broad possibility space without requiring every scenario to be directly supported by current evidence.
 
 ## 3.2 Evidence-Based Generation
 
-Evidence-based generation incorporates information collected from external sources.
+Evidence-based generation conditions baseline priors using external weak signals processed by Signal Intelligence via the `bounded_bayesian_log_odds_v1` pathway (see [`docs/EVIDENCE_PATHWAY_DESIGN.md`](docs/EVIDENCE_PATHWAY_DESIGN.md)):
 
-The Signal Intelligence module collects and processes weak signals related to technological, economic, political, and societal developments.
+1. Live feed collection (SSRF-safe RSS/Atom, arXiv, Hacker News) or manual signal ingestion
+2. Signal normalization & SHA-256 duplicate detection
+3. Cross-feed syndicated event clustering & source-independence grouping
+4. Domain classification & bounded relevance/confidence scoring
+5. Polarity-aware directional extraction (`direction-rules-v1`)
+6. Domain-stratified signal selection with a strict 35% per-signal batch reuse cap
+7. Independent per-dimension bounded $\tanh$ log-odds parameter synthesis
+8. Provenance attribution (`anchor_signals` with influence weights and directional rationales)
 
-The process involves:
-
-1. Web data collection
-2. Signal extraction
-3. Signal normalization
-4. Duplicate detection
-5. Signal classification
-6. Relevance assessment
-7. Trend identification
-8. Parameter generation
-
-Evidence-based parameter sets retain references to the signals and interpretations that influenced their generation.
-
-This enables investigation of the relationship between observed developments and generated futures.
+Evidence-based batches are checked against Diagnostic Publication Gates (`n_eff >= 3.0`, top-1 capture `<= 40%`, boilerplate `<= 10%`) with programmatic recovery re-sampling when blocked.
 
 ## 3.3 Genetic Generation
 
-Genetic generation applies evolutionary computation to structured parameter sets.
+Genetic generation applies rank-normalized NSGA-II multi-objective evolutionary computation (`server/evolutionEngine.ts`) in TypeScript directly over structured 30-parameter chromosomes:
 
-The evolutionary process consists of:
+1. Parent selection (`k = 3` tournament selection with epsilon clone filtering)
+2. Categorical-aware uniform/blend crossover
+3. Bounded domain mutation and cross-field repair
+4. Multi-objective fitness evaluation (novelty, 30D diversity, internal consistency, strategic significance)
+5. Scenario synthesis, validation, and parent/offspring lineage persistence
 
-1. Initial population generation
-2. Fitness evaluation
-3. Parent selection
-4. Crossover
-5. Mutation
-6. Parameter validation
-7. Formation of the next generation
+Operating directly on typed parameter configurations preserves categorical semantics and enables reproducible evolutionary experiments via deterministic seeds.
 
-The genetic algorithm operates primarily on parameter sets rather than narrative text.
+## 3.4 Multi-ASI Interaction Synthesis
 
-This reduces computational overhead and enables evolutionary operations to be implemented using conventional Python code.
+Multi-ASI synthesis (`server/multiAsiEngine.ts`) models ecosystems of **2–12 coexisting ASI actors**, either from curated roster archetypes, custom/randomized actor rosters, or by promoting existing scenarios into distinct ASI agents:
 
-### Potential Fitness Dimensions
-
-- Novelty
-- Diversity
-- Internal consistency
-- Plausibility
-- Strategic significance
-- Exploration of previously underrepresented parameter combinations
-
-The objective is to investigate how evolutionary processes transform populations of possible futures.
+- Individual actor attributes: origin type, sponsor type, hardware substrate, cognitive architecture, lineage, alignment posture, strategic objective, emergence year, `capability_share` (2-decimal normalized to sum to 1.00), and `autonomy_level`.
+- Ecosystem synthesis: computes pairwise interaction graphs (cooperative, deterrent, competitive, asymmetric, conflictual), Herfindahl-Hirschman Index (HHI), regime classification (`cooperative_federation`, `competitive_deterrence`, `asymmetric_hegemony`, `cognitive_ecology`, `recursive_conflict`), and continuous ecosystem parameter mapping.
 
 ---
 
 # 4. Scenario Generation Pipeline
 
-All three generation approaches share a common downstream scenario-generation pipeline.
+All four generation approaches share a unified downstream validation, temporal modeling, and persistence pipeline:
 
 ```text
 EXPERIMENT CONFIGURATION
           |
-   PARAMETER GENERATION
+   PARAMETER GENERATION (Speculative | Evidence | Genetic | Multi-ASI)
           |
-   PARAMETER VALIDATION
+   PARAMETER VALIDATION & REPAIR
           |
-     PARAMETER MAPPING
+     PARAMETER MAPPING + UNCERTAINTY QUANTIFICATION + TEMPORAL TRAJECTORY
           |
-   SCENARIO GENERATION
+   NARRATIVE GENERATION (Deterministic Template v2 or Optional Ollama LLM)
           |
-   NARRATIVE GENERATION
+    SCENARIO ASSEMBLY + STRUCTURED WILDCARDS
           |
- INFORMATION EXTRACTION
+   3-STAGE VALIDATION & TARGETED REPAIR (Structural -> Semantic -> Consistency)
           |
-    SCENARIO ASSEMBLY
+   CROSS-SCENARIO BATCH & DIAGNOSTIC GATE CHECKS
           |
-   SCENARIO VALIDATION
+      DATA STORAGE & PROVENANCE
           |
-   TARGETED CORRECTION
-          |
-    FINAL VALIDATION
-          |
-      DATA STORAGE
-          |
-   EXPERIMENT ANALYSIS
+    EXPERIMENT ANALYSIS & COUNTERFACTUAL WILDCARD BRANCHING
 ```
 
 ## Pipeline Components
 
 | Component | Responsibility |
 |------------|---------------|
-| Parameter Generation | Creates structured parameter sets |
-| Parameter Validation | Checks parameter structure and constraints |
-| Parameter Mapping | Converts parameters into scenario specifications |
-| Scenario Generation | Coordinates the scenario-generation process |
-| Narrative Generation | Produces scenario narratives using local LLMs |
-| Information Extraction | Extracts structured information from narratives |
-| Scenario Assembly | Combines narrative and structured information |
-| Scenario Validation | Checks structural, semantic, and logical consistency |
-| Targeted Correction | Corrects specific validation failures |
-| Final Validation | Performs the final acceptance check |
-| Data Storage | Persists validated scenarios and associated metadata |
-| Experiment Analysis | Analyzes generated scenario populations |
+| Parameter Generation | Creates typed 30-parameter configurations across 4 methodologies |
+| Parameter Validation | Enforces Draft-07 schema bounds and cross-field invariants |
+| Parameter Mapping | Derives `target_horizon_years`, `emergence_profile`, and `regime_tags` |
+| Uncertainty & Trajectory | Quantifies epistemic vs. speculative bounds (`uncertainty_quantification`) and time-stepped causal dynamics (`trajectory`) |
+| Narrative Generation | Produces scenario narratives deterministically or via local Ollama |
+| Structured Wildcards | Attaches reusable shock definitions enabling one-click counterfactual branching |
+| 3-Stage Validation | Checks Draft-07 schema, semantic minimums (`>=40`w summary, `>=25`w sections), and parameter/text consistency |
+| Targeted Repair | Repairs parameter-derived fields and conflicting prose segments (`max_correction_attempts: 2`) |
+| Diagnostic Gates | Evaluates evidence `n_eff`, provenance concentration, and batch boilerplate before publication |
+| Data Storage | Persists scenarios, trajectories, provenance, and validation histories |
+| Experiment Analysis | Computes comparative metrics, 30D phase space, and foresight calibration |
 
-Invalid scenarios are not accepted into the validated scenario collection.
-
-Validation failures and correction attempts are recorded for subsequent analysis.
+Scenarios that fail terminal validation checks are flagged as `rejected`; full validation histories and repair attempts are recorded for auditability.
 
 ---
 
 # 5. Signal Intelligence
 
-Signal Intelligence operates as an independent subsystem.
-
-Its purpose is to collect, process, and analyze external information that may influence evidence-based parameter generation.
+Signal Intelligence operates as an independent subsystem (`server/signalEngine.ts`, `server/feedConnectors.ts`) that collects, clusters, and analyzes external weak signals for evidence-based parameter synthesis.
 
 ## Signal Processing Pipeline
 
 ```text
-EXTERNAL SOURCES
+SSRF-SAFE LIVE FEEDS (arXiv, HN, RSS/Atom) / MANUAL INGEST
        |
-  WEB SCRAPING
+ SIGNAL NORMALIZATION & SHA-256 DEDUPLICATION
        |
- SIGNAL EXTRACTION
+ CROSS-FEED SYNDICATED EVENT CLUSTERING
        |
- SIGNAL NORMALIZATION
+ DOMAIN CLASSIFICATION & DIRECTIONAL POLARITY EXTRACTION
        |
- DUPLICATE DETECTION
+ RELEVANCE & CREDIBILITY SCORING
        |
- SIGNAL CLASSIFICATION
+ THEMATIC TREND DETECTION & BENCHMARK EVALUATION
        |
- RELEVANCE SCORING
-       |
- SIGNAL ANALYSIS
-       |
- SIGNAL STORAGE
-       |
- TREND IDENTIFICATION
-       |
- PARAMETER MAPPING
+ BOUNDED BAYESIAN LOG-ODDS PARAMETER MAPPING
 ```
 
 ## Analytical Concepts
 
 OASIOS distinguishes between four analytical concepts:
 
-- **Signal**: An individual observation or development.
-- **Trend**: A recurring pattern identified across multiple signals.
-- **Driver**: A broader force influencing future developments.
-- **Uncertainty**: An unresolved variable that may significantly influence future outcomes.
+- **Signal**: An individual observation or development with per-dimension directional polarity (`direction_profile`).
+- **Event Cluster**: Related or syndicated items grouped across feeds so duplicate news coverage does not inflate trends or parameter shifts.
+- **Trend**: A recurring multi-label theme identified across distinct signal clusters.
+- **Uncertainty**: Parameter-level separation between empirical signal evidence, structural assumptions, and speculative priors.
 
-Collected signals are stored independently of generated scenarios, allowing them to be reused across experiments.
+Collected signals are stored independently of generated scenarios, allowing them to be reused across experiments and transferred across machines.
 
 ---
 
 # 6. Analysis and Visualization
 
-The Analysis Engine provides tools for investigating generated scenarios and experimental results.
+The Analysis Engine (`server/analysisEngine.ts`) and frontend analytics workspace (`Overview`, `Calibration & Analysis`, `Scenarios & Validation`, `PDF Reports`) provide tools for investigating generated scenarios, temporal trajectories, and experimental results.
 
 ## Analytical Components
 
-### Comparative Analysis
-
-Compares scenarios generated through different approaches, parameter combinations, and experimental configurations.
-
-### Evolutionary Analysis
-
-Tracks changes in parameter populations across successive genetic generations.
-
-### Evidence Analysis
-
-Investigates relationships between collected signals, identified trends, and generated scenarios.
-
-### Diversity Analysis
-
-Examines population diversity, parameter distributions, and scenario similarity.
-
-### Novelty Analysis
-
-Evaluates how generated scenarios differ from previously stored scenarios.
-
-### Parameter Analysis
-
-Investigates parameter distributions, correlations, and combinations.
-
-## Visualization Goals
-
-The visualization interface is intended to support:
-
-- Scenario exploration
-- Parameter distribution charts
-- Scenario comparison
-- Population diversity visualization
-- Evolutionary progress tracking
-- Signal and trend exploration
-- Experiment performance monitoring
+- **Comparative Analysis**: Compares horizons, productivity multipliers, strategic decisiveness, and alignment maturity across `speculative`, `evidence_based`, `genetic`, and `multi_asi` methodologies.
+- **30D Phase Space & Diversity**: Computes interactive custom axes (`continuous_2d`, `mixed`, `categorical_grid`), 30-dimension Gower effective sample size (`n_eff`), and bootstrap percentile confidence intervals.
+- **Temporal Trajectory & Causal Graphs**: Visualizes time-stepped regime progression, alignment lag, capability/governance curves, and inflection events per scenario (`ScenarioTrajectoryPanel`).
+- **Multi-ASI Interaction Topology**: Renders circular SVG actor-interaction networks for 2–12 interacting ASIs (`MultiAsiTopology`).
+- **Evolutionary Lineage & Selection**: Tracks parent/offspring phylogenies, fitness distributions, and NSGA-II trade-offs.
+- **Empirical Baselines & Foresight Scorecards**: Records quantitative real-world indicator time series and Brier-scored foresight calibration questions.
+- **PDF & Report Exports**: Generates downloadable scientific PDF dossiers (`jsPDF`) and HTML/JSON calibration summaries.
 
 ---
 
@@ -331,6 +267,9 @@ oasios-observatory/
 │   ├── benchmarks/                  # External signal classifier evaluation fixtures
 │   └── schemas/                     # Draft-07 JSON Schemas (parameter_schema.json, scenario_schema.json)
 │
+├── docs/
+│   └── EVIDENCE_PATHWAY_DESIGN.md   # Bounded Bayesian log-odds evidence pathway spec
+│
 ├── prompts/
 │   └── speculative_narrative.txt    # Prompt template used when Ollama inference is enabled
 │
@@ -339,28 +278,34 @@ oasios-observatory/
 │   ├── diagnosticGate.ts            # Publication gate rules & remediation checks
 │   ├── evolutionEngine.ts           # Rank-normalized NSGA-II evolution & lineage tracking
 │   ├── feedConnectors.ts            # SSRF-guarded live feed ingestion (arXiv, HN, RSS/Atom)
-│   ├── multiAsiEngine.ts            # Continuous Multi-ASI ecosystem topology synthesis
+│   ├── multiAsiEngine.ts            # Multi-ASI ecosystem synthesis (2–12 actors, HHI, interaction graph)
 │   ├── ollamaClient.ts              # Ollama model discovery, config, digest lookup & temperature clamping
-│   ├── parameterEngine.ts           # Speculative & evidence-conditioned 30-parameter synthesis
+│   ├── parameterEngine.ts           # Speculative & bounded Bayesian evidence parameter synthesis
 │   ├── parameterRules.ts            # Cross-field structural/domain invariants
 │   ├── pipelineShared.ts            # Shared validation & provenance record builder
 │   ├── pipelineStateless.ts         # Stateless execution & report payload assembly (for Firestore mode)
 │   ├── prng.ts                      # Seeded Mulberry32 PRNG
-│   ├── routes.ts                    # Express API router (/api/*)
+│   ├── routes.ts                    # Top-level Express /api router registrar
+│   ├── routes/                      # Modular API route handlers (experiments, signals/analysis, pipeline/transfer)
 │   ├── scenarioEngine.ts            # Narrative synthesis, Ollama integration & deterministic templates
 │   ├── signalEngine.ts              # Signal scoring, directionality, cross-feed event clustering & trends
 │   ├── store.ts                     # Stateful store & atomic JSON persistence (oasios_store.json)
+│   ├── trajectoryEngine.ts          # Temporal scenario trajectories, causal links & uncertainty quantification
+│   ├── transferEngine.ts            # Export/import bundle validation & duplicate-checked merge planner
 │   ├── types.ts                     # Canonical backend TypeScript interfaces
-│   ├── validationEngine.ts          # Structural, semantic & consistency validation with repair
-│   └── __tests__/                   # Automated backend & schema parity tests
+│   ├── validationEngine.ts          # 3-stage validation, semantic/conflict repair & batch checks
+│   ├── wildcardEngine.ts            # Structured wildcard normalization & counterfactual branching
+│   ├── wildcardShockBuilder.ts      # Parameter shock synthesis for branched scenarios
+│   └── __tests__/                   # Automated backend, modeling, and security tests
 │
 ├── src/
-│   ├── App.tsx
+│   ├── App.tsx                      # Navigation: Overview, Experiments, Evolution, Multi-ASI, Scenarios, Signals, Analysis, PDF, Docs
 │   ├── firebase.ts                  # Optional Firebase Auth + Firestore initialization
 │   ├── types.ts
-│   ├── components/                  # Tabs (Overview, Experiments, Signals, Evolution, Multi-ASI, Scenarios, Analysis, Reports, Docs)
-│   ├── services/firestoreOasios.ts  # Client Firestore read/write layer
-│   └── utils/                       # Report analytics, phase-space catalog, PDF generator
+│   ├── components/                  # Workspace tabs, MultiAsiTopology, ScenarioTrajectoryPanel, DatabaseTransferPanel
+│   ├── services/firestoreOasios.ts  # Client Firestore read/write & batch workspace persistence
+│   ├── utils/                       # Report analytics, phase-space catalog, PDF generator
+│   └── __tests__/                   # Client utility & phase-space unit tests
 │
 ├── scripts/
 │   ├── check-schemas.ts             # Draft-07 schema <-> TypeScript enum parity check
@@ -379,36 +324,40 @@ oasios-observatory/
 
 ---
 
-# 9. Data Management and Reproducibility
+# 9. Data Management, Transfer & Reproducibility
 
-OASIOS persists local state in `data/processed/oasios_store.json` (zero-config file store) and optionally synchronizes authenticated user workspaces to Firebase Firestore (`src/services/firestoreOasios.ts`).
+OASIOS persists local state in `data/processed/oasios_store.json` (zero-config atomic JSON store) and optionally synchronizes authenticated user workspaces to Firebase Firestore (`src/services/firestoreOasios.ts`).
 
 The store records:
 
 - Experiment configurations, diagnostic gates, and execution history
 - Generated parameter sets with anchor-signal evidence attribution
-- Scenario narratives and structured information
-- Collected weak signals & cross-feed event clusters
+- Scenario narratives, structured payloads, uncertainty profiles, trajectories, and structured wildcards
+- Collected weak signals, directional polarity annotations, & cross-feed event clusters
 - Evolutionary populations, lineage graphs, and NSGA-II / cohort metrics
 - Quantitative baseline observations and foresight scorecards (Brier calibration)
-- Validation results and analytical summaries
+- Validation results, targeted repair histories, and analytical summaries
+
+## Cross-Machine Export / Import & Duplicate-Checked Merge
+
+Using `DatabaseTransferPanel` (accessible in **Scenarios & Validation** and **Signal Intelligence**) or the REST API (`GET /api/database/export`, `POST /api/database/import`, `POST /api/pipeline/prepare-database-merge`), researchers can transfer scenarios and signals between machines:
+
+- Scopes: `all`, `scenarios`, or `signals`.
+- Automatic duplicate & conflict checks: validates IDs, SHA-256 signal content hashes, and scenario provenance signatures, previewing a dry-run merge summary before writing.
+- Referential integrity: automatically carries required parent experiments, parameter sets, and validation records alongside imported scenarios.
 
 ## Scenario Provenance
 
-Each generated scenario should retain references to:
+Each generated scenario retains references to:
 
 - Experiment ID and Corpus SHA-256 Snapshot
-- Parameter Set ID
-- Generation Method
-- Model Name and Version
-- Prompt Version
-- Schema Version
-- Random Seed (where applicable)
-- Parent Scenario IDs (where applicable)
-- Validation Results
-- Correction History
+- Parameter Set ID & Originating Parameter Configuration
+- Generation Method & Random Seed (where applicable)
+- Model Name, Prompt Version, & Schema Version
+- Parent Scenario IDs & Wildcard Branch Lineage (where applicable)
+- Uncertainty Quantification Profile & Validation/Repair History
 
-This enables reproducibility and comparison across experiments.
+This enables full traceability, reproducibility, and cross-experiment comparison.
 
 ---
 
@@ -507,28 +456,27 @@ ollama pull qwen2.5:3b
 ollama list
 ```
 
-Then check **"Attempt local Ollama inference"** and pick your model in the **Experiments** or **Evolution** tab.
+Then check **"Use local Ollama LLM..."** (or **"Attempt local Ollama inference"**) and pick your model in the **Experiments**, **Evolution**, or **Multi-ASI** tab.
 
 ---
 
-# 11. Development Roadmap
+# 11. Development Roadmap & Implemented Milestones
 
-| Phase | Development Objective |
-|---------|---------------------|
-| 1 | Project infrastructure, configuration, database and Ollama integration |
-| 2 | Parameter schemas and speculative generation |
-| 3 | Scenario generation and narrative construction |
-| 4 | Structured information extraction and scenario assembly |
-| 5 | Structural, semantic and consistency validation |
-| 6 | Experiment management and reproducibility |
-| 7 | Signal Intelligence and evidence-based generation |
-| 8 | Genetic algorithm and evolutionary generation |
-| 9 | Comparative, evolutionary and diversity analysis |
-| 10 | Visualization dashboard and interface |
+| Phase | Milestone | Status |
+|---------|---------------------|--------|
+| 1 | Project infrastructure, configuration, atomic JSON store, and Ollama integration | Implemented |
+| 2 | 10-dimension / 30-parameter Draft-07 schemas and speculative generation | Implemented |
+| 3 | Scenario generation, narrative synthesis, and deterministic template v2 | Implemented |
+| 4 | Structured scenario assembly and cross-field parameter invariant checks | Implemented |
+| 5 | 3-stage structural, semantic, and consistency validation with targeted repair | Implemented |
+| 6 | Experiment management, diagnostic publication gates, and provenance snapshots | Implemented |
+| 7 | Signal Intelligence, live SSRF-safe feeds, clustering, and bounded Bayesian priors | Implemented |
+| 8 | NSGA-II genetic evolution with categorical-aware operators and lineage tracking | Implemented |
+| 9 | Multi-ASI interaction synthesis (2–12 actors) and topology visualization | Implemented |
+| 10 | Temporal trajectory modeling, uncertainty quantification, and wildcard branching | Implemented |
+| 11 | Comparative analytics, custom 30D phase space, PDF reports, and DB transfer/merge | Implemented |
 
-The initial development priority is to establish a complete speculative scenario-generation pipeline.
-
-Evidence-based and evolutionary generation will subsequently be integrated using the same parameter and scenario interfaces.
+Ongoing work focuses on historical benchmark expansion, deeper external validity backtesting across Brier foresight scorecards, and optional multi-model LLM narrative benchmarking.
 
 ---
 
@@ -564,7 +512,7 @@ Scenario generation and scenario evaluation are treated as distinct processes, a
 
 **Development Stage:** Active full-stack TypeScript implementation.
 
-Core pipelines—speculative, evidence-based, NSGA-II genetic evolution, and Multi-ASI synthesis—along with Draft-07 schema parity checks, semantic/consistency validation, diagnostic publication gates, cross-feed event clustering, interactive phase-space visualization, PDF/HTML scientific reporting, local JSON storage, optional Ollama LLM synthesis, and optional Firestore synchronization are implemented and covered by automated backend tests (`npm test`).
+All four pipelines (speculative, evidence-based via `bounded_bayesian_log_odds_v1`, NSGA-II genetic evolution, and 2–12 actor Multi-ASI synthesis), along with Draft-07 schema parity checks, 3-stage semantic/consistency validation with targeted repair, diagnostic publication gates, temporal trajectories, uncertainty quantification, structured wildcard branching, cross-feed event clustering, interactive 30D phase-space visualization, PDF/HTML reporting, duplicate-checked database export/import merge, local JSON persistence, optional Ollama LLM synthesis, and optional Firestore synchronization are implemented and covered by 68 automated tests (`npm test`).
 
 ---
 

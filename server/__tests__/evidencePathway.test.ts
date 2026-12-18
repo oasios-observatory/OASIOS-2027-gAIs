@@ -11,7 +11,6 @@ import { validateParametersDetailed, validateScenarioForIngestion } from "../par
 import { executeExperimentStateless } from "../pipelineStateless.ts";
 import {
   evaluateClassifierBenchmark,
-  extractSignalDirectionProfile,
   getLegacyGoldBenchmarkFixture,
   processRawSignal,
   reprocessSignalRecord,

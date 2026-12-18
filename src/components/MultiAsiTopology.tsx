@@ -57,21 +57,31 @@ export function MultiAsiTopology({
   );
   const [selectedEdgeIdx, setSelectedEdgeIdx] = useState<number | null>(null);
 
-  const width = 520;
-  const height = 340;
+  const denseRoster = instances.length > 6;
+  const width = denseRoster ? 580 : 520;
+  const height = denseRoster ? 380 : 340;
   const cx = width / 2;
   const cy = height / 2;
-  const orbitR = instances.length <= 2 ? 105 : instances.length === 3 ? 108 : 116;
+  const orbitR =
+    instances.length <= 2
+      ? 105
+      : instances.length === 3
+        ? 108
+        : instances.length <= 6
+          ? 116
+          : 128;
 
   const positioned = useMemo(() => {
     return instances.map((inst, idx) => {
       const angle = (Math.PI * 2 * idx) / Math.max(1, instances.length) - Math.PI / 2;
       const x = cx + orbitR * Math.cos(angle);
       const y = cy + orbitR * Math.sin(angle);
-      const radius = 18 + Math.sqrt(Math.max(0.05, inst.capability_share)) * 22;
+      const radius = denseRoster
+        ? 12.5 + Math.sqrt(Math.max(0.04, inst.capability_share)) * 17
+        : 18 + Math.sqrt(Math.max(0.05, inst.capability_share)) * 22;
       return { inst, x, y, radius, angle };
     });
-  }, [instances, cx, cy, orbitR]);
+  }, [instances, cx, cy, orbitR, denseRoster]);
 
   const posById = useMemo(() => {
     const m = new Map<string, (typeof positioned)[number]>();
@@ -192,14 +202,20 @@ export function MultiAsiTopology({
                     x2={b.x}
                     y2={b.y}
                     stroke={stroke}
-                    strokeOpacity={isSelected ? 0.95 : 0.65}
-                    strokeWidth={isSelected ? 3.4 : 1.3 + edge.coupling_strength * 2.2}
+                    strokeOpacity={isSelected ? 0.95 : denseRoster ? 0.35 : 0.65}
+                    strokeWidth={
+                      isSelected
+                        ? 3.2
+                        : denseRoster
+                          ? 0.85 + edge.coupling_strength * 1.25
+                          : 1.3 + edge.coupling_strength * 2.2
+                    }
                     strokeDasharray={edge.trust_level < 0 ? "5 4" : undefined}
                   />
                   <circle
                     cx={midX}
                     cy={midY}
-                    r={isSelected ? 4.5 : 3}
+                    r={isSelected ? 4.5 : denseRoster ? 2.1 : 3}
                     fill={stroke}
                     stroke="#ffffff"
                     strokeWidth="1"
@@ -214,7 +230,7 @@ export function MultiAsiTopology({
               const isEmergent =
                 inst.origin_type === "emergent" || inst.origin_type === "self_bootstrapped";
               const isHybrid = inst.origin_type === "hybrid_evolved";
-              const labelDist = radius + 14;
+              const labelDist = radius + (denseRoster ? 11 : 14);
               const lx = x + Math.cos(angle) * labelDist;
               const ly = y + Math.sin(angle) * labelDist;
               const anchor =
@@ -257,7 +273,7 @@ export function MultiAsiTopology({
                     x={x}
                     y={y + 3.5}
                     textAnchor="middle"
-                    className="fill-white font-mono text-[10px] font-bold"
+                    className={`fill-white font-mono font-bold ${denseRoster ? "text-[9px]" : "text-[10px]"}`}
                   >
                     {Math.round(inst.capability_share * 100)}%
                   </text>
@@ -265,15 +281,15 @@ export function MultiAsiTopology({
                     x={lx}
                     y={ly + 3}
                     textAnchor={anchor}
-                    className="fill-slate-900 font-sans text-[10.5px] font-semibold"
+                    className={`fill-slate-900 font-sans font-semibold ${denseRoster ? "text-[9.5px]" : "text-[10.5px]"}`}
                   >
                     {inst.codename}
                   </text>
                   <text
                     x={lx}
-                    y={ly + 14}
+                    y={ly + (denseRoster ? 12.5 : 14)}
                     textAnchor={anchor}
-                    className="fill-slate-500 font-mono text-[8.5px]"
+                    className={`fill-slate-500 font-mono ${denseRoster ? "text-[7.5px]" : "text-[8.5px]"}`}
                   >
                     {readable(inst.substrate)}
                   </text>

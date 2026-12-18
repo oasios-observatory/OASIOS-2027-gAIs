@@ -335,7 +335,7 @@ export async function assertSafePublicUrl(rawUrl: string): Promise<URL> {
     if (err instanceof Error && err.message.includes("restricted")) {
       throw err;
     }
-    throw new Error(`Unable to resolve feed host '${host}'.`);
+    throw new Error(`Unable to resolve feed host '${host}'.`, { cause: err });
   }
 
   return parsed;
@@ -733,7 +733,7 @@ export async function fetchFeedItems(
   const limit = Math.max(1, Math.min(20, options?.limit ?? 6));
 
   if (feed.kind === "arxiv") {
-    let targetUrl = feed.url;
+    let targetUrl: string;
     if (options?.arxivQuery?.trim()) {
       const q = encodeURIComponent(options.arxivQuery.trim());
       targetUrl = `https://export.arxiv.org/api/query?search_query=all:${q}&sortBy=submittedDate&sortOrder=descending&max_results=${limit}`;

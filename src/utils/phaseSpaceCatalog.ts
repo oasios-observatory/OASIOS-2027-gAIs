@@ -833,7 +833,7 @@ export function describeCustomPhaseSpace(
     sizeMeta ? ` (Size: ${sizeMeta.shortLabel})` : ""
   }`;
 
-  let topologyNote = "";
+  let topologyNote: string;
   if (layout.mode === "categorical_grid") {
     const totalCells = layout.xCategories.length * layout.yCategories.length;
     const occupiedCells = Array.from(layout.cellCounts.values()).filter(

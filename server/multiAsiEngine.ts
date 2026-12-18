@@ -97,6 +97,8 @@ export const MULTI_ASI_OPTIONS = {
   ] as Array<MultiAsiEcosystemRegime | "auto">,
 };
 
+export const MAX_MULTI_ASI_ACTORS = 12;
+
 export interface MultiAsiPresetDefinition {
   id: string;
   name: string;
@@ -340,7 +342,7 @@ export const MULTI_ASI_PRESETS: MultiAsiPresetDefinition[] = [
 ];
 
 function normalizeInstances(rawInstances: AsiInstanceSpec[]): AsiInstanceSpec[] {
-  const sanitized = rawInstances.slice(0, 6).map((inst, idx) => ({
+  const sanitized = rawInstances.slice(0, MAX_MULTI_ASI_ACTORS).map((inst, idx) => ({
     id: inst.id?.trim() || `asi_${idx + 1}`,
     codename: cleanName(inst.codename || `ASI-Node-${idx + 1}`),
     origin_type: inst.origin_type ?? "engineered",
@@ -463,7 +465,7 @@ export function scenarioToAsiInstance(
       : "scientific_discovery";
 
   const shortWords = scenario.title
-    .replace(/[:\-]/g, " ")
+    .replace(/[:-]/g, " ")
     .split(/\s+/)
     .filter((w) => w.length > 3)
     .slice(0, 2)
@@ -960,7 +962,7 @@ export function synthesizeMultiAsiParameters(
     avgCoupling * (trustNorm - 0.35) * 2.4 + rng.uniform(-0.75, 0.75);
   const rawProductivity =
     1.9 +
-    instances.length * 0.95 +
+    Math.log2(Math.max(1, instances.length)) * 1.45 +
     metrics.distinct_substrates * 0.45 +
     rsiRate * 4.1 +
     synergyBoost -
@@ -1273,7 +1275,7 @@ export async function runMultiAsiPipeline(
       : expDefaults.default_multi_asi_seed;
   const rng = new SeededRandom(seed);
 
-  let rawInstances: AsiInstanceSpec[] = [];
+  let rawInstances: AsiInstanceSpec[];
   let requestedRegime: MultiAsiEcosystemRegime | "auto" =
     input.ecosystem_regime ?? "auto";
 
@@ -1286,7 +1288,7 @@ export async function runMultiAsiPipeline(
           .sort((a, b) => a.id.localeCompare(b.id))
           .map((sc) => [sc.id, sc])
       ).values(),
-    ].slice(0, 6);
+    ].slice(0, MAX_MULTI_ASI_ACTORS);
     rawInstances = canonicalSources.map((sc) => scenarioToAsiInstance(sc));
   } else {
     const preset =

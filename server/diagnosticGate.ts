@@ -334,7 +334,7 @@ export function evaluateDiagnosticGate(input: {
   let scenariosWithProvenance = 0;
   for (const sc of targetProvenanceScenarios) {
     const embedded = sc.linked_signals ?? [];
-    let ids: string[] = [];
+    let ids: string[];
     if (embedded.length > 0) {
       ids = embedded.map((l) => {
         if (l.title) signalTitleLookup.set(l.signal_id, l.title);

@@ -7,7 +7,6 @@ import type {
   ExperimentRecord,
   GenerationMethod,
   ParameterConfig,
-  ParameterSetRecord,
   ParameterSetSignalLink,
   ScenarioPayload,
   ScenarioRecord,
@@ -21,6 +20,7 @@ import {
   type EvidenceDimensionSummaryInput,
 } from "./trajectoryEngine.ts";
 import { validateScenarioWithRepair } from "./validationEngine.ts";
+import { buildStructuredWildcards } from "./wildcardShockBuilder.ts";
 
 export interface ExperimentDefaultsConfig {
   default_population_size: number;
@@ -205,6 +205,12 @@ export function buildScenarioRecordWithValidation(input: {
     provenance,
   });
 
+  const structuredWildcards = buildStructuredWildcards(
+    input.parameters,
+    finalScenario.wildcards,
+    input.seed
+  );
+
   const scenario: ScenarioRecord = {
     id: scenarioId,
     experiment_id: input.experimentId,
@@ -228,6 +234,7 @@ export function buildScenarioRecordWithValidation(input: {
       },
       uncertainty_quantification: uncertaintyQuantification,
       trajectory,
+      structured_wildcards: structuredWildcards,
     },
     generation_method: input.method,
     model_name: input.modelUsed,

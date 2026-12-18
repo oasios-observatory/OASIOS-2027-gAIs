@@ -80,8 +80,8 @@ const EPISTEMIC_STYLE: Record<
 };
 
 function normalizeEntryRange(sectionField: string, minVal: number, maxVal: number, val: number): number {
-  let domainMin = 0;
-  let domainMax = 1;
+  let domainMin: number;
+  let domainMax: number;
   if (sectionField === "horizon_years") {
     domainMin = 1;
     domainMax = 50;

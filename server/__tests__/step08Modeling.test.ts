@@ -19,7 +19,9 @@ import {
 import {
   buildInteractionEdges,
   computeEcosystemMetrics,
+  MAX_MULTI_ASI_ACTORS,
   MULTI_ASI_PRESETS,
+  runMultiAsiPipeline,
   synthesizeMultiAsiParameters,
 } from "../multiAsiEngine.ts";
 import {
@@ -595,3 +597,32 @@ test("Baseline Store Bootstrap: initial corpus clears Diagnostic Publication Gat
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("Multi-ASI generator supports up to 12 interacting ASI actors cleanly without schema or saturation issues", async () => {
+  assert.equal(MAX_MULTI_ASI_ACTORS, 12);
+  const preset = MULTI_ASI_PRESETS[0];
+  const twelveActors = Array.from({ length: 12 }, (_, idx) => {
+    const base = preset.asi_instances[idx % preset.asi_instances.length];
+    return {
+      ...base,
+      id: `asi_${idx + 1}`,
+      codename: `Actor-${idx + 1}`,
+      sponsor_name: `Bloc-${idx + 1}`,
+      capability_share: 1 / 12,
+      emergence_year: 6 + idx,
+    };
+  });
+
+  const result = await runMultiAsiPipeline({
+    asi_instances: twelveActors,
+    random_seed: 777,
+    use_ollama: false,
+  });
+
+  assert.equal(result.composition.asi_instances.length, 12);
+  assert.equal(result.composition.ecosystem_metrics.asi_count, 12);
+  assert.equal(result.composition.interaction_edges.length, 66);
+  assert.equal(result.scenarios[0].status, "validated");
+  assert.ok(result.parameterSets[0].parameters.economic_transformation.productivity_multiplier < 18.0);
+});
+

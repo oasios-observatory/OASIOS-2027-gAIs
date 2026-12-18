@@ -13,8 +13,8 @@
     "setup": "node scripts/install.mjs",
     "doctor": "node scripts/install.mjs --check",
     "check:schemas": "tsx scripts/check-schemas.ts",
-    "test": "tsx --test server/__tests__/*.test.ts",
-    "lint": "tsx scripts/check-schemas.ts && tsc --noEmit"
+    "test": "tsx --test server/__tests__/*.test.ts src/__tests__/*.test.ts",
+    "lint": "tsx scripts/check-schemas.ts && tsc --noEmit && eslint ."
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
@@ -34,7 +34,13 @@
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vite": "^8.4.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "typescript-eslint": "^8.76.0"
   }
 }

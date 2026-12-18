@@ -14,6 +14,7 @@ import type {
   ScenarioItem,
   SignalItem,
   SignalTrend,
+  TrajectoryUncertaintyReportSummary,
   TrendValidationSummary,
 } from "../types";
 
@@ -169,8 +170,119 @@ export interface ReportDataPayload {
   empirical_layer?: EmpiricalLayerData;
   quantitative_observations?: QuantitativeObservation[];
   external_validity?: ExternalValiditySummary;
+  trajectory_uncertainty_summary?: TrajectoryUncertaintyReportSummary;
   exemplar_scenarios: ExemplarScenarioItem[];
   scenarios: EnrichedScenarioItem[];
+}
+
+export function computeTrajectoryUncertaintySummary(
+  scenarios: EnrichedScenarioItem[],
+  fallback?: TrajectoryUncertaintyReportSummary | null
+): TrajectoryUncertaintyReportSummary | null {
+  const withData = scenarios.filter(
+    (s) =>
+      s.assembled_data.uncertainty_quantification &&
+      s.assembled_data.trajectory
+  );
+  if (withData.length === 0) {
+    return fallback ?? null;
+  }
+
+  const n = withData.length;
+  const epistemicCounts = {
+    empirical_signal: 0,
+    structural_prior: 0,
+    speculative: 0,
+    evolved_hybrid: 0,
+    ecosystem_derived: 0,
+  };
+  const regimeCounts = new Map<
+    NonNullable<EnrichedScenarioItem["assembled_data"]["trajectory"]>["transition_regime"],
+    number
+  >();
+  let confSum = 0;
+  let widthSum = 0;
+  let empCovSum = 0;
+  let flashSum = 0;
+  let lagSum = 0;
+
+  for (const sc of withData) {
+    const uq = sc.assembled_data.uncertainty_quantification!;
+    const tr = sc.assembled_data.trajectory!;
+    confSum += uq.overall_confidence;
+    widthSum += uq.mean_interval_width;
+    empCovSum += uq.empirical_coverage_ratio;
+    flashSum += tr.peak_flashpoint_risk;
+    lagSum += tr.max_alignment_lag;
+    for (const [k, v] of Object.entries(uq.epistemic_breakdown)) {
+      if (k in epistemicCounts) {
+        epistemicCounts[k as keyof typeof epistemicCounts] += Number(v) || 0;
+      }
+    }
+    regimeCounts.set(
+      tr.transition_regime,
+      (regimeCounts.get(tr.transition_regime) ?? 0) + 1
+    );
+  }
+
+  const round3 = (v: number) => Math.round(v * 1000) / 1000;
+  const methods = ["speculative", "evidence_based", "genetic", "multi_asi"] as const;
+  const byMethod = methods
+    .map((method) => {
+      const sub = withData.filter((s) => s.generation_method === method);
+      if (sub.length === 0) return null;
+      const mRegimes = new Map<
+        NonNullable<EnrichedScenarioItem["assembled_data"]["trajectory"]>["transition_regime"],
+        number
+      >();
+      let mConf = 0;
+      let mEmp = 0;
+      let mFlash = 0;
+      let mLag = 0;
+      for (const sc of sub) {
+        const uq = sc.assembled_data.uncertainty_quantification!;
+        const tr = sc.assembled_data.trajectory!;
+        mConf += uq.overall_confidence;
+        mEmp += uq.empirical_coverage_ratio;
+        mFlash += tr.peak_flashpoint_risk;
+        mLag += tr.max_alignment_lag;
+        mRegimes.set(
+          tr.transition_regime,
+          (mRegimes.get(tr.transition_regime) ?? 0) + 1
+        );
+      }
+      const dom =
+        [...mRegimes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ??
+        "logistic_takeoff";
+      return {
+        method,
+        count: sub.length,
+        mean_confidence: round3(mConf / sub.length),
+        empirical_coverage_ratio: round3(mEmp / sub.length),
+        mean_peak_flashpoint_risk: round3(mFlash / sub.length),
+        mean_alignment_lag: round3(mLag / sub.length),
+        dominant_regime: dom,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  return {
+    scenarios_covered: n,
+    mean_overall_confidence: round3(confSum / n),
+    mean_interval_width: round3(widthSum / n),
+    empirical_coverage_ratio: round3(empCovSum / n),
+    mean_peak_flashpoint_risk: round3(flashSum / n),
+    mean_max_alignment_lag: round3(lagSum / n),
+    epistemic_source_counts: epistemicCounts,
+    transition_regimes: [...regimeCounts.entries()]
+      .map(([regime, count]) => ({
+        regime,
+        count,
+        share: round3(count / n),
+      }))
+      .sort((a, b) => b.count - a.count),
+    by_method: byMethod,
+  };
 }
 
 export interface ReportConfig {
@@ -187,6 +299,7 @@ export interface ReportConfig {
   includeRegimeAndMatrix: boolean;
   includeCorrelationsAndProvenance: boolean;
   includeValidationAndCalibration: boolean;
+  includeTrajectoryAndUncertainty: boolean;
   includeRecentScenarios: boolean;
   includeScenarioParameters: boolean;
   includeLimitationsGuide: boolean;
@@ -623,8 +736,6 @@ export function buildReportExplanations(
 
   const horizonRow = sc.parameter_comparison.find((r) => r.key === "horizon_years");
   const alignRow = sc.parameter_comparison.find((r) => r.key === "alignment_maturity");
-  const deceptionRow = sc.parameter_comparison.find((r) => r.key === "deception_risk");
-  const raceRow = sc.parameter_comparison.find((r) => r.key === "race_intensity");
   const decisivenessRow = sc.parameter_comparison.find(
     (r) => r.key === "strategic_decisiveness"
   );

@@ -1387,7 +1387,7 @@ export function extractSignalDirectionProfile(
   const posCount = dimList.filter((d) => d.direction === "positive").length;
   const negCount = dimList.filter((d) => d.direction === "negative").length;
   // Determine overall polarity primarily from alignment/safety or net directional balance
-  let overall: EvidencePolarity = "neutral";
+  let overall: EvidencePolarity;
   if (dimensions.alignment_maturity?.direction === "negative" || dimensions.deception_risk?.direction === "positive") {
     overall = "negative";
   } else if (posCount > negCount) {

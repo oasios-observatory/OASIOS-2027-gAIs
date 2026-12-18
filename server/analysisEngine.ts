@@ -207,8 +207,8 @@ function computeDistribution(
     values.reduce((acc, v) => acc + (v - mean) ** 2, 0) / n;
   const stdDev = Math.sqrt(variance);
 
-  let ciLower = min;
-  let ciUpper = max;
+  let ciLower: number;
+  let ciUpper: number;
   if (n === 1 || Math.abs(max - min) <= 1e-12) {
     ciLower = min;
     ciUpper = max;

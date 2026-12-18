@@ -93,8 +93,8 @@ const SECTIONS: DocSectionMeta[] = [
   },
   {
     id: "scenario-schema",
-    title: "4. Scenario Schema & Regime Tags",
-    summary: "Structured scenario contract, narrative arcs, implications, and tag derivation rules.",
+    title: "4. Scenario Schema, Trajectories & Wildcards",
+    summary: "Scenario contract, temporal trajectories, uncertainty bounds, structured wildcards, and regime tags.",
     icon: Cpu,
     keywords: [
       "scenario_schema",
@@ -106,6 +106,9 @@ const SECTIONS: DocSectionMeta[] = [
       "inflection_point",
       "stabilization",
       "wildcards",
+      "trajectory",
+      "uncertainty",
+      "branching",
     ],
   },
   {
@@ -144,8 +147,8 @@ const SECTIONS: DocSectionMeta[] = [
   },
   {
     id: "api",
-    title: "7. API & Configuration Reference",
-    summary: "REST endpoints, calibration reports, environment variables, and Ollama fallback.",
+    title: "7. API, Transfer & Configuration",
+    summary: "REST endpoints, database export/import merge, local startup, and environment variables.",
     icon: Terminal,
     keywords: [
       "api",
@@ -154,7 +157,10 @@ const SECTIONS: DocSectionMeta[] = [
       "ollama_host",
       "port",
       "reports",
-      "501",
+      "database",
+      "export",
+      "import",
+      "merge",
       "health",
     ],
   },
@@ -329,12 +335,16 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
               <dd className="text-slate-900">0.1.0 (Draft-07)</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-slate-500">Prompt Revision</dt>
-              <dd className="text-slate-900">v1.1</dd>
+              <dt className="text-slate-500">Evidence Pathway</dt>
+              <dd className="text-slate-900">bounded_bayesian_v1</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-slate-500">Default Seed</dt>
-              <dd className="text-slate-900">200 / 42</dd>
+              <dt className="text-slate-500">Default Seeds</dt>
+              <dd className="text-slate-900">200 / 450 (Multi-ASI)</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-slate-500">Multi-ASI Actors</dt>
+              <dd className="text-slate-900">2–12</dd>
             </div>
           </dl>
         </div>
@@ -426,11 +436,11 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
             <div className="rounded border border-slate-200 bg-slate-900 p-4 font-mono text-[11px] leading-relaxed text-slate-100">
               <div>EXPERIMENT CONFIGURATION (method, base_seed, count, filters)</div>
               <div className="text-indigo-400">  └─► PARAMETER GENERATION (Speculative | Evidence-Based | Genetic | Multi-ASI)</div>
-              <div className="text-indigo-400">  └─► PARAMETER VALIDATION (10-dimension bounds + cross-parameter invariants)</div>
-              <div className="text-indigo-400">  └─► PARAMETER MAPPING (target_horizon_years, emergence_profile, regime_tags)</div>
-              <div className="text-emerald-400">  └─► NARRATIVE SYNTHESIS (Optional Ollama OLLAMA_HOST or Deterministic Synthesizer)</div>
-              <div className="text-amber-300">  └─► 3-STAGE VALIDATION (Structural → Semantic → Consistency + Deterministic Repair)</div>
-              <div className="text-slate-300">  └─► PERSISTENCE & PROVENANCE (scenario_signals + validation_results history)</div>
+              <div className="text-indigo-400">  └─► PARAMETER VALIDATION & REPAIR (10-dimension bounds + cross-field invariants)</div>
+              <div className="text-indigo-400">  └─► MAPPING, UNCERTAINTY & TRAJECTORY (regime_tags, UQ bounds, causal phases)</div>
+              <div className="text-emerald-400">  └─► NARRATIVE & WILDCARDS (Deterministic Template v2 or Optional Ollama LLM)</div>
+              <div className="text-amber-300">  └─► 3-STAGE VALIDATION & BATCH AUDIT (Structural → Semantic → Consistency + Repair)</div>
+              <div className="text-slate-300">  └─► DIAGNOSTIC GATE, PERSISTENCE & LINEAGE (provenance + validation history)</div>
             </div>
 
             <div className="space-y-3">
@@ -444,8 +454,8 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
                 <p className="mt-1.5 leading-relaxed text-slate-600">
                   Uses a deterministic Mulberry32 PRNG seeded with{" "}
                   <code className="rounded bg-slate-100 px-1">base_seed + index</code> to sample across
-                  all 10 ASI trajectory dimensions. When coherence enforcement is enabled, coupled
-                  constraints prevent impossible combinations—such as pairing a{" "}
+                  all 10 ASI trajectory dimensions. Cross-field invariants prevent impossible
+                  combinations—such as pairing a{" "}
                   <code className="rounded bg-slate-100 px-1">monopoly</code> market structure with
                   many frontier actors, or <code className="rounded bg-slate-100 px-1">discontinuous</code>{" "}
                   capability pace with low recursive self-improvement rates.
@@ -460,15 +470,13 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
                   </span>
                 </div>
                 <p className="mt-1.5 leading-relaxed text-slate-600">
-                  Starts from calibrated baseline priors, filters ingested weak signals by optional{" "}
-                  <code className="rounded bg-slate-100 px-1">classification</code>,{" "}
-                  <code className="rounded bg-slate-100 px-1">min_relevance</code>, and{" "}
-                  <code className="rounded bg-slate-100 px-1">max_signals</code>, and applies weighted
-                  classification deltas scaled by <code className="rounded bg-slate-100 px-1">evidence_weight</code>{" "}
-                  (default <code className="rounded bg-slate-100 px-1">0.65</code>). Each selected signal
-                  retains an influence weight{" "}
-                  <code className="rounded bg-slate-100 px-1">clamp(relevance × confidence, 0.05, 1.0)</code>{" "}
-                  propagated from the parameter set to the generated scenario.
+                  Uses <code className="rounded bg-slate-100 px-1">bounded_bayesian_log_odds_v1</code>{" "}
+                  from calibrated baseline priors (<code className="rounded bg-slate-100 px-1">createBaseParameters</code>),
+                  filtering weak signals by classification, <code className="rounded bg-slate-100 px-1">min_relevance</code>,
+                  verified-source rules, and a strict 35% per-signal batch reuse cap. Polarity-aware{" "}
+                  <code className="rounded bg-slate-100 px-1">direction-rules-v1</code> profiles accumulate
+                  bounded <code className="rounded bg-slate-100 px-1">tanh</code> log-odds shifts per dimension,
+                  recording anchor attribution and empirical vs. speculative uncertainty intervals.
                 </p>
               </div>
 
@@ -480,10 +488,11 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
                   </span>
                 </div>
                 <p className="mt-1.5 leading-relaxed text-slate-600">
-                  Evolves 10-dimension parameter chromosomes via k=3 tournament selection, domain
-                  crossover, and bounded mutations optimizing composite novelty, diversity,
-                  consistency, and significance fitness via{" "}
-                  <code className="rounded bg-slate-100 px-1">POST /api/evolution/run</code>.
+                  Evolves 30-parameter chromosomes with rank-normalized NSGA-II scoring, epsilon clone
+                  filtering, k=3 tournament selection, categorical-aware domain crossover, bounded
+                  mutation, and deterministic repair via{" "}
+                  <code className="rounded bg-slate-100 px-1">POST /api/evolution/run</code> or{" "}
+                  <code className="rounded bg-slate-100 px-1">POST /api/pipeline/evolve</code>.
                 </p>
               </div>
 
@@ -495,12 +504,11 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
                   </span>
                 </div>
                 <p className="mt-1.5 leading-relaxed text-slate-600">
-                  Models 2–6 concurrent superintelligences spanning heterogeneous origins (engineered,
-                  emergent, hybrid, forked, recursive offspring), sponsors (sovereign states, frontier
-                  labs, open collectives, autonomous DAOs), hardware substrates, and cognitive
-                  architectures. Computes pairwise strategic interaction edges, capability concentration
-                  (HHI), coordination stability, and flashpoint risk, and supports promoting and
-                  combining existing OASIOS scenarios into unified multi-ASI ecosystems.
+                  Models <strong>2–12 concurrent superintelligences</strong> across origins, corporate/state/open
+                  sponsors, substrates, architectures, lineages, alignment postures, and objectives.
+                  Assigns valid randomized defaults on actor creation (plus 2-decimal share normalization
+                  to 100%), computes pairwise interaction edges, capability concentration (HHI), and
+                  ecosystem regimes, and promotes or combines existing scenarios into unified rosters.
                 </p>
               </div>
             </div>
@@ -629,11 +637,11 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
                 <tbody className="divide-y divide-slate-100">
                   {[
                     ["title", "Narrator", "String, 3–200 chars, distinct from summary"],
-                    ["executive_summary", "Narrator", "String, 10–2000 chars, min 8 words, no raw parameter dumps"],
+                    ["executive_summary", "Narrator", "String, 10–2000 chars, min 40 words, no raw parameter dumps"],
                     ["target_horizon_years", "ParameterMapper", "Exact match to ai_capability_progression.horizon_years"],
                     ["emergence_profile", "ParameterMapper", "Exact mode, takeoff_speed, capability_pace, strategic_decisiveness (±0.05)"],
-                    ["narrative_arcs", "Narrator", "4 chronological stages: catalyst, acceleration, inflection_point, stabilization"],
-                    ["implications", "Narrator", "4 analytical dimensions: economic, geopolitical, societal, alignment"],
+                    ["narrative_arcs", "Narrator", "4 chronological stages (min 25 words each): catalyst, acceleration, inflection_point, stabilization"],
+                    ["implications", "Narrator", "4 dimensions (min 25 words each): economic, geopolitical, societal, alignment"],
                     ["wildcards", "Narrator", "1–5 unique low-probability high-impact events"],
                     ["regime_tags", "ParameterMapper", "Derived lowercase snake_case analytical regime identifiers"],
                   ].map(([field, src, desc]) => (
@@ -645,6 +653,35 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            <div>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-700">
+                Temporal, Uncertainty & Wildcard Extensions
+              </h3>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3 text-xs">
+                <div className="rounded border border-slate-200 bg-slate-50 p-3">
+                  <div className="font-mono font-semibold text-indigo-700">uncertainty_quantification</div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                    Decomposes parameters into epistemic (signal-backed), assumption-driven, and
+                    speculative classes with plausible interval bounds.
+                  </p>
+                </div>
+                <div className="rounded border border-slate-200 bg-slate-50 p-3">
+                  <div className="font-mono font-semibold text-indigo-700">trajectory</div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                    Time-stepped capability/governance curves, alignment lag dynamics, causal graph
+                    edges, and transition/inflection events.
+                  </p>
+                </div>
+                <div className="rounded border border-slate-200 bg-slate-50 p-3">
+                  <div className="font-mono font-semibold text-indigo-700">structured_wildcards</div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                    Typed shock objects enabling computational counterfactual scenario branching via{" "}
+                    <code>/api/scenarios/:id/branch-wildcard</code>.
+                  </p>
+                </div>
+              </div>
             </div>
 
             <div>
@@ -711,11 +748,11 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
 
               <div className="rounded border border-slate-200 p-4">
                 <div className="text-xs font-semibold text-slate-900">
-                  Stage 2 — SemanticValidator
+                  Stage 2 — SemanticValidator & Cross-Scenario Batch Integrity
                 </div>
                 <p className="mt-1 text-xs text-slate-600">
-                  Detects failure modes common in quantized local LLMs without making slow LLM
-                  critic calls:
+                  Enforces narrative quality thresholds from <code className="rounded bg-slate-100 px-1">config/settings.json</code>{" "}
+                  plus cross-scenario boilerplate and duplicate wildcard detection:
                 </p>
                 <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {[
@@ -724,9 +761,9 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
                     ["PLACEHOLDER_TEXT", "Lorem ipsum, TODO, TBD, or bracketed fill prompts (error)"],
                     ["MODEL_META_TEXT", "AI refusal or self-reference phrases (error)"],
                     ["FORMATTING_ARTIFACT", "Unescaped Markdown fences or JSON fragments (error)"],
-                    ["LOW_WORD_COUNT", "Sections < 5 words or summary < 8 words (error)"],
-                    ["DUPLICATE_CONTENT", "Jaccard similarity >= 0.80 across narrative sections (error)"],
-                    ["PARAMETER_RECITAL", "3+ decimal numbers recited in one field (warning)"],
+                    ["LOW_WORD_COUNT", "Sections < 25 words or executive_summary < 40 words (error)"],
+                    ["DUPLICATE_CONTENT", "Jaccard similarity >= 0.80 within or > 0.60 across batch peers (error)"],
+                    ["IDENTICAL_WILDCARDS", "Identical wildcard sets across peer scenarios in a batch (error)"],
                   ].map(([code, desc]) => (
                     <div key={code} className="rounded bg-slate-50 px-2.5 py-2 text-[11px]">
                       <span className="font-mono font-semibold text-indigo-700">{code}</span>
@@ -738,20 +775,20 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
 
               <div className="rounded border border-slate-200 p-4">
                 <div className="text-xs font-semibold text-slate-900">
-                  Stage 3 — ConsistencyValidator & Deterministic Repair
+                  Stage 3 — ConsistencyValidator, Targeted Repair & Diagnostic Gates
                 </div>
                 <p className="mt-1 text-xs text-slate-600">
                   Cross-checks <code className="rounded bg-slate-100 px-1">target_horizon_years</code>,{" "}
                   <code className="rounded bg-slate-100 px-1">emergence_profile</code>, and{" "}
                   <code className="rounded bg-slate-100 px-1">regime_tags</code> against{" "}
-                  <code className="rounded bg-slate-100 px-1">ParameterMapper</code> output (
-                  <code className="rounded bg-slate-100 px-1">PARAMETER_MISMATCH</code>,{" "}
-                  <code className="rounded bg-slate-100 px-1">TAG_CONTRADICTION</code>,{" "}
-                  <code className="rounded bg-slate-100 px-1">TAG_MISSING</code>) and flags semantic
-                  polarity/alignment drift with{" "}
-                  <code className="rounded bg-slate-100 px-1">TEXT_PARAMETER_CONFLICT</code> warnings.
-                  Iteration 1 applies deterministic repair to parameter-derived fields without
-                  modifying narrative prose.
+                  <code className="rounded bg-slate-100 px-1">ParameterMapper</code> output and enforces
+                  semantic/parameter polarity consistency as errors (
+                  <code className="rounded bg-slate-100 px-1">TEXT_PARAMETER_CONFLICT</code>). Targeted
+                  repair (<code className="rounded bg-slate-100 px-1">max_correction_attempts: 2</code>)
+                  fixes both drifted parameter fields and conflicting prose fields. Completed batches
+                  then pass through Diagnostic Publication Gates (<code className="rounded bg-slate-100 px-1">n_eff &gt;= 3.0</code>,
+                  top-1 signal capture <code className="rounded bg-slate-100 px-1">&lt;= 40%</code>, boilerplate{" "}
+                  <code className="rounded bg-slate-100 px-1">&lt;= 10%</code>).
                 </p>
               </div>
             </div>
@@ -808,15 +845,17 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
               </div>
             </div>
 
-            <div className="rounded border border-slate-200 p-4 text-xs">
+            <div className="rounded border border-slate-200 p-4 text-xs space-y-2">
               <div className="font-semibold text-slate-900">
-                Deduplication & Thematic Trend Detection
+                Deduplication, Cross-Feed Clustering & Directional Profiles
               </div>
-              <p className="mt-1.5 leading-relaxed text-slate-600">
+              <p className="leading-relaxed text-slate-600">
                 Incoming signals compute a normalized SHA-256 content hash over title and content to
-                prevent duplicate persistence. Trend detection aggregates non-stopword terms
-                appearing across at least 2 distinct signals, ranking emerging themes by occurrence
-                count and mean relevance score.
+                prevent duplicate ingestion. Live SSRF-safe RSS/Atom, arXiv, and Hacker News feeds run
+                through <code className="rounded bg-slate-100 px-1">clusterSignalEvents</code> so
+                syndicated multi-feed stories are grouped before trend detection or parameter synthesis,
+                while <code className="rounded bg-slate-100 px-1">direction-rules-v1</code> annotates
+                per-dimension polarity for the bounded Bayesian evidence pathway.
               </p>
             </div>
           </div>
@@ -843,26 +882,31 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {[
-                    ["GET /api/health", "Service health and in-memory entity counts"],
+                    ["GET /api/health", "Service health and store entity counts"],
                     ["GET /api/overview", "Dashboard metrics, regime tag frequency, and recent items"],
-                    ["GET /api/experiments", "List experiments with validated/total scenario counts"],
-                    ["POST /api/experiments", "Create a speculative, evidence_based, or planned genetic experiment"],
-                    ["POST /api/experiments/:id/run", "Execute N seeded parameter & scenario generation cycles"],
+                    ["GET /api/experiments", "List experiments with diagnostic gates and validated/rejected counts"],
+                    ["POST /api/experiments", "Create a speculative, evidence_based, genetic, or multi_asi experiment"],
+                    ["POST /api/experiments/:id/run", "Execute seeded parameter & scenario generation cycles (plus stateless /api/pipeline/execute-experiment)"],
+                    ["POST /api/experiments/:id/resample", "Recover blocked evidence_based batches via stratified re-sampling (/api/pipeline/resample-experiment)"],
                     ["DELETE /api/experiments/:id", "Cascade delete an experiment and its parameter sets/scenarios"],
                     ["GET /api/scenarios", "Filter scenarios by experiment_id, method, or status"],
-                    ["GET /api/scenarios/:id", "Full scenario detail, validation history, and linked signals"],
-                    ["POST /api/scenarios/:id/audit", "Re-run 3-stage validation and deterministic repair audit"],
+                    ["GET /api/scenarios/:id", "Full scenario detail, trajectory, uncertainty profile, wildcards, and signals"],
+                    ["POST /api/scenarios/:id/audit", "Re-run 3-stage validation, targeted repair, and batch peer checks"],
+                    ["POST /api/scenarios/:id/branch-wildcard", "Branch a counterfactual child scenario from a structured wildcard (/api/pipeline/branch-wildcard)"],
                     ["POST /api/scenarios/validate", "Validate a custom scenario payload against reference parameters"],
-                    ["GET /api/signals", "List classified signals and detected thematic trends"],
-                    ["POST /api/signals/ingest", "Extract, deduplicate, classify, and score a new weak signal"],
-                    ["GET /api/reports", "Load historical validation calibration reports from reports/*.json"],
-                    ["GET /api/schemas", "Return Draft-07 parameter_schema.json and scenario_schema.json"],
-                    ["GET /api/analysis/comparative", "Aggregate comparative metrics across speculative, evidence_based, genetic, and multi_asi runs"],
-                    ["POST /api/evolution/run", "Execute genetic cross-breeding & mutation pipeline"],
+                    ["GET /api/signals", "List classified, event-clustered signals, trends, and classifier benchmarks"],
+                    ["POST /api/signals/ingest", "Extract, deduplicate, classify, score, and direction-annotate a signal"],
+                    ["GET/POST /api/signals/feeds", "List or register SSRF-safe live RSS/Atom feeds (plus /api/signals/feeds/sync)"],
+                    ["GET /api/database/export", "Export portable JSON bundles (?scope=all|scenarios|signals&download=1)"],
+                    ["POST /api/database/import", "Duplicate-checked dry-run inspection or merge into local store (/api/pipeline/prepare-database-merge)"],
+                    ["GET/POST /api/empirical/observations", "Manage quantitative empirical baseline indicator series"],
+                    ["GET/POST/PATCH /api/validity/scorecards", "Manage external validity foresight questions & Brier scores"],
+                    ["GET /api/analysis/suite & /api/report-data", "Statistical suite (30D Gower n_eff, CIs, scorecards) and PDF/HTML report payloads"],
+                    ["GET /api/schemas & /api/reports", "Draft-07 JSON schemas and historical calibration reports"],
+                    ["POST /api/evolution/run & /api/pipeline/evolve", "Execute NSGA-II genetic cross-breeding & mutation pipeline"],
                     ["GET /api/multi-asi/presets", "List curated Multi-ASI roster templates and domain option catalogs"],
-                    ["POST /api/multi-asi/run", "Synthesize and persist a Multi-ASI scenario from presets, custom rosters, or existing scenarios"],
-                    ["POST /api/pipeline/multi-asi", "Stateless Multi-ASI synthesis for authenticated cloud-synced sessions"],
-                    ["GET /api/ollama/models", "Check local Ollama runtime availability and list installed models (/api/tags)"],
+                    ["POST /api/multi-asi/run & /api/pipeline/multi-asi", "Synthesize 2–12 actor Multi-ASI ecosystems from rosters or combined scenarios"],
+                    ["GET /api/ollama/models", "Check local Ollama runtime availability and list installed models"],
                   ].map(([endpoint, desc]) => (
                     <tr key={endpoint}>
                       <td className="px-3 py-2 font-mono font-medium text-indigo-700">{endpoint}</td>
@@ -875,33 +919,38 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
 
             <div className="rounded border border-slate-200 bg-slate-50 p-4 text-xs space-y-3">
               <div className="font-semibold text-slate-900">
-                Running Locally & Linux Installer
+                Running Locally, Persistence & Installers
               </div>
               <div className="space-y-1.5 text-slate-600">
                 <p>
-                  Run locally on Linux, macOS, or Windows with <strong>Node.js 20+</strong> (<code>v22.6+</code> recommended) and optional <strong>Ollama</strong> (<code>qwen2.5:3b</code> default in <code>config/ollama.json</code>). Without Ollama running, OASIOS executes deterministically via <code>oasios-deterministic-template-v2</code>.
+                  Run locally on Linux, macOS, or Windows with <strong>Node.js 20+</strong> (<code>v22 LTS</code> recommended). Local state persists zero-config in <code>data/processed/oasios_store.json</code> (with optional Firebase Firestore sync when signed in and cross-machine JSON export/import merge in the <strong>Scenarios</strong> and <strong>Signals</strong> tabs). Without Ollama running, OASIOS executes deterministically via <code>oasios-deterministic-template-v2</code>.
                 </p>
-                <pre className="overflow-x-auto rounded border border-slate-200 bg-white p-2.5 font-mono text-[11px] text-slate-800">{`# Linux turnkey installer (with optional Ollama + systemd service):
-bash scripts/install-linux.sh
-bash scripts/install-linux.sh --with-ollama --model qwen2.5:3b --systemd
+                <pre className="overflow-x-auto rounded border border-slate-200 bg-white p-2.5 font-mono text-[11px] text-slate-800">{`# Cross-platform guided setup & health check (Linux / macOS / Windows):
+npm run setup
+npm run start:local     # Production server (http://localhost:3000)
+npm run dev             # Development mode (Express + Vite middleware)
+npm run doctor          # Environment diagnostics & smoke test
 
-# Manual local startup (all platforms):
-npm install && npm run build && NODE_ENV=production npm start`}</pre>
+# Linux turnkey installer (with optional Ollama + systemd service):
+bash scripts/install-linux.sh --with-ollama --model qwen2.5:3b --systemd`}</pre>
               </div>
               <div className="border-t border-slate-200 pt-2.5">
                 <div className="font-semibold text-slate-900">Environment Variables (.env.example)</div>
                 <div className="mt-1.5 grid grid-cols-1 gap-2 font-mono text-[11px] sm:grid-cols-2">
                   <div>
-                    <span className="text-indigo-700">PORT</span>=3000 (Express + Vite server port)
+                    <span className="text-indigo-700">HOST</span>=127.0.0.1 (bind address)
                   </div>
                   <div>
-                    <span className="text-indigo-700">OLLAMA_HOST</span>=http://localhost:11434 (optional local LLM)
+                    <span className="text-indigo-700">PORT</span>=3000 (Express + Vite port)
+                  </div>
+                  <div>
+                    <span className="text-indigo-700">OLLAMA_HOST</span>=http://localhost:11434 (optional LLM)
                   </div>
                   <div>
                     <span className="text-indigo-700">LOG_LEVEL</span>=INFO
                   </div>
                   <div>
-                    <span className="text-indigo-700">DATABASE_PATH</span>=data/oasios.db
+                    <span className="text-indigo-700">OASIOS_AUTO_SYNC_ON_START</span>=false
                   </div>
                 </div>
               </div>

@@ -203,6 +203,75 @@ export interface EvolutionProvenance {
   ollama_error?: string | null;
   model_version?: string;
   corpus_sha256?: string;
+  counterfactual_branch?: WildcardBranchProvenance;
+}
+
+export interface WildcardParameterDelta {
+  section: string;
+  field: string;
+  label: string;
+  mode: "add" | "set";
+  value: number | string;
+  summary: string;
+}
+
+export type WildcardShockCategory =
+  | "compute_shock"
+  | "alignment_breakthrough"
+  | "alignment_failure"
+  | "governance_rupture"
+  | "geopolitical_escalation"
+  | "economic_disruption";
+
+export interface StructuredWildcardShock {
+  id: string;
+  index: number;
+  title: string;
+  description: string;
+  category: WildcardShockCategory;
+  trigger_condition: string;
+  timeline_window: string;
+  plausibility: number;
+  severity: "moderate" | "high" | "critical";
+  target_dimensions: string[];
+  deltas: WildcardParameterDelta[];
+}
+
+export interface WildcardBranchProvenance {
+  parent_scenario_id: string;
+  parent_title: string;
+  wildcard_id: string;
+  shock_title: string;
+  shock_category: WildcardShockCategory;
+  shock_plausibility: number;
+  trigger_condition: string;
+  timeline_window: string;
+  mutations_applied: GeneMutation[];
+  parameter_repairs: string[];
+}
+
+export interface TrajectoryUncertaintyReportSummary {
+  scenarios_covered: number;
+  mean_overall_confidence: number;
+  mean_interval_width: number;
+  empirical_coverage_ratio: number;
+  mean_peak_flashpoint_risk: number;
+  mean_max_alignment_lag: number;
+  epistemic_source_counts: Record<EpistemicSource, number>;
+  transition_regimes: Array<{
+    regime: ScenarioTrajectory["transition_regime"];
+    count: number;
+    share: number;
+  }>;
+  by_method: Array<{
+    method: GenerationMethod;
+    count: number;
+    mean_confidence: number;
+    empirical_coverage_ratio: number;
+    mean_peak_flashpoint_risk: number;
+    mean_alignment_lag: number;
+    dominant_regime: ScenarioTrajectory["transition_regime"];
+  }>;
 }
 
 export type PublicationState = "cleared" | "flagged" | "blocked";
@@ -421,7 +490,9 @@ export interface ScenarioItem {
     provenance?: EvolutionProvenance;
     uncertainty_quantification?: ScenarioUncertaintyQuantification;
     trajectory?: ScenarioTrajectory;
+    structured_wildcards?: StructuredWildcardShock[];
   };
+  parent_scenario_ids?: string[];
   linked_signals?: Array<{
     signal_id: string;
     title: string;

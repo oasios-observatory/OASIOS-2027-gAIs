@@ -572,6 +572,81 @@ export interface ScenarioTrajectory {
   causal_links: TrajectoryCausalEdge[];
 }
 
+export interface WildcardParameterDelta {
+  section: keyof ParameterConfig;
+  field: string;
+  label: string;
+  mode: "add" | "set";
+  value: number | string;
+  summary: string;
+}
+
+export type WildcardShockCategory =
+  | "compute_shock"
+  | "alignment_breakthrough"
+  | "alignment_failure"
+  | "governance_rupture"
+  | "geopolitical_escalation"
+  | "economic_disruption";
+
+export interface StructuredWildcardShock {
+  id: string;
+  index: number;
+  title: string;
+  description: string;
+  category: WildcardShockCategory;
+  trigger_condition: string;
+  timeline_window: string;
+  plausibility: number;
+  severity: "moderate" | "high" | "critical";
+  target_dimensions: string[];
+  deltas: WildcardParameterDelta[];
+}
+
+export interface GeneMutation {
+  path: string;
+  kind: "continuous" | "integer" | "categorical";
+  from: string | number;
+  to: string | number;
+}
+
+export interface WildcardBranchProvenance {
+  parent_scenario_id: string;
+  parent_title: string;
+  wildcard_id: string;
+  shock_title: string;
+  shock_category: WildcardShockCategory;
+  shock_plausibility: number;
+  trigger_condition: string;
+  timeline_window: string;
+  mutations_applied: GeneMutation[];
+  parameter_repairs: string[];
+}
+
+export interface TrajectoryUncertaintyReportSummary {
+  scenarios_covered: number;
+  mean_overall_confidence: number;
+  mean_interval_width: number;
+  empirical_coverage_ratio: number;
+  mean_peak_flashpoint_risk: number;
+  mean_max_alignment_lag: number;
+  epistemic_source_counts: Record<EpistemicSource, number>;
+  transition_regimes: Array<{
+    regime: ScenarioTrajectory["transition_regime"];
+    count: number;
+    share: number;
+  }>;
+  by_method: Array<{
+    method: GenerationMethod;
+    count: number;
+    mean_confidence: number;
+    empirical_coverage_ratio: number;
+    mean_peak_flashpoint_risk: number;
+    mean_alignment_lag: number;
+    dominant_regime: ScenarioTrajectory["transition_regime"];
+  }>;
+}
+
 export interface ScenarioRecord {
   id: string;
   experiment_id: string;
@@ -587,6 +662,7 @@ export interface ScenarioRecord {
     validation: Record<string, unknown>;
     uncertainty_quantification?: ScenarioUncertaintyQuantification;
     trajectory?: ScenarioTrajectory;
+    structured_wildcards?: StructuredWildcardShock[];
   };
   generation_method: GenerationMethod;
   model_name: string;
@@ -661,4 +737,5 @@ export interface ExternalValiditySummary {
   note: string;
   scorecards: ForesightScorecard[];
 }
+
 
