@@ -1273,7 +1273,7 @@ export function PdfReportTab({
                         <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                           <tr>
                             <th className="px-3 py-2 font-medium">Diagnostic Metric</th>
-                            <th className="px-3 py-2 text-right font-medium">Observed</th>
+                            <th className="px-3 py-2 text-right font-medium">Observed / Target</th>
                             <th className="px-3 py-2 text-right font-medium">Status</th>
                           </tr>
                         </thead>
@@ -2569,7 +2569,7 @@ export function PdfReportTab({
                         <div className="font-mono font-semibold text-slate-900 tabular-nums">
                           Scenario-Weighted Non-Mock Mean:{" "}
                           {data.scenario_analysis.calibration_summary.weighted_first_pass_pct}% valid ·{" "}
-                          {data.scenario_analysis.calibration_summary.weighted_latency_sec}s latency ({data.scenario_analysis.calibration_summary.non_mock_scenarios} scenarios / {data.scenario_analysis.calibration_summary.non_mock_runs} runs; {data.scenario_analysis.calibration_summary.mock_runs_excluded} mock excluded)
+                          {data.scenario_analysis.calibration_summary.weighted_latency_sec}s latency ({data.scenario_analysis.calibration_summary.non_mock_scenarios} scenarios / {data.scenario_analysis.calibration_summary.non_mock_runs} runs; {data.scenario_analysis.calibration_summary.mock_runs_excluded} mock excluded{data.scenario_analysis.calibration_summary.date_range ? `; as of ${data.scenario_analysis.calibration_summary.latest_date} [${data.scenario_analysis.calibration_summary.date_range}]` : ""})
                         </div>
                         <div className="mt-1 flex flex-wrap gap-4 font-mono text-[11px] text-slate-600 tabular-nums">
                           {data.scenario_analysis.calibration_summary.by_model.map((m) => (
@@ -2703,8 +2703,11 @@ export function PdfReportTab({
                             <th className="px-3 py-2 text-right font-medium">
                               Mean Latency
                             </th>
-                            <th className="px-3 py-2 text-right font-medium">
-                              LLM Calls
+                            <th
+                              className="px-3 py-2 text-right font-medium"
+                              title="Post-generation validation repair retry attempts (0 indicates every scenario passed schema validation on the initial synthesis LLM call)"
+                            >
+                              Repair Calls
                             </th>
                           </tr>
                         </thead>

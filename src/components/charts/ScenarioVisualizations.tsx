@@ -1480,7 +1480,7 @@ export function ProvenanceAndCalibrationCharts({
           <div className="rounded border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-700">
             <div className="font-mono font-semibold text-slate-900 tabular-nums">
               Weighted Non-Mock Mean: {calibrationSummary.weighted_first_pass_pct}% valid ·{" "}
-              {calibrationSummary.weighted_latency_sec}s latency ({calibrationSummary.non_mock_scenarios} scenarios across {calibrationSummary.non_mock_runs} runs; {calibrationSummary.mock_runs_excluded} mock excluded)
+              {calibrationSummary.weighted_latency_sec}s latency ({calibrationSummary.non_mock_scenarios} scenarios across {calibrationSummary.non_mock_runs} runs; {calibrationSummary.mock_runs_excluded} mock excluded{calibrationSummary.date_range ? `; ${calibrationSummary.date_range}` : ""})
             </div>
             {calibrationSummary.by_model.length > 0 && (
               <div className="mt-1 flex flex-wrap gap-3 font-mono text-[10.5px] text-slate-600 tabular-nums">

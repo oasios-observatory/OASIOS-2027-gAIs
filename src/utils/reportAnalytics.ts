@@ -849,9 +849,14 @@ export function buildReportExplanations(
     .filter(Boolean)
     .join(" ");
 
+  const mentionSumPct = sig.trend_validation.total_mention_share_pct;
   const themeOverlapNote =
-    sig.trend_validation.is_overlapping && sig.trend_validation.total_mention_share_pct
-      ? ` Thematic shares are multi-label overlapping and sum to ${sig.trend_validation.total_mention_share_pct}% (>100%) because individual signals match multiple ontology themes.`
+    sig.trend_validation.is_overlapping &&
+    typeof mentionSumPct === "number" &&
+    mentionSumPct > 0
+      ? ` Thematic shares are multi-label overlapping and sum to ${mentionSumPct}%${
+          mentionSumPct > 100 ? " (>100%)" : ""
+        } because individual signals can match multiple (or zero) ontology themes.`
       : "";
 
   const signalTable = [
@@ -926,9 +931,9 @@ export function buildReportExplanations(
 
   const topSpearman = sc.correlation_matrix.top_spearman_pairs?.[0];
   const correlationAndProvenanceGraph = [
-    `Figure 4A maps both pairwise Pearson linear (r) and Spearman rank (ρ) correlations across generated parameters (pooled n=${summary.scenarios}; inspectable within Speculative, Evidence-Based, Genetic, and Multi-ASI sub-cohorts).`,
+    `Figure 4A maps both pairwise Pearson linear (r) and Spearman rank (rho) correlations across generated parameters (pooled n=${summary.scenarios}; inspectable within Speculative, Evidence-Based, Genetic, and Multi-ASI sub-cohorts).`,
     topCorr
-      ? `Pooled generator correlation is strongest for ${topCorr.dim_a} <-> ${topCorr.dim_b} (r = ${topCorr.r >= 0 ? "+" : ""}${topCorr.r.toFixed(3)}${typeof topCorr.rho === "number" ? `, ρ = ${topCorr.rho >= 0 ? "+" : ""}${topCorr.rho.toFixed(3)}` : ""})${topSpearman && (topSpearman.dim_a !== topCorr.dim_a || topSpearman.dim_b !== topCorr.dim_b) ? `; peak rank association is ${topSpearman.dim_a} <-> ${topSpearman.dim_b} (ρ = ${topSpearman.rho >= 0 ? "+" : ""}${topSpearman.rho.toFixed(3)})` : ""}${secondCorr ? `, followed by ${secondCorr.dim_a} <-> ${secondCorr.dim_b} (r = ${secondCorr.r >= 0 ? "+" : ""}${secondCorr.r.toFixed(3)})` : ""}. Within methods, top correlations shift (${evTopCorr ? `Evidence top |r|=${Math.abs(evTopCorr.r).toFixed(2)} [${evTopCorr.dim_a} × ${evTopCorr.dim_b}]` : ""}${genTopCorr ? `; Genetic top |r|=${Math.abs(genTopCorr.r).toFixed(2)} [${genTopCorr.dim_a} × ${genTopCorr.dim_b}]` : ""}), confirming these reflect generator constraints and selection pressures rather than universal causal laws.`
+      ? `Pooled generator correlation is strongest for ${topCorr.dim_a} <-> ${topCorr.dim_b} (r = ${topCorr.r >= 0 ? "+" : ""}${topCorr.r.toFixed(3)}${typeof topCorr.rho === "number" ? `, rho = ${topCorr.rho >= 0 ? "+" : ""}${topCorr.rho.toFixed(3)}` : ""})${topSpearman && (topSpearman.dim_a !== topCorr.dim_a || topSpearman.dim_b !== topCorr.dim_b) ? `; peak rank association is ${topSpearman.dim_a} <-> ${topSpearman.dim_b} (rho = ${topSpearman.rho >= 0 ? "+" : ""}${topSpearman.rho.toFixed(3)})` : ""}${secondCorr ? `, followed by ${secondCorr.dim_a} <-> ${secondCorr.dim_b} (r = ${secondCorr.r >= 0 ? "+" : ""}${secondCorr.r.toFixed(3)})` : ""}. Within methods, top correlations shift (${evTopCorr ? `Evidence top |r|=${Math.abs(evTopCorr.r).toFixed(2)} [${evTopCorr.dim_a} × ${evTopCorr.dim_b}]` : ""}${genTopCorr ? `; Genetic top |r|=${Math.abs(genTopCorr.r).toFixed(2)} [${genTopCorr.dim_a} × ${genTopCorr.dim_b}]` : ""}), confirming these reflect generator constraints and selection pressures rather than universal causal laws.`
       : "Insufficient scenarios for pairwise correlation calculation.",
     provConc
       ? `Figure 4B audits provenance linkage and concentration (${provConc.total_links} links across ${provConc.unique_signals_linked} unique signals; Top-1 signal capture=${provConc.top1_evidence_capture_pct}% of evidence runs, HHI=${provConc.herfindahl_hhi.toFixed(4)}): ${provConc.diagnostic_note}`
@@ -941,6 +946,21 @@ export function buildReportExplanations(
   const totalStageErrors = sc.validation_stages.reduce((acc, st) => acc + st.errors, 0);
   const totalStageWarnings = sc.validation_stages.reduce((acc, st) => acc + st.warnings, 0);
 
+  const nonMockDateList = nonMockRuns
+    .map((r) => r.generated_at?.slice(0, 10) ?? null)
+    .filter((d): d is string => Boolean(d))
+    .sort();
+  const calEarliestDate = calSummary?.earliest_date ?? nonMockDateList[0] ?? null;
+  const calLatestDate =
+    calSummary?.latest_date ?? nonMockDateList[nonMockDateList.length - 1] ?? null;
+  const calDateRangeLabel =
+    calSummary?.date_range ??
+    (calEarliestDate && calLatestDate
+      ? calEarliestDate === calLatestDate
+        ? calEarliestDate
+        : `${calEarliestDate}..${calLatestDate}`
+      : null);
+
   const byModelText =
     calSummary && calSummary.by_model.length > 0
       ? calSummary.by_model
@@ -952,7 +972,7 @@ export function buildReportExplanations(
       : "";
 
   const calibrationGraph = [
-    `Figure 5 audits ${calSummary?.non_mock_runs ?? nonMockRuns.length} real-model calibration runs (${calSummary?.non_mock_scenarios ?? 0} scenarios), explicitly excluding ${calSummary?.mock_runs_excluded ?? 0} synthetic mock fixture run(s) (${calSummary?.mock_scenarios_excluded ?? 0} scenarios) from aggregate scoring.`,
+    `Figure 5 audits ${calSummary?.non_mock_runs ?? nonMockRuns.length} historical real-model calibration runs${calDateRangeLabel ? ` (as of ${calLatestDate}, window ${calDateRangeLabel})` : ""} spanning ${calSummary?.non_mock_scenarios ?? 0} scenarios, explicitly excluding ${calSummary?.mock_runs_excluded ?? 0} synthetic mock fixture run(s) (${calSummary?.mock_scenarios_excluded ?? 0} scenarios) from aggregate scoring.`,
     (calSummary?.non_mock_scenarios ?? 0) > 0
       ? `Scenario-weighted non-mock first-pass schema validity is ${formatNum(weightedFirstPassPct, 1)}% at ${formatNum(weightedLatencySec, 1)}s weighted mean latency (${byModelText}).`
       : "No non-mock calibration benchmark runs were detected.",
@@ -961,8 +981,8 @@ export function buildReportExplanations(
     .join(" ");
 
   const calibrationTable = [
-    `Tables 5A and 5B separate live schema/consistency checks (${totalChecks} checks, ${totalStageErrors} errors, ${totalStageWarnings} warnings, ${summary.total_repairs_applied} deterministic parameter repairs; ${wellFormedRate}% well-formed vs. ${rejectionRate}% rejected) from historical calibration benchmarks.`,
-    `Validators verify Draft-07 schema compliance, numeric bounds, and intra-scenario text-parameter alignment; they cannot validate real-world forecasting accuracy, external base rates, or post-generation signal truth.`,
+    `Tables 5A and 5B separate live schema/consistency checks (${totalChecks} checks, ${totalStageErrors} errors, ${totalStageWarnings} warnings, ${summary.total_repairs_applied} deterministic parameter repairs; ${wellFormedRate}% well-formed vs. ${rejectionRate}% rejected) from historical calibration benchmarks${calDateRangeLabel ? ` (${calDateRangeLabel})` : ""}.`,
+    `In Table 5B, Repair Calls counts post-generation validation retry re-prompts (0 indicates every scenario passed schema validation on its initial synthesis LLM call despite 91s–278s generation latency). Validators verify Draft-07 schema compliance, numeric bounds, and intra-scenario text-parameter alignment; they cannot validate real-world forecasting accuracy, external base rates, or post-generation signal truth.`,
   ].join(" ");
 
   return {
@@ -1044,11 +1064,18 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
       genNEff,
       evNEff
     );
+    const ciHor = computeDeltaCi95(
+      horizonRow?.genetic,
+      horizonRow?.evidence_based,
+      genNEff,
+      evNEff
+    );
 
     const dAuto = genAuto - evAuto;
     const dAlign = genAlign - evAlign;
     const dHuman = genHuman - evHuman;
     const dDecep = genDecep - evDecep;
+    const dHor = genHor - evHor;
 
     const sampleCaveat = `Effective sample sizes: Genetic n_eff=${genNEff.toFixed(1)} (raw n=${sc.genetic_count}) vs. Evidence-Based n_eff=${evNEff.toFixed(1)} (raw n=${sc.evidence_count}).${evNEff < 10 ? " Evidence-Based cohort has n_eff < 10 due to near-replicate clustering; treat deltas and ±95% CI bounds directionally." : ""}`;
 
@@ -1057,7 +1084,7 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
       comparisonPair: "genetic_vs_evidence",
       primaryLabel: `Genetic (n_eff=${genNEff.toFixed(1)})`,
       baselineLabel: `Evidence (n_eff=${evNEff.toFixed(1)})`,
-      insightNarrative: `Key Optimizer Comparison: Relative to Evidence-Based baselines (${effectiveSampleLabel(sc.evidence_count, evNEff)}), Genetic optimization (${effectiveSampleLabel(sc.genetic_count, genNEff)}) shifts generator outputs by ${fmtDelta(dAuto)} ± ${ciAuto.toFixed(3)} on agentic autonomy (${formatNum(genAuto, 3)} vs. ${formatNum(evAuto, 3)}), ${fmtDelta(dAlign)} ± ${ciAlign.toFixed(3)} on alignment maturity (${formatNum(genAlign, 3)} vs. ${formatNum(evAlign, 3)}), ${fmtDelta(dHuman)} ± ${ciHuman.toFixed(3)} on human agency (${formatNum(genHuman, 3)} vs. ${formatNum(evHuman, 3)}), and ${fmtDelta(dDecep)} ± ${ciDecep.toFixed(3)} on deception risk (${formatNum(genHor, 1)}y vs. ${formatNum(evHor, 1)}y horizon). Because Genetic runs optimize fitness score, these shifts measure optimizer search behavior rather than empirical likelihoods.`,
+      insightNarrative: `Key Optimizer Comparison: Relative to Evidence-Based baselines (${effectiveSampleLabel(sc.evidence_count, evNEff)}), Genetic optimization (${effectiveSampleLabel(sc.genetic_count, genNEff)}) shifts generator outputs by ${fmtDelta(dAuto)} ± ${ciAuto.toFixed(3)} on agentic autonomy (${formatNum(genAuto, 3)} vs. ${formatNum(evAuto, 3)}), ${fmtDelta(dAlign)} ± ${ciAlign.toFixed(3)} on alignment maturity (${formatNum(genAlign, 3)} vs. ${formatNum(evAlign, 3)}), ${fmtDelta(dHuman)} ± ${ciHuman.toFixed(3)} on human agency (${formatNum(genHuman, 3)} vs. ${formatNum(evHuman, 3)}), ${fmtDelta(dDecep)} ± ${ciDecep.toFixed(3)} on deception risk (${formatNum(genDecep, 3)} vs. ${formatNum(evDecep, 3)}), and ${fmtDelta(dHor, 1)}y ± ${ciHor.toFixed(1)}y on target horizon (${formatNum(genHor, 1)}y vs. ${formatNum(evHor, 1)}y). Because Genetic runs optimize fitness score, these shifts measure optimizer search behavior rather than empirical likelihoods.`,
       optimizerEffectNote,
       sampleCaveat,
       metrics: [
@@ -1106,6 +1133,8 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
     const specHuman = humanRow?.speculative.mean ?? 0;
     const evDecep = deceptionRow?.evidence_based.mean ?? 0;
     const specDecep = deceptionRow?.speculative.mean ?? 0;
+    const evHor = horizonRow?.evidence_based.mean ?? 0;
+    const specHor = horizonRow?.speculative.mean ?? 0;
 
     const ciAuto = computeDeltaCi95(
       autonomyRow?.evidence_based,
@@ -1131,11 +1160,18 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
       evNEff,
       specNEff
     );
+    const ciHor = computeDeltaCi95(
+      horizonRow?.evidence_based,
+      horizonRow?.speculative,
+      evNEff,
+      specNEff
+    );
 
     const dAuto = evAuto - specAuto;
     const dAlign = evAlign - specAlign;
     const dHuman = evHuman - specHuman;
     const dDecep = evDecep - specDecep;
+    const dHor = evHor - specHor;
 
     const sampleCaveat = `Effective sample sizes: Evidence n_eff=${evNEff.toFixed(1)} (raw n=${sc.evidence_count}) vs. Speculative n_eff=${specNEff.toFixed(1)} (raw n=${sc.speculative_count}).`;
 
@@ -1144,7 +1180,7 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
       comparisonPair: "evidence_vs_speculative",
       primaryLabel: `Evidence (n_eff=${evNEff.toFixed(1)})`,
       baselineLabel: `Speculative (n_eff=${specNEff.toFixed(1)})`,
-      insightNarrative: `Key Method Comparison: Evidence-Based priors (${effectiveSampleLabel(sc.evidence_count, evNEff)}) versus Speculative sampling (${effectiveSampleLabel(sc.speculative_count, specNEff)}) shift autonomy by ${fmtDelta(dAuto)} ± ${ciAuto.toFixed(3)}, alignment maturity by ${fmtDelta(dAlign)} ± ${ciAlign.toFixed(3)}, and human agency by ${fmtDelta(dHuman)} ± ${ciHuman.toFixed(3)}.`,
+      insightNarrative: `Key Method Comparison: Evidence-Based priors (${effectiveSampleLabel(sc.evidence_count, evNEff)}) versus Speculative sampling (${effectiveSampleLabel(sc.speculative_count, specNEff)}) shift autonomy by ${fmtDelta(dAuto)} ± ${ciAuto.toFixed(3)} (${formatNum(evAuto, 3)} vs. ${formatNum(specAuto, 3)}), alignment maturity by ${fmtDelta(dAlign)} ± ${ciAlign.toFixed(3)} (${formatNum(evAlign, 3)} vs. ${formatNum(specAlign, 3)}), human agency by ${fmtDelta(dHuman)} ± ${ciHuman.toFixed(3)} (${formatNum(evHuman, 3)} vs. ${formatNum(specHuman, 3)}), deception risk by ${fmtDelta(dDecep)} ± ${ciDecep.toFixed(3)} (${formatNum(evDecep, 3)} vs. ${formatNum(specDecep, 3)}), and target horizon by ${fmtDelta(dHor, 1)}y ± ${ciHor.toFixed(1)}y (${formatNum(evHor, 1)}y vs. ${formatNum(specHor, 1)}y).`,
       optimizerEffectNote,
       sampleCaveat,
       metrics: [
@@ -1273,20 +1309,54 @@ export function buildObservatoryHealth(
   const hhi = provConc?.herfindahl_hhi ?? 0;
 
   const calSummary = sc.calibration_summary;
+  const nonMockCalReports = sc.calibration_reports.filter((r) => !r.mock);
+  const calDates = nonMockCalReports
+    .map((r) => r.generated_at?.slice(0, 10) ?? null)
+    .filter((d): d is string => Boolean(d))
+    .sort();
+  const calEarliestDate = calSummary?.earliest_date ?? calDates[0] ?? null;
+  const calLatestDate =
+    calSummary?.latest_date ?? calDates[calDates.length - 1] ?? null;
+  const calDateRange =
+    calSummary?.date_range ??
+    (calEarliestDate && calLatestDate
+      ? calEarliestDate === calLatestDate
+        ? calEarliestDate
+        : `${calEarliestDate}..${calLatestDate}`
+      : null);
+
   const benchmark = sig.classifier_benchmark;
   const gov = sig.source_governance;
+
+  const gate = data.diagnostic_gate;
+  const gateState: PublicationState = gate?.publication_state ?? "cleared";
+  const top1MaxPct = gate?.thresholds.top1_provenance_capture_max_pct ?? 40;
+  const evMinNEff = gate?.thresholds.evidence_min_n_eff ?? 3.0;
+  const advisoryMinNEff = gate?.thresholds.advisory_min_n_eff ?? 10;
+  const top1BlockedByGate = Boolean(
+    gate?.blocking_reasons.some((r) => r.metric === "top1_provenance_capture_pct")
+  );
+  const nEffBlockedByGate = Boolean(
+    gate?.blocking_reasons.some(
+      (r) => r.metric === "evidence_n_eff" || r.metric === "cohort_n_eff"
+    )
+  );
 
   // Group A: Pipeline & Generator Diagnostics (Tool Integrity)
   const wellFormedStatus: HealthMetricItem["status"] =
     wellFormedRate >= 90 ? "Nominal" : wellFormedRate >= 70 ? "Attention" : "Critical";
   const provConcentrationStatus: HealthMetricItem["status"] =
-    summary.provenance_links === 0
+    summary.provenance_links === 0 || top1BlockedByGate || top1Capture > top1MaxPct
       ? "Critical"
-      : top1Capture > 50 || !provConc?.differential_shift_detected
+      : !provConc?.differential_shift_detected
       ? "Attention"
       : "Nominal";
   const effectiveBalanceStatus: HealthMetricItem["status"] =
-    populatedMethods < 3 ? "Critical" : minNEff < 10 ? "Attention" : "Nominal";
+    populatedMethods < 3 || nEffBlockedByGate || (evC > 0 && evNEff < evMinNEff)
+      ? "Critical"
+      : minNEff < advisoryMinNEff
+      ? "Attention"
+      : "Nominal";
   const calibrationStatus: HealthMetricItem["status"] =
     (calSummary?.non_mock_runs ?? 0) === 0
       ? "Attention"
@@ -1294,8 +1364,6 @@ export function buildObservatoryHealth(
       ? "Nominal"
       : "Attention";
 
-  const gate = data.diagnostic_gate;
-  const gateState: PublicationState = gate?.publication_state ?? "cleared";
   const gateStatusLabel: HealthMetricItem["status"] =
     gateState === "blocked"
       ? "Critical"
@@ -1335,10 +1403,10 @@ export function buildObservatoryHealth(
         provConc && provConc.total_links > 0
           ? `Top-1 ${top1Capture}% · HHI ${hhi.toFixed(3)}`
           : `${summary.provenance_links} links`,
-      benchmark: `${linkCoverage}% signals linked`,
+      benchmark: `Top-1 <= ${top1MaxPct}% · ${linkCoverage}% linked`,
       status: provConcentrationStatus,
       note: provConc
-        ? `${provConc.unique_signals_linked}/${sig.summary.total_signals} signals linked; align spread=${provConc.align_spread.toFixed(3)}, dec spread=${provConc.dec_spread.toFixed(3)}`
+        ? `${provConc.unique_signals_linked}/${sig.summary.total_signals} signals linked (cap=${top1MaxPct}%); align spread=${provConc.align_spread.toFixed(3)}, dec spread=${provConc.dec_spread.toFixed(3)}`
         : `${sig.summary.evidence_linked_count}/${sig.summary.total_signals} linked`,
     },
     {
@@ -1347,19 +1415,21 @@ export function buildObservatoryHealth(
       benchmark: `Raw S=${specC} E=${evC} G=${genC}${multiAsiC > 0 ? ` M=${multiAsiC}` : ""}`,
       status: effectiveBalanceStatus,
       note:
-        minNEff < 10
-          ? "At least one cohort has n_eff < 10 due to replicate clustering (treat deltas directionally)"
-          : "All primary methods achieve n_eff >= 10",
+        evC > 0 && evNEff < evMinNEff
+          ? `Evidence n_eff (${evNEff.toFixed(1)}) is below blocking gate floor (${evMinNEff.toFixed(1)}) due to replicate clustering`
+          : minNEff < advisoryMinNEff
+          ? `At least one cohort has n_eff < ${advisoryMinNEff} due to replicate clustering (treat deltas directionally)`
+          : `All primary methods achieve n_eff >= ${advisoryMinNEff}`,
     },
     {
       label: "Non-Mock Calibration & Repair Load",
       value: calSummary
-        ? `${calSummary.weighted_first_pass_pct}% valid (${calSummary.non_mock_runs} real runs)`
-        : `${sc.calibration_reports.length} runs`,
-      benchmark: `${repairsPerScenario.toFixed(2)} repairs/scen`,
+        ? `${calSummary.weighted_first_pass_pct}% valid (${calSummary.weighted_latency_sec}s) · ${repairsPerScenario.toFixed(2)} repairs/scen`
+        : `${sc.calibration_reports.length} runs · ${repairsPerScenario.toFixed(2)} repairs/scen`,
+      benchmark: ">=90% valid | <1.0 rep/scen",
       status: calibrationStatus,
       note: calSummary
-        ? `Weighted latency ${calSummary.weighted_latency_sec}s; ${calSummary.mock_runs_excluded} mock run(s) excluded from mean`
+        ? `${calLatestDate ? `As of ${calLatestDate} (${calDateRange}); ` : ""}${calSummary.non_mock_runs} real run(s), ${calSummary.non_mock_scenarios} scen (${calSummary.mock_runs_excluded} mock excl.); ${summary.total_repairs_applied} live repairs applied.`
         : `${summary.total_repairs_applied} deterministic repairs applied`,
     },
   ];
@@ -1437,7 +1507,7 @@ export function buildObservatoryHealth(
     });
   }
 
-  if (provConc && (top1Capture > 50 || evNEff < 10)) {
+  if (provConc && (top1Capture > top1MaxPct || evNEff < advisoryMinNEff)) {
     actions.push({
       priority: "P1",
       area: "Evidence Diversification & Reuse Cap",

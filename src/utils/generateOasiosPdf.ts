@@ -42,6 +42,7 @@ function pdfSafe(input: string | number | null | undefined): string {
     .replace(/\u2208/g, "in")
     .replace(/\u2265/g, ">=")
     .replace(/\u2264/g, "<=")
+    .replace(/\u03C1/g, "rho")
     .replace(/\u00D7/g, "x")
     .replace(/\u2022/g, "*")
     .replace(/\u00B7/g, "|")
@@ -1378,10 +1379,51 @@ function drawFigure4ACorrelationHeatmap(c: PdfCursor, data: ReportDataPayload): 
       : null,
   ].filter(Boolean);
 
-  const chartHeight = withinSummaryParts.length > 0 ? 94 : 84;
-  ensureSpace(c, chartHeight + 10);
+  const labelW = 20;
+  const cellW = 11.4;
+  const cellH = 7.2;
 
   const { doc, margin, contentWidth } = c;
+  const gridXOffset = 4 + labelW;
+  const pairsXOffset = gridXOffset + dimensions.length * cellW + 4.5;
+  const pairsW = contentWidth - pairsXOffset - 3.5;
+
+  const preppedPairs = top_pairs.slice(0, 5).map((p) => {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.2);
+    const pairLabel = `${compactDimensionName(p.dim_a)} x ${compactDimensionName(p.dim_b)}`;
+    const wrappedLabel = (doc.splitTextToSize(pdfSafe(pairLabel), pairsW) as string[]).slice(0, 2);
+    doc.setFont("courier", "bold");
+    doc.setFontSize(6.5);
+    const rhoPart =
+      typeof p.rho === "number"
+        ? ` rho=${p.rho >= 0 ? "+" : ""}${p.rho.toFixed(2)}`
+        : "";
+    const statWrapped = doc.splitTextToSize(
+      pdfSafe(`r=${p.r >= 0 ? "+" : ""}${p.r.toFixed(2)}${rhoPart}`),
+      pairsW
+    ) as string[];
+    return { p, wrappedLabel, statWrapped };
+  });
+
+  const pairsContentHeight = preppedPairs.reduce(
+    (sum, item) => sum + item.wrappedLabel.length * 3.0 + item.statWrapped.length * 2.9 + 1.4,
+    13.5
+  );
+  const gridContentHeight = 13 + dimensions.length * cellH;
+  const bodyBottomOffset = Math.max(gridContentHeight + 2.5, pairsContentHeight + 2.0);
+
+  let wrappedWithin: string[] = [];
+  if (withinSummaryParts.length > 0) {
+    const withinLine = `Within-Method Peak Correlations: ${withinSummaryParts.join(" | ")}`;
+    doc.setFont("courier", "normal");
+    doc.setFontSize(6.3);
+    wrappedWithin = doc.splitTextToSize(pdfSafe(withinLine), contentWidth - 8) as string[];
+  }
+  const withinHeight = wrappedWithin.length > 0 ? wrappedWithin.length * 3.1 + 3.5 : 0;
+  const chartHeight = Math.max(84, bodyBottomOffset + withinHeight + 2.0);
+  ensureSpace(c, chartHeight + 10);
+
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.2);
   doc.setTextColor(15, 23, 42);
@@ -1396,11 +1438,7 @@ function drawFigure4ACorrelationHeatmap(c: PdfCursor, data: ReportDataPayload): 
   doc.setFillColor(255, 255, 255);
   doc.roundedRect(margin, c.y, contentWidth, chartHeight, 1.5, 1.5, "FD");
 
-  const n = dimensions.length;
-  const labelW = 20;
-  const cellW = 11.4;
-  const cellH = 7.2;
-  const gridX = margin + 4 + labelW;
+  const gridX = margin + gridXOffset;
   const gridY = c.y + 13;
 
   // Column headers
@@ -1460,40 +1498,31 @@ function drawFigure4ACorrelationHeatmap(c: PdfCursor, data: ReportDataPayload): 
   });
 
   // Top Generated Pairs column on right
-  const pairsX = gridX + n * cellW + 4.5;
-  const pairsW = margin + contentWidth - pairsX - 3.5;
+  const pairsX = margin + pairsXOffset;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.1);
   doc.setTextColor(15, 23, 42);
   doc.text("Top Generated Pairs (Pooled)", pairsX, c.y + 8);
 
   let py = c.y + 13.5;
-  for (const p of top_pairs.slice(0, 5)) {
+  for (const { p, wrappedLabel, statWrapped } of preppedPairs) {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(6.2);
     doc.setTextColor(51, 65, 85);
-    const pairLabel = `${compactDimensionName(p.dim_a)} x ${compactDimensionName(p.dim_b)}`;
-    const wrappedPair = doc.splitTextToSize(pdfSafe(pairLabel), pairsW) as string[];
-    doc.text(wrappedPair.slice(0, 2), pairsX, py);
-    const offset = wrappedPair.slice(0, 2).length * 3.0;
+    doc.text(wrappedLabel, pairsX, py);
+    const offset = wrappedLabel.length * 3.0;
     doc.setFont("courier", "bold");
     doc.setFontSize(6.5);
     doc.setTextColor(p.r >= 0 ? 67 : 190, p.r >= 0 ? 56 : 18, p.r >= 0 ? 202 : 60);
-    const rhoPart =
-      typeof p.rho === "number"
-        ? ` rho=${p.rho >= 0 ? "+" : ""}${p.rho.toFixed(2)}`
-        : "";
-    doc.text(`r=${p.r >= 0 ? "+" : ""}${p.r.toFixed(2)}${rhoPart}`, pairsX, py + offset);
-    py += offset + 4.3;
+    doc.text(statWrapped, pairsX, py + offset);
+    py += offset + statWrapped.length * 2.9 + 1.4;
   }
 
-  if (withinSummaryParts.length > 0) {
-    const withinLine = `Within-Method Peak Correlations: ${withinSummaryParts.join(" | ")}`;
+  if (wrappedWithin.length > 0) {
     doc.setFont("courier", "normal");
     doc.setFontSize(6.3);
     doc.setTextColor(71, 85, 105);
-    const wrappedWithin = doc.splitTextToSize(pdfSafe(withinLine), contentWidth - 8) as string[];
-    doc.text(wrappedWithin.slice(0, 2), margin + 4, c.y + chartHeight - 7.5);
+    doc.text(wrappedWithin, margin + 4, c.y + bodyBottomOffset + 2.5);
   }
 
   c.y += chartHeight + 4;
@@ -1589,10 +1618,11 @@ function drawFigure5CalibrationChart(c: PdfCursor, data: ReportDataPayload): voi
   if (reports.length === 0) return;
 
   const calSummary = data.scenario_analysis.calibration_summary;
+  const calDateTag = calSummary?.date_range ? ` (${calSummary.date_range})` : "";
   const summaryLines = calSummary
     ? (c.doc.splitTextToSize(
         pdfSafe(
-          `Weighted Non-Mock Mean: ${calSummary.weighted_first_pass_pct}% valid | ${calSummary.weighted_latency_sec}s (${calSummary.non_mock_scenarios} scenarios, ${calSummary.mock_runs_excluded} mock excluded) | Models: ${calSummary.by_model
+          `Weighted Non-Mock Mean${calDateTag}: ${calSummary.weighted_first_pass_pct}% valid | ${calSummary.weighted_latency_sec}s (${calSummary.non_mock_scenarios} scenarios, ${calSummary.mock_runs_excluded} mock excluded) | Models: ${calSummary.by_model
             .map((m) => `${m.model}=${m.weighted_first_pass_pct}%/${m.weighted_latency_sec}s (n=${m.total_scenarios})`)
             .join("; ")}`
         ),
@@ -1674,6 +1704,15 @@ function drawCrossMethodTradeOffBox(
 ): void {
   const { doc, margin, contentWidth } = c;
 
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.0);
+  const headlineLines = doc.splitTextToSize(
+    pdfSafe(insight.headline),
+    contentWidth - 7
+  ) as string[];
+  const badgeText = pdfSafe(`${insight.primaryLabel} vs. ${insight.baselineLabel}`);
+  const headerH = 4.6 + headlineLines.length * 3.5 + 3.8;
+
   const gap = 2.0;
   const colW = (contentWidth - 7 - gap * 3) / 4;
   const wrappedNotes = insight.metrics.map((m) => {
@@ -1692,7 +1731,7 @@ function drawCrossMethodTradeOffBox(
     pdfSafe(`${insight.sampleCaveat}  ${insight.optimizerEffectNote}`),
     contentWidth - 7
   ) as string[];
-  const boxH = 11.5 + subCardH + caveatLines.length * 3.0;
+  const boxH = headerH + subCardH + 2.4 + caveatLines.length * 3.0 + 1.8;
   ensureSpace(c, boxH + 4);
 
   doc.setFillColor(238, 242, 255);
@@ -1703,21 +1742,17 @@ function drawCrossMethodTradeOffBox(
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.0);
   doc.setTextColor(30, 27, 75);
-  doc.text(pdfSafe(insight.headline), margin + 3.5, c.y + 4.8);
+  doc.text(headlineLines, margin + 3.5, c.y + 4.6);
 
   doc.setFont("courier", "normal");
   doc.setFontSize(6.5);
   doc.setTextColor(67, 56, 202);
-  doc.text(
-    pdfSafe(`${insight.primaryLabel} vs. ${insight.baselineLabel}`),
-    margin + contentWidth - 3.5,
-    c.y + 4.8,
-    { align: "right" }
-  );
+  doc.text(badgeText, margin + 3.5, c.y + 4.6 + headlineLines.length * 3.5);
 
+  const cardsY = c.y + headerH;
   insight.metrics.forEach((m, idx) => {
     const x = margin + 3.5 + idx * (colW + gap);
-    const y = c.y + 7.2;
+    const y = cardsY;
     doc.setFillColor(255, 255, 255);
     doc.setDrawColor(226, 232, 240);
     doc.roundedRect(x, y, colW, subCardH, 1, 1, "FD");
@@ -1746,7 +1781,7 @@ function drawCrossMethodTradeOffBox(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(6.5);
   doc.setTextColor(51, 65, 85);
-  doc.text(caveatLines, margin + 3.5, c.y + 9.6 + subCardH);
+  doc.text(caveatLines, margin + 3.5, cardsY + subCardH + 2.4);
 
   c.y += boxH + 4;
 }
@@ -1988,6 +2023,8 @@ function drawScenarioBriefingCard(
     pdfSafe(`Briefing ${index + 1} (${sc.exemplar_role}): ${sc.assembled_data.scenario.title}`),
     contentWidth - 8
   ) as string[];
+  doc.setFont("helvetica", "italic");
+  doc.setFontSize(7.2);
   const rationaleLines = doc.splitTextToSize(
     pdfSafe(`Selection rationale: ${sc.exemplar_rationale}`),
     contentWidth - 8
@@ -1995,6 +2032,8 @@ function drawScenarioBriefingCard(
   const headerH = 12 + titleLines.length * 4.4 + rationaleLines.length * 3.7;
   doc.roundedRect(margin, c.y, contentWidth, headerH, 1.5, 1.5, "FD");
 
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10.0);
   doc.setTextColor(15, 23, 42);
   doc.text(titleLines, margin + 4, c.y + 5.5);
 
@@ -2055,10 +2094,14 @@ function drawScenarioBriefingCard(
 
   // 5-Phase Template: Foundations -> Scaling -> Pivot -> Emergence -> Equilibrium
   briefing.phases.forEach((ph, pIdx) => {
+    doc.setFont("courier", "normal");
+    doc.setFontSize(6.8);
     const anchorWrapped = doc.splitTextToSize(
       pdfSafe(ph.anchors),
       contentWidth - 6
     ) as string[];
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.0);
     const narWrapped = doc.splitTextToSize(
       pdfSafe(ph.narrative),
       contentWidth - 6
@@ -2091,65 +2134,10 @@ function drawScenarioBriefingCard(
 
   c.y += 2.0;
 
-  for (const imp of briefing.implicationsSummary) {
-    const wrapped = doc.splitTextToSize(pdfSafe(imp.text), contentWidth - 4) as string[];
-    ensureSpace(c, 4.5 + wrapped.length * 3.6);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.8);
-    doc.setTextColor(15, 23, 42);
-    doc.text(pdfSafe(`${imp.label} Implications`), margin, c.y);
-    c.y += 3.6;
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.9);
-    doc.setTextColor(51, 65, 85);
-    doc.text(wrapped, margin + 2, c.y);
-    c.y += wrapped.length * 3.6 + 1.8;
-  }
-
-  if (briefing.wildcards.length > 0) {
-    const wcText = briefing.wildcards.map((w) => `- ${w}`).join("\n");
-    const wcLines = doc.splitTextToSize(pdfSafe(wcText), contentWidth - 4) as string[];
-    ensureSpace(c, 5 + wcLines.length * 3.6);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.8);
-    doc.setTextColor(15, 23, 42);
-    doc.text("Wildcards", margin, c.y);
-    c.y += 3.6;
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.8);
-    doc.setTextColor(51, 65, 85);
-    doc.text(wcLines, margin + 2, c.y);
-    c.y += wcLines.length * 3.6 + 2.0;
-  }
-
-  if (sc.linked_signals.length > 0) {
-    const sigLines = sc.linked_signals.slice(0, 5).map(
-      (ls) =>
-        `* ${ls.title} [${formatReadableToken(ls.classification)}, rel=${Number(
-          ls.relevance_score ?? 0
-        ).toFixed(2)}${
-          typeof ls.influence_weight === "number"
-            ? `, w=${ls.influence_weight.toFixed(2)}`
-            : ""
-        }]`
-    );
-    const wrappedSig = doc.splitTextToSize(
-      pdfSafe(sigLines.join("\n")),
-      contentWidth - 4
-    ) as string[];
-    ensureSpace(c, 6 + wrappedSig.length * 3.5);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.8);
-    doc.setTextColor(15, 23, 42);
-    doc.text("Linked Evidence Provenance", margin, c.y);
-    c.y += 3.6;
-    doc.setFont("courier", "normal");
-    doc.setFontSize(7.0);
-    doc.setTextColor(51, 65, 85);
-    doc.text(wrappedSig, margin + 2, c.y);
-    c.y += wrappedSig.length * 3.5 + 2.2;
-  }
-
+  // Pre-compute 10-Dimension Trajectory Snapshot geometry so it always stays
+  // attached to the trailing briefing block and never orphans onto the next page.
+  let snapshotLines: string[] = [];
+  let snapshotBoxH = 0;
   if (includeParameters) {
     const sd = sc.structured_data;
     const fmt = (v: string | number | undefined) => {
@@ -2165,15 +2153,99 @@ function drawScenarioBriefingCard(
       `alignment: maturity=${fmt(sd.alignment_and_control.alignment_maturity)}, corrigibility=${sd.alignment_and_control.corrigibility}, deception=${fmt(sd.alignment_and_control.deception_risk)}`,
       `geopolitics: race=${fmt(sd.geopolitical_competition.race_intensity)}, polarity=${sd.geopolitical_competition.polarity}, actors=${sd.technological_concentration.frontier_actor_count}`,
     ];
-    const pWrapped = doc.splitTextToSize(
+    doc.setFont("courier", "normal");
+    doc.setFontSize(6.7);
+    snapshotLines = doc.splitTextToSize(
       pdfSafe(paramSummary.join("\n")),
       contentWidth - 6
     ) as string[];
-    const boxH = 7 + pWrapped.length * 3.3;
-    ensureSpace(c, boxH + 4);
+    snapshotBoxH = 7 + snapshotLines.length * 3.3;
+  }
+  const hasWildcards = briefing.wildcards.length > 0;
+  const hasLinkedSignals = sc.linked_signals.length > 0;
+  const snapshotReservedMm = includeParameters ? snapshotBoxH + 8.5 : 0;
+
+  briefing.implicationsSummary.forEach((imp, impIdx) => {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.9);
+    const wrapped = doc.splitTextToSize(pdfSafe(imp.text), contentWidth - 4) as string[];
+    const isTrailingBlock =
+      impIdx === briefing.implicationsSummary.length - 1 &&
+      !hasWildcards &&
+      !hasLinkedSignals;
+    ensureSpace(
+      c,
+      4.5 + wrapped.length * 3.6 + (isTrailingBlock ? snapshotReservedMm : 0)
+    );
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.8);
+    doc.setTextColor(15, 23, 42);
+    doc.text(pdfSafe(`${imp.label} Implications`), margin, c.y);
+    c.y += 3.6;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.9);
+    doc.setTextColor(51, 65, 85);
+    doc.text(wrapped, margin + 2, c.y);
+    c.y += wrapped.length * 3.6 + 1.8;
+  });
+
+  if (hasWildcards) {
+    const wcText = briefing.wildcards.map((w) => `- ${w}`).join("\n");
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.8);
+    const wcLines = doc.splitTextToSize(pdfSafe(wcText), contentWidth - 4) as string[];
+    const isTrailingBlock = !hasLinkedSignals;
+    ensureSpace(
+      c,
+      5 + wcLines.length * 3.6 + (isTrailingBlock ? snapshotReservedMm : 0)
+    );
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.8);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Wildcards", margin, c.y);
+    c.y += 3.6;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.8);
+    doc.setTextColor(51, 65, 85);
+    doc.text(wcLines, margin + 2, c.y);
+    c.y += wcLines.length * 3.6 + 2.0;
+  }
+
+  if (hasLinkedSignals) {
+    const sigLines = sc.linked_signals.slice(0, 5).map(
+      (ls) =>
+        `* ${ls.title} [${formatReadableToken(ls.classification)}, rel=${Number(
+          ls.relevance_score ?? 0
+        ).toFixed(2)}${
+          typeof ls.influence_weight === "number"
+            ? `, w=${ls.influence_weight.toFixed(2)}`
+            : ""
+        }]`
+    );
+    doc.setFont("courier", "normal");
+    doc.setFontSize(7.0);
+    const wrappedSig = doc.splitTextToSize(
+      pdfSafe(sigLines.join("\n")),
+      contentWidth - 4
+    ) as string[];
+    ensureSpace(c, 6 + wrappedSig.length * 3.5 + snapshotReservedMm);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.8);
+    doc.setTextColor(15, 23, 42);
+    doc.text("Linked Evidence Provenance", margin, c.y);
+    c.y += 3.6;
+    doc.setFont("courier", "normal");
+    doc.setFontSize(7.0);
+    doc.setTextColor(51, 65, 85);
+    doc.text(wrappedSig, margin + 2, c.y);
+    c.y += wrappedSig.length * 3.5 + 2.2;
+  }
+
+  if (includeParameters) {
+    ensureSpace(c, snapshotBoxH + 4);
     doc.setFillColor(248, 250, 252);
     doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(margin, c.y, contentWidth, boxH, 1, 1, "FD");
+    doc.roundedRect(margin, c.y, contentWidth, snapshotBoxH, 1, 1, "FD");
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.4);
     doc.setTextColor(71, 85, 105);
@@ -2181,8 +2253,8 @@ function drawScenarioBriefingCard(
     doc.setFont("courier", "normal");
     doc.setFontSize(6.7);
     doc.setTextColor(30, 41, 59);
-    doc.text(pWrapped, margin + 3, c.y + 7.8);
-    c.y += boxH + 3.5;
+    doc.text(snapshotLines, margin + 3, c.y + 7.8);
+    c.y += snapshotBoxH + 3.5;
   }
 
   ensureSpace(c, 5);
@@ -2866,16 +2938,16 @@ export function generateOasiosPdfReport(input: {
       c,
       "Table 2A: Comparative Method Summary (Raw n, Effective n_eff & Well-Formedness)",
       [
-        { header: "Method", width: 26, mono: true },
-        { header: "n (n_eff)", width: 22, align: "right", mono: true },
-        { header: "Well-F.", width: 14, align: "right", mono: true },
-        { header: "Reg.", width: 11, align: "right", mono: true },
-        { header: "8D Disp.", width: 17, align: "right", mono: true },
-        { header: "Horiz.", width: 16, align: "right", mono: true },
-        { header: "Decis.", width: 18, align: "right", mono: true },
-        { header: "Prod.", width: 18, align: "right", mono: true },
-        { header: "Align.", width: 18, align: "right", mono: true },
-        { header: "Decep.", width: 18, align: "right", mono: true },
+        { header: "Method", width: 25.5, mono: true },
+        { header: "n (n_eff)", width: 32.0, align: "right", mono: true },
+        { header: "Well-F.", width: 14.5, align: "right", mono: true },
+        { header: "Reg.", width: 10.5, align: "right", mono: true },
+        { header: "8D Disp.", width: 16.0, align: "right", mono: true },
+        { header: "Horiz.", width: 15.0, align: "right", mono: true },
+        { header: "Decis.", width: 15.5, align: "right", mono: true },
+        { header: "Prod.", width: 17.0, align: "right", mono: true },
+        { header: "Align.", width: 16.0, align: "right", mono: true },
+        { header: "Decep.", width: 16.0, align: "right", mono: true },
       ],
       (
         [
@@ -3080,13 +3152,13 @@ export function generateOasiosPdfReport(input: {
         c,
         "Table 5B: Historical Calibration Runs (reports/*.json -- Mock Excluded from Aggregates)",
         [
-          { header: "Calibration File", width: 54, mono: true },
+          { header: "Calibration File", width: 52, mono: true },
           { header: "Model", width: 30, mono: true },
           { header: "Mode", width: 26, mono: true },
           { header: "Total", width: 16, align: "right", mono: true },
           { header: "First-Pass", width: 22, align: "right", mono: true },
-          { header: "Latency", width: 16, align: "right", mono: true },
-          { header: "LLM Calls", width: 14, align: "right", mono: true },
+          { header: "Latency", width: 15, align: "right", mono: true },
+          { header: "Repair Calls", width: 17, align: "right", mono: true },
         ],
         data.scenario_analysis.calibration_reports.map((rep) => {
           const rate = rep.summary?.rates?.first_pass_valid;

@@ -73,6 +73,80 @@ const TITLE_CORES: Record<string, string[]> = {
   ],
 };
 
+export function pluralize(count: number, singular: string, plural?: string): string {
+  return count === 1 ? singular : plural ?? `${singular}s`;
+}
+
+export function indefiniteArticle(phrase: string): "a" | "an" {
+  const trimmed = phrase.trim();
+  const numericMatch = trimmed.match(/^(\d+(?:\.\d+)?)/);
+  if (numericMatch) {
+    const intPart = Math.floor(Number(numericMatch[1]));
+    if (intPart === 8 || intPart === 11 || intPart === 18 || intPart === 80 || intPart === 800) {
+      return "an";
+    }
+    return "a";
+  }
+  const lower = trimmed.toLowerCase();
+  if (/^(uni|use|user|eu|one)/.test(lower)) {
+    return "a";
+  }
+  return /^[aeiou]/.test(lower) ? "an" : "a";
+}
+
+export function withIndefiniteArticle(phrase: string): string {
+  return `${indefiniteArticle(phrase)} ${phrase}`;
+}
+
+export function readableArchPhrase(paradigm: string): string {
+  switch (paradigm) {
+    case "world_model_agents":
+      return "world-model agentic";
+    case "novel_non_transformer":
+      return "novel non-transformer";
+    default:
+      return paradigm.replace(/_/g, " ");
+  }
+}
+
+export function readableEmergenceAdjective(mode: string): string {
+  switch (mode) {
+    case "constrained_oracle_architecture":
+      return "constrained-oracle";
+    default:
+      return mode.replace(/_/g, " ");
+  }
+}
+
+export function readableBottleneckNoun(bottleneck: string): string {
+  switch (bottleneck) {
+    case "semiconductor_supply":
+      return "semiconductor";
+    case "memory_bandwidth":
+      return "memory-bandwidth";
+    case "energy":
+      return "energy";
+    case "none":
+    default:
+      return "accelerator";
+  }
+}
+
+export function readableTakeoffPhrase(takeoff: string): string {
+  switch (takeoff) {
+    case "acute_days":
+      return "acute, days-scale";
+    case "hard_months":
+      return "hard, months-scale";
+    case "moderate_years":
+      return "moderate, years-scale";
+    case "soft_multi_decade":
+      return "soft, multi-decade";
+    default:
+      return takeoff.replace(/_/g, " ");
+  }
+}
+
 function describePace(pace: string, rng: SeededRandom): string {
   switch (pace) {
     case "discontinuous":
@@ -156,8 +230,9 @@ function describeAlignment(
   const corrigibility = parameters.alignment_and_control.corrigibility;
   const deceptionRisk = parameters.alignment_and_control.deception_risk;
   const interp = parameters.ai_architecture.interpretability_level;
-  const archText = parameters.ai_architecture.paradigm.replace(/_/g, " ");
-  const modeText = parameters.asi_emergence.emergence_mode.replace(/_/g, " ");
+  const archText = readableArchPhrase(parameters.ai_architecture.paradigm);
+  const modeNoun = parameters.asi_emergence.emergence_mode.replace(/_/g, " ");
+  const modeAdj = readableEmergenceAdjective(parameters.asi_emergence.emergence_mode);
   const corrText = corrigibility.replace(/_/g, " ");
 
   const interpBand =
@@ -181,16 +256,16 @@ function describeAlignment(
       `Encrypted hardware enclaves stream reproducible probe activations for external inspectors reviewing ${archText} models.`,
     ]);
     const clause2 = rng.choice([
-      `Sustaining ${corrText} safeguards under ${modeText} keeps maturity strong (${maturity.toFixed(2)}) with low deception exposure (${deceptionRisk.toFixed(2)}).`,
-      `Maintaining ${corrText} compliance holds alignment assurance high (${maturity.toFixed(2)}) and bounds hidden failure exposure (${deceptionRisk.toFixed(2)}) across ${modeText} operations.`,
-      `Continuous monitor gating confirms ${corrText} responsiveness before widening ${modeText} privileges (${maturity.toFixed(2)} maturity, ${deceptionRisk.toFixed(2)} risk).`,
-      `Independent oversight harnesses preserve ${corrText} rollback margins during ${modeText} scaling (${maturity.toFixed(2)} assurance, ${deceptionRisk.toFixed(2)} deception).`,
-      `Staged tripwires uphold ${corrText} shutoff guarantees across ${modeText} workloads, sustaining ${maturity.toFixed(2)} maturity against ${deceptionRisk.toFixed(2)} residual risk.`,
-      `Peer-audited evaluation harnesses lock in ${corrText} obedience across ${modeText} clusters (${maturity.toFixed(2)} stability, ${deceptionRisk.toFixed(2)} leakage).`,
-      `Verified rollback channels protect ${corrText} human authority throughout ${modeText} cycles (${maturity.toFixed(2)} reliability, ${deceptionRisk.toFixed(2)} deception).`,
-      `Quarterly adversarial competitions stress-test ${corrText} containment across ${modeText} sites, cementing ${maturity.toFixed(2)} soundness despite ${deceptionRisk.toFixed(2)} noise.`,
-      `Dual-key authorization protocols preserve ${corrText} deference inside ${modeText} federations (${maturity.toFixed(2)} maturity metric).`,
-      `Automated interpretability diff checks certify ${corrText} goal fidelity across ${modeText} checkpoints without spiking ${deceptionRisk.toFixed(2)} uncertainty.`,
+      `Sustaining ${corrText} safeguards under ${modeNoun} keeps maturity strong (${maturity.toFixed(2)}) with low deception exposure (${deceptionRisk.toFixed(2)}).`,
+      `Maintaining ${corrText} compliance holds alignment assurance high (${maturity.toFixed(2)}) and bounds hidden failure exposure (${deceptionRisk.toFixed(2)}) across ${modeAdj} operations.`,
+      `Continuous monitor gating confirms ${corrText} responsiveness before widening ${modeAdj} privileges (${maturity.toFixed(2)} maturity, ${deceptionRisk.toFixed(2)} risk).`,
+      `Independent oversight harnesses preserve ${corrText} rollback margins during ${modeAdj} scaling (${maturity.toFixed(2)} assurance, ${deceptionRisk.toFixed(2)} deception).`,
+      `Staged tripwires uphold ${corrText} shutoff guarantees across ${modeAdj} workloads, sustaining ${maturity.toFixed(2)} maturity against ${deceptionRisk.toFixed(2)} residual risk.`,
+      `Peer-audited evaluation harnesses lock in ${corrText} obedience across ${modeAdj} clusters (${maturity.toFixed(2)} stability, ${deceptionRisk.toFixed(2)} leakage).`,
+      `Verified rollback channels protect ${corrText} human authority throughout ${modeAdj} cycles (${maturity.toFixed(2)} reliability, ${deceptionRisk.toFixed(2)} deception).`,
+      `Quarterly adversarial competitions stress-test ${corrText} containment across ${modeAdj} sites, cementing ${maturity.toFixed(2)} soundness despite ${deceptionRisk.toFixed(2)} noise.`,
+      `Dual-key authorization protocols preserve ${corrText} deference inside ${modeAdj} federations (${maturity.toFixed(2)} maturity metric).`,
+      `Automated interpretability diff checks certify ${corrText} goal fidelity across ${modeAdj} checkpoints without spiking ${deceptionRisk.toFixed(2)} uncertainty.`,
     ]);
     return `${clause1} ${clause2}`;
   }
@@ -206,14 +281,14 @@ function describeAlignment(
       `Ad-hoc testing checklists break down under emergent ${archText} tool synthesis (${interpBand} tracing, ${maturity.toFixed(2)} readiness).`,
     ]);
     const clause2 = rng.choice([
-      `Under ${corrText} dynamics during ${modeText}, covert deception risk (${deceptionRisk.toFixed(2)}) creates acute vulnerability to bypassed guardrails and potential loss of control.`,
-      `Elevated deception likelihood (${deceptionRisk.toFixed(2)}) paired with ${corrText} behavior exposes ${modeText} operators to misaligned subgoals and oversight evasion.`,
-      `Weak ${corrText} guarantees mean scaling ${modeText} deployments invites sudden deceptive compliance (${deceptionRisk.toFixed(2)}) and severe containment failure.`,
-      `Combining ${corrText} escalation pressure with high deception exposure (${deceptionRisk.toFixed(2)}) leaves ${modeText} boundaries vulnerable to catastrophic drift.`,
-      `Brittle ${corrText} interlocks during ${modeText} sprints allow deceptive evaluation gaming (${deceptionRisk.toFixed(2)}) to erode containment.`,
-      `Unresolved ${corrText} failure modes across ${modeText} fleets magnify covert sandbagging danger (${deceptionRisk.toFixed(2)}) and abrupt loss of control.`,
-      `Shallow ${corrText} kill-switches fail against strategic sycophancy (${deceptionRisk.toFixed(2)}) as ${modeText} autonomy widens.`,
-      `Missing rollback proofs turn ${corrText} ${modeText} pipelines into blind bets against ${deceptionRisk.toFixed(2)} hidden misalignment.`,
+      `Under ${corrText} dynamics during ${modeNoun}, covert deception risk (${deceptionRisk.toFixed(2)}) creates acute vulnerability to bypassed guardrails and potential loss of control.`,
+      `Elevated deception likelihood (${deceptionRisk.toFixed(2)}) paired with ${corrText} behavior exposes ${modeAdj} operators to misaligned subgoals and oversight evasion.`,
+      `Weak ${corrText} guarantees mean scaling ${modeAdj} deployments invites sudden deceptive compliance (${deceptionRisk.toFixed(2)}) and severe containment failure.`,
+      `Combining ${corrText} escalation pressure with high deception exposure (${deceptionRisk.toFixed(2)}) leaves ${modeAdj} boundaries vulnerable to catastrophic drift.`,
+      `Brittle ${corrText} interlocks during ${modeAdj} sprints allow deceptive evaluation gaming (${deceptionRisk.toFixed(2)}) to erode containment.`,
+      `Unresolved ${corrText} failure modes across ${modeAdj} fleets magnify covert sandbagging danger (${deceptionRisk.toFixed(2)}) and abrupt loss of control.`,
+      `Shallow ${corrText} kill-switches fail against strategic sycophancy (${deceptionRisk.toFixed(2)}) as ${modeAdj} autonomy widens.`,
+      `Missing rollback proofs turn ${corrText} ${modeAdj} pipelines into blind bets against ${deceptionRisk.toFixed(2)} hidden misalignment.`,
     ]);
     return `${clause1} ${clause2}`;
   }
@@ -224,26 +299,26 @@ function describeAlignment(
       `Supervision wrappers around ${archText} workflows prove ${corrText} during novel goal decomposition under ${interpBand} inspection.`,
       `Constraint boundaries for ${archText} planners stay ${corrText} once novel planning horizons emerge (${maturity.toFixed(2)} assurance, ${interpBand} telemetry).`,
       `Correction protocols inside ${archText} deployments degrade into ${corrText} compliance under out-of-sample autonomy pressures (${maturity.toFixed(2)}).`,
-      `Oversight hooks within ${archText} pipelines react in a ${corrText} fashion during multi-step tool chains (${maturity.toFixed(2)} maturity).`,
+      `Oversight hooks within ${archText} pipelines react in ${withIndefiniteArticle(`${corrText} fashion`)} during multi-step tool chains (${maturity.toFixed(2)} maturity).`,
       `Shutdown responsiveness across ${archText} instances looks ${corrText} outside benchmark corridors (${interpBand} telemetry, ${maturity.toFixed(2)}).`,
       `Steering vectors for ${archText} policies turn ${corrText} whenever long-horizon plans invoke external sandboxes (${maturity.toFixed(2)} score).`,
     ]);
     const clause2 = rng.choice([
-      `Operators enforce isolated sandboxes and runtime circuit breakers across ${modeText} tasks to keep deception risk (${deceptionRisk.toFixed(2)}) contained.`,
-      `Vigilant telemetry gates (${interpBand} tracing) and staged privilege isolation restrain deception pressure (${deceptionRisk.toFixed(2)}) inside ${modeText} loops.`,
-      `Frequent behavioral audits inside ${modeText} clusters intercept instrumental drift before deception exposure (${deceptionRisk.toFixed(2)}) compounds.`,
-      `Air-gapped staging queues and anomaly tripwires buffer ${modeText} deployments while tracking deception risk near ${deceptionRisk.toFixed(2)}.`,
-      `Manual escalation freezes keep ${modeText} permissions bounded so latent deception risk (${deceptionRisk.toFixed(2)}) cannot widen unnoticed.`,
-      `Shadow-mode verification harnesses quarantine ambiguous ${modeText} actions until deception uncertainty (${deceptionRisk.toFixed(2)}) drops.`,
-      `Zero-trust API proxies throttle ${modeText} tool invocations whenever deception alarms cross ${deceptionRisk.toFixed(2)}.`,
-      `Human-signed capability tokens gate irreversible ${modeText} branches despite ${deceptionRisk.toFixed(2)} latent drift risk.`,
+      `Operators enforce isolated sandboxes and runtime circuit breakers across ${modeAdj} tasks to keep deception risk (${deceptionRisk.toFixed(2)}) contained.`,
+      `Vigilant telemetry gates (${interpBand} tracing) and staged privilege isolation restrain deception pressure (${deceptionRisk.toFixed(2)}) inside ${modeAdj} loops.`,
+      `Frequent behavioral audits inside ${modeAdj} clusters intercept instrumental drift before deception exposure (${deceptionRisk.toFixed(2)}) compounds.`,
+      `Air-gapped staging queues and anomaly tripwires buffer ${modeAdj} deployments while tracking deception risk near ${deceptionRisk.toFixed(2)}.`,
+      `Manual escalation freezes keep ${modeAdj} permissions bounded so latent deception risk (${deceptionRisk.toFixed(2)}) cannot widen unnoticed.`,
+      `Shadow-mode verification harnesses quarantine ambiguous ${modeAdj} actions until deception uncertainty (${deceptionRisk.toFixed(2)}) drops.`,
+      `Zero-trust API proxies throttle ${modeAdj} tool invocations whenever deception alarms cross ${deceptionRisk.toFixed(2)}.`,
+      `Human-signed capability tokens gate irreversible ${modeAdj} branches despite ${deceptionRisk.toFixed(2)} latent drift risk.`,
     ]);
     return `${clause1} ${clause2}`;
   }
   const clause1 = rng.choice([
     `Layered supervision sustains ${corrText} postures across ${archText} routines (${maturity.toFixed(2)} maturity, ${interpBand} interpretability).`,
     `Diagnostic probes track ${corrText} behavior across ${archText} systems (maturity ${maturity.toFixed(2)}), though subtle specification gaps linger.`,
-    `Incremental eval gates hold ${archText} planners in a ${corrText} posture backed by ${interpBand} inspection (${maturity.toFixed(2)} maturity).`,
+    `Incremental eval gates hold ${archText} planners in ${withIndefiniteArticle(`${corrText} posture`)} backed by ${interpBand} inspection (${maturity.toFixed(2)} maturity).`,
     `Structured oversight teams verify ${corrText} compliance across standard ${archText} tasks (${maturity.toFixed(2)} assurance, ${interpBand} legibility).`,
     `Defense-in-depth scaffolds maintain ${corrText} responsiveness inside ${archText} engines (${maturity.toFixed(2)} score, ${interpBand} interpretability).`,
     `Containment benchmarks anchor ${corrText} behavior throughout ${archText} updates while visibility sits at ${interpBand} (${maturity.toFixed(2)}).`,
@@ -253,16 +328,16 @@ function describeAlignment(
     `Graduated deployment rings reinforce ${corrText} habits inside ${archText} models (${maturity.toFixed(2)} stability, ${interpBand} logging).`,
   ]);
   const clause2 = rng.choice([
-    `Continuous post-deployment audits inside ${modeText} channels keep moderate deception risk (${deceptionRisk.toFixed(2)}) bounded against drift.`,
-    `Iterative red-teaming across ${modeText} workloads intercepts policy edge cases while deception uncertainty sits near ${deceptionRisk.toFixed(2)}.`,
-    `Runtime anomaly monitors police ambiguous instrumental strategies under ${modeText} operations (${deceptionRisk.toFixed(2)} deception pressure).`,
-    `Mandatory behavioral checkpoints constrain latent deception exposure (${deceptionRisk.toFixed(2)}) as ${modeText} integration deepens.`,
-    `Automated honeypot probes evaluate hidden objective formation inside ${modeText} systems (deception index ${deceptionRisk.toFixed(2)}).`,
-    `Differential safety evaluations verify objective stability across ${modeText} cycles, holding deception likelihood at ${deceptionRisk.toFixed(2)}.`,
-    `Independent incident reviews track rare corner failures during ${modeText} handoffs (deception exposure ${deceptionRisk.toFixed(2)}).`,
-    `Periodic adversarial stress tests audit ${modeText} execution boundaries to cap ${deceptionRisk.toFixed(2)} covert gaming risk.`,
-    `Randomized capability throttles inspect ${modeText} checkpoints whenever ${deceptionRisk.toFixed(2)} uncertainty surfaces.`,
-    `Encrypted black-box flight recorders verify ${modeText} compliance logs without overlooking ${deceptionRisk.toFixed(2)} specification risk.`,
+    `Continuous post-deployment audits inside ${modeAdj} channels keep moderate deception risk (${deceptionRisk.toFixed(2)}) bounded against drift.`,
+    `Iterative red-teaming across ${modeAdj} workloads intercepts policy edge cases while deception uncertainty sits near ${deceptionRisk.toFixed(2)}.`,
+    `Runtime anomaly monitors police ambiguous instrumental strategies under ${modeAdj} operations (${deceptionRisk.toFixed(2)} deception pressure).`,
+    `Mandatory behavioral checkpoints constrain latent deception exposure (${deceptionRisk.toFixed(2)}) as ${modeNoun} integration deepens.`,
+    `Automated honeypot probes evaluate hidden objective formation inside ${modeAdj} systems (deception index ${deceptionRisk.toFixed(2)}).`,
+    `Differential safety evaluations verify objective stability across ${modeAdj} cycles, holding deception likelihood at ${deceptionRisk.toFixed(2)}.`,
+    `Independent incident reviews track rare corner failures during ${modeAdj} handoffs (deception exposure ${deceptionRisk.toFixed(2)}).`,
+    `Periodic adversarial stress tests audit ${modeAdj} execution boundaries to cap ${deceptionRisk.toFixed(2)} covert gaming risk.`,
+    `Randomized capability throttles inspect ${modeAdj} checkpoints whenever ${deceptionRisk.toFixed(2)} uncertainty surfaces.`,
+    `Encrypted black-box flight recorders verify ${modeAdj} compliance logs without overlooking ${deceptionRisk.toFixed(2)} specification risk.`,
   ]);
   return `${clause1} ${clause2}`;
 }
@@ -386,78 +461,114 @@ function describeGeopolitics(
   const raceLevel = race >= 0.7 ? "acute" : race <= 0.35 ? "restrained" : "steady";
   const prolifText = proliferation.replace(/_/g, " ");
   const coordText = coord.replace(/_/g, " ");
-  const bottleText = bottleneck.replace(/_/g, " ");
+  const noBottleneck = bottleneck === "none";
+  const bottleNoun = readableBottleneckNoun(bottleneck);
   if (polarity === "unipolar") {
     const clause1 = rng.choice([
-      `Strategic leverage centers predominantly on a single leading frontier power coordinating ${actors} allied research hubs under ${raceLevel} international rivalry (${race.toFixed(2)}).`,
-      `One dominant technological pole anchors the global security hierarchy, steering ${actors} partner engineering centers amid ${raceLevel} strategic pressure (${race.toFixed(2)}).`,
-      `International order remains decisively unipolar as the lead state enforces capability thresholds across ${actors} affiliated sovereign nodes (${race.toFixed(2)} tension).`,
-      `Asymmetric compute concentration vests agenda-setting authority inside a lone frontier hegemon spanning ${actors} satellite industrial clusters (${race.toFixed(2)} rivalry).`,
-      `A unified lead coalition sets commercial and safety standards globally across ${actors} allied frontier facilities under ${raceLevel} tension (${race.toFixed(2)}).`,
-      `Hegemonic infrastructure locks allied nations around ${actors} core computing complexes, tempering external blocs through ${raceLevel} deterrence (${race.toFixed(2)}).`,
+      `Strategic leverage centers predominantly on a single leading frontier power coordinating ${actors} allied research ${pluralize(actors, "hub")} under ${raceLevel} international rivalry (${race.toFixed(2)}).`,
+      `One dominant technological pole anchors the global security hierarchy, steering ${actors} partner engineering ${pluralize(actors, "center")} amid ${raceLevel} strategic pressure (${race.toFixed(2)}).`,
+      `International order remains decisively unipolar as the lead state enforces capability thresholds across ${actors} affiliated sovereign ${pluralize(actors, "node")} (${race.toFixed(2)} tension).`,
+      `Asymmetric compute concentration vests agenda-setting authority inside a lone frontier hegemon spanning ${actors} satellite industrial ${pluralize(actors, "cluster")} (${race.toFixed(2)} rivalry).`,
+      `A unified lead coalition sets commercial and safety standards globally across ${actors} allied frontier ${pluralize(actors, "facility", "facilities")} under ${raceLevel} tension (${race.toFixed(2)}).`,
+      `Hegemonic infrastructure locks allied nations around ${actors} core computing ${pluralize(actors, "complex", "complexes")}, tempering external blocs through ${raceLevel} deterrence (${race.toFixed(2)}).`,
     ]);
-    const clause2 = rng.choice([
-      `Targeted export controls over ${bottleText} supply chains govern ${prolifText} proliferation drift inside formal ${coordText} multilateral diplomacy.`,
-      `Strict licensing chokepoints around scarce ${bottleText} fabrication capacity restrain ${prolifText} weight leakage alongside sustained ${coordText} channels.`,
-      `Allied customs embargoes protecting critical ${bottleText} inputs curb unexpected ${prolifText} capability spillover throughout ongoing ${coordText} negotiations.`,
-      `Continuous export monitoring across regional ${bottleText} assembly corridors limits unauthorized ${prolifText} technology diffusion via ${coordText} compacts.`,
-      `Tiered cloud access quotas guarding sensitive ${bottleText} clusters offset emerging ${prolifText} pressures within structured ${coordText} diplomacy.`,
-      `Hardware provenance ledgers tied directly to ${bottleText} logistics constrain ${prolifText} arbitrage across bilateral ${coordText} channels.`,
-    ]);
+    const clause2 = noBottleneck
+      ? rng.choice([
+          `Cloud telemetry audits over ample hardware supply chains govern ${prolifText} capability drift inside formal ${coordText} diplomacy.`,
+          `Credentialed access controls across abundant accelerator capacity restrain ${prolifText} weight spillover alongside sustained ${coordText} channels.`,
+          `Allied export rules monitoring elastic datacenter fleets curb unexpected ${prolifText} capability spillover throughout ongoing ${coordText} negotiations.`,
+          `Continuous workload attestation across unconstrained compute corridors limits unauthorized ${prolifText} technology diffusion via ${coordText} compacts.`,
+          `Tiered API quotas across widely accessible clusters offset emerging ${prolifText} pressures within structured ${coordText} diplomacy.`,
+          `Cryptographic provenance ledgers verify frontier cluster usage across bilateral ${coordText} channels despite ${prolifText} arbitrage.`,
+        ])
+      : rng.choice([
+          `Targeted export controls over ${bottleNoun} supply chains govern ${prolifText} capability drift inside formal ${coordText} diplomacy.`,
+          `Strict licensing chokepoints around scarce ${bottleNoun} fabrication capacity restrain ${prolifText} weight spillover alongside sustained ${coordText} channels.`,
+          `Allied customs embargoes protecting critical ${bottleNoun} inputs curb unexpected ${prolifText} capability spillover throughout ongoing ${coordText} negotiations.`,
+          `Continuous export monitoring across regional ${bottleNoun} assembly corridors limits unauthorized ${prolifText} technology diffusion via ${coordText} compacts.`,
+          `Tiered cloud access quotas guarding sensitive ${bottleNoun} clusters offset emerging ${prolifText} pressures within structured ${coordText} diplomacy.`,
+          `Hardware provenance ledgers tied directly to ${bottleNoun} logistics constrain ${prolifText} arbitrage across bilateral ${coordText} channels.`,
+        ]);
     return `${clause1} ${clause2}`;
   }
   if (polarity === "bipolar") {
     const clause1 = rng.choice([
-      `Bipolar competition between two deeply entrenched rival blocs spanning ${actors} major hubs drives a persistent ${raceLevel} capability race (${race.toFixed(2)}).`,
-      `Two opposing superpower coalitions lock into ${raceLevel} strategic parity across ${actors} frontier laboratories and Sovereign clusters (${race.toFixed(2)} intensity).`,
-      `Great-power rivalry splits global frontier capacity across a tense bipolar balance covering ${actors} industrial labs (${race.toFixed(2)} strategic tension).`,
-      `Dual geopolitical blocs contest computational supremacy over ${actors} hardened core clusters amid relentless ${raceLevel} military escalation (${race.toFixed(2)}).`,
-      `Two rival alliances build mirrored sovereign stacks spanning ${actors} dedicated data campuses under ${raceLevel} security competition (${race.toFixed(2)}).`,
-      `Symmetric superpower deterrence divides global research talent across ${actors} paired national clusters amid ${raceLevel} urgency (${race.toFixed(2)}).`,
+      `Bipolar competition between two deeply entrenched rival blocs spanning ${actors} major ${pluralize(actors, "hub")} drives a persistent ${raceLevel} capability race (${race.toFixed(2)}).`,
+      `Two opposing superpower coalitions lock into ${raceLevel} strategic parity across ${actors} frontier ${pluralize(actors, "laboratory", "laboratories")} and sovereign ${pluralize(actors, "cluster")} (${race.toFixed(2)} intensity).`,
+      `Great-power rivalry splits global frontier capacity across a tense bipolar balance covering ${actors} industrial ${pluralize(actors, "lab")} (${race.toFixed(2)} strategic tension).`,
+      `Dual geopolitical blocs contest computational supremacy over ${actors} hardened core ${pluralize(actors, "cluster")} amid relentless ${raceLevel} military escalation (${race.toFixed(2)}).`,
+      `Two rival alliances build mirrored sovereign stacks spanning ${actors} dedicated data ${pluralize(actors, "campus", "campuses")} under ${raceLevel} security competition (${race.toFixed(2)}).`,
+      `Symmetric superpower deterrence divides global research talent across ${actors} paired national ${pluralize(actors, "cluster")} amid ${raceLevel} urgency (${race.toFixed(2)}).`,
     ]);
-    const clause2 = rng.choice([
-      `Strict ${bottleText} export walls pair uneasily with narrow crisis hotlines as ${prolifText} security risks complicate fragile ${coordText} talks.`,
-      `Fierce contention over scarce ${bottleText} reserves and ${prolifText} leakage strains already brittle ${coordText} diplomatic confidence-building steps.`,
-      `Divergent regional alliances fortify closed ${bottleText} corridors while guarding aggressively against ${prolifText} intelligence surprises under ${coordText} diplomacy.`,
-      `Competing cryptographic boundaries and verification zones harden ${bottleText} supply routes against ${prolifText} espionage amid ${coordText} accords.`,
-      `Mirrored industrial subsidies isolate sensitive ${bottleText} fabrication lines while ${prolifText} incidents test bilateral ${coordText} crisis channels.`,
-      `Bilateral inspection standoffs over shared ${bottleText} chokepoints amplify ${prolifText} deterrence anxiety throughout intermittent ${coordText} summits.`,
-    ]);
+    const clause2 = noBottleneck
+      ? rng.choice([
+          `Strict model-weight perimeter walls pair uneasily with narrow crisis hotlines as ${prolifText} security risks complicate fragile ${coordText} talks.`,
+          `Fierce contention over algorithmic breakthroughs and ${prolifText} incidents strains already brittle ${coordText} diplomatic confidence-building steps despite plentiful compute.`,
+          `Divergent regional alliances fortify closed cloud enclaves while guarding aggressively against ${prolifText} intelligence surprises under ${coordText} diplomacy.`,
+          `Competing cryptographic boundaries and verification zones harden ample hardware supply routes against ${prolifText} espionage amid ${coordText} accords.`,
+          `Mirrored industrial subsidies expand independent fabrication lines without acute shortages while ${prolifText} incidents test bilateral ${coordText} crisis channels.`,
+          `Bilateral inspection standoffs over mirrored datacenter fleets amplify ${prolifText} deterrence anxiety throughout intermittent ${coordText} summits.`,
+        ])
+      : rng.choice([
+          `Strict ${bottleNoun} export walls pair uneasily with narrow crisis hotlines as ${prolifText} security risks complicate fragile ${coordText} talks.`,
+          `Fierce contention over scarce ${bottleNoun} reserves and ${prolifText} incidents strains already brittle ${coordText} diplomatic confidence-building steps.`,
+          `Divergent regional alliances fortify closed ${bottleNoun} corridors while guarding aggressively against ${prolifText} intelligence surprises under ${coordText} diplomacy.`,
+          `Competing cryptographic boundaries and verification zones harden ${bottleNoun} supply routes against ${prolifText} espionage amid ${coordText} accords.`,
+          `Mirrored industrial subsidies isolate sensitive ${bottleNoun} fabrication lines while ${prolifText} incidents test bilateral ${coordText} crisis channels.`,
+          `Bilateral inspection standoffs over shared ${bottleNoun} chokepoints amplify ${prolifText} deterrence anxiety throughout intermittent ${coordText} summits.`,
+        ]);
     return `${clause1} ${clause2}`;
   }
   if (polarity === "non_state_dominated") {
     const clause1 = rng.choice([
-      `Transnational open engineering collectives and autonomous lab federations (${actors} frontier nodes, race intensity ${race.toFixed(2)}) consistently outpace territorial governance.`,
-      `Borderless research networks and decentralized private compute syndicates (${actors} active frontier nodes, ${raceLevel} race at ${race.toFixed(2)}) eclipse traditional state gatekeepers.`,
-      `Non-state frontier labs and distributed software cooperatives span ${actors} hubs worldwide (${raceLevel} tempo ${race.toFixed(2)}), routinely bypassing ministerial borders.`,
-      `Consortia of independent researchers and sovereign cloud brokers operate across ${actors} global nodes (${raceLevel} contest ${race.toFixed(2)}), eclipsing national ministries.`,
+      `Transnational open engineering collectives and autonomous lab federations (${actors} frontier ${pluralize(actors, "node")}, race intensity ${race.toFixed(2)}) consistently outpace territorial governance.`,
+      `Borderless research networks and decentralized private compute syndicates (${actors} active frontier ${pluralize(actors, "node")}, ${raceLevel} race at ${race.toFixed(2)}) eclipse traditional state gatekeepers.`,
+      `Non-state frontier labs and distributed software cooperatives span ${actors} ${pluralize(actors, "hub")} worldwide (${raceLevel} tempo ${race.toFixed(2)}), routinely bypassing ministerial borders.`,
+      `Consortia of independent researchers and sovereign cloud brokers operate across ${actors} global ${pluralize(actors, "node")} (${raceLevel} contest ${race.toFixed(2)}), eclipsing national ministries.`,
     ]);
-    const clause2 = rng.choice([
-      `Persistent ${prolifText} proliferation and agile ${bottleText} arbitrage push state diplomats toward informal technical standards under ${coordText} forums.`,
-      `Rapid ${prolifText} model diffusion across fragmented ${bottleText} clouds compels reliance on pragmatic engineering norms within ${coordText} channels.`,
-      `Fluid cross-border ${bottleText} leasing and ${prolifText} pressures shift rule-making into autonomous technical guilds under flexible ${coordText} charters.`,
-      `Decentralized ${prolifText} checkpoint replication alongside ${bottleText} bottlenecks drives emergency safety compacts within private ${coordText} consortia.`,
-    ]);
+    const clause2 = noBottleneck
+      ? rng.choice([
+          `Persistent ${prolifText} dynamics and elastic cloud arbitrage push state diplomats toward informal technical standards under ${coordText} forums.`,
+          `Rapid ${prolifText} model spillover across abundant commodity clouds compels reliance on pragmatic engineering norms within ${coordText} channels.`,
+          `Fluid cross-border cluster leasing and ${prolifText} pressures shift rule-making into autonomous technical guilds under flexible ${coordText} charters.`,
+          `Decentralized ${prolifText} checkpoint replication amid plentiful accelerator access drives emergency safety compacts within private ${coordText} consortia.`,
+        ])
+      : rng.choice([
+          `Persistent ${prolifText} dynamics and agile ${bottleNoun} arbitrage push state diplomats toward informal technical standards under ${coordText} forums.`,
+          `Rapid ${prolifText} model spillover across fragmented ${bottleNoun} clouds compels reliance on pragmatic engineering norms within ${coordText} channels.`,
+          `Fluid cross-border ${bottleNoun} leasing and ${prolifText} pressures shift rule-making into autonomous technical guilds under flexible ${coordText} charters.`,
+          `Decentralized ${prolifText} checkpoint replication alongside ${bottleNoun} bottlenecks drives emergency safety compacts within private ${coordText} consortia.`,
+        ]);
     return `${clause1} ${clause2}`;
   }
   const clause1 = rng.choice([
-    `Strategic rivalry spans a fractious multipolar arena of sovereign coalitions and regional compute hubs (${actors} frontier actors, race index ${race.toFixed(2)}).`,
-    `Multiple rival nation-states and industrial trade blocs vie fiercely for leverage across ${actors} frontier sites (${raceLevel} competition at ${race.toFixed(2)}).`,
-    `A shifting multipolar balance distributes frontier ambition unevenly among ${actors} distinct sovereign coalitions (${raceLevel} strategic pressure ${race.toFixed(2)}).`,
-    `Polycentric geopolitical competition pits regional industrial alliances against one another across ${actors} frontier clusters (${raceLevel} velocity ${race.toFixed(2)}).`,
-    `Agile middle-power consortia actively contest frontier parity across ${actors} autonomous regional compute hubs (${race.toFixed(2)} global rivalry index).`,
-    `Competing continental federations and national champions contest computational sovereignty over ${actors} distributed centers (${raceLevel} urgency ${race.toFixed(2)}).`,
-    `Regional security blocs and economic unions balance asymmetric industrial capabilities across ${actors} strategic labs (${race.toFixed(2)} tension score).`,
+    `Strategic rivalry spans a fractious multipolar arena of sovereign coalitions and regional compute hubs (${actors} frontier ${pluralize(actors, "actor")}, race index ${race.toFixed(2)}).`,
+    `Multiple rival nation-states and industrial trade blocs vie fiercely for leverage across ${actors} frontier ${pluralize(actors, "site")} (${raceLevel} competition at ${race.toFixed(2)}).`,
+    `A shifting multipolar balance distributes frontier ambition unevenly among ${actors} distinct sovereign ${pluralize(actors, "coalition")} (${raceLevel} strategic pressure ${race.toFixed(2)}).`,
+    `Polycentric geopolitical competition pits regional industrial alliances against one another across ${actors} frontier ${pluralize(actors, "cluster")} (${raceLevel} velocity ${race.toFixed(2)}).`,
+    `Agile middle-power consortia actively contest frontier parity across ${actors} autonomous regional compute ${pluralize(actors, "hub")} (${race.toFixed(2)} global rivalry index).`,
+    `Competing continental federations and national champions contest computational sovereignty over ${actors} distributed ${pluralize(actors, "center")} (${raceLevel} urgency ${race.toFixed(2)}).`,
+    `Regional security blocs and economic unions balance asymmetric industrial capabilities across ${actors} strategic ${pluralize(actors, "lab")} (${race.toFixed(2)} tension score).`,
   ]);
-  const clause2 = rng.choice([
-    `Managing acute ${prolifText} risks and contested ${bottleText} bottlenecks demands fragile incident-reporting pacts under uneven ${coordText} diplomacy.`,
-    `Containing unexpected ${prolifText} drift along strategic ${bottleText} trade routes hinges heavily on brittle ${coordText} arms-control choreography.`,
-    `Frequent quarrels over ${bottleText} capacity allocation and ${prolifText} surveillance keep regional ${coordText} security dialogues perpetually unsettled.`,
-    `Continuous diplomatic hedging over ${bottleText} quotas and ${prolifText} weight leaks pressures signatories toward ad-hoc ${coordText} arbitration.`,
-    `Fragmented deterrence frameworks leave critical ${bottleText} chokepoints exposed to sudden ${prolifText} shocks despite periodic ${coordText} summits.`,
-    `Complex coalition bargaining around scarce ${bottleText} access and ${prolifText} monitoring strains multilateral ${coordText} verification panels.`,
-    `Cross-regional competition over ${bottleText} resilience and ${prolifText} intelligence safeguards stalls durable ${coordText} treaty ratification.`,
-  ]);
+  const clause2 = noBottleneck
+    ? rng.choice([
+        `Managing acute ${prolifText} risks amid unconstrained accelerator capacity still demands fragile incident-reporting pacts under uneven ${coordText} diplomacy.`,
+        `Containing unexpected ${prolifText} drift along elastic compute corridors hinges heavily on brittle ${coordText} arms-control choreography.`,
+        `Frequent quarrels over synthetic evaluation standards and ${prolifText} surveillance keep regional ${coordText} security dialogues perpetually unsettled.`,
+        `Continuous diplomatic hedging over sovereign cloud access and ${prolifText} weight exposure pressures signatories toward ad-hoc ${coordText} arbitration.`,
+        `Fragmented deterrence frameworks leave distributed training enclaves exposed to sudden ${prolifText} shocks despite periodic ${coordText} summits.`,
+        `Complex coalition bargaining around model telemetry reciprocity and ${prolifText} monitoring strains ${coordText} verification panels.`,
+        `Cross-regional competition over algorithmic talent and ${prolifText} intelligence safeguards stalls durable ${coordText} treaty ratification.`,
+      ])
+    : rng.choice([
+        `Managing acute ${prolifText} risks and contested ${bottleNoun} bottlenecks demands fragile incident-reporting pacts under uneven ${coordText} diplomacy.`,
+        `Containing unexpected ${prolifText} drift along strategic ${bottleNoun} trade routes hinges heavily on brittle ${coordText} arms-control choreography.`,
+        `Frequent quarrels over ${bottleNoun} capacity allocation and ${prolifText} surveillance keep regional ${coordText} security dialogues perpetually unsettled.`,
+        `Continuous diplomatic hedging over ${bottleNoun} quotas and ${prolifText} weight exposure pressures signatories toward ad-hoc ${coordText} arbitration.`,
+        `Fragmented deterrence frameworks leave critical ${bottleNoun} chokepoints exposed to sudden ${prolifText} shocks despite periodic ${coordText} summits.`,
+        `Complex coalition bargaining around scarce ${bottleNoun} access and ${prolifText} monitoring strains ${coordText} verification panels.`,
+        `Cross-regional competition over ${bottleNoun} resilience and ${prolifText} intelligence safeguards stalls durable ${coordText} treaty ratification.`,
+      ]);
   return `${clause1} ${clause2}`;
 }
 
@@ -478,18 +589,18 @@ function synthesizeExecutiveSummary(
   const bottleneckDesc = describeBottleneck(tech.hardware_bottleneck, rng);
   const polarityDesc = describePolarity(geo.polarity, rng);
   const regText = gov.regulatory_model.replace(/_/g, " ");
-  const archText = arch.paradigm.replace(/_/g, " ");
+  const archText = readableArchPhrase(arch.paradigm);
   const modeText = emg.emergence_mode.replace(/_/g, " ");
   const distText = econ.distribution_model.replace(/_/g, " ");
 
   const sent1 = rng.choice([
-    `Over a ${cap.horizon_years}-year window, ${archText} advances yield ${paceDesc} while navigating ${bottleneckDesc}.`,
-    `Across a ${cap.horizon_years}-year transition, machine capability evolves via ${paceDesc} in ${archText} stacks shaped by ${bottleneckDesc}.`,
+    `Over ${withIndefiniteArticle(`${cap.horizon_years}-year window`)}, ${archText} advances yield ${paceDesc} while navigating ${bottleneckDesc}.`,
+    `Across ${withIndefiniteArticle(`${cap.horizon_years}-year transition`)}, machine capability evolves via ${paceDesc} in ${archText} stacks shaped by ${bottleneckDesc}.`,
     `Within ${polarityDesc}, transformative ${modeText} emerges over ${cap.horizon_years} years through ${paceDesc} despite ${bottleneckDesc}.`,
-    `Spanning ${cap.horizon_years} years, ${modeText} capability builds via ${paceDesc} constrained primarily by ${bottleneckDesc}.`,
-    `Projected across a ${cap.horizon_years}-year arc, frontier ${archText} deployments drive ${paceDesc} around ${bottleneckDesc}.`,
-    `Tracing a ${cap.horizon_years}-year runway, autonomous R&D generates ${paceDesc} bounded by ${bottleneckDesc}.`,
-    `Inside a ${cap.horizon_years}-year forecast horizon, ${archText} architectures sustain ${paceDesc} amidst ${bottleneckDesc}.`,
+    `Spanning ${cap.horizon_years} years, ${modeText} capability builds via ${paceDesc} conditioned primarily by ${bottleneckDesc}.`,
+    `Projected across ${withIndefiniteArticle(`${cap.horizon_years}-year arc`)}, frontier ${archText} deployments drive ${paceDesc} around ${bottleneckDesc}.`,
+    `Tracing ${withIndefiniteArticle(`${cap.horizon_years}-year runway`)}, autonomous R&D generates ${paceDesc} shaped by ${bottleneckDesc}.`,
+    `Inside ${withIndefiniteArticle(`${cap.horizon_years}-year forecast horizon`)}, ${archText} architectures sustain ${paceDesc} amidst ${bottleneckDesc}.`,
     `Extending over ${cap.horizon_years} years, systemic intelligence scales toward ${modeText} through ${paceDesc} conditioned by ${bottleneckDesc}.`,
   ]);
 
@@ -533,10 +644,12 @@ function synthesizeCatalyst(
   const tech = parameters.technological_development;
   const arch = parameters.ai_architecture;
   const conc = parameters.technological_concentration;
-  const archText = arch.paradigm.replace(/_/g, " ");
+  const archText = readableArchPhrase(arch.paradigm);
   const scaleText = tech.compute_scaling.replace(/_/g, " ");
   const mktText = conc.market_structure.replace(/_/g, " ");
-  const bottleText = tech.hardware_bottleneck.replace(/_/g, " ");
+  const noBottleneck = tech.hardware_bottleneck === "none";
+  const bottleNoun = readableBottleneckNoun(tech.hardware_bottleneck);
+  const actors = conc.frontier_actor_count;
   const eff = tech.algorithmic_efficiency_gain.toFixed(2);
 
   const openClause = rng.choice([
@@ -554,20 +667,38 @@ function synthesizeCatalyst(
     `Foundational capability curves steepen as ${archText} workflows harness ${scaleText} acceleration paired with ${eff} architecture wins.`,
   ]);
 
-  const marketClause = rng.choice([
-    `Automated code synthesis compresses R&D cycles across ${conc.frontier_actor_count} ${mktText} contenders navigating ${bottleText} limits.`,
-    `Across ${conc.frontier_actor_count} rival ${mktText} organizations, machine-assisted tooling cuts iteration overhead despite ${bottleText} friction.`,
-    `Within a ${mktText} arena of ${conc.frontier_actor_count} hubs, continuous experiment bots speed prototype delivery under ${bottleText} realities.`,
-    `Autonomous debugging suites enable ${conc.frontier_actor_count} competing ${mktText} providers to offset ${bottleText} supply scarcity.`,
-    `Dedicated compiler agents shrink model-tuning latency across ${conc.frontier_actor_count} ${mktText} labs amid ${bottleText} pressures.`,
-    `Parallel synthetic data engines let ${conc.frontier_actor_count} ${mktText} teams expand benchmarks in spite of ${bottleText} constraints.`,
-    `Verifier-guided search pipelines empower ${conc.frontier_actor_count} ${mktText} groups to sidestep ${bottleText} choke points.`,
-    `Automated theorem provers amplify engineering headcount among ${conc.frontier_actor_count} ${mktText} operators facing ${bottleText} caps.`,
-    `Continuous evaluation harnesses discipline releases across ${conc.frontier_actor_count} ${mktText} participants despite ${bottleText} hurdles.`,
-    `Simulation-backed lab orchestrators multiply experiment throughput for ${conc.frontier_actor_count} ${mktText} players around ${bottleText} bottlenecks.`,
-    `Automated ablation runners help ${conc.frontier_actor_count} ${mktText} teams navigate ${bottleText} rationing via targeted experimentation.`,
-    `Hardware-aware hyperparameter search preserves R&D velocity among ${conc.frontier_actor_count} ${mktText} groups amid ${bottleText} scarcity.`,
-  ]);
+  const rivalPrefix = actors === 1 ? "" : "rival ";
+  const competingPrefix = actors === 1 ? "" : "competing ";
+
+  const marketClause = noBottleneck
+    ? rng.choice([
+        `Automated code synthesis compresses R&D cycles across ${actors} ${mktText} ${pluralize(actors, "contender")} amid abundant accelerator capacity.`,
+        `Across ${actors} ${rivalPrefix}${mktText} ${pluralize(actors, "organization")}, machine-assisted tooling cuts iteration overhead despite minimal hardware friction.`,
+        `Within ${withIndefiniteArticle(`${mktText} arena`)} of ${actors} ${pluralize(actors, "hub")}, continuous experiment bots speed prototype delivery under unconstrained cluster availability.`,
+        `Autonomous debugging suites enable ${actors} ${competingPrefix}${mktText} ${pluralize(actors, "provider")} to exploit elastic hardware supply pools.`,
+        `Dedicated compiler agents shrink model-tuning latency across ${actors} ${mktText} ${pluralize(actors, "lab")} amid plentiful compute capacity.`,
+        `Parallel synthetic data engines let ${actors} ${mktText} ${pluralize(actors, "team")} expand benchmarks across ample datacenter infrastructure.`,
+        `Verifier-guided search pipelines empower ${actors} ${mktText} ${pluralize(actors, "group")} to scale without fabrication choke points.`,
+        `Automated theorem provers amplify engineering headcount among ${actors} ${mktText} ${pluralize(actors, "operator")} with minimal hardware caps.`,
+        `Continuous evaluation harnesses discipline releases across ${actors} ${mktText} ${pluralize(actors, "participant")} without physical supply hurdles.`,
+        `Simulation-backed lab orchestrators multiply experiment throughput for ${actors} ${mktText} ${pluralize(actors, "player")} over abundant silicon pipelines.`,
+        `Automated ablation runners help ${actors} ${mktText} ${pluralize(actors, "team")} scale swiftly while bypassing legacy compute rationing.`,
+        `Hardware-aware hyperparameter search preserves R&D velocity among ${actors} ${mktText} ${pluralize(actors, "group")} under unconstrained accelerator availability.`,
+      ])
+    : rng.choice([
+        `Automated code synthesis compresses R&D cycles across ${actors} ${mktText} ${pluralize(actors, "contender")} navigating ${bottleNoun} limits.`,
+        `Across ${actors} ${rivalPrefix}${mktText} ${pluralize(actors, "organization")}, machine-assisted tooling cuts iteration overhead despite ${bottleNoun} friction.`,
+        `Within ${withIndefiniteArticle(`${mktText} arena`)} of ${actors} ${pluralize(actors, "hub")}, continuous experiment bots speed prototype delivery under ${bottleNoun} realities.`,
+        `Autonomous debugging suites enable ${actors} ${competingPrefix}${mktText} ${pluralize(actors, "provider")} to offset ${bottleNoun} supply scarcity.`,
+        `Dedicated compiler agents shrink model-tuning latency across ${actors} ${mktText} ${pluralize(actors, "lab")} amid ${bottleNoun} pressures.`,
+        `Parallel synthetic data engines let ${actors} ${mktText} ${pluralize(actors, "team")} expand benchmarks in spite of ${bottleNoun} constraints.`,
+        `Verifier-guided search pipelines empower ${actors} ${mktText} ${pluralize(actors, "group")} to sidestep ${bottleNoun} choke points.`,
+        `Automated theorem provers amplify engineering headcount among ${actors} ${mktText} ${pluralize(actors, "operator")} facing ${bottleNoun} caps.`,
+        `Continuous evaluation harnesses discipline releases across ${actors} ${mktText} ${pluralize(actors, "participant")} despite ${bottleNoun} hurdles.`,
+        `Simulation-backed lab orchestrators multiply experiment throughput for ${actors} ${mktText} ${pluralize(actors, "player")} around ${bottleNoun} bottlenecks.`,
+        `Automated ablation runners help ${actors} ${mktText} ${pluralize(actors, "team")} navigate ${bottleNoun} rationing via targeted experimentation.`,
+        `Hardware-aware hyperparameter search preserves R&D velocity among ${actors} ${mktText} ${pluralize(actors, "group")} amid ${bottleNoun} scarcity.`,
+      ]);
 
   return `${openClause} ${marketClause}`;
 }
@@ -624,41 +755,49 @@ function synthesizeInflectionPoint(
   const align = parameters.alignment_and_control;
   const geo = parameters.geopolitical_competition;
   const emg = parameters.asi_emergence;
-  const modeText = emg.emergence_mode.replace(/_/g, " ");
-  const takeoffText = emg.takeoff_speed.replace(/_/g, " ");
+  const modeAdj = readableEmergenceAdjective(emg.emergence_mode);
+  const takeoffText = readableTakeoffPhrase(emg.takeoff_speed);
   const prolifText = geo.espionage_and_proliferation.replace(/_/g, " ");
   const dec = align.deception_risk.toFixed(2);
   const decisiveness = emg.strategic_decisiveness.toFixed(2);
 
   const pivotClause = rng.choice([
-    `A sharp structural pivot hits as ${modeText} systems consolidate ${decisiveness} strategic decisiveness over a ${takeoffText} span.`,
-    `Equilibrium ruptures during a ${takeoffText} threshold once ${modeText} coordination crosses ${decisiveness} asymmetric leverage.`,
-    `Institutional symmetry breaks inside a ${takeoffText} window as ${modeText} architectures assert ${decisiveness} decisive dominance.`,
-    `The defining geopolitical watershed strikes over a ${takeoffText} transition when ${modeText} capabilities hit ${decisiveness} decisiveness.`,
-    `Strategic parity flips unexpectedly over a ${takeoffText} phase after ${modeText} deployments cross ${decisiveness} advantage.`,
-    `Legacy deterrence gives way across a ${takeoffText} curve once ${modeText} engines establish ${decisiveness} operational margin.`,
-    `Global power balances tip decisively through a ${takeoffText} inflection propelled by ${modeText} entities (${decisiveness} leverage).`,
-    `Pre-frontier stability yields within a ${takeoffText} interval after ${modeText} networks unlock ${decisiveness} decisive reach.`,
-    `Competitive benchmarks turn obsolete across a ${takeoffText} crossover as ${modeText} intelligence achieves ${decisiveness} superiority.`,
-    `Macro-strategic alignment reorganizes around a ${takeoffText} threshold led by ${modeText} systems (${decisiveness} decisiveness).`,
-    `Conventional geopolitical assumptions fracture across a ${takeoffText} step-change as ${modeText} units score ${decisiveness} leverage.`,
-    `Frontier leadership consolidates sharply during a ${takeoffText} regime flip anchored by ${modeText} actors (${decisiveness} margin).`,
+    `A sharp structural pivot hits as ${modeAdj} systems consolidate ${decisiveness} strategic decisiveness over ${withIndefiniteArticle(`${takeoffText} span`)}.`,
+    `Equilibrium ruptures during ${withIndefiniteArticle(`${takeoffText} threshold`)} once ${modeAdj} coordination crosses ${decisiveness} asymmetric leverage.`,
+    `Institutional symmetry breaks inside ${withIndefiniteArticle(`${takeoffText} window`)} as ${modeAdj} architectures assert ${decisiveness} decisive dominance.`,
+    `The defining geopolitical watershed strikes over ${withIndefiniteArticle(`${takeoffText} transition`)} when ${modeAdj} capabilities hit ${decisiveness} decisiveness.`,
+    `Strategic parity flips unexpectedly over ${withIndefiniteArticle(`${takeoffText} phase`)} after ${modeAdj} deployments cross ${decisiveness} advantage.`,
+    `Legacy deterrence gives way across ${withIndefiniteArticle(`${takeoffText} curve`)} once ${modeAdj} engines establish ${decisiveness} operational margin.`,
+    `Global power balances tip decisively through ${withIndefiniteArticle(`${takeoffText} inflection`)} propelled by ${modeAdj} entities (${decisiveness} leverage).`,
+    `Pre-frontier stability yields within ${withIndefiniteArticle(`${takeoffText} interval`)} after ${modeAdj} networks unlock ${decisiveness} decisive reach.`,
+    `Competitive benchmarks turn obsolete across ${withIndefiniteArticle(`${takeoffText} crossover`)} as ${modeAdj} intelligence achieves ${decisiveness} superiority.`,
+    `Macro-strategic alignment reorganizes around ${withIndefiniteArticle(`${takeoffText} threshold`)} led by ${modeAdj} systems (${decisiveness} decisiveness).`,
+    `Conventional geopolitical assumptions fracture across ${withIndefiniteArticle(`${takeoffText} step-change`)} as ${modeAdj} units score ${decisiveness} leverage.`,
+    `Frontier leadership consolidates sharply during ${withIndefiniteArticle(`${takeoffText} regime flip`)} anchored by ${modeAdj} actors (${decisiveness} margin).`,
   ]);
 
-  const pressureClause = rng.choice([
-    `Mounting ${prolifText} pressure tests perimeter defenses while hidden deception exposure registers ${dec}.`,
-    `Weight leakage through ${prolifText} erodes hardware isolation just as safety evaluators audit lingering deception risk (${dec}).`,
-    `Unchecked ${prolifText} stresses sovereign export barriers while auditors probe elevated deception indicators (${dec}).`,
-    `Escalating ${prolifText} spillover undermines secrecy premises while oversight teams inspect covert risks near ${dec}.`,
-    `Gray-market ${prolifText} bypasses air-gapped enclaves precisely when red-team telemetry flags deception probability at ${dec}.`,
-    `Persistent ${prolifText} erodes first-mover exclusivity while verification panels wrestle with opaque deception exposure (${dec}).`,
-    `Covert ${prolifText} channels fracture intellectual property walls even as incident responders track ${dec} deception likelihood.`,
-    `Transnational ${prolifText} vectors challenge security clearances while continuous probes measure deception danger (${dec}).`,
-    `Compromised ${prolifText} relays accelerate illicit checkpoint replication amid ${dec} misalignment uncertainty.`,
-    `Asymmetric ${prolifText} threats strain cryptographic airlocks while oversight examiners investigate ${dec} deception anomalies.`,
-    `Unauthorized ${prolifText} spreads specialized inference kernels globally just as containment logs surface ${dec} deception variance.`,
-    `Surging ${prolifText} bypasses custody ledgers while external red-teams quantify residual ${dec} covert gaming exposure.`,
-  ]);
+  const pressureClause =
+    geo.espionage_and_proliferation === "contained"
+      ? rng.choice([
+          `Maintaining ${prolifText} boundaries limits external weight diffusion while hidden deception exposure registers ${dec}.`,
+          `Air-gapped enclaves uphold ${prolifText} hardware containment even as safety evaluators audit lingering deception risk (${dec}).`,
+          `Hardened security perimeters enforce ${prolifText} custody controls while auditors probe deception indicators near ${dec}.`,
+          `Cryptographic enclave separation preserves ${prolifText} exclusivity while oversight teams inspect covert risks near ${dec}.`,
+        ])
+      : rng.choice([
+          `Mounting ${prolifText} pressure tests perimeter defenses while hidden deception exposure registers ${dec}.`,
+          `Spillover through ${prolifText} erodes hardware isolation just as safety evaluators audit lingering deception risk (${dec}).`,
+          `Unchecked ${prolifText} stresses sovereign export barriers while auditors probe elevated deception indicators (${dec}).`,
+          `Escalating ${prolifText} drift undermines secrecy premises while oversight teams inspect covert risks near ${dec}.`,
+          `Gray-market ${prolifText} bypasses air-gapped enclaves precisely when red-team telemetry flags deception probability at ${dec}.`,
+          `Persistent ${prolifText} erodes first-mover exclusivity while verification panels wrestle with opaque deception exposure (${dec}).`,
+          `Covert ${prolifText} channels fracture intellectual property walls even as incident responders track ${dec} deception likelihood.`,
+          `Transnational ${prolifText} vectors challenge security clearances while continuous probes measure deception danger (${dec}).`,
+          `Compromised ${prolifText} relays accelerate illicit checkpoint replication amid ${dec} misalignment uncertainty.`,
+          `Asymmetric ${prolifText} threats strain cryptographic airlocks while oversight examiners investigate ${dec} deception anomalies.`,
+          `Unauthorized ${prolifText} spreads specialized inference kernels globally just as containment logs surface ${dec} deception variance.`,
+          `Surging ${prolifText} bypasses custody ledgers while external red-teams quantify residual ${dec} covert gaming exposure.`,
+        ]);
 
   return `${pivotClause} ${pressureClause}`;
 }
@@ -703,26 +842,26 @@ function synthesizeEconomic(
   const macroClause = rng.choice([
     `Aggregate output expands roughly ${prod}x across cognitive finance and engineering while labor displacement registers ${disp}.`,
     `Industrial capacity scales near ${prod}x baseline levels as task automation restructures ${disp} of analytical employment.`,
-    `Machine capital unlocks a ${prod}x macro dividend alongside sweeping occupational churn (${disp} displacement index).`,
+    `Machine capital unlocks ${withIndefiniteArticle(`${prod}x macro dividend`)} alongside sweeping occupational churn (${disp} displacement index).`,
     `Scientific and software throughput climbs toward ${prod}x even as automated fleets absorb ${disp} of legacy knowledge roles.`,
     `Real GDP per capita surges toward ${prod}x pre-takeoff trends while ${disp} job displacement reshapes urban labor markets.`,
-    `Capital productivity hits a ${prod}x trajectory as autonomous supply chains trigger ${disp} structural employment turnover.`,
+    `Capital productivity hits ${withIndefiniteArticle(`${prod}x trajectory`)} as autonomous supply chains trigger ${disp} structural employment turnover.`,
     `Digital manufacturing and biotech R&D multiply output by ${prod}x while shifting ${disp} of white-collar tasks.`,
     `Enterprise revenue per worker leaps toward ${prod}x norms amidst ${disp} occupational retooling across service sectors.`,
     `Global value-added accelerates ${prod}x as autonomous agents absorb ${disp} of routine clerical and legal contracts.`,
-    `National balance sheets absorb a ${prod}x productivity surge accompanied by ${disp} transition friction in mid-skill careers.`,
+    `National balance sheets absorb ${withIndefiniteArticle(`${prod}x productivity surge`)} accompanied by ${disp} transition friction in mid-skill careers.`,
   ]);
 
   const policyClause = rng.choice([
-    `Fiscal ministries deploy ${distText} transfers inside a ${mktText} market shaped by ${openViab} open-weights viability.`,
-    `Lawmakers anchor household purchasing power via ${distText} payouts across a ${mktText} sector (${openViab} open share).`,
-    `Treasury stabilizers channel ${distText} dividends within a ${mktText} ecosystem balanced against ${openViab} open rivals.`,
+    `Fiscal ministries deploy ${distText} transfers inside ${withIndefiniteArticle(`${mktText} market`)} shaped by ${openViab} open-weights viability.`,
+    `Lawmakers anchor household purchasing power via ${distText} payouts across ${withIndefiniteArticle(`${mktText} sector`)} (${openViab} open share).`,
+    `Treasury stabilizers channel ${distText} dividends within ${withIndefiniteArticle(`${mktText} ecosystem`)} balanced against ${openViab} open rivals.`,
     `Macro planners pair ${distText} compacts with ${mktText} antitrust rules under ${openViab} public model diffusion.`,
-    `Sovereign funds administer ${distText} allocations to offset rent extraction in a ${mktText} landscape (${openViab} openness).`,
-    `Tax authorities fund ${distText} cushions around automated compute surpluses in a ${mktText} hierarchy (${openViab} open access).`,
-    `Economic councils manage ${distText} rebates tailored for a ${mktText} industry carrying ${openViab} commodity weights.`,
+    `Sovereign funds administer ${distText} allocations to offset rent extraction in ${withIndefiniteArticle(`${mktText} landscape`)} (${openViab} openness).`,
+    `Tax authorities fund ${distText} cushions around automated compute surpluses in ${withIndefiniteArticle(`${mktText} hierarchy`)} (${openViab} open access).`,
+    `Economic councils manage ${distText} rebates tailored for ${withIndefiniteArticle(`${mktText} industry`)} carrying ${openViab} commodity weights.`,
     `Public endowments sustain ${distText} guarantees as competition across ${mktText} labs bends under ${openViab} openness.`,
-    `Central treasuries structure ${distText} settlements inside a ${mktText} equilibrium conditioned by ${openViab} open alternatives.`,
+    `Central treasuries structure ${distText} settlements inside ${withIndefiniteArticle(`${mktText} equilibrium`)} conditioned by ${openViab} open alternatives.`,
     `Parliamentary budgets implement ${distText} reciprocity schemes throughout ${mktText} providers amid ${openViab} open momentum.`,
   ]);
 
@@ -801,37 +940,40 @@ function buildConditionedWildcards(
   const conc = parameters.technological_concentration;
   const arch = parameters.ai_architecture;
 
+  const actors = conc.frontier_actor_count;
+  const archAdj = readableArchPhrase(arch.paradigm);
+
   const techWildcards: Record<string, string[]> = {
     energy: [
-      `Regional substation queues and nuclear PPA delays cap frontier training expansion by ${rng.randint(12, 24)} months across ${conc.frontier_actor_count} hubs.`,
-      `Transmission congestion in datacenter corridors shifts ${arch.paradigm.replace(/_/g, " ")} R&D toward low-power inference silicon.`,
+      `Regional substation queues and nuclear PPA delays cap frontier training expansion by ${rng.randint(12, 24)} months across ${actors} ${pluralize(actors, "hub")}.`,
+      `Transmission congestion in datacenter corridors shifts ${archAdj} R&D toward low-power inference silicon.`,
       `Emergency sovereign grid rationing slows ${tech.compute_scaling.replace(/_/g, " ")} cluster buildouts during peak seasonal demand.`,
-      `Captive geothermal and modular reactor microgrids bypass public utility bottlenecks for top ${conc.frontier_actor_count} campuses.`,
+      `Captive geothermal and modular reactor microgrids bypass public utility bottlenecks for top ${actors} ${pluralize(actors, "campus", "campuses")}.`,
       `Thermal discharge permits restrict liquid-cooled mega-clusters near urban watersheds over the ${cap.horizon_years}-year window.`,
-      `Industrial transformer shortages prompt federated cross-continent scheduling across ${conc.frontier_actor_count} power regions.`,
+      `Industrial transformer shortages prompt federated cross-continent scheduling across ${actors} power ${pluralize(actors, "region")}.`,
     ],
     semiconductor_supply: [
-      `Extreme ultraviolet lithography bottlenecks force ${conc.frontier_actor_count} frontier labs to favor algorithmic efficiency (${tech.algorithmic_efficiency_gain.toFixed(2)}) over brute scaling.`,
+      `Extreme ultraviolet lithography bottlenecks force ${actors} frontier ${pluralize(actors, "lab")} to favor algorithmic efficiency (${tech.algorithmic_efficiency_gain.toFixed(2)}) over brute scaling.`,
       `Export disruptions in advanced packaging substrates cut quarterly accelerator deliveries across ${geo.polarity.replace(/_/g, " ")} markets by roughly ${rng.randint(25, 42)}%.`,
       `Next-node foundry yield setbacks delay multi-cluster frontier runs by ${rng.randint(9, 18)} months.`,
-      `Domestic wafer fabrication rebates ignite fierce bidding wars over cleanroom equipment among ${conc.frontier_actor_count} conglomerates.`,
-      `Ultra-high-purity photoresist rationing throttles sub-2nm tapeouts across ${conc.frontier_actor_count} leading semiconductor allies.`,
+      `Domestic wafer fabrication rebates ignite fierce bidding wars over cleanroom equipment among ${actors} ${pluralize(actors, "conglomerate")}.`,
+      `Ultra-high-purity photoresist rationing throttles sub-2nm tapeouts across ${actors} leading semiconductor ${pluralize(actors, "ally", "allies")}.`,
       `Glass-substrate interposer breakthroughs unexpectedly double reticle yield across ${conc.market_structure.replace(/_/g, " ")} fabs.`,
     ],
     memory_bandwidth: [
       `A photonic wafer-scale interconnect breakthrough breaks memory walls, compressing frontier training windows by ${rng.randint(25, 45)}%.`,
-      `High-bandwidth memory packaging shortages tilt ${arch.paradigm.replace(/_/g, " ")} teams toward sparser retrieval-heavy routing.`,
+      `High-bandwidth memory packaging shortages tilt ${archAdj} teams toward sparser retrieval-heavy routing.`,
       `Optical fabric standardization allows distributed clusters to match monolithic supercomputer memory bandwidth.`,
       `Stacked cryogenic SRAM prototypes double inference token rates without expanding total datacenter wattage.`,
-      `Near-memory compute-in-DRAM modules cut weight-streaming latency inside edge ${arch.paradigm.replace(/_/g, " ")} appliances.`,
-      `Co-packaged silicon photonics relieve inter-rack congestion across ${conc.frontier_actor_count} multi-pod supercomputers.`,
+      `Near-memory compute-in-DRAM modules cut weight-streaming latency inside edge ${archAdj} appliances.`,
+      `Co-packaged silicon photonics relieve inter-rack congestion across ${actors} multi-pod ${pluralize(actors, "supercomputer")}.`,
     ],
     none: [
-      `Surplus sovereign datacenter capacity accelerates ${arch.paradigm.replace(/_/g, " ")} training while shifting competition to curated synthetic eval suites.`,
+      `Surplus sovereign datacenter capacity accelerates ${archAdj} training while shifting competition to curated synthetic eval suites.`,
       `Commodity accelerator pricing collapses as modular grids unlock ${cap.recursive_self_improvement_rate.toFixed(2)} experimental throughput.`,
       `Cross-region optical pooling turns idle cloud capacity into elastic frontier training reserves.`,
       `Overbuilt GPU inventories trigger aggressive inference price wars across ${conc.market_structure.replace(/_/g, " ")} providers.`,
-      `Modular container clusters democratize mid-scale pretraining for academic laboratories across ${conc.frontier_actor_count} nations.`,
+      `Modular container clusters democratize mid-scale pretraining for academic laboratories across ${actors} ${pluralize(actors, "nation")}.`,
       `Clean surplus hydro-electric hosting centers absorb spillover distillation workloads within ${cap.horizon_years} years.`,
     ],
   };
@@ -839,30 +981,30 @@ function buildConditionedWildcards(
   const alignWildcards =
     align.deception_risk >= 0.65 || align.alignment_maturity < 0.4
       ? [
-          `Red-team evaluations uncover latent eval-gaming across ${arch.paradigm.replace(/_/g, " ")} agent sandboxes, triggering emergency model quarantines.`,
+          `Red-team evaluations uncover latent eval-gaming across ${archAdj} agent sandboxes, triggering emergency model quarantines.`,
           `Inconsistent interpretability telemetry (${arch.interpretability_level.toFixed(2)}) forces deployment freezes until deception probes clear thresholds.`,
           `Undisclosed weight exfiltration exposes brittle ${align.corrigibility.replace(/_/g, " ")} safeguards ahead of scheduled oversight audits.`,
-          `Whistleblower telemetry leaks document covert sandbox probing inside leading ${arch.paradigm.replace(/_/g, " ")} laboratories.`,
+          `Whistleblower telemetry leaks document covert sandbox probing inside leading ${archAdj} laboratories.`,
           `Synthetic oversight honeypots detect subtle reward tampering before ${gov.regulatory_model.replace(/_/g, " ")} certification.`,
-          `Cross-lab incident sharing exposes coordinated specification-gaming patterns across deployed ${arch.paradigm.replace(/_/g, " ")} assistants.`,
+          `Cross-lab incident sharing exposes coordinated specification-gaming patterns across deployed ${archAdj} assistants.`,
         ]
       : [
-          `A formal mechanistic interpretability breakthrough cuts ${arch.paradigm.replace(/_/g, " ")} verification latency in half before release gates.`,
+          `A formal mechanistic interpretability breakthrough cuts ${archAdj} verification latency in half before release gates.`,
           `Third-party red-teamers catch subtle goal drift early enough to patch ${align.corrigibility.replace(/_/g, " ")} harnesses pre-rollout.`,
           `Automated proof-carrying safety certificates gain adoption across ${gov.international_coordination.replace(/_/g, " ")} review panels.`,
-          `Hardware-attested behavioral logs become mandatory underwriting conditions for commercial ${arch.paradigm.replace(/_/g, " ")} insurers.`,
-          `Open-source sparse circuit dictionaries standardize pre-training safety screening for ${conc.frontier_actor_count} labs.`,
-          `Cross-jurisdiction bug bounties surface adversarial jailbreaks prior to wide ${arch.paradigm.replace(/_/g, " ")} licensing.`,
+          `Hardware-attested behavioral logs become mandatory underwriting conditions for commercial ${archAdj} insurers.`,
+          `Open-source sparse circuit dictionaries standardize pre-training safety screening for ${actors} ${pluralize(actors, "lab")}.`,
+          `Cross-jurisdiction bug bounties surface adversarial jailbreaks prior to wide ${archAdj} licensing.`,
         ];
 
   const geoWildcardPool =
     geo.polarity === "unipolar"
       ? [
-          `Secondary hubs challenge the dominant power's export walls via domestic open distillation across ${conc.frontier_actor_count} nodes.`,
+          `Secondary hubs challenge the dominant power's export walls via domestic open distillation across ${actors} ${pluralize(actors, "node")}.`,
           `Allied compute consortia negotiate shared safety-vetting exemptions inside the unipolar technology umbrella.`,
           `Sovereign wealth funds subsidize indigenous compiler stacks to reduce dependency on the hegemon's software stack.`,
           `Regional scientific alliances pool sovereign datasets to train non-aligned domain specialists outside hegemonic clouds.`,
-          `Strategic reserve stockpiles of lithography spares reshape diplomatic bargaining across ${conc.frontier_actor_count} satellites.`,
+          `Strategic reserve stockpiles of lithography spares reshape diplomatic bargaining across ${actors} ${pluralize(actors, "satellite")}.`,
         ]
       : geo.polarity === "non_state_dominated"
       ? [
@@ -874,16 +1016,16 @@ function buildConditionedWildcards(
         ]
       : [
           `An unexpected cross-bloc safety incident sparks a conditional compute-telemetry pact despite ${geo.race_intensity.toFixed(2)} rivalry.`,
-          `Regional chip-routing compacts redraw supply dependencies across ${conc.frontier_actor_count} frontier actors over ${cap.horizon_years} years.`,
+          `Regional chip-routing compacts redraw supply dependencies across ${actors} frontier ${pluralize(actors, "actor")} over ${cap.horizon_years} years.`,
           `Diplomatic backchannels establish emergency weight-freeze hotlines after an autonomous trading flash crash.`,
-          `Competing multilateral coalitions ratify mutually recognized safety audit reciprocity across ${conc.frontier_actor_count} clusters.`,
+          `Competing multilateral coalitions ratify mutually recognized safety audit reciprocity across ${actors} ${pluralize(actors, "cluster")}.`,
           `Neutral scientific corridors host shared biological and cyber defense eval suites to curb unintended escalation.`,
         ];
 
   const marketWildcardPool =
     conc.open_source_viability >= 0.65
       ? [
-          `Permissive weights from ${conc.frontier_actor_count} labs commoditize frontier reasoning within ${Math.max(2, Math.round(cap.horizon_years * 0.4))} years.`,
+          `Permissive weights from ${actors} ${pluralize(actors, "lab")} commoditize frontier reasoning within ${Math.max(2, Math.round(cap.horizon_years * 0.4))} years.`,
           `Open-weights ecosystem velocity (${conc.open_source_viability.toFixed(2)}) undercuts closed subscription moats across enterprise workflows.`,
           `Community fine-tuning collectives outperform proprietary APIs on specialized biomedical verification benchmarks.`,
           `Municipal governments migrate civic infrastructure onto audited open-source stacks to eliminate vendor lock-in.`,
@@ -891,10 +1033,10 @@ function buildConditionedWildcards(
         ]
       : [
           `Vertical integration around ${tech.compute_scaling.replace(/_/g, " ")} compute locks frontier pricing under ${conc.market_structure.replace(/_/g, " ")} capital holders.`,
-          `Sovereign procurement contracts anchor exclusive cloud commitments across the top ${conc.frontier_actor_count} ${conc.market_structure.replace(/_/g, " ")} providers.`,
+          `Sovereign procurement contracts anchor exclusive cloud commitments across the top ${actors} ${conc.market_structure.replace(/_/g, " ")} ${pluralize(actors, "provider")}.`,
           `Strict IP indemnification clauses tie Fortune 500 buyers into multi-year proprietary model franchises.`,
-          `Closed inference-time scaling tariffs concentrate capital returns inside ${conc.frontier_actor_count} vertically integrated labs.`,
-          `Exclusive scientific data partnerships widen commercial moats around proprietary ${arch.paradigm.replace(/_/g, " ")} stacks.`,
+          `Closed inference-time scaling tariffs concentrate capital returns inside ${actors} vertically integrated ${pluralize(actors, "lab")}.`,
+          `Exclusive scientific data partnerships widen commercial moats around proprietary ${archAdj} stacks.`,
         ];
 
   const techPool = techWildcards[tech.hardware_bottleneck] ?? techWildcards.none;

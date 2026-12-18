@@ -5,6 +5,7 @@ import {
   buildLimitationsGuide,
   buildObservatoryHealth,
   buildPhasedScenarioBriefings,
+  buildReportExplanations,
   computeTrajectoryUncertaintySummary,
   selectExemplarScenarios,
   type EnrichedScenarioItem,
@@ -484,3 +485,160 @@ test("buildCrossMethodInsight, buildObservatoryHealth, buildPhasedScenarioBriefi
   assert.equal(guide.items.length, 4);
   assert.match(guide.scopeNote, /3 scenarios/);
 });
+
+test("Table 0A aligns row statuses with blocked diagnostic gate, moves repairs/scen into Observed, and adds calibration dates", () => {
+  const scenarios = [
+    makeScenario("s1", "speculative"),
+    makeScenario("s2", "evidence_based"),
+    makeScenario("s3", "genetic"),
+  ];
+  const payload = makeReportPayload(scenarios);
+  payload.summary.total_repairs_applied = 9; // 3.00 repairs/scen
+  payload.scenario_analysis.method_summary.evidence_based.n_eff = 2.4;
+  payload.scenario_analysis.provenance_concentration = {
+    total_links: 10,
+    unique_signals_linked: 3,
+    top1_signal_id: "sig-1",
+    top1_signal_title: "Compute Signal",
+    top1_links: 5,
+    top1_link_share_pct: 50,
+    top1_evidence_capture_pct: 52,
+    top3_link_share_pct: 100,
+    herfindahl_hhi: 0.34,
+    differential_shift_detected: true,
+    align_spread: 0.12,
+    dec_spread: 0.08,
+    diagnostic_note: "Concentrated on sig-1",
+  };
+  payload.scenario_analysis.calibration_summary = {
+    non_mock_runs: 2,
+    mock_runs_excluded: 1,
+    non_mock_scenarios: 22,
+    mock_scenarios_excluded: 3,
+    weighted_first_pass_pct: 95.4,
+    weighted_latency_sec: 107.71,
+    earliest_date: "2026-11-18",
+    latest_date: "2026-11-24",
+    date_range: "2026-11-18..2026-11-24",
+    by_model: [
+      {
+        model: "qwen3:8b",
+        mode: "structured_json",
+        runs: 2,
+        total_scenarios: 22,
+        weighted_first_pass_pct: 95.4,
+        weighted_latency_sec: 107.71,
+      },
+    ],
+  };
+  payload.diagnostic_gate = {
+    scope: "report",
+    publication_state: "blocked",
+    evaluated_at: "2026-11-24T00:00:00Z",
+    can_resample: true,
+    resample_recommended: true,
+    persisted_for_audit: true,
+    blocking_reasons: [
+      {
+        code: "TOP1_CAPTURE_EXCEEDED",
+        metric: "top1_provenance_capture_pct",
+        severity: "blocking",
+        operator: ">",
+        observed: 52,
+        threshold: 40,
+        message: "Top-1 provenance capture (52%) exceeds 40% cap.",
+      },
+      {
+        code: "EVIDENCE_NEFF_LOW",
+        metric: "evidence_n_eff",
+        severity: "blocking",
+        operator: "<",
+        observed: 2.4,
+        threshold: 3.0,
+        message: "Evidence n_eff (2.4) below 3.0.",
+      },
+    ],
+    flag_reasons: [],
+    thresholds: {
+      evidence_min_n_eff: 3.0,
+      advisory_min_n_eff: 10,
+      top1_provenance_capture_max_pct: 40,
+      max_semantic_warnings_validated: 0,
+      max_boilerplate_rate_pct: 25,
+    },
+    metrics: {
+      total_scenarios: 3,
+      validated_scenarios: 3,
+      rejected_scenarios: 0,
+      evidence_scenarios: 1,
+      evidence_n_eff: 2.4,
+      batch_n_eff: 2.4,
+      top1_provenance_capture_pct: 52,
+      top1_signal_id: "sig-1",
+      top1_signal_title: "Compute Signal",
+      semantic_warnings_on_validated: 0,
+      boilerplate_scenarios: 0,
+      boilerplate_rate_pct: 0,
+    },
+  };
+
+  const health = buildObservatoryHealth(payload);
+  const provRow = health.toolDiagnostics.find((r) => r.label === "Evidence Provenance Concentration");
+  const nEffRow = health.toolDiagnostics.find((r) => r.label === "Cohort Effective Sample Size (n_eff)");
+  const calRow = health.toolDiagnostics.find((r) => r.label === "Non-Mock Calibration & Repair Load");
+
+  assert.equal(provRow?.status, "Critical");
+  assert.equal(nEffRow?.status, "Critical");
+  assert.ok(calRow);
+  assert.match(calRow.value, /3\.00 repairs\/scen/);
+  assert.equal(calRow.benchmark, ">=90% valid | <1.0 rep/scen");
+  assert.doesNotMatch(calRow.benchmark, /repairs\/scen/);
+  assert.match(calRow.note, /As of 2026-11-24 \(2026-11-18\.\.2026-11-24\)/);
+});
+
+test("Executive Synthesis separates horizon from deception risk, uses ASCII rho, and gates (>100%) on mention share", () => {
+  const scenarios = [
+    makeScenario("s1", "speculative"),
+    makeScenario("s2", "evidence_based"),
+    makeScenario("s3", "genetic"),
+  ];
+  const payload = makeReportPayload(scenarios);
+  payload.scenario_analysis.correlation_matrix.top_pairs = [
+    { dim_a: "alignment_maturity", dim_b: "deception_risk", r: -0.62, rho: -0.58 },
+  ];
+  payload.scenario_analysis.calibration_summary = {
+    non_mock_runs: 2,
+    mock_runs_excluded: 0,
+    non_mock_scenarios: 22,
+    mock_scenarios_excluded: 0,
+    weighted_first_pass_pct: 95.4,
+    weighted_latency_sec: 107.71,
+    earliest_date: "2026-11-18",
+    latest_date: "2026-11-24",
+    date_range: "2026-11-18..2026-11-24",
+    by_model: [],
+  };
+
+  // Case 1: mention share <= 100% -> omit (>100%)
+  payload.signal_analysis.trend_validation.is_overlapping = true;
+  payload.signal_analysis.trend_validation.total_mention_share_pct = 91.8;
+
+  const crossGen = buildCrossMethodInsight(payload);
+  assert.doesNotMatch(crossGen.insightNarrative, /\(\d+\.\dy vs\. \d+\.\dy horizon\)/);
+  assert.match(crossGen.insightNarrative, /on deception risk \(\d+\.\d{3} vs\. \d+\.\d{3}\)/);
+  assert.match(crossGen.insightNarrative, /on target horizon \(\d+\.\dy vs\. \d+\.\dy\)/);
+
+  const explSub100 = buildReportExplanations(payload, scenarios, [], "all");
+  assert.match(explSub100.signalTable, /sum to 91\.8%/);
+  assert.doesNotMatch(explSub100.signalTable, /\(>100%\)/);
+  assert.doesNotMatch(explSub100.correlationAndProvenanceGraph, /\u03C1/);
+  assert.match(explSub100.correlationAndProvenanceGraph, /rho = -0\.580/);
+  assert.match(explSub100.calibrationGraph, /as of 2026-11-24, window 2026-11-18\.\.2026-11-24/);
+  assert.match(explSub100.calibrationTable, /Repair Calls counts post-generation validation retry re-prompts/);
+
+  // Case 2: mention share > 100% -> include (>100%)
+  payload.signal_analysis.trend_validation.total_mention_share_pct = 118.4;
+  const explOver100 = buildReportExplanations(payload, scenarios, [], "all");
+  assert.match(explOver100.signalTable, /sum to 118\.4% \(>100%\)/);
+});
+

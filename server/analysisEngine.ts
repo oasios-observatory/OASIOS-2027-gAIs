@@ -595,7 +595,7 @@ export function buildAnalysisSuite(input: {
     ...validatedTrends.validation,
     is_overlapping: true,
     total_mention_share_pct: totalTrendMentionSharePct,
-    overlap_note: `Multi-label thematic matching: individual signals frequently match multiple ontology themes, so share column sums to ${totalTrendMentionSharePct}% (>100%).`,
+    overlap_note: `Multi-label thematic matching: individual signals can match multiple ontology themes (or none), so the share column sums to ${totalTrendMentionSharePct}%${totalTrendMentionSharePct > 100 ? " (>100%)" : ""}.`,
   };
 
   const classifierBenchmark = evaluateClassifierBenchmark();
@@ -1144,6 +1144,7 @@ export function buildAnalysisSuite(input: {
           .slice(0, 15),
         model: String(rep.model ?? "unknown"),
         mode: rep.mock ? "mock" : "real-ollama",
+        generated_at: typeof rep.generated_at === "string" ? rep.generated_at : null,
         is_mock: Boolean(rep.mock),
         total: Number(summary?.total ?? 0),
         first_pass_valid_pct: Math.round(
@@ -1158,6 +1159,18 @@ export function buildAnalysisSuite(input: {
   const nonMockCalRuns = calibrationSeries.filter((c) => !c.is_mock && c.total > 0);
   const mockCalRuns = calibrationSeries.filter((c) => c.is_mock);
   const nonMockScenariosTotal = nonMockCalRuns.reduce((acc, c) => acc + c.total, 0);
+  const nonMockDates = nonMockCalRuns
+    .map((c) => c.generated_at?.slice(0, 10) ?? null)
+    .filter((d): d is string => Boolean(d))
+    .sort();
+  const earliestCalDate = nonMockDates[0] ?? null;
+  const latestCalDate = nonMockDates[nonMockDates.length - 1] ?? null;
+  const calDateRange =
+    earliestCalDate && latestCalDate
+      ? earliestCalDate === latestCalDate
+        ? earliestCalDate
+        : `${earliestCalDate}..${latestCalDate}`
+      : null;
   const weightedFirstPassPct =
     nonMockScenariosTotal > 0
       ? ROUND1(
@@ -1211,6 +1224,9 @@ export function buildAnalysisSuite(input: {
     mock_scenarios_excluded: mockCalRuns.reduce((acc, c) => acc + c.total, 0),
     weighted_first_pass_pct: weightedFirstPassPct,
     weighted_latency_sec: weightedLatencySec,
+    earliest_date: earliestCalDate,
+    latest_date: latestCalDate,
+    date_range: calDateRange,
     by_model: [...modelCalMap.values()]
       .map((m) => ({
         model: m.model,

@@ -1103,6 +1103,7 @@ export interface AnalysisSuiteData {
       label: string;
       model: string;
       mode: string;
+      generated_at?: string | null;
       is_mock?: boolean;
       total: number;
       first_pass_valid_pct: number;
@@ -1116,6 +1117,9 @@ export interface AnalysisSuiteData {
       mock_scenarios_excluded: number;
       weighted_first_pass_pct: number;
       weighted_latency_sec: number;
+      earliest_date?: string | null;
+      latest_date?: string | null;
+      date_range?: string | null;
       by_model: Array<{
         model: string;
         mode: string;

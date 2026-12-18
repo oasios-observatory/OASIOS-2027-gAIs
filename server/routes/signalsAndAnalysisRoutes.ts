@@ -43,7 +43,7 @@ export function registerSignalsAndAnalysisRoutes(
         ...validation,
         is_overlapping: true,
         total_mention_share_pct: totalTrendMentionSharePct,
-        overlap_note: `Multi-label thematic matching: individual signals frequently match multiple ontology themes, so share column sums to ${totalTrendMentionSharePct}% (>100%).`,
+        overlap_note: `Multi-label thematic matching: individual signals can match multiple ontology themes (or none), so the share column sums to ${totalTrendMentionSharePct}%${totalTrendMentionSharePct > 100 ? " (>100%)" : ""}.`,
       },
       classifier_benchmark: evaluateClassifierBenchmark(),
     });
