@@ -9,6 +9,12 @@ import {
   evaluateClassifierBenchmark,
   reprocessSignalRecord,
 } from "../signalEngine.ts";
+import {
+  runSimulationSweep,
+  type SweepConditionTarget,
+  type SweepSourceMode,
+  type SweepTargetMetric,
+} from "../simulationSweepEngine.ts";
 import { store } from "../store.ts";
 import type { ScorecardStatus } from "../types.ts";
 
@@ -634,6 +640,35 @@ export function registerSignalsAndAnalysisRoutes(
       foresightScorecards: [...store.foresightScorecards.values()],
     });
     res.json(suite);
+  });
+
+  // Unified Parameter Sweep, Attractors, Morris Sensitivity, Robustness, Transitions & Condition Rules
+  router.post("/analysis/sweep", (req, res) => {
+    const body = (req.body ?? {}) as {
+      source_mode?: SweepSourceMode;
+      target_metric?: SweepTargetMetric;
+      condition_target?: SweepConditionTarget;
+      sample_size?: number;
+      morris_trajectories?: number;
+      seed?: number;
+      scan_parameter?: string;
+    };
+    try {
+      const result = runSimulationSweep({
+        corpusScenarios: [...store.scenarios.values()],
+        source_mode: body.source_mode,
+        target_metric: body.target_metric,
+        condition_target: body.condition_target,
+        sample_size: body.sample_size,
+        morris_trajectories: body.morris_trajectories,
+        seed: body.seed,
+        scan_parameter: body.scan_parameter,
+      });
+      res.json(result);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to run simulation sweep.";
+      res.status(500).json({ error: msg });
+    }
   });
 
   // Comprehensive Report Data Aggregation for PDF Report Generator

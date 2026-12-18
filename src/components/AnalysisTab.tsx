@@ -6,6 +6,7 @@ import {
   CheckSquare,
   Compass,
   FileCheck2,
+  FlaskConical,
   GitMerge,
   Grid3x3,
   Lock,
@@ -14,6 +15,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { SimulationLabPanel } from "./SimulationLabPanel";
 import {
   deleteForesightScorecardDoc,
   deleteQuantitativeObservationDoc,
@@ -62,7 +64,8 @@ type AnalysisView =
   | "signals"
   | "phase-space"
   | "correlations"
-  | "provenance";
+  | "provenance"
+  | "simulation-lab";
 
 const INDICATOR_UNITS: Record<string, string> = {
   ind_compute_elasticity: "log10 FLOP / USD-yr",
@@ -124,6 +127,7 @@ export function AnalysisTab({
     { key: "phase-space", label: "Scenario Phase Space", icon: Activity },
     { key: "correlations", label: "Correlations & Regimes", icon: Grid3x3 },
     { key: "provenance", label: "Provenance & Calibration", icon: GitMerge },
+    { key: "simulation-lab", label: "Simulation Lab", icon: FlaskConical },
   ];
 
   const specSummary = suite?.scenario_analysis.method_summary.speculative;
@@ -1966,6 +1970,11 @@ export function AnalysisTab({
             </div>
           </div>
         </div>
+      )}
+
+      {/* View 6: Simulation Lab */}
+      {view === "simulation-lab" && (
+        <SimulationLabPanel onSelectScenario={onSelectScenario} />
       )}
     </div>
   );
