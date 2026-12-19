@@ -40,6 +40,7 @@ import {
   buildEvidenceSignalLinks,
   buildScenarioRecordWithValidation,
   resolveExperimentDefaults,
+  resolveResampleLlmSettings,
   selectDefaultEvolutionParents,
 } from "./pipelineShared.ts";
 import {
@@ -1427,6 +1428,11 @@ export class OasiosStore {
       gateCfg.min_resample_batch_count,
       Math.min(20, Math.trunc(options?.count ?? origScenarios.length ?? gateCfg.min_resample_batch_count))
     );
+    const llmSettings = resolveResampleLlmSettings(origScenarios, {
+      useOllama: options?.useOllama,
+      model: options?.model,
+      temperature: options?.temperature,
+    });
     const baseSeed = originalExp.random_seed ?? 200;
     const maxAttempts = gateCfg.max_resample_attempts;
 
@@ -1451,9 +1457,9 @@ export class OasiosStore {
       });
       const out = await this.runExperiment(attemptExp.id, {
         count: targetCount,
-        useOllama: Boolean(options?.useOllama),
-        model: options?.model,
-        temperature: options?.temperature,
+        useOllama: llmSettings.use_ollama,
+        model: llmSettings.model,
+        temperature: llmSettings.temperature,
         classification: attempt === 1 ? options?.classification ?? null : null,
         min_relevance: options?.min_relevance ?? 0.15,
         evidence_weight: options?.evidence_weight ?? 0.85,
@@ -1478,6 +1484,14 @@ export class OasiosStore {
       attempt_count: attemptsRun,
       previous_publication_state: priorGate.publication_state,
       recovered: finalOut.diagnostic_gate.publication_state === "cleared",
+      use_ollama: llmSettings.use_ollama,
+      model: llmSettings.model ?? null,
+      temperature: llmSettings.temperature ?? null,
+      use_ollama_source: llmSettings.use_ollama_source,
+      model_source: llmSettings.model_source,
+      temperature_source: llmSettings.temperature_source,
+      source_batch_use_ollama: llmSettings.source_batch_use_ollama,
+      source_batch_model: llmSettings.source_batch_model,
     };
 
     const enrichedGate: DiagnosticGateAssessment = {

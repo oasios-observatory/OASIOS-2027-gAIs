@@ -15,7 +15,7 @@ import {
   Radio,
 } from "lucide-react";
 import { AnalysisTab } from "./components/AnalysisTab";
-import { DocumentationTab } from "./components/DocumentationTab";
+import { DocumentationTab, type DocSectionId } from "./components/DocumentationTab";
 import { EvolutionTab } from "./components/EvolutionTab";
 import { ExperimentsTab } from "./components/ExperimentsTab";
 import { MultiAsiTab } from "./components/MultiAsiTab";
@@ -59,6 +59,17 @@ type TabKey =
   | "pdf-reports"
   | "evolution"
   | "docs";
+
+const TAB_DOC_MAP: Record<Exclude<TabKey, "docs">, { section: DocSectionId; label: string }> = {
+  overview: { section: "overview", label: "1. Overview & Principles" },
+  experiments: { section: "methodology", label: "2. Generation Methodology" },
+  evolution: { section: "methodology", label: "2. Genetic Evolution Methodology" },
+  "multi-asi": { section: "methodology", label: "2. Multi-ASI Methodology" },
+  scenarios: { section: "validation", label: "5. Validation, Repair & Schema" },
+  signals: { section: "signals", label: "6. Signal Intelligence" },
+  analysis: { section: "simulation-lab", label: "7. Simulation Lab & Baselines" },
+  "pdf-reports": { section: "validation", label: "5. Validation Gates & Reporting" },
+};
 
 function buildOverviewFromSnapshot(
   snapshot: WorkspaceSnapshot
@@ -147,9 +158,22 @@ export function App() {
 
   const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null);
   const [experimentFilter, setExperimentFilter] = useState<string | null>(null);
+  const [docTarget, setDocTarget] = useState<{
+    section: DocSectionId;
+    anchor?: string;
+  } | null>(null);
   const [customPhaseSpace, setCustomPhaseSpace] = useState<CustomPhaseSpaceConfig>(
     () => loadStoredCustomPhaseSpaceConfig()
   );
+
+  const openDocs = useCallback((section: DocSectionId, anchor?: string) => {
+    setDocTarget({ section, anchor });
+    setActiveTab("docs");
+  }, []);
+
+  const clearDocTarget = useCallback(() => {
+    setDocTarget(null);
+  }, []);
 
   useEffect(() => {
     try {
@@ -469,6 +493,19 @@ export function App() {
           </div>
         )}
 
+        {activeTab !== "docs" && (
+          <div className="no-print mb-4 flex items-center justify-end">
+            <button
+              type="button"
+              onClick={() => openDocs(TAB_DOC_MAP[activeTab].section)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50/70 hover:text-indigo-700"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
+              Docs: {TAB_DOC_MAP[activeTab].label}
+            </button>
+          </div>
+        )}
+
         {activeTab === "overview" && (
           <OverviewTab
             data={overview}
@@ -556,6 +593,7 @@ export function App() {
               setSelectedScenarioId(id);
               setActiveTab("scenarios");
             }}
+            onOpenDocs={openDocs}
           />
         )}
 
@@ -581,7 +619,14 @@ export function App() {
           />
         )}
 
-        {activeTab === "docs" && <DocumentationTab schemas={schemas} />}
+        {activeTab === "docs" && (
+          <DocumentationTab
+            schemas={schemas}
+            initialSection={docTarget?.section ?? null}
+            initialAnchor={docTarget?.anchor ?? null}
+            onSectionFocused={clearDocTarget}
+          />
+        )}
       </main>
     </div>
   );

@@ -144,29 +144,38 @@ export function registerExperimentsAndScenariosRoutes(
       random_seed?: number | null;
     };
 
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const defaultTimestampName = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
-      now.getDate()
-    )} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-
-    const experimentName = body?.name?.trim() || defaultTimestampName;
     const method = body?.generation_method ?? "speculative";
     if (!["speculative", "evidence_based", "genetic", "multi_asi"].includes(method)) {
       return res.status(400).json({ error: "Invalid generation_method." });
     }
 
     const expDefaults = resolveExperimentDefaults();
+    const resolvedSeed =
+      typeof body?.random_seed === "number"
+        ? Math.trunc(body.random_seed)
+        : method === "multi_asi"
+          ? expDefaults.default_multi_asi_seed
+          : expDefaults.random_seed ?? expDefaults.default_random_seed;
+
+    const methodLabels: Record<GenerationMethod, string> = {
+      speculative: "Speculative",
+      evidence_based: "Evidence-Based",
+      genetic: "Genetic",
+      multi_asi: "Multi-ASI",
+    };
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const shortStamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
+      now.getDate()
+    )} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    const experimentName =
+      body?.name?.trim() || `${methodLabels[method]} Batch · Seed ${resolvedSeed} · ${shortStamp}`;
+
     const created = store.createExperiment({
       name: experimentName,
       description: body?.description ?? null,
       generation_method: method,
-      random_seed:
-        typeof body?.random_seed === "number"
-          ? Math.trunc(body.random_seed)
-          : method === "multi_asi"
-            ? expDefaults.default_multi_asi_seed
-            : expDefaults.random_seed ?? expDefaults.default_random_seed,
+      random_seed: resolvedSeed,
     });
     return res.status(201).json({ experiment: created });
   });
@@ -261,7 +270,7 @@ export function registerExperimentsAndScenariosRoutes(
     try {
       const result = await store.resampleBlockedEvidenceBatch(exp.id, {
         count: body?.count,
-        useOllama: Boolean(body?.use_ollama),
+        useOllama: body?.use_ollama,
         model: body?.model,
         temperature: body?.temperature,
         evidence_weight: body?.evidence_weight ?? null,

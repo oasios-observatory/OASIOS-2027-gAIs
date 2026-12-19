@@ -512,7 +512,7 @@ export function evaluateDiagnosticGate(input: {
       observed: evidenceScenarios,
       threshold: 3,
       operator: "<",
-      message: `Evidence sample count (${evidenceScenarios}) is below 3, mathematically capping n_eff (${evidenceNEff.toFixed(1)}) below ${cfg.evidence_min_n_eff.toFixed(1)}.`,
+      message: `Batch has ${evidenceScenarios} evidence scenario${evidenceScenarios === 1 ? "" : "s"}, below the 3-scenario minimum; n_eff (${evidenceNEff.toFixed(1)}) cannot reach ${cfg.evidence_min_n_eff.toFixed(1)} regardless of scenario quality. Run a larger batch (at least ${cfg.min_resample_batch_count} scenarios).`,
     });
   }
 

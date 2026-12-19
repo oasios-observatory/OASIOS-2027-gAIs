@@ -286,10 +286,14 @@ export function BriefingsAndLimitationsSection({
                   }`}
                 >
                   overall={data.empirical_layer.summary_status} ·{" "}
-                  {data.empirical_layer.observations_count ??
-                    data.quantitative_observations?.length ??
-                    0}{" "}
-                  obs
+                  {data.empirical_layer.verified_observations_count ??
+                    (data.quantitative_observations ?? []).filter(
+                      (o) => o.data_origin !== "illustrative_seed"
+                    ).length}{" "}
+                  verified
+                  {(data.empirical_layer.illustrative_seed_count ?? 0) > 0
+                    ? ` · ${data.empirical_layer.illustrative_seed_count} seed`
+                    : ""}
                 </span>
               </div>
               <p className="mt-1 text-[11px] text-slate-600">
@@ -375,22 +379,55 @@ export function BriefingsAndLimitationsSection({
                   External Validity &amp; Foresight Scorecards (Brier Calibration)
                 </h3>
                 <span className="font-mono text-[11px] font-semibold text-indigo-700 tabular-nums">
-                  {data.external_validity.resolved_count} resolved ·{" "}
-                  {data.external_validity.open_count} open ·{" "}
+                  {data.external_validity.prospective_resolved_count ??
+                    data.external_validity.resolved_count}{" "}
+                  prospective · {data.external_validity.open_count} open
+                  {(data.external_validity.backfill_resolved_count ?? 0) > 0
+                    ? ` · ${data.external_validity.backfill_resolved_count} backfill`
+                    : ""}{" "}
+                  ·{" "}
                   {data.external_validity.mean_brier_score !== null
-                    ? `Brier=${data.external_validity.mean_brier_score.toFixed(4)}`
+                    ? `Brier=${data.external_validity.mean_brier_score.toFixed(4)}${
+                        data.external_validity.brier_skill_score !== undefined &&
+                        data.external_validity.brier_skill_score !== null
+                          ? ` · BSS=${data.external_validity.brier_skill_score >= 0 ? "+" : ""}${data.external_validity.brier_skill_score.toFixed(3)}`
+                          : ""
+                      }`
                     : data.external_validity.calibration_status}
+                  {data.external_validity.backfill_brier_score !== undefined &&
+                  data.external_validity.backfill_brier_score !== null
+                    ? ` (backfill Brier=${data.external_validity.backfill_brier_score.toFixed(4)})`
+                    : ""}
                 </span>
               </div>
               <p className="mt-1 text-[11px] text-slate-600">
                 {data.external_validity.note}
               </p>
+              {data.external_validity.calibration_bins &&
+                (data.external_validity.prospective_resolved_count ?? 0) > 0 && (
+                  <div className="mt-3 grid grid-cols-2 gap-2 font-mono text-[10.5px] tabular-nums sm:grid-cols-5">
+                    {data.external_validity.calibration_bins.map((bin) => (
+                      <div
+                        key={bin.label}
+                        className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5"
+                      >
+                        <div className="font-semibold text-slate-800">{bin.label}</div>
+                        <div className="text-slate-500">n={bin.count}</div>
+                        <div className="text-indigo-700">
+                          {bin.empirical_yes_rate !== null
+                            ? `${Math.round(bin.empirical_yes_rate * 100)}% YES`
+                            : "—"}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               {data.external_validity.scorecards.length > 0 && (
                 <div className="mt-3 overflow-x-auto rounded border border-slate-200">
                   <table className="w-full text-left text-xs">
                     <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                       <tr>
-                        <th className="px-3 py-1.5 font-medium">Question</th>
+                        <th className="px-3 py-1.5 font-medium">Question &amp; Origin</th>
                         <th className="px-3 py-1.5 font-medium">Target</th>
                         <th className="px-3 py-1.5 text-right font-medium">Prob</th>
                         <th className="px-3 py-1.5 font-medium">Status</th>
@@ -401,7 +438,16 @@ export function BriefingsAndLimitationsSection({
                       {data.external_validity.scorecards.map((card) => (
                         <tr key={card.id}>
                           <td className="px-3 py-1.5 font-medium text-slate-900">
-                            {card.question}
+                            <div>{card.question}</div>
+                            <span
+                              className={`mt-0.5 inline-block rounded border px-1 py-0.5 font-mono text-[9.5px] uppercase ${
+                                card.is_backfill
+                                  ? "border-amber-200 bg-amber-50 text-amber-700"
+                                  : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                              }`}
+                            >
+                              {card.is_backfill ? "backfill" : "pre-reg"}
+                            </span>
                           </td>
                           <td className="px-3 py-1.5 font-mono text-slate-600">
                             {card.target_date}

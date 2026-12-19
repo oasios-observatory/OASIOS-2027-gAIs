@@ -6,6 +6,10 @@ import {
 import { generateSpeculativeParameters } from "./parameterEngine.ts";
 import { repairCrossFieldRules } from "./parameterRules.ts";
 import {
+  compareIndependentModels,
+  type IndependentModelComparisonResult,
+} from "./independentModels.ts";
+import {
   buildScenarioTrajectory,
   buildUncertaintyQuantification,
 } from "./trajectoryEngine.ts";
@@ -14,6 +18,7 @@ import type {
   ParameterConfig,
   ScenarioRecord,
   ScenarioTrajectory,
+  SignalRecord,
 } from "./types.ts";
 
 export type SweepSourceMode = "hybrid" | "synthetic" | "corpus";
@@ -58,6 +63,31 @@ export const SWEEP_NUMERIC_PARAMS: readonly NumericParamDescriptor[] = [
   { key: "asi_emergence.strategic_decisiveness", section: "asi_emergence", field: "strategic_decisiveness", label: "Strategic Decisiveness", min: 0, max: 1, unit: "0–1" },
 ];
 
+export interface CategoricalParamDescriptor {
+  key: string;
+  section: keyof ParameterConfig;
+  field: string;
+  label: string;
+  options: readonly string[];
+}
+
+export const SWEEP_CATEGORICAL_PARAMS: readonly CategoricalParamDescriptor[] = [
+  { key: "ai_capability_progression.pace", section: "ai_capability_progression", field: "pace", label: "Capability Pace", options: ["gradual", "steady", "rapid", "discontinuous"] },
+  { key: "technological_development.compute_scaling", section: "technological_development", field: "compute_scaling", label: "Compute Scaling", options: ["plateauing", "linear", "exponential", "paradigm_shift"] },
+  { key: "technological_development.hardware_bottleneck", section: "technological_development", field: "hardware_bottleneck", label: "Hardware Bottleneck", options: ["none", "energy", "semiconductor_supply", "memory_bandwidth"] },
+  { key: "ai_architecture.paradigm", section: "ai_architecture", field: "paradigm", label: "Architecture Paradigm", options: ["scaled_transformers", "neuro_symbolic", "world_model_agents", "hybrid_collective", "novel_non_transformer"] },
+  { key: "economic_transformation.distribution_model", section: "economic_transformation", field: "distribution_model", label: "Distribution Model", options: ["market_concentrated", "universal_basic_income", "public_compute_dividends", "post_scarcity_commons"] },
+  { key: "governance_regime.regulatory_model", section: "governance_regime", field: "regulatory_model", label: "Regulatory Model", options: ["laissez_faire", "industry_self_regulation", "national_licensing", "international_treaty", "compute_cap_regime"] },
+  { key: "governance_regime.international_coordination", section: "governance_regime", field: "international_coordination", label: "Intl. Coordination", options: ["fragmented", "bilateral", "multilateral_partial", "global_consensus"] },
+  { key: "alignment_and_control.corrigibility", section: "alignment_and_control", field: "corrigibility", label: "Corrigibility", options: ["verified_corrigible", "conditionally_stable", "fragile", "unaligned"] },
+  { key: "geopolitical_competition.polarity", section: "geopolitical_competition", field: "polarity", label: "Geopolitical Polarity", options: ["unipolar", "bipolar", "multipolar", "non_state_dominated"] },
+  { key: "geopolitical_competition.espionage_and_proliferation", section: "geopolitical_competition", field: "espionage_and_proliferation", label: "Proliferation Risk", options: ["contained", "moderate_leakage", "open_weights_diffusion", "uncontrolled"] },
+  { key: "human_ai_relationship.integration_mode", section: "human_ai_relationship", field: "integration_mode", label: "Integration Mode", options: ["tool_assistance", "cognitive_augmentation", "delegated_governance", "marginalization", "symbiotic_coevolution"] },
+  { key: "technological_concentration.market_structure", section: "technological_concentration", field: "market_structure", label: "Market Structure", options: ["monopoly", "oligopoly", "competitive_ecosystem", "decentralized_mesh"] },
+  { key: "asi_emergence.emergence_mode", section: "asi_emergence", field: "emergence_mode", label: "Emergence Mode", options: ["single_system_breakout", "distributed_collective_intelligence", "institutional_cyborg_network", "constrained_oracle_architecture"] },
+  { key: "asi_emergence.takeoff_speed", section: "asi_emergence", field: "takeoff_speed", label: "Takeoff Speed", options: ["soft_multi_decade", "moderate_years", "hard_months", "acute_days"] },
+];
+
 export interface AttractorBasin {
   cluster_id: number;
   label: string;
@@ -81,6 +111,7 @@ export interface MorrisSensitivityEntry {
   key: string;
   label: string;
   section: string;
+  param_type: "numeric" | "categorical";
   mu: number;
   mu_star: number;
   sigma: number;
@@ -106,6 +137,24 @@ export interface DomainAblationRow {
   ablated_std: number;
   variance_reduction_pct: number;
   mean_abs_shift: number;
+}
+
+export interface RuleThresholdSensitivityRow {
+  setting: "strict (-0.10)" | "baseline" | "relaxed (+0.10)";
+  alignment_threshold: number;
+  deception_cap: number;
+  corrigibility_cap: number;
+  triggered_count: number;
+  triggered_pct: number;
+}
+
+export interface SignalRobustnessSummary {
+  total_signals: number;
+  top_source_name: string | null;
+  top_source_share_pct: number;
+  top_class_shift_without_top_source_pct: number;
+  label_noise_flip_rate_pct: number;
+  simulated_class_distribution_shift_pct: number;
 }
 
 export interface NonlinearScanPoint {
@@ -173,6 +222,8 @@ export interface SweepAnalysisResult {
   robustness: {
     noise_levels: NoiseRobustnessRow[];
     domain_ablation: DomainAblationRow[];
+    rule_threshold_sensitivity: RuleThresholdSensitivityRow[];
+    signal_robustness: SignalRobustnessSummary;
   };
   transitions: {
     target_metric: SweepTargetMetric;
@@ -184,6 +235,7 @@ export interface SweepAnalysisResult {
     classes: string[];
     rules: ConditionRule[];
   };
+  independent_models: IndependentModelComparisonResult;
 }
 
 interface EnsembleItem {
@@ -583,7 +635,27 @@ function runMorrisSensitivity(
     }
   }
 
-  const rawRankings = SWEEP_NUMERIC_PARAMS.map((desc) => {
+  const catEffectsByKey = new Map<string, number[]>();
+  for (const cat of SWEEP_CATEGORICAL_PARAMS) catEffectsByKey.set(cat.key, []);
+
+  for (let t = 0; t < trajectories; t += 1) {
+    const baseParams = generateSpeculativeParameters(seed + 8000 + t * 23, true);
+    const baseEval = evaluateParameters(baseParams);
+    const baseY = baseEval.targetValues[targetMetric];
+    for (const cat of SWEEP_CATEGORICAL_PARAMS) {
+      const secObj = baseEval.repaired[cat.section] as Record<string, unknown>;
+      const curOpt = String(secObj[cat.field] ?? cat.options[0]);
+      const alts = cat.options.filter((o) => o !== curOpt);
+      if (alts.length === 0) continue;
+      const altOpt = alts[Math.floor(rng() * alts.length)];
+      const flipped = structuredClone(baseEval.repaired);
+      (flipped[cat.section] as Record<string, unknown>)[cat.field] = altOpt;
+      const nextEval = evaluateParameters(flipped);
+      catEffectsByKey.get(cat.key)?.push(nextEval.targetValues[targetMetric] - baseY);
+    }
+  }
+
+  const numericRankings: MorrisSensitivityEntry[] = SWEEP_NUMERIC_PARAMS.map((desc) => {
     const ees = effectsByKey.get(desc.key) ?? [];
     const mu = mean(ees);
     const muStar = mean(ees.map((v) => Math.abs(v)));
@@ -592,6 +664,7 @@ function runMorrisSensitivity(
       key: desc.key,
       label: desc.label,
       section: desc.section,
+      param_type: "numeric" as const,
       mu: ROUND4(mu),
       mu_star: ROUND4(muStar),
       sigma: ROUND4(sigma),
@@ -600,6 +673,25 @@ function runMorrisSensitivity(
     };
   });
 
+  const categoricalRankings: MorrisSensitivityEntry[] = SWEEP_CATEGORICAL_PARAMS.map((cat) => {
+    const ees = catEffectsByKey.get(cat.key) ?? [];
+    const mu = mean(ees);
+    const muStar = mean(ees.map((v) => Math.abs(v)));
+    const sigma = stdDev(ees);
+    return {
+      key: cat.key,
+      label: cat.label,
+      section: cat.section,
+      param_type: "categorical" as const,
+      mu: ROUND4(mu),
+      mu_star: ROUND4(muStar),
+      sigma: ROUND4(sigma),
+      nonlinearity_ratio: muStar > 0.0005 ? ROUND3(sigma / muStar) : 0,
+      normalized_importance: 0,
+    };
+  });
+
+  const rawRankings = [...numericRankings, ...categoricalRankings];
   const maxMuStar = Math.max(0.0001, ...rawRankings.map((r) => r.mu_star));
   for (const r of rawRankings) {
     r.normalized_importance = ROUND1((r.mu_star / maxMuStar) * 100);
@@ -617,7 +709,8 @@ function runMorrisSensitivity(
 function runRobustnessAndAblation(
   items: EnsembleItem[],
   seed: number,
-  targetMetric: SweepTargetMetric
+  targetMetric: SweepTargetMetric,
+  signalCorpus?: SignalRecord[]
 ): SweepAnalysisResult["robustness"] {
   const rng = createMulberry32(seed + 2027);
   const subset = items.slice(0, Math.min(60, items.length));
@@ -695,9 +788,103 @@ function runRobustnessAndAblation(
   });
   domainAblation.sort((a, b) => b.variance_reduction_pct - a.variance_reduction_pct);
 
+  // Rule-threshold sensitivity across the ensemble
+  const thresholdVariants: Array<{
+    setting: RuleThresholdSensitivityRow["setting"];
+    alignT: number;
+    decCap: number;
+    corrCap: number;
+  }> = [
+    { setting: "strict (-0.10)", alignT: 0.6, decCap: 0.5, corrCap: 0.4 },
+    { setting: "baseline", alignT: 0.7, decCap: 0.6, corrCap: 0.5 },
+    { setting: "relaxed (+0.10)", alignT: 0.8, decCap: 0.7, corrCap: 0.6 },
+  ];
+  const ruleThresholdSensitivity: RuleThresholdSensitivityRow[] = thresholdVariants.map((v) => {
+    const triggered = subset.filter((it) => {
+      const a = it.parameters.alignment_and_control;
+      const highAlignHit = a.alignment_maturity >= v.alignT && a.deception_risk > v.decCap;
+      const corrHit = a.corrigibility === "verified_corrigible" && a.deception_risk > v.corrCap;
+      return highAlignHit || corrHit;
+    }).length;
+    return {
+      setting: v.setting,
+      alignment_threshold: v.alignT,
+      deception_cap: v.decCap,
+      corrigibility_cap: v.corrCap,
+      triggered_count: triggered,
+      triggered_pct: ROUND1((triggered / Math.max(1, subset.length)) * 100),
+    };
+  });
+
+  // Signal-corpus source-drop & label-flip robustness summary
+  const signals = signalCorpus ?? [];
+  let topSourceName: string | null = null;
+  let topSourceSharePct = 0;
+  let topClassShiftWithoutTopSourcePct = 0;
+  let simulatedClassDistShiftPct = 0;
+  const labelNoiseFlipRatePct = 15;
+
+  if (signals.length > 0) {
+    const srcCounts = new Map<string, number>();
+    const classCounts = new Map<string, number>();
+    for (const sig of signals) {
+      const src = sig.source_name || "unknown";
+      srcCounts.set(src, (srcCounts.get(src) ?? 0) + 1);
+      classCounts.set(sig.classification, (classCounts.get(sig.classification) ?? 0) + 1);
+    }
+    const sortedSources = [...srcCounts.entries()].sort((a, b) => b[1] - a[1]);
+    topSourceName = sortedSources[0]?.[0] ?? null;
+    topSourceSharePct = ROUND1(((sortedSources[0]?.[1] ?? 0) / signals.length) * 100);
+
+    const remaining = signals.filter((s) => (s.source_name || "unknown") !== topSourceName);
+    if (remaining.length > 0) {
+      const remCounts = new Map<string, number>();
+      for (const sig of remaining) {
+        remCounts.set(sig.classification, (remCounts.get(sig.classification) ?? 0) + 1);
+      }
+      const allClasses = new Set([...classCounts.keys(), ...remCounts.keys()]);
+      let tvd = 0;
+      for (const cls of allClasses) {
+        const p1 = (classCounts.get(cls) ?? 0) / signals.length;
+        const p2 = (remCounts.get(cls) ?? 0) / remaining.length;
+        tvd += Math.abs(p1 - p2);
+      }
+      topClassShiftWithoutTopSourcePct = ROUND1((tvd / 2) * 100);
+    }
+
+    const classes = [...classCounts.keys()];
+    if (classes.length >= 2) {
+      const noisyCounts = new Map<string, number>();
+      for (const sig of signals) {
+        let lbl = sig.classification;
+        if (rng() < labelNoiseFlipRatePct / 100) {
+          const alts = classes.filter((c) => c !== lbl);
+          lbl = alts[Math.floor(rng() * alts.length)] ?? lbl;
+        }
+        noisyCounts.set(lbl, (noisyCounts.get(lbl) ?? 0) + 1);
+      }
+      let tvd = 0;
+      for (const cls of classes) {
+        const p1 = (classCounts.get(cls) ?? 0) / signals.length;
+        const p2 = (noisyCounts.get(cls) ?? 0) / signals.length;
+        tvd += Math.abs(p1 - p2);
+      }
+      simulatedClassDistShiftPct = ROUND1((tvd / 2) * 100);
+    }
+  }
+
   return {
     noise_levels: noiseLevels,
     domain_ablation: domainAblation,
+    rule_threshold_sensitivity: ruleThresholdSensitivity,
+    signal_robustness: {
+      total_signals: signals.length,
+      top_source_name: topSourceName,
+      top_source_share_pct: topSourceSharePct,
+      top_class_shift_without_top_source_pct: topClassShiftWithoutTopSourcePct,
+      label_noise_flip_rate_pct: labelNoiseFlipRatePct,
+      simulated_class_distribution_shift_pct: simulatedClassDistShiftPct,
+    },
   };
 }
 
@@ -949,6 +1136,7 @@ function extractConditionRules(
 
 export function runSimulationSweep(input: {
   corpusScenarios?: ScenarioRecord[];
+  corpusSignals?: SignalRecord[];
   source_mode?: SweepSourceMode;
   target_metric?: SweepTargetMetric;
   condition_target?: SweepConditionTarget;
@@ -1023,28 +1211,35 @@ export function runSimulationSweep(input: {
     synthUsed += 1;
   }
 
-  // Run all 5 coupled analyses from the single deterministic ensemble
+  // Run all 6 coupled analyses from the single deterministic ensemble
   const attractors = discoverAttractors(ensemble);
   const sensitivity = runMorrisSensitivity(seed, morrisTrajectories, targetMetric);
-  const robustness = runRobustnessAndAblation(ensemble, seed, targetMetric);
+  const robustness = runRobustnessAndAblation(
+    ensemble,
+    seed,
+    targetMetric,
+    input.corpusSignals
+  );
 
+  const numericRankings = sensitivity.rankings.filter((r) => r.param_type === "numeric");
   const requestedScan =
     input.scan_parameter && SWEEP_NUMERIC_PARAMS.some((p) => p.key === input.scan_parameter)
       ? input.scan_parameter
-      : sensitivity.rankings[0]?.key ?? SWEEP_NUMERIC_PARAMS[0].key;
+      : numericRankings[0]?.key ?? SWEEP_NUMERIC_PARAMS[0].key;
   const topKeys = [
     requestedScan,
-    ...sensitivity.rankings.map((r) => r.key).filter((k) => k !== requestedScan),
+    ...numericRankings.map((r) => r.key).filter((k) => k !== requestedScan),
   ].slice(0, 4);
   const anchor = ensemble[0]?.parameters ?? generateSpeculativeParameters(seed, true);
   const scans = scanNonlinearTransitions(anchor, topKeys, targetMetric);
 
   const conditions = extractConditionRules(ensemble, conditionTarget);
+  const independentModels = compareIndependentModels(ensemble);
 
   return {
     generated_at: new Date().toISOString(),
     disclosure:
-      "All sweep, sensitivity, attractor, transition, and decision-rule outputs characterize properties of the OASIOS parameter schema, cross-field rules, and trajectory model — not confirmed real-world frequencies.",
+      "All sweep, sensitivity, attractor, transition, decision-rule, and independent baseline outputs characterize properties of the OASIOS parameter schema, cross-field rules, and stylized analytical models — not confirmed real-world frequencies.",
     config: {
       source_mode: sourceMode,
       target_metric: targetMetric,
@@ -1064,5 +1259,6 @@ export function runSimulationSweep(input: {
       scans,
     },
     conditions,
+    independent_models: independentModels,
   };
 }

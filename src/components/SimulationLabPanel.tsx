@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import {
   Activity,
+  BookOpen,
   GitBranch,
   Layers,
   Play,
   ShieldAlert,
   Sliders,
 } from "lucide-react";
+import type { DocSectionId } from "./DocumentationTab";
 
 type SweepSourceMode = "hybrid" | "synthetic" | "corpus";
 type SweepTargetMetric =
@@ -43,6 +45,7 @@ interface MorrisSensitivityEntry {
   key: string;
   label: string;
   section: string;
+  param_type?: "numeric" | "categorical";
   mu: number;
   mu_star: number;
   sigma: number;
@@ -68,6 +71,69 @@ interface DomainAblationRow {
   ablated_std: number;
   variance_reduction_pct: number;
   mean_abs_shift: number;
+}
+
+interface RuleThresholdSensitivityRow {
+  setting: "strict (-0.10)" | "baseline" | "relaxed (+0.10)";
+  alignment_threshold: number;
+  deception_cap: number;
+  corrigibility_cap: number;
+  triggered_count: number;
+  triggered_pct: number;
+}
+
+interface SignalRobustnessSummary {
+  total_signals: number;
+  top_source_name: string | null;
+  top_source_share_pct: number;
+  top_class_shift_without_top_source_pct: number;
+  label_noise_flip_rate_pct: number;
+  simulated_class_distribution_shift_pct: number;
+}
+
+interface IndependentModelPrediction {
+  id: string;
+  title: string;
+  source: "corpus" | "synthetic";
+  model_a_horizon_years: number;
+  model_a_alignment_lag: number;
+  model_a_flashpoint_risk: number;
+  model_a_regime: string;
+  model_b_horizon_years: number;
+  model_b_capability_surge: number;
+  model_b_alignment_gap: number;
+  model_b_regime: string;
+  model_c_escalation_risk: number;
+  model_c_cooperation_index: number;
+  model_c_defection_incentive: number;
+  model_c_regime: string;
+  divergence_score: number;
+  divergence_driver: string;
+}
+
+interface IndependentModelComparisonResult {
+  sample_size: number;
+  disclosure: string;
+  model_descriptions: Array<{
+    id: string;
+    name: string;
+    paradigm: string;
+    core_assumptions: string;
+  }>;
+  agreement_metrics: {
+    horizon_spearman_a_vs_b: number;
+    horizon_mae_years_a_vs_b: number;
+    alignment_gap_spearman_a_vs_b: number;
+    escalation_spearman_a_vs_c: number;
+    escalation_mae_a_vs_c: number;
+    risk_regime_agreement_pct: number;
+    mean_divergence_score: number;
+  };
+  regime_distributions: {
+    model_b_compute_econ: Array<{ regime: string; count: number; share_pct: number }>;
+    model_c_game_theory: Array<{ regime: string; count: number; share_pct: number }>;
+  };
+  top_divergent_cases: IndependentModelPrediction[];
 }
 
 interface NonlinearTransitionScan {
@@ -133,6 +199,8 @@ interface SweepAnalysisResult {
   robustness: {
     noise_levels: NoiseRobustnessRow[];
     domain_ablation: DomainAblationRow[];
+    rule_threshold_sensitivity?: RuleThresholdSensitivityRow[];
+    signal_robustness?: SignalRobustnessSummary;
   };
   transitions: {
     target_metric: SweepTargetMetric;
@@ -144,6 +212,7 @@ interface SweepAnalysisResult {
     classes: string[];
     rules: ConditionRule[];
   };
+  independent_models?: IndependentModelComparisonResult;
 }
 
 const TARGET_LABELS: Record<SweepTargetMetric, string> = {
@@ -283,8 +352,10 @@ function TransitionSparkChart({ scan }: { scan: NonlinearTransitionScan }) {
 
 export function SimulationLabPanel({
   onSelectScenario,
+  onOpenDocs,
 }: {
   onSelectScenario?: (scenarioId: string) => void;
+  onOpenDocs?: (section: DocSectionId, anchor?: string) => void;
 }) {
   const [sourceMode, setSourceMode] = useState<SweepSourceMode>("hybrid");
   const [targetMetric, setTargetMetric] = useState<SweepTargetMetric>("max_alignment_lag");
@@ -298,6 +369,7 @@ export function SimulationLabPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SweepAnalysisResult | null>(null);
+  const [sensitivityFilter, setSensitivityFilter] = useState<"all" | "numeric" | "categorical">("all");
 
   async function runSweep(override?: {
     source_mode?: SweepSourceMode;
@@ -352,15 +424,27 @@ export function SimulationLabPanel({
               Runs a single deterministic sweep over the 30-parameter OASIOS schema, cross-field repair rules, and trajectory model to power attractor discovery, Morris sensitivity, robustness testing, tipping-point scans, and condition rules.
             </p>
           </div>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => void runSweep()}
-            className="inline-flex items-center gap-1.5 rounded bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-          >
-            <Play className="h-3.5 w-3.5" />
-            {loading ? "Running Sweep..." : "Run Sweep"}
-          </button>
+          <div className="flex items-center gap-2">
+            {onOpenDocs && (
+              <button
+                type="button"
+                onClick={() => onOpenDocs("simulation-lab")}
+                className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
+                Guide
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void runSweep()}
+              className="inline-flex items-center gap-1.5 rounded bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5" />
+              {loading ? "Running Sweep..." : "Run Sweep"}
+            </button>
+          </div>
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
@@ -467,6 +551,16 @@ export function SimulationLabPanel({
               <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                 <Layers className="h-4 w-4 text-indigo-600" />
                 1. Scenario Attractors (30D Gower k-medoids Basins)
+                {onOpenDocs && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDocs("simulation-lab", "sim-attractors")}
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                  >
+                    <BookOpen className="h-2.5 w-2.5" />
+                    Docs
+                  </button>
+                )}
               </h3>
               <span className="font-mono text-[11px] tabular-nums text-slate-600">
                 k={result.attractors.selected_k} · silhouette={result.attractors.silhouette_score.toFixed(3)} · mean Gower={result.attractors.mean_pairwise_gower.toFixed(3)} · n={result.config.sample_size} ({result.config.corpus_count_used} corpus, {result.config.synthetic_count_used} synth)
@@ -526,39 +620,81 @@ export function SimulationLabPanel({
             </div>
           </div>
 
-          {/* 2. Morris Parameter Sensitivity */}
+          {/* 2. Morris Parameter Sensitivity (Full 30D: 16 Numeric + 14 Categorical) */}
           <div className="rounded-lg border border-slate-200 bg-white p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                 <Activity className="h-4 w-4 text-indigo-600" />
-                2. Global Parameter Sensitivity (Morris Elementary Effects)
+                2. Global Parameter Sensitivity (30D Morris Elementary Effects)
+                {onOpenDocs && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDocs("simulation-lab", "sim-sensitivity")}
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                  >
+                    <BookOpen className="h-2.5 w-2.5" />
+                    Docs
+                  </button>
+                )}
               </h3>
-              <span className="font-mono text-[11px] tabular-nums text-slate-600">
-                target={TARGET_LABELS[result.sensitivity.target_metric]} · {result.sensitivity.trajectories} trajectories · Δ={result.sensitivity.delta_normalized}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded border border-slate-200 bg-slate-100 p-0.5 text-[10.5px] font-medium">
+                  {(["all", "numeric", "categorical"] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setSensitivityFilter(f)}
+                      className={`rounded px-2 py-0.5 capitalize ${
+                        sensitivityFilter === f
+                          ? "bg-white text-slate-900 shadow-sm"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      {f === "all" ? `All (${result.sensitivity.rankings.length})` : f}
+                    </button>
+                  ))}
+                </div>
+                <span className="font-mono text-[11px] tabular-nums text-slate-600">
+                  target={TARGET_LABELS[result.sensitivity.target_metric]} · {result.sensitivity.trajectories} traj
+                </span>
+              </div>
             </div>
             <p className="mb-3 text-[11px] text-slate-500">
-              <strong>μ*</strong> measures overall influence strength; <strong>σ</strong> captures nonlinearity and interaction effects across parameter combinations.
+              <strong>μ*</strong> measures overall influence strength across all 16 numeric parameters (step Δ={result.sensitivity.delta_normalized}) and 14 categorical enums (single-category flips); <strong>σ</strong> captures nonlinearity and interaction effects.
             </p>
             <div className="space-y-2">
-              {result.sensitivity.rankings.slice(0, 10).map((r) => (
-                <div key={r.key} className="grid grid-cols-12 items-center gap-2 text-[11px]">
-                  <div className="col-span-4 truncate font-medium text-slate-800 sm:col-span-3">
-                    {r.label}
-                  </div>
-                  <div className="col-span-5 sm:col-span-6">
-                    <div className="h-2.5 w-full overflow-hidden rounded bg-slate-100">
-                      <div
-                        className="h-full rounded bg-indigo-600"
-                        style={{ width: `${Math.min(100, r.normalized_importance)}%` }}
-                      />
+              {result.sensitivity.rankings
+                .filter((r) => sensitivityFilter === "all" || (r.param_type ?? "numeric") === sensitivityFilter)
+                .slice(0, 12)
+                .map((r) => (
+                  <div key={r.key} className="grid grid-cols-12 items-center gap-2 text-[11px]">
+                    <div className="col-span-5 flex items-center gap-1.5 truncate font-medium text-slate-800 sm:col-span-3">
+                      <span
+                        className={`shrink-0 rounded border px-1 py-0.2 font-mono text-[9px] uppercase ${
+                          r.param_type === "categorical"
+                            ? "border-violet-200 bg-violet-50 text-violet-700"
+                            : "border-slate-200 bg-slate-50 text-slate-600"
+                        }`}
+                      >
+                        {r.param_type === "categorical" ? "cat" : "num"}
+                      </span>
+                      <span className="truncate">{r.label}</span>
+                    </div>
+                    <div className="col-span-4 sm:col-span-6">
+                      <div className="h-2.5 w-full overflow-hidden rounded bg-slate-100">
+                        <div
+                          className={`h-full rounded ${
+                            r.param_type === "categorical" ? "bg-violet-600" : "bg-indigo-600"
+                          }`}
+                          style={{ width: `${Math.min(100, r.normalized_importance)}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="col-span-3 text-right font-mono text-[10.5px] tabular-nums text-slate-600">
+                      μ*={r.mu_star.toFixed(3)} · σ={r.sigma.toFixed(3)}
                     </div>
                   </div>
-                  <div className="col-span-3 text-right font-mono text-[10.5px] tabular-nums text-slate-600">
-                    μ*={r.mu_star.toFixed(3)} · σ={r.sigma.toFixed(3)}
-                  </div>
-                </div>
-              ))}
+                ))}
             </div>
           </div>
 
@@ -568,6 +704,16 @@ export function SimulationLabPanel({
               <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-900">
                 <ShieldAlert className="h-4 w-4 text-amber-600" />
                 3a. Perturbation Robustness (Numeric Jitter)
+                {onOpenDocs && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDocs("simulation-lab", "sim-robustness")}
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                  >
+                    <BookOpen className="h-2.5 w-2.5" />
+                    Docs
+                  </button>
+                )}
               </h3>
               <div className="overflow-x-auto rounded border border-slate-200">
                 <table className="w-full text-left text-xs">
@@ -632,13 +778,102 @@ export function SimulationLabPanel({
                 })}
               </div>
             </div>
+
+            {result.robustness.rule_threshold_sensitivity && (
+              <div className="rounded-lg border border-slate-200 bg-white p-5">
+                <h3 className="mb-3 text-sm font-semibold text-slate-900">
+                  3c. Rule-Threshold Sensitivity (Alignment / Deception Caps)
+                </h3>
+                <div className="overflow-x-auto rounded border border-slate-200">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                      <tr>
+                        <th className="px-3 py-2 font-medium">Threshold Setting</th>
+                        <th className="px-3 py-2 text-right font-medium">Align ≥</th>
+                        <th className="px-3 py-2 text-right font-medium">Decep Cap</th>
+                        <th className="px-3 py-2 text-right font-medium">Corr Cap</th>
+                        <th className="px-3 py-2 text-right font-medium">Triggered</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 font-mono text-[11px] tabular-nums">
+                      {result.robustness.rule_threshold_sensitivity.map((r) => (
+                        <tr key={r.setting}>
+                          <td className="px-3 py-2 font-sans font-medium text-slate-800">
+                            {r.setting}
+                          </td>
+                          <td className="px-3 py-2 text-right">{r.alignment_threshold.toFixed(2)}</td>
+                          <td className="px-3 py-2 text-right">{r.deception_cap.toFixed(2)}</td>
+                          <td className="px-3 py-2 text-right">{r.corrigibility_cap.toFixed(2)}</td>
+                          <td className="px-3 py-2 text-right font-semibold text-amber-700">
+                            {r.triggered_count} ({r.triggered_pct}%)
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {result.robustness.signal_robustness && (
+              <div className="rounded-lg border border-slate-200 bg-white p-5">
+                <h3 className="mb-3 text-sm font-semibold text-slate-900">
+                  3d. Signal-Corpus Robustness (Source Drop &amp; Classifier Noise)
+                </h3>
+                {result.robustness.signal_robustness.total_signals === 0 ? (
+                  <p className="text-xs text-slate-500">
+                    No corpus signals loaded for source-drop or label-noise testing.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3 text-[11px]">
+                    <div className="rounded border border-slate-200 bg-slate-50 p-3">
+                      <div className="text-slate-500">Top Signal Source</div>
+                      <div className="mt-1 font-mono font-semibold text-slate-900">
+                        {result.robustness.signal_robustness.top_source_name} (
+                        {result.robustness.signal_robustness.top_source_share_pct}%)
+                      </div>
+                      <div className="mt-0.5 text-slate-500">
+                        n={result.robustness.signal_robustness.total_signals} signals
+                      </div>
+                    </div>
+                    <div className="rounded border border-slate-200 bg-slate-50 p-3">
+                      <div className="text-slate-500">Leave-Top-Source-Out Shift</div>
+                      <div className="mt-1 font-mono font-semibold text-indigo-700">
+                        {result.robustness.signal_robustness.top_class_shift_without_top_source_pct}% TVD
+                      </div>
+                      <div className="mt-0.5 text-slate-500">
+                        class distribution drift
+                      </div>
+                    </div>
+                    <div className="col-span-2 rounded border border-slate-200 bg-slate-50 p-3">
+                      <div className="text-slate-500">
+                        Simulated {result.robustness.signal_robustness.label_noise_flip_rate_pct}% Classifier Label-Noise Shift
+                      </div>
+                      <div className="mt-1 font-mono font-semibold text-amber-700">
+                        {result.robustness.signal_robustness.simulated_class_distribution_shift_pct}% total variation distance
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* 4. Nonlinear Transitions */}
           <div className="rounded-lg border border-slate-200 bg-white p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-900">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                 4. Nonlinear Transition &amp; Tipping-Point Scans ({TARGET_LABELS[result.transitions.target_metric]})
+                {onOpenDocs && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDocs("simulation-lab", "sim-transitions")}
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                  >
+                    <BookOpen className="h-2.5 w-2.5" />
+                    Docs
+                  </button>
+                )}
               </h3>
               <span className="text-[11px] text-slate-500">
                 Dashed amber = regime flip · Red dot = cross-field rule repair triggered
@@ -657,6 +892,16 @@ export function SimulationLabPanel({
               <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                 <GitBranch className="h-4 w-4 text-indigo-600" />
                 5. Interpretable Condition Rules ({CONDITION_LABELS[result.conditions.target_label]})
+                {onOpenDocs && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDocs("simulation-lab", "sim-conditions")}
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                  >
+                    <BookOpen className="h-2.5 w-2.5" />
+                    Docs
+                  </button>
+                )}
               </h3>
               <span className="font-mono text-[11px] tabular-nums text-slate-600">
                 in-sample tree fit={result.conditions.in_sample_accuracy_pct}% · {result.conditions.rules.length} leaf rules
@@ -697,6 +942,152 @@ export function SimulationLabPanel({
               </table>
             </div>
           </div>
+
+          {/* 6. Independent Baseline Model Comparison */}
+          {result.independent_models && (
+            <div className="rounded-lg border border-slate-200 bg-white p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                  6. Independent Modelling Assumptions Comparison (Models A / B / C)
+                  {onOpenDocs && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenDocs("simulation-lab", "sim-independent")}
+                      className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                    >
+                      <BookOpen className="h-2.5 w-2.5" />
+                      Docs
+                    </button>
+                  )}
+                </h3>
+                <span className="font-mono text-[11px] tabular-nums text-slate-600">
+                  n={result.independent_models.sample_size} · risk agreement=
+                  {result.independent_models.agreement_metrics.risk_regime_agreement_pct}% · mean divergence=
+                  {result.independent_models.agreement_metrics.mean_divergence_score.toFixed(3)}
+                </span>
+              </div>
+              <p className="mb-3 text-[11px] text-slate-500">
+                {result.independent_models.disclosure}
+              </p>
+
+              <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+                {result.independent_models.model_descriptions.map((m) => (
+                  <div key={m.id} className="rounded border border-slate-200 bg-slate-50 p-3 text-[11px]">
+                    <div className="font-semibold text-slate-900">{m.name}</div>
+                    <div className="mt-0.5 font-mono text-[10px] text-indigo-700">{m.paradigm}</div>
+                    <div className="mt-1 text-slate-600">{m.core_assumptions}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mb-4 grid grid-cols-2 gap-3 font-mono text-[11px] tabular-nums sm:grid-cols-4">
+                <div className="rounded border border-slate-200 p-3">
+                  <div className="font-sans text-[10.5px] text-slate-500">Horizon ρ (A vs B)</div>
+                  <div className="mt-1 text-sm font-semibold text-slate-900">
+                    {result.independent_models.agreement_metrics.horizon_spearman_a_vs_b.toFixed(3)}
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    MAE {result.independent_models.agreement_metrics.horizon_mae_years_a_vs_b} yrs
+                  </div>
+                </div>
+                <div className="rounded border border-slate-200 p-3">
+                  <div className="font-sans text-[10.5px] text-slate-500">Alignment Gap ρ (A vs B)</div>
+                  <div className="mt-1 text-sm font-semibold text-slate-900">
+                    {result.independent_models.agreement_metrics.alignment_gap_spearman_a_vs_b.toFixed(3)}
+                  </div>
+                  <div className="text-[10px] text-slate-500">rank agreement</div>
+                </div>
+                <div className="rounded border border-slate-200 p-3">
+                  <div className="font-sans text-[10.5px] text-slate-500">Escalation ρ (A vs C)</div>
+                  <div className="mt-1 text-sm font-semibold text-slate-900">
+                    {result.independent_models.agreement_metrics.escalation_spearman_a_vs_c.toFixed(3)}
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    MAE {result.independent_models.agreement_metrics.escalation_mae_a_vs_c.toFixed(3)}
+                  </div>
+                </div>
+                <div className="rounded border border-slate-200 p-3">
+                  <div className="font-sans text-[10.5px] text-slate-500">Risk Bucket Agreement</div>
+                  <div className="mt-1 text-sm font-semibold text-emerald-700">
+                    {result.independent_models.agreement_metrics.risk_regime_agreement_pct}%
+                  </div>
+                  <div className="text-[10px] text-slate-500">A vs C (low/mid/high)</div>
+                </div>
+              </div>
+
+              <div className="mb-3 flex flex-wrap gap-4 text-[10.5px]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-semibold text-slate-700">Model B Regimes:</span>
+                  {result.independent_models.regime_distributions.model_b_compute_econ.map((r) => (
+                    <span
+                      key={r.regime}
+                      className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-slate-700"
+                    >
+                      {r.regime.replace(/_/g, " ")} {r.share_pct}%
+                    </span>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-semibold text-slate-700">Model C Regimes:</span>
+                  {result.independent_models.regime_distributions.model_c_game_theory.map((r) => (
+                    <span
+                      key={r.regime}
+                      className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-slate-700"
+                    >
+                      {r.regime.replace(/_/g, " ")} {r.share_pct}%
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="overflow-x-auto rounded border border-slate-200">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Top Divergent Scenario</th>
+                      <th className="px-3 py-2 text-right font-medium">Horizon A / B</th>
+                      <th className="px-3 py-2 text-right font-medium">Gap A / B</th>
+                      <th className="px-3 py-2 text-right font-medium">Risk A / C</th>
+                      <th className="px-3 py-2 text-right font-medium">Divergence</th>
+                      <th className="px-3 py-2 font-medium">Primary Driver</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-[11px]">
+                    {result.independent_models.top_divergent_cases.map((row) => (
+                      <tr key={row.id} className="hover:bg-slate-50">
+                        <td className="px-3 py-2 font-medium text-slate-800">
+                          {row.source === "corpus" && onSelectScenario ? (
+                            <button
+                              type="button"
+                              onClick={() => onSelectScenario(row.id)}
+                              className="text-left text-indigo-700 hover:underline"
+                            >
+                              {row.title}
+                            </button>
+                          ) : (
+                            row.title
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700">
+                          {row.model_a_horizon_years}y / {row.model_b_horizon_years}y
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700">
+                          {row.model_a_alignment_lag.toFixed(2)} / {row.model_b_alignment_gap.toFixed(2)}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700">
+                          {row.model_a_flashpoint_risk.toFixed(2)} / {row.model_c_escalation_risk.toFixed(2)}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums text-rose-700">
+                          {row.divergence_score.toFixed(3)}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">{row.divergence_driver}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

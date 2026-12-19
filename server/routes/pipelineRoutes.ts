@@ -239,7 +239,7 @@ export function registerPipelineAndTransferRoutes(
           random_seed: result.experiment.random_seed,
           count: resolvedCount,
           signals: Array.isArray(body.signals) ? body.signals : [],
-          use_ollama: Boolean(body.use_ollama),
+          use_ollama: body.use_ollama,
           model: body.model,
           temperature: body.temperature,
           classification: body.classification ?? null,
@@ -248,6 +248,7 @@ export function registerPipelineAndTransferRoutes(
           evidence_weight: body.evidence_weight ?? null,
           exclude_unverified_sources: body.exclude_unverified_sources ?? true,
           previous_publication_state: result.diagnostic_gate.publication_state,
+          source_scenarios: result.scenarios,
         });
       }
       return res.json({
@@ -279,6 +280,7 @@ export function registerPipelineAndTransferRoutes(
       evidence_weight?: number | null;
       exclude_unverified_sources?: boolean | null;
       previous_publication_state?: PublicationState | null;
+      source_scenarios?: Array<{ assembled_data?: { provenance?: Record<string, unknown> } }>;
     };
     if (!Array.isArray(body?.signals) || body.signals.length === 0) {
       return res.status(400).json({
@@ -293,7 +295,7 @@ export function registerPipelineAndTransferRoutes(
         random_seed: body.random_seed ?? 200,
         count: body.count,
         signals: body.signals,
-        use_ollama: Boolean(body.use_ollama),
+        use_ollama: body.use_ollama,
         model: body.model,
         temperature: body.temperature,
         classification: body.classification ?? null,
@@ -302,6 +304,7 @@ export function registerPipelineAndTransferRoutes(
         evidence_weight: body.evidence_weight ?? null,
         exclude_unverified_sources: body.exclude_unverified_sources ?? true,
         previous_publication_state: body.previous_publication_state ?? "blocked",
+        source_scenarios: body.source_scenarios,
       });
       return res.json({
         ...result,

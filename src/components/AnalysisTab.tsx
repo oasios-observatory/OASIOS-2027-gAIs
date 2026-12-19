@@ -3,6 +3,7 @@ import type { User } from "firebase/auth";
 import {
   Activity,
   BarChart3,
+  BookOpen,
   CheckSquare,
   Compass,
   FileCheck2,
@@ -15,6 +16,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import type { DocSectionId } from "./DocumentationTab";
 import { SimulationLabPanel } from "./SimulationLabPanel";
 import {
   deleteForesightScorecardDoc,
@@ -85,6 +87,7 @@ export function AnalysisTab({
   onCustomPhaseSpaceChange,
   onRefresh,
   onSelectScenario,
+  onOpenDocs,
 }: {
   user?: User | null;
   comparative: ComparativeStats | null;
@@ -96,6 +99,7 @@ export function AnalysisTab({
   onCustomPhaseSpaceChange?: (next: CustomPhaseSpaceConfig) => void;
   onRefresh?: () => Promise<void>;
   onSelectScenario?: (scenarioId: string) => void;
+  onOpenDocs?: (section: DocSectionId, anchor?: string) => void;
 }) {
   const [view, setView] = useState<AnalysisView>("synthesis");
 
@@ -445,26 +449,48 @@ export function AnalysisTab({
           )}
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-1 rounded-md bg-slate-100 p-1">
-          {views.map((item) => {
-            const Icon = item.icon;
-            const active = view === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setView(item.key)}
-                className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
-                  active
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {item.label}
-              </button>
-            );
-          })}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1 rounded-md bg-slate-100 p-1">
+            {views.map((item) => {
+              const Icon = item.icon;
+              const active = view === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setView(item.key)}
+                  className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                    active
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+          {onOpenDocs && (
+            <button
+              type="button"
+              onClick={() => {
+                const target: Record<AnalysisView, DocSectionId> = {
+                  synthesis: "ontology",
+                  signals: "signals",
+                  "phase-space": "ontology",
+                  correlations: "ontology",
+                  provenance: "validation",
+                  "simulation-lab": "simulation-lab",
+                };
+                onOpenDocs(target[view]);
+              }}
+              className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 whitespace-nowrap shrink-0"
+            >
+              <BookOpen className="h-3 w-3" />
+              View Docs
+            </button>
+          )}
         </div>
       </div>
 
@@ -1974,7 +2000,7 @@ export function AnalysisTab({
 
       {/* View 6: Simulation Lab */}
       {view === "simulation-lab" && (
-        <SimulationLabPanel onSelectScenario={onSelectScenario} />
+        <SimulationLabPanel onSelectScenario={onSelectScenario} onOpenDocs={onOpenDocs} />
       )}
     </div>
   );

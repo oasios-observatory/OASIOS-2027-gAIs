@@ -385,3 +385,120 @@ export function attachDiagnosticGateToExperiment(input: {
   };
   return gate;
 }
+
+export interface DerivedLlmSettings {
+  use_ollama: boolean;
+  model: string | null;
+  temperature: number | null;
+}
+
+export interface ResolvedResampleLlmSettings {
+  use_ollama: boolean;
+  model: string | undefined;
+  temperature: number | null | undefined;
+  use_ollama_source: "inherited" | "explicit" | "default";
+  model_source: "inherited" | "explicit" | "default";
+  temperature_source: "inherited" | "explicit" | "default";
+  source_batch_use_ollama: boolean;
+  source_batch_model: string | null;
+}
+
+export function deriveLlmSettingsFromScenarios(
+  scenarios: Array<{ assembled_data?: { provenance?: Record<string, unknown> } }>
+): DerivedLlmSettings {
+  let useOllama = false;
+  const modelCounts = new Map<string, number>();
+  const tempCounts = new Map<number, number>();
+
+  for (const sc of scenarios) {
+    const prov = sc.assembled_data?.provenance;
+    if (!prov) continue;
+    if (prov.ollama_requested === true) {
+      useOllama = true;
+    }
+    if (typeof prov.ollama_target_model === "string" && prov.ollama_target_model.trim()) {
+      const m = prov.ollama_target_model.trim();
+      modelCounts.set(m, (modelCounts.get(m) ?? 0) + 1);
+    }
+    if (typeof prov.llm_temperature === "number" && Number.isFinite(prov.llm_temperature)) {
+      const t = prov.llm_temperature;
+      tempCounts.set(t, (tempCounts.get(t) ?? 0) + 1);
+    }
+  }
+
+  let topModel: string | null = null;
+  let topModelCount = 0;
+  for (const [m, count] of modelCounts.entries()) {
+    if (count > topModelCount) {
+      topModel = m;
+      topModelCount = count;
+    }
+  }
+
+  let topTemp: number | null = null;
+  let topTempCount = 0;
+  for (const [t, count] of tempCounts.entries()) {
+    if (count > topTempCount) {
+      topTemp = t;
+      topTempCount = count;
+    }
+  }
+
+  return {
+    use_ollama: useOllama,
+    model: topModel,
+    temperature: topTemp,
+  };
+}
+
+export function resolveResampleLlmSettings(
+  sourceScenarios: Array<{ assembled_data?: { provenance?: Record<string, unknown> } }>,
+  requested: {
+    useOllama?: boolean;
+    model?: string;
+    temperature?: number | null;
+  }
+): ResolvedResampleLlmSettings {
+  const hasSource = sourceScenarios.length > 0;
+  const derived = deriveLlmSettingsFromScenarios(sourceScenarios);
+
+  const hasExplicitUseOllama = requested.useOllama !== undefined;
+  const useOllama = hasExplicitUseOllama
+    ? requested.useOllama === true
+    : derived.use_ollama;
+  const useOllamaSource: ResolvedResampleLlmSettings["use_ollama_source"] =
+    hasExplicitUseOllama ? "explicit" : hasSource ? "inherited" : "default";
+
+  const hasExplicitModel =
+    requested.model !== undefined && requested.model.trim() !== "";
+  const effectiveModel = hasExplicitModel
+    ? requested.model!.trim()
+    : derived.model ?? undefined;
+  const modelSource: ResolvedResampleLlmSettings["model_source"] = hasExplicitModel
+    ? "explicit"
+    : derived.model !== null
+      ? "inherited"
+      : "default";
+
+  const hasExplicitTemp = requested.temperature !== undefined;
+  const effectiveTemp = hasExplicitTemp
+    ? requested.temperature
+    : derived.temperature;
+  const tempSource: ResolvedResampleLlmSettings["temperature_source"] = hasExplicitTemp
+    ? "explicit"
+    : derived.temperature !== null
+      ? "inherited"
+      : "default";
+
+  return {
+    use_ollama: useOllama,
+    model: effectiveModel,
+    temperature: effectiveTemp,
+    use_ollama_source: useOllamaSource,
+    model_source: modelSource,
+    temperature_source: tempSource,
+    source_batch_use_ollama: derived.use_ollama,
+    source_batch_model: derived.model,
+  };
+}
+

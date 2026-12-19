@@ -795,15 +795,15 @@ export function PdfReportTab({
                   [
                     "Empirical Panel",
                     `${data.empirical_layer?.summary_status ?? "insufficient_data"}`,
-                    `${data.empirical_layer?.observations_count ?? 0} quantitative obs across ${data.empirical_layer?.indicators.length ?? 4} indicators`,
+                    `${data.empirical_layer?.verified_observations_count ?? 0} verified${(data.empirical_layer?.illustrative_seed_count ?? 0) > 0 ? ` · ${data.empirical_layer?.illustrative_seed_count} seed` : ""} across ${data.empirical_layer?.indicators.length ?? 4} indicators`,
                   ],
                   [
                     "External Validity",
-                    `${data.external_validity?.resolved_count ?? 0}/${data.external_validity?.total_questions ?? 0} resolved`,
+                    `${data.external_validity?.prospective_resolved_count ?? data.external_validity?.resolved_count ?? 0} prosp · ${data.external_validity?.open_count ?? 0} open`,
                     data.external_validity?.mean_brier_score !== null &&
                     data.external_validity?.mean_brier_score !== undefined
-                      ? `Mean Brier = ${data.external_validity.mean_brier_score.toFixed(4)}`
-                      : data.external_validity?.calibration_status ?? "insufficient_data",
+                      ? `Brier=${data.external_validity.mean_brier_score.toFixed(4)}${data.external_validity.brier_skill_score !== null && data.external_validity.brier_skill_score !== undefined ? ` · BSS=${data.external_validity.brier_skill_score >= 0 ? "+" : ""}${data.external_validity.brier_skill_score.toFixed(3)}` : ""}`
+                      : `${data.external_validity?.calibration_status ?? "insufficient_data"}${(data.external_validity?.backfill_resolved_count ?? 0) > 0 ? ` (${data.external_validity?.backfill_resolved_count} backfill)` : ""}`,
                   ],
                 ].map(([label, val, sub]) => (
                   <div

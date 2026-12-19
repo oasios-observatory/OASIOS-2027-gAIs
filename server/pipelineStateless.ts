@@ -28,6 +28,7 @@ import {
   buildEvidenceSignalLinks,
   buildScenarioRecordWithValidation,
   resolveExperimentDefaults,
+  resolveResampleLlmSettings,
 } from "./pipelineShared.ts";
 import { generateNarrativeWithOptionalOllama } from "./scenarioEngine.ts";
 import {
@@ -259,9 +260,9 @@ export async function executeExperimentStateless(input: {
 
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
-  const defaultName = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
+  const shortStamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
     now.getDate()
-  )} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  )} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
   const startedAt = now.toISOString();
   const experimentId = input.experiment_id || crypto.randomUUID();
@@ -269,6 +270,13 @@ export async function executeExperimentStateless(input: {
     typeof input.random_seed === "number"
       ? Math.trunc(input.random_seed)
       : expDefaults.random_seed ?? expDefaults.default_random_seed;
+  const methodLabels: Record<GenerationMethod, string> = {
+    speculative: "Speculative",
+    evidence_based: "Evidence-Based",
+    genetic: "Genetic",
+    multi_asi: "Multi-ASI",
+  };
+  const defaultName = `${methodLabels[input.generation_method]} Batch · Seed ${baseSeed} · ${shortStamp}`;
   const existingCount = Math.max(0, Math.trunc(input.existing_parameter_count ?? 0));
   const count = requestedCount;
   const isEvidence = input.generation_method === "evidence_based";
@@ -457,6 +465,7 @@ export async function resampleBlockedEvidenceStateless(input: {
   exclude_unverified_sources?: boolean | null;
   existing_signal_usage?: Record<string, number> | null;
   previous_publication_state?: PublicationState | null;
+  source_scenarios?: Array<{ assembled_data?: { provenance?: Record<string, unknown> } }>;
 }) {
   const gateCfg = resolveDiagnosticGateConfig();
   const expDefaults = resolveExperimentDefaults();
@@ -464,6 +473,11 @@ export async function resampleBlockedEvidenceStateless(input: {
     gateCfg.min_resample_batch_count,
     Math.min(20, Math.trunc(input.count ?? gateCfg.min_resample_batch_count))
   );
+  const llmSettings = resolveResampleLlmSettings(input.source_scenarios ?? [], {
+    useOllama: input.use_ollama,
+    model: input.model,
+    temperature: input.temperature,
+  });
   const baseSeed =
     typeof input.random_seed === "number"
       ? Math.trunc(input.random_seed)
@@ -487,9 +501,9 @@ export async function resampleBlockedEvidenceStateless(input: {
       random_seed: saltedSeed,
       count: targetCount,
       signals: input.signals,
-      use_ollama: Boolean(input.use_ollama),
-      model: input.model,
-      temperature: input.temperature,
+      use_ollama: llmSettings.use_ollama,
+      model: llmSettings.model,
+      temperature: llmSettings.temperature,
       classification: attemptClassification,
       min_relevance: input.min_relevance ?? 0.15,
       max_signals: input.max_signals ?? null,
@@ -502,6 +516,14 @@ export async function resampleBlockedEvidenceStateless(input: {
         attempt_count: attempt,
         previous_publication_state: input.previous_publication_state ?? "blocked",
         recovered: false,
+        use_ollama: llmSettings.use_ollama,
+        model: llmSettings.model ?? null,
+        temperature: llmSettings.temperature ?? null,
+        use_ollama_source: llmSettings.use_ollama_source,
+        model_source: llmSettings.model_source,
+        temperature_source: llmSettings.temperature_source,
+        source_batch_use_ollama: llmSettings.source_batch_use_ollama,
+        source_batch_model: llmSettings.source_batch_model,
       },
     });
     bestResult = candidate;
@@ -520,6 +542,14 @@ export async function resampleBlockedEvidenceStateless(input: {
     attempt_count: attemptsRun,
     previous_publication_state: input.previous_publication_state ?? "blocked",
     recovered,
+    use_ollama: llmSettings.use_ollama,
+    model: llmSettings.model ?? null,
+    temperature: llmSettings.temperature ?? null,
+    use_ollama_source: llmSettings.use_ollama_source,
+    model_source: llmSettings.model_source,
+    temperature_source: llmSettings.temperature_source,
+    source_batch_use_ollama: llmSettings.source_batch_use_ollama,
+    source_batch_model: llmSettings.source_batch_model,
   };
   bestResult.diagnostic_gate = {
     ...bestResult.diagnostic_gate,

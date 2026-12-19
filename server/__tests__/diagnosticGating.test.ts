@@ -501,3 +501,139 @@ test("stateless programmatic re-sampling recovers blocked evidence batch and rep
   assert.ok((clearedReportGate.metrics.evidence_n_eff ?? 0) >= 10.0);
   assert.equal(clearedReportGate.publication_state, "cleared");
 });
+
+test("re-sampling inherits LLM settings when omitted and respects explicit use_ollama=false override", async () => {
+  const originalFetch = globalThis.fetch;
+  const capturedBodies: Array<{ model?: string; options?: { temperature?: number } }> = [];
+  globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    const u = String(url);
+    if (u.endsWith("/api/tags")) {
+      return new Response(
+        JSON.stringify({
+          models: [
+            {
+              name: "qwen2.5:3b",
+              model: "qwen2.5:3b",
+              digest: "sha256:resampleinherit001",
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (u.endsWith("/api/generate")) {
+      const body = JSON.parse(String(init?.body ?? "{}")) as {
+        model?: string;
+        options?: { temperature?: number };
+      };
+      capturedBodies.push(body);
+      const sample = synthesizeScenarioPayload(
+        createBaseParameters(),
+        "inherit-mock",
+        "evidence_based",
+        612
+      );
+      return new Response(
+        JSON.stringify({ response: JSON.stringify(sample) }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    throw new Error(`Unexpected fetch URL: ${u}`);
+  }) as typeof fetch;
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "oasios-inherit-test-"));
+  const storePath = path.join(tmpDir, "oasios_store.json");
+  try {
+    const corpus = buildDiverseCorpus();
+    const testStore = new OasiosStore(storePath);
+    for (const sig of corpus) {
+      testStore.signals.set(sig.id, sig);
+    }
+
+    // Source batch generated with qwen2.5:3b at temperature 0.35
+    const sourceExp = testStore.createExperiment({
+      name: "llm_source_batch",
+      generation_method: "evidence_based",
+      random_seed: 610,
+    });
+    const sourceRun = await testStore.runExperiment(sourceExp.id, {
+      count: 2,
+      useOllama: true,
+      model: "qwen2.5:3b",
+      temperature: 0.35,
+      evidence_weight: 0.85,
+    });
+    assert.equal(sourceRun.scenarios[0].assembled_data.provenance.ollama_requested, true);
+    assert.equal(sourceRun.scenarios[0].assembled_data.provenance.ollama_target_model, "qwen2.5:3b");
+    assert.equal(sourceRun.scenarios[0].assembled_data.provenance.llm_temperature, 0.35);
+
+    // 1. Stateful resample with no use_ollama/model/temperature -> inherits all three
+    capturedBodies.length = 0;
+    const inherited = await testStore.resampleBlockedEvidenceBatch(sourceExp.id, {
+      count: 5,
+    });
+    assert.ok(inherited.scenarios.length > 0);
+    for (const sc of inherited.scenarios) {
+      assert.equal(sc.assembled_data.provenance.ollama_requested, true);
+      assert.equal(sc.assembled_data.provenance.ollama_target_model, "qwen2.5:3b");
+      assert.equal(sc.assembled_data.provenance.llm_temperature, 0.35);
+    }
+    assert.ok(capturedBodies.some((b) => b.model === "qwen2.5:3b" && b.options?.temperature === 0.35));
+    const inhProv = inherited.diagnostic_gate.resample_provenance;
+    assert.equal(inhProv?.use_ollama, true);
+    assert.equal(inhProv?.model, "qwen2.5:3b");
+    assert.equal(inhProv?.temperature, 0.35);
+    assert.equal(inhProv?.use_ollama_source, "inherited");
+    assert.equal(inhProv?.model_source, "inherited");
+    assert.equal(inhProv?.temperature_source, "inherited");
+    assert.equal(inhProv?.source_batch_use_ollama, true);
+    assert.equal(inhProv?.source_batch_model, "qwen2.5:3b");
+
+    // 2. Stateful resample with explicit use_ollama=false -> deterministic template generator
+    capturedBodies.length = 0;
+    const explicitOff = await testStore.resampleBlockedEvidenceBatch(sourceExp.id, {
+      count: 5,
+      useOllama: false,
+    });
+    assert.equal(capturedBodies.length, 0);
+    for (const sc of explicitOff.scenarios) {
+      assert.equal(sc.assembled_data.provenance.ollama_requested, false);
+      assert.equal(sc.model_name, "oasios-deterministic-template-v2");
+    }
+    const offProv = explicitOff.diagnostic_gate.resample_provenance;
+    assert.equal(offProv?.use_ollama, false);
+    assert.equal(offProv?.use_ollama_source, "explicit");
+    assert.equal(offProv?.source_batch_use_ollama, true);
+    assert.equal(offProv?.source_batch_model, "qwen2.5:3b");
+
+    // 3. Stateless resample with source_scenarios and omitted use_ollama -> inherits
+    capturedBodies.length = 0;
+    const statelessInherited = await resampleBlockedEvidenceStateless({
+      source_experiment_id: sourceExp.id,
+      source_experiment_name: sourceExp.name,
+      random_seed: 615,
+      count: 5,
+      signals: corpus,
+      previous_publication_state: "flagged",
+      source_scenarios: sourceRun.scenarios,
+    });
+    assert.equal(statelessInherited.scenarios[0].assembled_data.provenance.ollama_requested, true);
+    assert.equal(statelessInherited.scenarios[0].assembled_data.provenance.ollama_target_model, "qwen2.5:3b");
+    assert.equal(statelessInherited.diagnostic_gate.resample_provenance?.use_ollama_source, "inherited");
+    assert.equal(statelessInherited.diagnostic_gate.resample_provenance?.model_source, "inherited");
+    assert.equal(statelessInherited.diagnostic_gate.resample_provenance?.temperature_source, "inherited");
+
+    // 4. Verify clarified EVIDENCE_LOW_SAMPLE_COUNT message on the 2-scenario source batch
+    const lowSampleFlag = sourceRun.diagnostic_gate.flag_reasons.find(
+      (r) => r.code === "EVIDENCE_LOW_SAMPLE_COUNT"
+    );
+    assert.ok(lowSampleFlag, "Expected EVIDENCE_LOW_SAMPLE_COUNT flag on 2-scenario batch");
+    assert.match(lowSampleFlag.message, /below the 3-scenario minimum/i);
+    assert.match(lowSampleFlag.message, /regardless of scenario quality/i);
+    assert.match(lowSampleFlag.message, /at least 5 scenarios/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+

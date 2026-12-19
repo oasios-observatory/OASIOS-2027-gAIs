@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
   Code2,
   Cpu,
+  FlaskConical,
   GitMerge,
   Layers,
   Radio,
@@ -16,13 +17,14 @@ interface SchemasPayload {
   scenario_schema: Record<string, unknown> | null;
 }
 
-type DocSectionId =
+export type DocSectionId =
   | "overview"
   | "methodology"
   | "ontology"
   | "scenario-schema"
   | "validation"
   | "signals"
+  | "simulation-lab"
   | "api";
 
 interface DocSectionMeta {
@@ -146,8 +148,37 @@ const SECTIONS: DocSectionMeta[] = [
     ],
   },
   {
+    id: "simulation-lab",
+    title: "7. Simulation Lab & Independent Baselines",
+    summary: "30D Gower k-medoids attractors, Morris sensitivity, robustness sweeps, tipping points, CART rules, and Models A/B/C.",
+    icon: FlaskConical,
+    keywords: [
+      "simulation",
+      "sweep",
+      "attractors",
+      "k-medoids",
+      "silhouette",
+      "gower",
+      "morris",
+      "sensitivity",
+      "robustness",
+      "jitter",
+      "ablation",
+      "tvd",
+      "tipping",
+      "nonlinear",
+      "cart",
+      "gini",
+      "independent",
+      "compute-economics",
+      "game-theoretic",
+      "spearman",
+      "divergence",
+    ],
+  },
+  {
     id: "api",
-    title: "7. API, Transfer & Configuration",
+    title: "8. API, Transfer & Configuration",
     summary: "REST endpoints, database export/import merge, local startup, and environment variables.",
     icon: Terminal,
     keywords: [
@@ -162,6 +193,7 @@ const SECTIONS: DocSectionMeta[] = [
       "import",
       "merge",
       "health",
+      "sweep",
     ],
   },
 ];
@@ -252,11 +284,40 @@ const PARAMETER_DIMENSIONS: Array<{
   },
 ];
 
-export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }) {
-  const [activeSection, setActiveSection] = useState<DocSectionId>("overview");
+export function DocumentationTab({
+  schemas,
+  initialSection = null,
+  initialAnchor = null,
+  onSectionFocused,
+}: {
+  schemas: SchemasPayload | null;
+  initialSection?: DocSectionId | null;
+  initialAnchor?: string | null;
+  onSectionFocused?: () => void;
+}) {
+  const [activeSection, setActiveSection] = useState<DocSectionId>(
+    initialSection ?? "overview"
+  );
   const [query, setQuery] = useState("");
   const [showRawParamSchema, setShowRawParamSchema] = useState(false);
   const [showRawScenarioSchema, setShowRawScenarioSchema] = useState(false);
+
+  useEffect(() => {
+    if (!initialSection) return;
+    setActiveSection(initialSection);
+    setQuery("");
+    if (initialAnchor) {
+      const timer = window.setTimeout(() => {
+        const el = document.getElementById(initialAnchor);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+        onSectionFocused?.();
+      }, 60);
+      return () => window.clearTimeout(timer);
+    }
+    onSectionFocused?.();
+  }, [initialSection, initialAnchor, onSectionFocused]);
 
   const matchingSections = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -861,6 +922,323 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
           </div>
         )}
 
+        {activeSection === "simulation-lab" && (
+          <div className="space-y-5 rounded-lg border border-slate-200 bg-white p-6">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">
+                Simulation Lab &amp; Independent Baselines
+              </h2>
+              <p className="mt-1 text-xs text-slate-600">
+                Unified deterministic sweep engine (<code>POST /api/analysis/sweep</code>) for
+                exploring how the 30-parameter OASIOS schema, cross-field repair rules, trajectory
+                dynamics, and two structurally independent analytical baselines behave under
+                systematic variation.
+              </p>
+            </div>
+
+            <div className="rounded border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-950">
+              <div className="font-semibold">Methodological Scope Disclosure</div>
+              <p className="mt-1 leading-relaxed text-[11px] text-amber-900">
+                Simulation Lab diagnostics characterize internal properties of the OASIOS
+                parameter schema, cross-field repair rules, and stylized analytical models. They{" "}
+                <strong>do not</strong> represent confirmed real-world event probabilities or
+                empirical forecast frequencies. Real-world calibration requires verified external
+                observations and prospective resolution of pre-registered foresight scorecards.
+              </p>
+            </div>
+
+            <div className="rounded border border-slate-200 bg-slate-50 p-4 text-xs space-y-2">
+              <div className="font-semibold text-slate-900">Sweep Controls &amp; Reproducibility</div>
+              <p className="text-[11px] leading-relaxed text-slate-600">
+                Every run uses a seeded deterministic Mulberry32 PRNG so identical settings
+                reproduce identical basins, elementary effects, perturbations, scans, and tree
+                splits.
+              </p>
+              <div className="grid grid-cols-1 gap-2 pt-1 text-[11px] sm:grid-cols-2 lg:grid-cols-3">
+                <div className="rounded border border-slate-200 bg-white p-2.5">
+                  <div className="font-semibold text-slate-900">Ensemble Source</div>
+                  <div className="mt-0.5 text-slate-600">
+                    <code>hybrid</code> (corpus + synthetic backfill), <code>synthetic</code>{" "}
+                    (pure schema sample), or <code>corpus</code> (saved scenarios only).
+                  </div>
+                </div>
+                <div className="rounded border border-slate-200 bg-white p-2.5">
+                  <div className="font-semibold text-slate-900">Target Metric</div>
+                  <div className="mt-0.5 text-slate-600">
+                    Continuous output tracked by Morris, jitter, ablation, and tipping-point scans:
+                    <code>max_alignment_lag</code>, <code>peak_flashpoint_risk</code>,{" "}
+                    <code>horizon_years</code>, or <code>deception_risk</code>.
+                  </div>
+                </div>
+                <div className="rounded border border-slate-200 bg-white p-2.5">
+                  <div className="font-semibold text-slate-900">Condition Target</div>
+                  <div className="mt-0.5 text-slate-600">
+                    Discrete label explained by the CART tree: <code>transition_regime</code>,{" "}
+                    <code>emergence_mode</code>, <code>takeoff_speed</code>, or{" "}
+                    <code>high_flashpoint_risk</code>.
+                  </div>
+                </div>
+                <div className="rounded border border-slate-200 bg-white p-2.5">
+                  <div className="font-semibold text-slate-900">Focus Scan Driver</div>
+                  <div className="mt-0.5 text-slate-600">
+                    Forces a chosen numeric parameter to be included in the 1D tipping-point grid
+                    scans alongside the top sensitivity drivers.
+                  </div>
+                </div>
+                <div className="rounded border border-slate-200 bg-white p-2.5">
+                  <div className="font-semibold text-slate-900">Sample Size &amp; Seed</div>
+                  <div className="mt-0.5 text-slate-600">
+                    Controls ensemble size (default <code>n=80</code>) and PRNG seed (default{" "}
+                    <code>2026</code>) for exact replication across experiments.
+                  </div>
+                </div>
+                <div className="rounded border border-slate-200 bg-white p-2.5">
+                  <div className="font-semibold text-slate-900">Quick Jump</div>
+                  <div className="mt-1 flex flex-wrap gap-1.5 text-[10.5px]">
+                    {[
+                      ["sim-attractors", "1. Attractors"],
+                      ["sim-sensitivity", "2. Morris"],
+                      ["sim-robustness", "3. Robustness"],
+                      ["sim-transitions", "4. Tipping Points"],
+                      ["sim-conditions", "5. Rules"],
+                      ["sim-independent", "6. Models A/B/C"],
+                    ].map(([id, label]) => (
+                      <a
+                        key={id}
+                        href={`#${id}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }}
+                        className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-medium text-indigo-700 hover:bg-indigo-100"
+                      >
+                        {label}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="sim-attractors" className="scroll-mt-20 rounded border border-slate-200 p-4 text-xs space-y-2">
+              <h3 className="text-sm font-semibold text-slate-900">
+                1. Scenario Attractors (30D Gower k-medoids Basins)
+              </h3>
+              <p className="leading-relaxed text-slate-600">
+                Computes pairwise mixed-type <strong>30D Gower distances</strong> across numeric,
+                integer, and categorical parameters (using the shared distance metric from{" "}
+                <code>Analysis</code>), then runs deterministic <strong>k-medoids</strong>{" "}
+                clustering over candidate cluster counts <code>k = 2..maxK</code> (up to 6). The
+                partition maximizing the average <strong>silhouette score</strong> is returned as
+                the scenario attractor basins.
+              </p>
+              <ul className="list-disc space-y-1 pl-4 text-[11px] text-slate-600">
+                <li>
+                  <strong>Silhouette score</strong>: Ranges from <code>-1</code> to <code>+1</code>;
+                  higher values indicate tighter, better-separated scenario basins.
+                </li>
+                <li>
+                  <strong>Basin share &amp; posture</strong>: Shows relative ensemble mass and
+                  dominant emergence mode, takeoff speed, transition regime, and corrigibility.
+                </li>
+                <li>
+                  <strong>Medoid exemplar</strong>: Actual nearest-center scenario from the run
+                  (clickable straight into the Scenarios inspector when drawn from the corpus).
+                </li>
+              </ul>
+            </div>
+
+            <div id="sim-sensitivity" className="scroll-mt-20 rounded border border-slate-200 p-4 text-xs space-y-2">
+              <h3 className="text-sm font-semibold text-slate-900">
+                2. Global Parameter Sensitivity (30D Morris Elementary Effects)
+              </h3>
+              <p className="leading-relaxed text-slate-600">
+                Runs full 30-dimensional Morris One-At-a-Time (OAT) screening across all{" "}
+                <strong>16 numeric parameters</strong> (normalized step{" "}
+                <code>Δ = 0.20</code>) and all <strong>14 categorical enums</strong> (single-category
+                flips to alternate valid domain options), with default <code>12</code> trajectories.
+                Use the panel&apos;s <code>All / Numeric / Categorical</code> filter to inspect each
+                group independently.
+              </p>
+              <ul className="list-disc space-y-1 pl-4 text-[11px] text-slate-600">
+                <li>
+                  <strong>μ* (mean absolute elementary effect)</strong>: Overall magnitude of a
+                  parameter&apos;s influence on the selected target metric, avoiding sign
+                  cancellation.
+                </li>
+                <li>
+                  <strong>σ (standard deviation of elementary effects)</strong>: Dispersion across
+                  trajectories — high <code>σ</code> relative to <code>μ*</code> indicates strong
+                  nonlinearity, thresholds, or cross-parameter interaction effects.
+                </li>
+                <li>
+                  <strong>Normalized importance</strong>: Scales the top-ranked parameter to{" "}
+                  <code>100%</code> for rapid visual triage.
+                </li>
+              </ul>
+            </div>
+
+            <div id="sim-robustness" className="scroll-mt-20 rounded border border-slate-200 p-4 text-xs space-y-2">
+              <h3 className="text-sm font-semibold text-slate-900">
+                3. Robustness &amp; Ablation Suite (3a–3d)
+              </h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-[11px]">
+                <div className="rounded border border-slate-200 bg-slate-50 p-3">
+                  <div className="font-semibold text-slate-900">3a. Numeric Jitter Perturbation</div>
+                  <p className="mt-1 text-slate-600">
+                    Applies uniform random jitter at <code>±5%</code>, <code>±10%</code>, and{" "}
+                    <code>±20%</code> of each numeric parameter&apos;s domain span. Reports
+                    cross-field repair trigger rate, transition-regime flip rate, mean Gower drift,
+                    and mean / p95 absolute output delta (<code>|Δy|</code>).
+                  </p>
+                </div>
+                <div className="rounded border border-slate-200 bg-slate-50 p-3">
+                  <div className="font-semibold text-slate-900">3b. Domain Midpoint-Lock Ablation</div>
+                  <p className="mt-1 text-slate-600">
+                    Holds each of the 10 ontology subsystems constant at its midpoint values while
+                    letting the remaining 9 vary. Higher <strong>variance reduction %</strong>{" "}
+                    indicates a subsystem drives a larger share of outcome spread.
+                  </p>
+                </div>
+                <div className="rounded border border-slate-200 bg-slate-50 p-3">
+                  <div className="font-semibold text-slate-900">3c. Rule-Threshold Sensitivity</div>
+                  <p className="mt-1 text-slate-600">
+                    Re-evaluates the ensemble under three alignment/deception/corrigibility rule
+                    thresholds: <code>strict (-0.10)</code> (align ≥ 0.60, decep cap 0.50, corr cap
+                    0.40), <code>baseline</code> (0.70 / 0.60 / 0.50), and{" "}
+                    <code>relaxed (+0.10)</code> (0.80 / 0.70 / 0.60) to quantify how strongly
+                    hard-coded invariants shape scenario outcomes.
+                  </p>
+                </div>
+                <div className="rounded border border-slate-200 bg-slate-50 p-3">
+                  <div className="font-semibold text-slate-900">3d. Signal-Corpus Robustness</div>
+                  <p className="mt-1 text-slate-600">
+                    Measures weak-signal pipeline sensitivity via{" "}
+                    <strong>Total Variation Distance (TVD)</strong> when dropping the single largest
+                    signal source (leave-top-source-out drift) and under a simulated{" "}
+                    <code>15%</code> classifier label-flip noise test.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div id="sim-transitions" className="scroll-mt-20 rounded border border-slate-200 p-4 text-xs space-y-2">
+              <h3 className="text-sm font-semibold text-slate-900">
+                4. Nonlinear Transition &amp; Tipping-Point Scans
+              </h3>
+              <p className="leading-relaxed text-slate-600">
+                Sweeps the selected focus driver and top Morris drivers across a dense{" "}
+                <strong>21-point 1D grid</strong> spanning each parameter&apos;s full valid domain
+                while anchoring other inputs at the ensemble reference profile. Each spark chart
+                highlights:
+              </p>
+              <ul className="list-disc space-y-1 pl-4 text-[11px] text-slate-600">
+                <li>
+                  <strong>Max step jump (<code>max Δ</code>)</strong>: Largest adjacent change in
+                  the target metric across the grid, locating steep gradients or threshold cliffs.
+                </li>
+                <li>
+                  <strong>Dashed amber vertical lines</strong>: Points where the trajectory{" "}
+                  <code>transition_regime</code> flips between discrete states.
+                </li>
+                <li>
+                  <strong>Red dots</strong>: Grid values where deterministic cross-field repair
+                  rules fired to enforce ontology consistency.
+                </li>
+              </ul>
+            </div>
+
+            <div id="sim-conditions" className="scroll-mt-20 rounded border border-slate-200 p-4 text-xs space-y-2">
+              <h3 className="text-sm font-semibold text-slate-900">
+                5. Interpretable Condition Rules (Depth-2 CART Tree)
+              </h3>
+              <p className="leading-relaxed text-slate-600">
+                Fits a shallow, human-readable <strong>depth-2 CART decision tree</strong> using{" "}
+                <strong>Gini impurity reduction</strong> over the sweep ensemble to extract compact{" "}
+                <code>IF … AND … THEN …</code> rules describing when a chosen regime, emergence
+                mode, takeoff speed, or high flashpoint risk emerges.
+              </p>
+              <ul className="list-disc space-y-1 pl-4 text-[11px] text-slate-600">
+                <li>
+                  <strong>Support</strong>: Count and percentage of ensemble scenarios matching the
+                  rule path.
+                </li>
+                <li>
+                  <strong>Purity %</strong>: Share of matching scenarios belonging to the predicted
+                  outcome class.
+                </li>
+                <li>
+                  <strong>Lift vs Base</strong>: Ratio of rule purity to the outcome&apos;s base
+                  rate in the full sweep (<code>&gt; 1.0×</code> means enrichment).
+                </li>
+                <li>
+                  <strong>In-sample caveat</strong>: Tree fit accuracy is measured in-sample on the
+                  current sweep — treat rules as hypothesis-generating summaries, not out-of-sample
+                  forecasts.
+                </li>
+              </ul>
+            </div>
+
+            <div id="sim-independent" className="scroll-mt-20 rounded border border-slate-200 p-4 text-xs space-y-2">
+              <h3 className="text-sm font-semibold text-slate-900">
+                6. Independent Modelling Assumptions Comparison (Models A / B / C)
+              </h3>
+              <p className="leading-relaxed text-slate-600">
+                Evaluates every scenario in the sweep across three structurally distinct models to
+                surface structural uncertainty and cross-model divergence:
+              </p>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3 text-[11px]">
+                <div className="rounded border border-slate-200 bg-slate-50 p-3">
+                  <div className="font-semibold text-slate-900">Model A · OASIOS Structural</div>
+                  <div className="mt-0.5 font-mono text-[10px] text-indigo-700">
+                    Rule-constrained trajectory
+                  </div>
+                  <p className="mt-1 text-slate-600">
+                    Uses <code>buildScenarioTrajectory()</code> over repaired 30D parameters to
+                    produce horizon, alignment lag, flashpoint risk, and transition regime.
+                  </p>
+                </div>
+                <div className="rounded border border-slate-200 bg-slate-50 p-3">
+                  <div className="font-semibold text-slate-900">
+                    Model B · Compute-Economics Takeoff
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-indigo-700">
+                    Logarithmic OOM crossing-time
+                  </div>
+                  <p className="mt-1 text-slate-600">
+                    Estimates effective log-OOMs/year progress from compute scaling, algorithmic
+                    efficiency, R&amp;D capital multiplier, actor parallelism, and hardware/energy
+                    drag toward a stylized 6-OOM threshold (reduced by recursive self-improvement).
+                    Classifies <code>compressive_takeoff</code> (≤6y),{" "}
+                    <code>sustained_scaling</code> (≤16y), or <code>slow_capital_drag</code>.
+                  </p>
+                </div>
+                <div className="rounded border border-slate-200 bg-slate-50 p-3">
+                  <div className="font-semibold text-slate-900">
+                    Model C · Game-Theoretic Racing
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-indigo-700">
+                    Logistic deterrence equilibrium
+                  </div>
+                  <p className="mt-1 text-slate-600">
+                    Balances defection payoff (race intensity, strategic decisiveness, polarity
+                    fragmentation, proliferation leakage) against verifiable deterrence (enforcement
+                    capacity, international coordination, interpretability, market concentration) via
+                    a logistic escalation curve.
+                  </p>
+                </div>
+              </div>
+              <p className="pt-1 text-[11px] leading-relaxed text-slate-600">
+                Comparison metrics include <strong>Spearman rank correlation (ρ)</strong>,{" "}
+                <strong>MAE</strong>, <strong>risk-bucket agreement %</strong>, regime
+                distributions across all three models, and the{" "}
+                <strong>top divergent scenarios</strong> ranked by composite divergence score so
+                analysts can inspect exactly where assumptions disagree.
+              </p>
+            </div>
+          </div>
+        )}
+
         {activeSection === "api" && (
           <div className="space-y-5 rounded-lg border border-slate-200 bg-white p-6">
             <div>
@@ -899,9 +1277,11 @@ export function DocumentationTab({ schemas }: { schemas: SchemasPayload | null }
                     ["GET/POST /api/signals/feeds", "List or register SSRF-safe live RSS/Atom feeds (plus /api/signals/feeds/sync)"],
                     ["GET /api/database/export", "Export portable JSON bundles (?scope=all|scenarios|signals&download=1)"],
                     ["POST /api/database/import", "Duplicate-checked dry-run inspection or merge into local store (/api/pipeline/prepare-database-merge)"],
-                    ["GET/POST /api/empirical/observations", "Manage quantitative empirical baseline indicator series"],
-                    ["GET/POST/PATCH /api/validity/scorecards", "Manage external validity foresight questions & Brier scores"],
-                    ["GET /api/analysis/suite & /api/report-data", "Statistical suite (30D Gower n_eff, CIs, scorecards) and PDF/HTML report payloads"],
+                    ["GET/POST /api/empirical/observations", "Manage quantitative empirical baseline indicator series (verified_external vs illustrative_seed)"],
+                    ["POST /api/empirical/observations/import", "Bulk CSV/JSON import with deduplication for quantitative empirical observations"],
+                    ["GET/POST/PATCH /api/validity/scorecards", "Manage pre-registered external validity foresight questions, lock resolutions, and compute prospective vs backfill Brier/BSS"],
+                    ["GET /api/analysis/suite & /api/report-data", "Statistical suite (30D Gower n_eff, CIs, scorecards, calibration bins) and PDF/HTML report payloads"],
+                    ["POST /api/analysis/sweep", "Run deterministic 30D Simulation Lab sweep (attractors, Morris sensitivity, robustness, tipping-point scans, CART rules, Models A/B/C)"],
                     ["GET /api/schemas & /api/reports", "Draft-07 JSON schemas and historical calibration reports"],
                     ["POST /api/evolution/run & /api/pipeline/evolve", "Execute NSGA-II genetic cross-breeding & mutation pipeline"],
                     ["GET /api/multi-asi/presets", "List curated Multi-ASI roster templates and domain option catalogs"],

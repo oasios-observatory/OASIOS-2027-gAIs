@@ -448,6 +448,14 @@ export interface DiagnosticGateAssessment {
     attempt_count?: number;
     previous_publication_state?: PublicationState | null;
     recovered?: boolean;
+    use_ollama?: boolean;
+    model?: string | null;
+    temperature?: number | null;
+    use_ollama_source?: "inherited" | "explicit" | "default";
+    model_source?: "inherited" | "explicit" | "default";
+    temperature_source?: "inherited" | "explicit" | "default";
+    source_batch_use_ollama?: boolean;
+    source_batch_model?: string | null;
   } | null;
 }
 

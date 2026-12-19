@@ -2363,7 +2363,7 @@ function drawEmpiricalAndProvenanceSection(
     const emp = data.empirical_layer;
     drawExplanationBox(
       c,
-      `Empirical Panel Adequacy Summary (${emp.summary_status})`,
+      `Empirical Panel Adequacy Summary (${emp.summary_status} | ${emp.verified_observations_count ?? 0} verified${(emp.illustrative_seed_count ?? 0) > 0 ? `, ${emp.illustrative_seed_count} illustrative seed` : ""})`,
       emp.note
     );
 
@@ -2409,24 +2409,49 @@ function drawEmpiricalAndProvenanceSection(
 
   if (data.external_validity) {
     const ev = data.external_validity;
+    const prospCount = ev.prospective_resolved_count ?? ev.resolved_count;
+    const brierLabel =
+      ev.mean_brier_score !== null
+        ? `Brier=${ev.mean_brier_score.toFixed(4)}${ev.brier_skill_score !== null && ev.brier_skill_score !== undefined ? ` | BSS=${ev.brier_skill_score >= 0 ? "+" : ""}${ev.brier_skill_score.toFixed(3)}` : ""}`
+        : `${ev.calibration_status}${(ev.backfill_resolved_count ?? 0) > 0 ? ` (${ev.backfill_resolved_count} backfill)` : ""}`;
     drawExplanationBox(
       c,
-      `External Validity & Foresight Calibration (${ev.resolved_count}/${ev.total_questions} resolved | ${ev.mean_brier_score !== null ? `Brier=${ev.mean_brier_score.toFixed(4)}` : ev.calibration_status})`,
+      `External Validity & Foresight Calibration (${prospCount} prospective | ${ev.open_count} open | ${brierLabel})`,
       ev.note
     );
+    if (ev.calibration_bins && prospCount > 0) {
+      drawTable(
+        c,
+        "Table 10B-i: Prospective Reliability Bins (Forecast Prob vs. Empirical YES Rate)",
+        [
+          { header: "Probability Bin", width: 42, mono: true },
+          { header: "n", width: 24, align: "right", mono: true },
+          { header: "Mean Forecast", width: 54, align: "right", mono: true },
+          { header: "Empirical YES Rate", width: 58, align: "right", mono: true },
+        ],
+        ev.calibration_bins.map((b) => [
+          b.label,
+          String(b.count),
+          b.mean_forecast_prob !== null ? `${Math.round(b.mean_forecast_prob * 100)}%` : "--",
+          b.empirical_yes_rate !== null ? `${Math.round(b.empirical_yes_rate * 100)}%` : "--",
+        ])
+      );
+    }
     if (ev.scorecards.length > 0) {
       drawTable(
         c,
         "Table 10B: Foresight Scorecards & Out-of-Sample Brier Calibration",
         [
-          { header: "Falsifiable Question", width: 72 },
+          { header: "Falsifiable Question", width: 64 },
+          { header: "Origin", width: 18, mono: true },
           { header: "Target", width: 24, mono: true },
-          { header: "Prob.", width: 18, align: "right", mono: true },
+          { header: "Prob.", width: 16, align: "right", mono: true },
           { header: "Status", width: 32, mono: true },
-          { header: "Brier", width: 32, align: "right", mono: true },
+          { header: "Brier", width: 24, align: "right", mono: true },
         ],
         ev.scorecards.slice(0, 20).map((card) => [
           card.question,
+          card.is_backfill ? "backfill" : "pre-reg",
           card.target_date,
           card.forecast_prob.toFixed(2),
           card.status,
@@ -2631,15 +2656,15 @@ export function generateOasiosPdfReport(input: {
       [
         "Empirical Panel",
         data.empirical_layer?.summary_status ?? "insufficient_data",
-        `${data.empirical_layer?.observations_count ?? 0} logged quantitative obs`,
+        `${data.empirical_layer?.verified_observations_count ?? 0} verified${(data.empirical_layer?.illustrative_seed_count ?? 0) > 0 ? ` | ${data.empirical_layer?.illustrative_seed_count} seed` : ""}`,
       ],
       [
         "External Validity",
-        `${data.external_validity?.resolved_count ?? 0}/${data.external_validity?.total_questions ?? 0} resolved`,
+        `${data.external_validity?.prospective_resolved_count ?? data.external_validity?.resolved_count ?? 0} prosp | ${data.external_validity?.open_count ?? 0} open`,
         data.external_validity?.mean_brier_score !== null &&
         data.external_validity?.mean_brier_score !== undefined
-          ? `Mean Brier = ${data.external_validity.mean_brier_score.toFixed(4)}`
-          : data.external_validity?.calibration_status ?? "insufficient_data",
+          ? `Brier=${data.external_validity.mean_brier_score.toFixed(4)}${data.external_validity.brier_skill_score !== null && data.external_validity.brier_skill_score !== undefined ? ` | BSS=${data.external_validity.brier_skill_score >= 0 ? "+" : ""}${data.external_validity.brier_skill_score.toFixed(3)}` : ""}`
+          : `${data.external_validity?.calibration_status ?? "insufficient_data"}${(data.external_validity?.backfill_resolved_count ?? 0) > 0 ? ` (${data.external_validity?.backfill_resolved_count} backfill)` : ""}`,
       ],
     ]);
 

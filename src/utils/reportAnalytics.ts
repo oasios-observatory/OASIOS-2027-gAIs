@@ -1542,9 +1542,23 @@ export function buildObservatoryHealth(
     (gov?.unverified_or_crowd_signals ?? 0) / Math.max(1, sig.summary.total_signals) < 0.35
       ? "Nominal"
       : "Attention";
-  const obsCount = data.empirical_layer?.observations_count ?? data.quantitative_observations?.length ?? 0;
-  const evResolved = data.external_validity?.resolved_count ?? 0;
+  const obsVerifiedCount =
+    data.empirical_layer?.verified_observations_count ??
+    (data.quantitative_observations ?? []).filter(
+      (o) => o.data_origin !== "illustrative_seed"
+    ).length;
+  const obsSeedCount = data.empirical_layer?.illustrative_seed_count ?? 0;
+  const evProspective =
+    data.external_validity?.prospective_resolved_count ??
+    data.external_validity?.resolved_count ??
+    0;
+  const evBackfill = data.external_validity?.backfill_resolved_count ?? 0;
   const evTotal = data.external_validity?.total_questions ?? 0;
+  const bssText =
+    data.external_validity?.brier_skill_score !== null &&
+    data.external_validity?.brier_skill_score !== undefined
+      ? `, BSS=${data.external_validity.brier_skill_score >= 0 ? "+" : ""}${data.external_validity.brier_skill_score.toFixed(3)}`
+      : "";
   const empiricalStatus: HealthMetricItem["status"] =
     data.empirical_layer?.summary_status === "adequate" ? "Nominal" : "Attention";
 
@@ -1567,12 +1581,12 @@ export function buildObservatoryHealth(
     },
     {
       label: "Empirical Time-Series & External Validity",
-      value: `${data.empirical_layer?.summary_status ?? "insufficient_data"} (${obsCount} obs)`,
-      benchmark: `${evResolved}/${evTotal} scorecards resolved`,
+      value: `${data.empirical_layer?.summary_status ?? "insufficient_data"} (${obsVerifiedCount} verified${obsSeedCount > 0 ? `, ${obsSeedCount} seed` : ""})`,
+      benchmark: `${evProspective}/${evTotal} prospective${evBackfill > 0 ? ` (${evBackfill} backfill)` : ""}`,
       status: empiricalStatus,
       note:
-        obsCount > 0 || evResolved > 0
-          ? `${obsCount} quantitative indicator observation(s) logged; ${evResolved} resolved foresight scorecard(s)${data.external_validity?.mean_brier_score !== null && data.external_validity?.mean_brier_score !== undefined ? ` (Brier=${data.external_validity.mean_brier_score.toFixed(4)})` : ""}.`
+        obsVerifiedCount > 0 || evProspective > 0 || evBackfill > 0
+          ? `${obsVerifiedCount} verified external obs${obsSeedCount > 0 ? ` (${obsSeedCount} illustrative seed excluded)` : ""}; ${evProspective} prospective resolved scorecard(s)${data.external_validity?.mean_brier_score !== null && data.external_validity?.mean_brier_score !== undefined ? ` (Brier=${data.external_validity.mean_brier_score.toFixed(4)}${bssText})` : ""}${evBackfill > 0 && data.external_validity?.backfill_brier_score !== null && data.external_validity?.backfill_brier_score !== undefined ? `; backfill Brier=${data.external_validity.backfill_brier_score.toFixed(4)}` : ""}.`
           : "Text/abstract trend co-occurrence only; quantitative longitudinal panel series and resolved scorecards remain insufficient_data.",
     },
   ];

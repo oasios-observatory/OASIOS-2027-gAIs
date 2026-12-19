@@ -656,6 +656,7 @@ export function registerSignalsAndAnalysisRoutes(
     try {
       const result = runSimulationSweep({
         corpusScenarios: [...store.scenarios.values()],
+        corpusSignals: [...store.signals.values()],
         source_mode: body.source_mode,
         target_metric: body.target_metric,
         condition_target: body.condition_target,
