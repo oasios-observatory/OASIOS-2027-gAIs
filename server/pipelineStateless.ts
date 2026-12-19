@@ -82,6 +82,7 @@ export async function executeExperimentStateless(input: {
   use_ollama?: boolean;
   model?: string;
   temperature?: number | null;
+  max_llm_reprompts?: number;
   classification?: string | null;
   min_relevance?: number | null;
   max_signals?: number | null;
@@ -364,7 +365,12 @@ export async function executeExperimentStateless(input: {
       seed,
       Boolean(input.use_ollama),
       input.model || ollamaCfg.pipeline_default_model,
-      { temperature: input.temperature }
+      {
+        temperature: input.temperature,
+        ...(typeof input.max_llm_reprompts === "number"
+          ? { maxLlmReprompts: input.max_llm_reprompts }
+          : {}),
+      }
     );
 
     const built = buildScenarioRecordWithValidation({
@@ -384,6 +390,10 @@ export async function executeExperimentStateless(input: {
       seed,
       evidenceSummary: evResult?.evidenceSummary ?? null,
       peerPayloads: batchPayloads,
+      preRepromptPayload: genOut.preRepromptPayload ?? null,
+      llmRepromptAttempts: genOut.llmRepromptAttempts,
+      llmRepromptFields: genOut.llmRepromptFields,
+      llmRepromptRejectedFields: genOut.llmRepromptRejectedFields,
     });
     batchPayloads.push(built.finalPayload);
 

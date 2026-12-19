@@ -1431,6 +1431,10 @@ export async function runMultiAsiPipeline(
       source_scenario_ids: sourceScenarioIds,
     },
     timestamp: now,
+    preRepromptPayload: genOut.preRepromptPayload ?? null,
+    llmRepromptAttempts: genOut.llmRepromptAttempts,
+    llmRepromptFields: genOut.llmRepromptFields,
+    llmRepromptRejectedFields: genOut.llmRepromptRejectedFields,
   });
 
   const passedCount = built.scenario.status === "validated" ? 1 : 0;

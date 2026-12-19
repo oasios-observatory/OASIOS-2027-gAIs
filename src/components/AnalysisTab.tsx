@@ -340,6 +340,9 @@ export function AnalysisTab({
           resolution_criteria: scCriteria.trim() || null,
           pre_registered: !isBackfill,
           is_backfill: isBackfill,
+          entered_at: nowIso,
+          forecast_origin: isBackfill ? "retrospective" : "prospective",
+          evidence_ref: null,
           brier_score: null,
           created_at: nowIso,
           updated_at: nowIso,
@@ -1397,15 +1400,22 @@ export function AnalysisTab({
                           <div className="font-medium text-slate-900">{card.question}</div>
                           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-slate-500">
                             <span>{card.domain}</span>
-                            <span
-                              className={`rounded border px-1 py-0.5 uppercase ${
-                                card.is_backfill
+                            {(() => {
+                              const origin =
+                                card.forecast_origin ??
+                                (card.is_backfill ? "retrospective" : "imported");
+                              const cls =
+                                origin === "prospective"
+                                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                  : origin === "retrospective"
                                   ? "border-amber-200 bg-amber-50 text-amber-700"
-                                  : "border-emerald-200 bg-emerald-50 text-emerald-700"
-                              }`}
-                            >
-                              {card.is_backfill ? "backfill" : "pre-reg"}
-                            </span>
+                                  : "border-slate-200 bg-slate-100 text-slate-600";
+                              return (
+                                <span className={`rounded border px-1 py-0.5 uppercase ${cls}`}>
+                                  {origin}
+                                </span>
+                              );
+                            })()}
                             {card.resolution_criteria && (
                               <span className="font-sans text-slate-500">
                                 · Criteria: {card.resolution_criteria}

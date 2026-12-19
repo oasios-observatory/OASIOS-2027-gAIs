@@ -633,6 +633,9 @@ export class OasiosStore {
           "Resolved YES via statutory AI safety institute reporting thresholds enacted across EU AI Act GPAI and UK/US bilateral commitments.",
         pre_registered: false,
         is_backfill: true,
+        entered_at: nowIso,
+        forecast_origin: "retrospective",
+        evidence_ref: null,
         brier_score: Math.round((0.78 - 1) ** 2 * 10000) / 10000,
         created_at: nowIso,
         updated_at: nowIso,
@@ -650,6 +653,9 @@ export class OasiosStore {
           "Resolved NO: multilateral coordination remained centered on voluntary commitments and export controls rather than a ratified UN prohibition treaty.",
         pre_registered: false,
         is_backfill: true,
+        entered_at: nowIso,
+        forecast_origin: "retrospective",
+        evidence_ref: null,
         brier_score: Math.round((0.16 - 0) ** 2 * 10000) / 10000,
         created_at: nowIso,
         updated_at: nowIso,
@@ -666,6 +672,9 @@ export class OasiosStore {
         resolution_note: null,
         pre_registered: true,
         is_backfill: false,
+        entered_at: nowIso,
+        forecast_origin: "prospective",
+        evidence_ref: null,
         brier_score: null,
         created_at: nowIso,
         updated_at: nowIso,
@@ -682,6 +691,9 @@ export class OasiosStore {
         resolution_note: null,
         pre_registered: true,
         is_backfill: false,
+        entered_at: nowIso,
+        forecast_origin: "prospective",
+        evidence_ref: null,
         brier_score: null,
         created_at: nowIso,
         updated_at: nowIso,
@@ -1294,6 +1306,10 @@ export class OasiosStore {
           anchorMetadata,
           evidenceSummary: evResult?.evidenceSummary ?? null,
           peerPayloads: batchPayloads,
+          preRepromptPayload: genOut.preRepromptPayload ?? null,
+          llmRepromptAttempts: genOut.llmRepromptAttempts,
+          llmRepromptFields: genOut.llmRepromptFields,
+          llmRepromptRejectedFields: genOut.llmRepromptRejectedFields,
         });
         batchPayloads.push(scenario.assembled_data.scenario);
         createdScenarios.push(scenario);
@@ -1542,6 +1558,10 @@ export class OasiosStore {
       dimension_summaries?: Record<string, EvidenceDimensionSummaryInput>;
     } | null;
     peerPayloads?: ScenarioRecord["assembled_data"]["scenario"][];
+    preRepromptPayload?: ScenarioRecord["assembled_data"]["scenario"] | null;
+    llmRepromptAttempts?: number;
+    llmRepromptFields?: string[];
+    llmRepromptRejectedFields?: string[];
   }): ScenarioRecord {
     const built = buildScenarioRecordWithValidation({
       experimentId: input.experimentId,
@@ -1560,6 +1580,10 @@ export class OasiosStore {
       seed: input.seed,
       evidenceSummary: input.evidenceSummary ?? null,
       peerPayloads: input.peerPayloads,
+      preRepromptPayload: input.preRepromptPayload ?? null,
+      llmRepromptAttempts: input.llmRepromptAttempts,
+      llmRepromptFields: input.llmRepromptFields,
+      llmRepromptRejectedFields: input.llmRepromptRejectedFields,
     });
 
     this.ingestScenario(built.scenario);
@@ -1886,12 +1910,36 @@ export class OasiosStore {
     forecast_prob: number;
     resolution_criteria?: string | null;
     is_backfill?: boolean;
+    forecast_origin?: "prospective" | "retrospective" | "imported";
+    evidence_ref?: string | null;
   }): ForesightScorecard {
     const now = new Date().toISOString();
+    const enteredDate = now.slice(0, 10);
     const prob = Math.max(0.01, Math.min(0.99, Math.round(input.forecast_prob * 1000) / 1000));
-    const issuedDate = (input.issued_date?.trim() || now.slice(0, 10)).slice(0, 10);
+    const issuedDate = (input.issued_date?.trim() || enteredDate).slice(0, 10);
     const targetDate = input.target_date.trim().slice(0, 10);
-    const isBackfill = Boolean(input.is_backfill) || targetDate <= issuedDate;
+    const eligibleProspective = enteredDate < targetDate && issuedDate < targetDate;
+
+    if (input.forecast_origin === "prospective" && !eligibleProspective) {
+      throw new Error(
+        `Cannot label forecast as prospective: entered_at (${enteredDate}) must precede target_date (${targetDate}) and issued_date (${issuedDate}) must precede target_date.`
+      );
+    }
+
+    let forecastOrigin: "prospective" | "retrospective" | "imported";
+    if (input.forecast_origin === "imported") {
+      forecastOrigin = "imported";
+    } else if (input.forecast_origin === "retrospective" || Boolean(input.is_backfill) || !eligibleProspective) {
+      forecastOrigin = "retrospective";
+    } else {
+      forecastOrigin = "prospective";
+    }
+    const isBackfill = forecastOrigin !== "prospective";
+    const evidenceRef =
+      typeof input.evidence_ref === "string" && input.evidence_ref.trim().length > 0
+        ? input.evidence_ref.trim().slice(0, 500)
+        : null;
+
     const record: ForesightScorecard = {
       id: crypto.randomUUID(),
       question: input.question.trim(),
@@ -1902,8 +1950,11 @@ export class OasiosStore {
       status: "open",
       resolution_note: null,
       resolution_criteria: input.resolution_criteria?.trim() || null,
-      pre_registered: !isBackfill,
+      pre_registered: forecastOrigin === "prospective",
       is_backfill: isBackfill,
+      entered_at: now,
+      forecast_origin: forecastOrigin,
+      evidence_ref: evidenceRef,
       brier_score: null,
       created_at: now,
       updated_at: now,

@@ -10,6 +10,7 @@ import type {
   GenerationMethod,
   ParameterConfig,
   ParameterSetSignalLink,
+  RepairSource,
   ScenarioPayload,
   ScenarioRecord,
   ScenarioSignalLink,
@@ -165,15 +166,84 @@ export function buildScenarioRecordWithValidation(input: {
   } | null;
   peerPayloads?: ScenarioPayload[];
   timestamp?: string;
+  preRepromptPayload?: ScenarioPayload | null;
+  llmRepromptAttempts?: number;
+  llmRepromptFields?: string[];
+  llmRepromptRejectedFields?: string[];
 }): {
   scenario: ScenarioRecord;
   validationRecords: ValidationRecord[];
   finalPayload: ScenarioPayload;
 } {
+  const llmRepromptFields = Array.isArray(input.llmRepromptFields)
+    ? input.llmRepromptFields.filter((f): f is string => typeof f === "string" && f.length > 0)
+    : [];
+  const llmRepromptAttempts =
+    typeof input.llmRepromptAttempts === "number" &&
+    Number.isFinite(input.llmRepromptAttempts) &&
+    input.llmRepromptAttempts >= 0
+      ? Math.trunc(input.llmRepromptAttempts)
+      : 0;
+  const hasPreReprompt = Boolean(input.preRepromptPayload && llmRepromptFields.length > 0);
+  const preCheck = hasPreReprompt
+    ? validateScenarioWithRepair(input.preRepromptPayload!, input.parameters, {
+        maxCorrectionAttempts: 0,
+        peerPayloads: input.peerPayloads,
+        randomSeed: input.seed,
+      })
+    : null;
   const validation = validateScenarioWithRepair(input.payload, input.parameters, {
     peerPayloads: input.peerPayloads,
     randomSeed: input.seed,
   });
+  const combinedReports = preCheck
+    ? [
+        preCheck.reports[0],
+        ...validation.reports.map((report) => ({
+          ...report,
+          iteration: report.iteration + 1,
+          correction:
+            report.iteration === 0
+              ? {
+                  type: "targeted_llm_reprompt",
+                  attempt: 1,
+                  fields_changed: llmRepromptFields,
+                  repair_source: "llm_reprompt",
+                }
+              : report.correction,
+        })),
+      ]
+    : validation.reports;
+  const rawFirstPassPassed = preCheck
+    ? preCheck.rawFirstPassPassed
+    : validation.rawFirstPassPassed;
+  const attemptCount = preCheck ? validation.attemptCount + 1 : validation.attemptCount;
+  const fieldsChanged = preCheck
+    ? [...new Set([...llmRepromptFields, ...validation.fieldsChanged])]
+    : validation.fieldsChanged;
+  const repairSources: Record<string, RepairSource> = {};
+  for (const f of llmRepromptFields) {
+    repairSources[f] = "llm_reprompt";
+  }
+  for (const [f, src] of Object.entries(validation.repairSources)) {
+    repairSources[f] = src;
+  }
+  const llmRepromptsApplied = Object.values(repairSources).filter(
+    (s) => s === "llm_reprompt"
+  ).length;
+  const templatePaddingApplied = Object.values(repairSources).filter(
+    (s) => s === "template_padding"
+  ).length;
+  const repairsApplied = preCheck
+    ? validation.repairsApplied + llmRepromptFields.length
+    : validation.repairsApplied;
+  const substantiveRepairsApplied = preCheck
+    ? validation.substantiveRepairsApplied + llmRepromptFields.length
+    : validation.substantiveRepairsApplied;
+  const conflictTypes = preCheck
+    ? [...new Set([...preCheck.conflictTypes, ...validation.conflictTypes])]
+    : validation.conflictTypes;
+
   const finalScenario = validation.finalPayload;
   const now = input.timestamp ?? new Date().toISOString();
   const scenarioId = input.scenarioId || crypto.randomUUID();
@@ -251,20 +321,23 @@ export function buildScenarioRecordWithValidation(input: {
     assembled_data: {
       scenario: finalScenario,
       provenance,
-      correction_attempts: validation.attemptCount,
+      correction_attempts: attemptCount,
       validation: {
         passed,
-        raw_first_pass_passed: validation.rawFirstPassPassed,
+        raw_first_pass_passed: rawFirstPassPassed,
         post_repair_passed: passed,
         termination_reason: validation.terminationReason,
-        iterations: validation.reports.length,
-        attempt_count: validation.attemptCount,
-        repairs_applied: validation.repairsApplied,
+        iterations: combinedReports.length,
+        attempt_count: attemptCount,
+        repairs_applied: repairsApplied,
         metadata_repairs_applied: validation.metadataRepairsApplied,
-        substantive_repairs_applied: validation.substantiveRepairsApplied,
+        substantive_repairs_applied: substantiveRepairsApplied,
         rejected_colliding_repairs: validation.rejectedCollidingRepairs,
-        fields_changed: validation.fieldsChanged,
-        conflict_types: validation.conflictTypes,
+        fields_changed: fieldsChanged,
+        repair_sources: repairSources,
+        llm_reprompts_applied: llmRepromptsApplied,
+        template_padding_applied: templatePaddingApplied,
+        conflict_types: conflictTypes,
       },
       uncertainty_quantification: uncertaintyQuantification,
       trajectory,
@@ -286,7 +359,7 @@ export function buildScenarioRecordWithValidation(input: {
   };
 
   const validationRecords: ValidationRecord[] = [];
-  for (const report of validation.reports) {
+  for (const report of combinedReports) {
     for (const vr of report.results) {
       validationRecords.push({
         id: crypto.randomUUID(),
@@ -299,15 +372,19 @@ export function buildScenarioRecordWithValidation(input: {
         correction_iteration: report.iteration,
         execution_metadata: {
           duration_seconds: vr.duration_seconds,
-          raw_first_pass_passed: validation.rawFirstPassPassed,
+          raw_first_pass_passed: rawFirstPassPassed,
           post_repair_passed: passed,
-          attempt_count: validation.attemptCount,
-          repairs_applied: validation.repairsApplied,
+          attempt_count: attemptCount,
+          repairs_applied: repairsApplied,
           metadata_repairs_applied: validation.metadataRepairsApplied,
-          substantive_repairs_applied: validation.substantiveRepairsApplied,
+          substantive_repairs_applied: substantiveRepairsApplied,
           rejected_colliding_repairs: validation.rejectedCollidingRepairs,
-          fields_changed: validation.fieldsChanged,
-          conflict_types: validation.conflictTypes,
+          fields_changed: fieldsChanged,
+          repair_sources: repairSources,
+          llm_reprompt_attempts: llmRepromptAttempts,
+          llm_reprompts_applied: llmRepromptsApplied,
+          template_padding_applied: templatePaddingApplied,
+          conflict_types: conflictTypes,
           termination_reason: validation.terminationReason,
           model_used: input.modelUsed,
           model_version: input.modelVersion,

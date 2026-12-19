@@ -1477,6 +1477,10 @@ export async function runEvolutionPipeline(input: {
         fitness: child.fitness,
       },
       peerPayloads: batchPayloads,
+      preRepromptPayload: genOut.preRepromptPayload ?? null,
+      llmRepromptAttempts: genOut.llmRepromptAttempts,
+      llmRepromptFields: genOut.llmRepromptFields,
+      llmRepromptRejectedFields: genOut.llmRepromptRejectedFields,
     });
     const finalScenario = built.finalPayload;
     batchPayloads.push(finalScenario);

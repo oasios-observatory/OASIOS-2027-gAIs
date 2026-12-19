@@ -162,6 +162,9 @@ function buildValidationDoc(
       typeof vr.correction_iteration === "number"
         ? Math.trunc(vr.correction_iteration)
         : 0,
+    ...(vr.execution_metadata && typeof vr.execution_metadata === "object"
+      ? { execution_metadata: cleanJson(vr.execution_metadata, {}) }
+      : {}),
     created_at: trimStr(vr.created_at ?? new Date().toISOString(), 64),
     createdAt: serverTimestamp(),
   };
@@ -227,19 +230,32 @@ function buildObservationDoc(uid: string, obs: QuantitativeObservation) {
 
 function buildScorecardDoc(uid: string, sc: ForesightScorecard) {
   const prob = Math.max(0.01, Math.min(0.99, Number(sc.forecast_prob) || 0.5));
+  const nowIso = new Date().toISOString();
+  const enteredAt = trimStr(sc.entered_at ?? nowIso, 64, nowIso);
+  const targetDate = trimStr(sc.target_date, 32, nowIso.slice(0, 10));
+  const eligibleProspective = enteredAt.slice(0, 10) < targetDate.slice(0, 10);
+  const origin =
+    sc.forecast_origin === "imported"
+      ? "imported"
+      : sc.forecast_origin === "retrospective" || Boolean(sc.is_backfill) || !eligibleProspective
+      ? "retrospective"
+      : "prospective";
   return {
     id: sanitizeId(sc.id),
     ownerId: uid,
     question: trimStr(sc.question, 600, "Untitled foresight question"),
     domain: trimStr(sc.domain, 64, "alignment") || "alignment",
-    issued_date: trimStr(sc.issued_date, 32, new Date().toISOString().slice(0, 10)),
-    target_date: trimStr(sc.target_date, 32, new Date().toISOString().slice(0, 10)),
+    issued_date: trimStr(sc.issued_date, 32, nowIso.slice(0, 10)),
+    target_date: targetDate,
     forecast_prob: prob,
     status: sc.status,
     resolution_note: trimStr(sc.resolution_note ?? "", 600),
+    entered_at: enteredAt,
+    forecast_origin: origin,
+    evidence_ref: sc.evidence_ref ? trimStr(sc.evidence_ref, 500) : null,
     brier_score: typeof sc.brier_score === "number" ? sc.brier_score : null,
-    created_at: trimStr(sc.created_at, 64, new Date().toISOString()),
-    updated_at: trimStr(sc.updated_at, 64, new Date().toISOString()),
+    created_at: trimStr(sc.created_at, 64, nowIso),
+    updated_at: trimStr(sc.updated_at, 64, nowIso),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
@@ -429,7 +445,7 @@ export async function loadOrBootstrapWorkspace(
     fetchCollectionBounded<ExperimentSummary>(uid, "experiments"),
     fetchCollectionBounded<ParameterSetDoc>(uid, "parameterSets"),
     fetchCollectionBounded<ScenarioItem>(uid, "scenarios"),
-    fetchCollectionBounded<ValidationRecord>(uid, "validationRecords"),
+    fetchCollectionBounded<ValidationRecord>(uid, "validationRecords", 2000),
     fetchCollectionBounded<SignalItem>(uid, "signals", 500),
     fetchCollectionBounded<FeedSourceItem>(uid, "feeds", 100),
     fetchCollectionBounded<QuantitativeObservation>(uid, "empiricalObservations", 400),

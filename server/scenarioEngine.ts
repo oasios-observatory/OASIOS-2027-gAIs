@@ -14,7 +14,58 @@ const FALLBACK_SPECULATIVE_PROMPT = `You are a rigorous Artificial Superintellig
 
 {prompt_context}
 
+executive_summary must be at least {min_summary_words} words of complete sentences.
+
 Return only a valid JSON object matching title, executive_summary, target_horizon_years, emergence_profile, narrative_arcs (catalyst, acceleration, inflection_point, stabilization), implications (economic, geopolitical, societal, alignment), wildcards, regime_tags.`;
+
+function readSemanticPromptSettings(): {
+  minSummaryWords: number;
+  minSectionWords: number;
+  maxLlmReprompts: number;
+} {
+  try {
+    const cfgPath = path.resolve(process.cwd(), "config", "settings.json");
+    const raw = JSON.parse(fs.readFileSync(cfgPath, "utf8")) as {
+      validation?: {
+        semantic?: {
+          min_summary_words?: unknown;
+          min_section_words?: unknown;
+          max_llm_reprompts?: unknown;
+        };
+      };
+    };
+    const sem = raw.validation?.semantic;
+    return {
+      minSummaryWords:
+        typeof sem?.min_summary_words === "number" &&
+        Number.isFinite(sem.min_summary_words) &&
+        sem.min_summary_words > 0
+          ? Math.trunc(sem.min_summary_words)
+          : 40,
+      minSectionWords:
+        typeof sem?.min_section_words === "number" &&
+        Number.isFinite(sem.min_section_words) &&
+        sem.min_section_words > 0
+          ? Math.trunc(sem.min_section_words)
+          : 25,
+      maxLlmReprompts:
+        typeof sem?.max_llm_reprompts === "number" &&
+        Number.isFinite(sem.max_llm_reprompts) &&
+        sem.max_llm_reprompts >= 0
+          ? Math.trunc(sem.max_llm_reprompts)
+          : 1,
+    };
+  } catch {
+    return { minSummaryWords: 40, minSectionWords: 25, maxLlmReprompts: 1 };
+  }
+}
+
+function countProseWords(text: string): number {
+  return text
+    .trim()
+    .split(/\s+/)
+    .filter((tok) => /[a-zA-Z]/.test(tok)).length;
+}
 
 const NARRATIVE_ANALYST_PERSONAS = [
   {
@@ -148,9 +199,20 @@ export function buildNarrativeVariationGuidance(
 
 export function renderNarrativePrompt(
   promptContext: string,
-  variationGuidance?: string
+  variationGuidance?: string,
+  options?: { minSummaryWords?: number }
 ): string {
   const safeVariation = variationGuidance?.trim() ?? "";
+  const minSummaryWords =
+    typeof options?.minSummaryWords === "number" &&
+    Number.isFinite(options.minSummaryWords) &&
+    options.minSummaryWords > 0
+      ? Math.trunc(options.minSummaryWords)
+      : readSemanticPromptSettings().minSummaryWords;
+  const applySummaryMin = (text: string): string =>
+    text.includes("{min_summary_words}")
+      ? text.replace(/\{min_summary_words\}/g, String(minSummaryWords))
+      : `${text}\n\nexecutive_summary must be at least ${minSummaryWords} words of complete sentences.`;
   try {
     const promptPath = path.resolve(process.cwd(), "prompts", "speculative_narrative.txt");
     if (fs.existsSync(promptPath)) {
@@ -160,6 +222,7 @@ export function renderNarrativePrompt(
       } else if (safeVariation) {
         tpl = `${tpl}\n\n${safeVariation}`;
       }
+      tpl = applySummaryMin(tpl);
       if (tpl.includes("{prompt_context}")) {
         return tpl.replace("{prompt_context}", promptContext);
       }
@@ -170,7 +233,9 @@ export function renderNarrativePrompt(
   } catch {
     // Fall back cleanly to embedded template
   }
-  const base = FALLBACK_SPECULATIVE_PROMPT.replace("{prompt_context}", promptContext);
+  const base = applySummaryMin(
+    FALLBACK_SPECULATIVE_PROMPT.replace("{prompt_context}", promptContext)
+  );
   return safeVariation ? `${base}\n\n${safeVariation}` : base;
 }
 
@@ -1365,6 +1430,11 @@ export interface NarrativeGenerationResult {
   variationLens?: string | null;
   promptSha256?: string | null;
   seedHash?: string | null;
+  preRepromptPayload?: ScenarioPayload | null;
+  llmRepromptAttempts?: number;
+  llmRepromptFields?: string[];
+  llmRepromptRejectedFields?: string[];
+  llmRepromptFirstPassLowWordFields?: string[];
 }
 
 export async function generateNarrativeWithOptionalOllama(
@@ -1378,6 +1448,9 @@ export async function generateNarrativeWithOptionalOllama(
     baselineOverride?: ScenarioPayload;
     promptContextOverride?: string;
     temperature?: number | null;
+    maxLlmReprompts?: number;
+    minSummaryWords?: number;
+    minSectionWords?: number;
   }
 ): Promise<NarrativeGenerationResult> {
   const baseline =
@@ -1444,11 +1517,33 @@ export async function generateNarrativeWithOptionalOllama(
     const promptContext = options?.promptContextOverride
       ? `${spec.prompt_context}\n\n${options.promptContextOverride}`
       : spec.prompt_context;
+    const semDefaults = readSemanticPromptSettings();
+    const effectiveMinSummaryWords =
+      typeof options?.minSummaryWords === "number" &&
+      Number.isFinite(options.minSummaryWords) &&
+      options.minSummaryWords > 0
+        ? Math.trunc(options.minSummaryWords)
+        : semDefaults.minSummaryWords;
+    const effectiveMinSectionWords =
+      typeof options?.minSectionWords === "number" &&
+      Number.isFinite(options.minSectionWords) &&
+      options.minSectionWords > 0
+        ? Math.trunc(options.minSectionWords)
+        : semDefaults.minSectionWords;
+    const effectiveMaxLlmReprompts =
+      typeof options?.maxLlmReprompts === "number" &&
+      Number.isFinite(options.maxLlmReprompts) &&
+      options.maxLlmReprompts >= 0
+        ? Math.trunc(options.maxLlmReprompts)
+        : semDefaults.maxLlmReprompts;
+
     const controller = new AbortController();
     const timeoutMs = Math.min(300_000, Math.max(15_000, cfg.timeout_seconds * 1000));
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const prompt = renderNarrativePrompt(promptContext, variation.guidanceText);
+      const prompt = renderNarrativePrompt(promptContext, variation.guidanceText, {
+        minSummaryWords: effectiveMinSummaryWords,
+      });
       const res = await fetch(`${cfg.host}/api/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1482,6 +1577,17 @@ export async function generateNarrativeWithOptionalOllama(
               parsed.emergence_profile && typeof parsed.emergence_profile === "object"
                 ? parsed.emergence_profile
                 : undefined;
+            const llmProvidedFields = new Set<string>();
+            const hasText = (val: unknown): val is string =>
+              typeof val === "string" && val.trim().length > 0;
+            if (hasText(parsed.executive_summary)) llmProvidedFields.add("executive_summary");
+            for (const k of ["catalyst", "acceleration", "inflection_point", "stabilization"] as const) {
+              if (hasText(parsed.narrative_arcs?.[k])) llmProvidedFields.add(`narrative_arcs.${k}`);
+            }
+            for (const k of ["economic", "geopolitical", "societal", "alignment"] as const) {
+              if (hasText(parsed.implications?.[k])) llmProvidedFields.add(`implications.${k}`);
+            }
+
             const merged: ScenarioPayload = {
               title: parsed.title.trim(),
               executive_summary:
@@ -1540,6 +1646,169 @@ export async function generateNarrativeWithOptionalOllama(
                   : baseline.wildcards,
               regime_tags: baseline.regime_tags,
             };
+
+            // Targeted LLM re-prompting for LOW_WORD_COUNT fields before template fallback
+            const getFieldText = (p: ScenarioPayload, fieldPath: string): string => {
+              if (fieldPath === "executive_summary") return p.executive_summary;
+              const [group, key] = fieldPath.split(".") as [
+                "narrative_arcs" | "implications",
+                string,
+              ];
+              return (p[group] as Record<string, string>)[key] ?? "";
+            };
+            const setFieldText = (
+              p: ScenarioPayload,
+              fieldPath: string,
+              value: string
+            ): void => {
+              if (fieldPath === "executive_summary") {
+                p.executive_summary = value;
+                return;
+              }
+              const [group, key] = fieldPath.split(".") as [
+                "narrative_arcs" | "implications",
+                string,
+              ];
+              (p[group] as Record<string, string>)[key] = value;
+            };
+            const minWordsForField = (fieldPath: string): number =>
+              fieldPath === "executive_summary"
+                ? effectiveMinSummaryWords
+                : effectiveMinSectionWords;
+
+            const initialLowWordFields = [...llmProvidedFields].filter(
+              (fp) => countProseWords(getFieldText(merged, fp)) < minWordsForField(fp)
+            );
+            let preRepromptPayload: ScenarioPayload | null = null;
+            let llmRepromptAttempts = 0;
+            const llmRepromptFields: string[] = [];
+            const llmRepromptRejectedFields = new Set<string>();
+
+            if (initialLowWordFields.length > 0 && effectiveMaxLlmReprompts > 0) {
+              const { detectTextParameterConflicts, runSemanticValidation } = await import(
+                "./validationEngine.ts"
+              );
+              let pendingFields = [...initialLowWordFields];
+              const originalSnapshot: ScenarioPayload = JSON.parse(JSON.stringify(merged));
+
+              for (
+                let rpAttempt = 1;
+                rpAttempt <= effectiveMaxLlmReprompts && pendingFields.length > 0;
+                rpAttempt += 1
+              ) {
+                llmRepromptAttempts = rpAttempt;
+                const fieldInstructions = pendingFields
+                  .map(
+                    (fp) =>
+                      `- "${fp}" (minimum ${minWordsForField(fp)} words; current text: ${JSON.stringify(getFieldText(merged, fp))})`
+                  )
+                  .join("\n");
+                const expectedShape = pendingFields
+                  .map((fp) => `  "${fp}": "<expanded prose meeting the minimum word count>"`)
+                  .join(",\n");
+                const repromptText = [
+                  "Expand ONLY the failing field(s) below so each meets its minimum word count with complete, concrete English sentences.",
+                  "Preserve the meaning of the scenario and avoid boilerplate, identifiers, snake_case tags, or decimal numbers.",
+                  "Do not alter or invent any other fields.",
+                  "",
+                  "Failing fields:",
+                  fieldInstructions,
+                  "",
+                  "Return ONLY a valid JSON object matching:",
+                  "{",
+                  expectedShape,
+                  "}",
+                ].join("\n");
+
+                const rpController = new AbortController();
+                const rpTimer = setTimeout(() => rpController.abort(), timeoutMs);
+                try {
+                  const rpRes = await fetch(`${cfg.host}/api/generate`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    signal: rpController.signal,
+                    body: JSON.stringify({
+                      model: targetModel,
+                      prompt: repromptText,
+                      stream: false,
+                      format: "json",
+                      options: {
+                        temperature: effectiveTemperature,
+                        top_p: cfg.top_p,
+                        num_ctx: cfg.context_length,
+                        ...(randomSeed !== null ? { seed: randomSeed + rpAttempt * 31 } : {}),
+                      },
+                    }),
+                  });
+                  if (!rpRes.ok) {
+                    for (const fp of pendingFields) llmRepromptRejectedFields.add(fp);
+                    break;
+                  }
+                  const rpData = (await rpRes.json()) as { response?: string };
+                  if (!rpData.response || !rpData.response.trim()) {
+                    for (const fp of pendingFields) llmRepromptRejectedFields.add(fp);
+                    continue;
+                  }
+                  const rpParsed = JSON.parse(rpData.response) as Record<string, unknown>;
+                  const nextPending: string[] = [];
+                  for (const fp of pendingFields) {
+                    const directVal = rpParsed?.[fp];
+                    let candidateVal = typeof directVal === "string" ? directVal.trim() : "";
+                    if (!candidateVal && fp.includes(".")) {
+                      const [group, key] = fp.split(".");
+                      const nested = rpParsed?.[group];
+                      if (
+                        nested &&
+                        typeof nested === "object" &&
+                        typeof (nested as Record<string, unknown>)[key] === "string"
+                      ) {
+                        candidateVal = ((nested as Record<string, unknown>)[key] as string).trim();
+                      }
+                    }
+                    if (
+                      !candidateVal ||
+                      countProseWords(candidateVal) < minWordsForField(fp)
+                    ) {
+                      nextPending.push(fp);
+                      continue;
+                    }
+                    const candidatePayload: ScenarioPayload = JSON.parse(
+                      JSON.stringify(merged)
+                    );
+                    setFieldText(candidatePayload, fp, candidateVal);
+                    const semCheck = runSemanticValidation(
+                      candidatePayload as unknown as Record<string, unknown>,
+                      effectiveMinSectionWords,
+                      effectiveMinSummaryWords
+                    );
+                    const fieldSemErrors = semCheck.errors.filter((e) => e.path === fp);
+                    const fieldConflicts = detectTextParameterConflicts(
+                      candidatePayload as unknown as Record<string, unknown>,
+                      parameters
+                    ).filter((e) => e.path === fp);
+                    if (fieldSemErrors.length === 0 && fieldConflicts.length === 0) {
+                      setFieldText(merged, fp, candidateVal);
+                      if (!llmRepromptFields.includes(fp)) {
+                        llmRepromptFields.push(fp);
+                      }
+                      llmRepromptRejectedFields.delete(fp);
+                      if (!preRepromptPayload) {
+                        preRepromptPayload = originalSnapshot;
+                      }
+                    } else {
+                      nextPending.push(fp);
+                    }
+                  }
+                  for (const fp of nextPending) llmRepromptRejectedFields.add(fp);
+                  pendingFields = nextPending;
+                } catch {
+                  for (const fp of pendingFields) llmRepromptRejectedFields.add(fp);
+                } finally {
+                  clearTimeout(rpTimer);
+                }
+              }
+            }
+
             return {
               payload: merged,
               modelUsed: targetModel,
@@ -1553,6 +1822,11 @@ export async function generateNarrativeWithOptionalOllama(
               variationLens: variation.lensId,
               promptSha256: repro.prompt_sha256,
               seedHash: repro.seed_hash,
+              preRepromptPayload,
+              llmRepromptAttempts,
+              llmRepromptFields,
+              llmRepromptRejectedFields: [...llmRepromptRejectedFields],
+              llmRepromptFirstPassLowWordFields: initialLowWordFields,
             };
           }
           ollamaError = `Ollama JSON response from ${targetModel} omitted a valid scenario title.`;

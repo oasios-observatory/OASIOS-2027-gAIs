@@ -1552,15 +1552,26 @@ export function buildAnalysisSuite(input: {
     },
   };
 
-  // 14b. External Validity Layer (Prospective Pre-Registered Foresight Scorecards & Brier Calibration)
-  const sortedScorecards = [...foresightScorecards].sort((a, b) =>
-    b.issued_date.localeCompare(a.issued_date)
-  );
+  // 14b. External Validity Layer (Prospective vs. Retrospective/Imported Foresight Scorecards & Brier Calibration)
+  const sortedScorecards = [...foresightScorecards]
+    .map((s) => ({
+      ...s,
+      forecast_origin:
+        s.forecast_origin === "prospective" ||
+        s.forecast_origin === "retrospective" ||
+        s.forecast_origin === "imported"
+          ? s.forecast_origin
+          : ("imported" as const),
+    }))
+    .sort((a, b) => b.issued_date.localeCompare(a.issued_date));
+  const isProspectiveCard = (s: ForesightScorecard): boolean =>
+    s.forecast_origin === "prospective" && !s.is_backfill;
   const resolvedBinary = sortedScorecards.filter(
     (s) => s.status === "resolved_yes" || s.status === "resolved_no"
   );
-  const prospectiveResolved = resolvedBinary.filter((s) => !s.is_backfill);
-  const backfillResolved = resolvedBinary.filter((s) => Boolean(s.is_backfill));
+  const prospectiveTotalCount = sortedScorecards.filter(isProspectiveCard).length;
+  const prospectiveResolved = resolvedBinary.filter(isProspectiveCard);
+  const backfillResolved = resolvedBinary.filter((s) => !isProspectiveCard(s));
   const openCount = sortedScorecards.filter((s) => s.status === "open").length;
   const ambiguousCount = sortedScorecards.filter((s) => s.status === "ambiguous").length;
 
@@ -1625,25 +1636,33 @@ export function buildAnalysisSuite(input: {
       : prospectiveResolved.length < 5
       ? "preliminary"
       : "active";
+  const calibrationClaimNote =
+    prospectiveResolved.length < 10
+      ? "No calibration claim can be made."
+      : `Prospective calibration active (n=${prospectiveResolved.length} >= 10).`;
 
   const externalValidity: ExternalValiditySummary = {
     total_questions: sortedScorecards.length,
     open_count: openCount,
     resolved_count: resolvedBinary.length,
+    prospective_total_count: prospectiveTotalCount,
     prospective_resolved_count: prospectiveResolved.length,
     backfill_resolved_count: backfillResolved.length,
+    retrospective_imported_resolved_count: backfillResolved.length,
     ambiguous_count: ambiguousCount,
     mean_brier_score: meanBrier,
     brier_skill_score: brierSkillScore,
     backfill_brier_score: backfillBrier,
+    retrospective_imported_brier_score: backfillBrier,
+    calibration_claim_note: calibrationClaimNote,
     calibration_bins: calibrationBins,
     calibration_status: calibrationStatus,
     note:
       sortedScorecards.length === 0
-        ? "No external foresight calibration questions recorded yet (0 resolved). Add pre-registered dated predictions below to anchor prospective Brier scoring."
+        ? "No external foresight calibration questions recorded yet (0 prospective resolved). No calibration claim can be made."
         : prospectiveResolved.length === 0
-        ? `${openCount} pre-registered question(s) open; 0 prospective resolved${backfillResolved.length > 0 ? ` (${backfillResolved.length} backfilled excluded from live calibration, Brier=${backfillBrier?.toFixed(4)})` : ""} — live Brier calibration remains insufficient_data.`
-        : `${prospectiveResolved.length} prospective resolved question(s) scored (Brier=${meanBrier?.toFixed(4)}, skill vs. 0.25 coin flip=${brierSkillScore !== null ? `${brierSkillScore >= 0 ? "+" : ""}${brierSkillScore.toFixed(3)}` : "n/a"})${backfillResolved.length > 0 ? ` · ${backfillResolved.length} backfill excluded` : ""}.`,
+        ? `${openCount} open question(s); prospective resolved n=0${backfillResolved.length > 0 ? ` | retrospective/imported resolved n=${backfillResolved.length} (excluded from live calibration, Brier=${backfillBrier?.toFixed(4)})` : ""}. No calibration claim can be made.`
+        : `Prospective resolved n=${prospectiveResolved.length} (Brier=${meanBrier?.toFixed(4)}, skill vs. 0.25 coin flip=${brierSkillScore !== null ? `${brierSkillScore >= 0 ? "+" : ""}${brierSkillScore.toFixed(3)}` : "n/a"})${backfillResolved.length > 0 ? ` | retrospective/imported resolved n=${backfillResolved.length} (Brier=${backfillBrier?.toFixed(4)}, excluded)` : ""}. ${prospectiveResolved.length < 10 ? "No calibration claim can be made." : ""}`.trim(),
     scorecards: sortedScorecards,
   };
 

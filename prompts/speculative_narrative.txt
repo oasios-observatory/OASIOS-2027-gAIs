@@ -11,7 +11,7 @@ How to use the specification:
 
 How to write each remaining field:
 - title: a short, specific, original title of 4 to 12 words.
-- executive_summary: 2 to 4 sentences of plain prose summarizing the whole scenario. Do not list parameters or quote numbers.
+- executive_summary: 2 to 4 sentences of plain prose summarizing the whole scenario. executive_summary must be at least {min_summary_words} words of complete sentences. Do not list parameters or quote numbers.
 - narrative_arcs (catalyst, acceleration, inflection_point, stabilization): 2 to 3 complete English sentences for each stage, in chronological order.
 - implications (economic, geopolitical, societal, alignment): 2 to 3 complete English sentences about each dimension.
 - wildcards: 1 to 5 plausible low-probability events, each written as a complete English sentence or phrase of at least 4 words.

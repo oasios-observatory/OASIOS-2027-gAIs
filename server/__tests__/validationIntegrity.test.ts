@@ -478,3 +478,211 @@ test("computeScenarioReproducibilityMetadata and stateless pipeline record per-s
     assert.equal(typeof prov.variation_lens, "string");
   }
 });
+
+test("renderNarrativePrompt injects configured min_summary_words without hardcoding", () => {
+  const settings = loadValidationSettings();
+  const renderedDefault = renderNarrativePrompt("Sample scenario spec.");
+  assert.match(
+    renderedDefault,
+    new RegExp(
+      `executive_summary must be at least ${settings.semantic.min_summary_words} words of complete sentences\\.`
+    )
+  );
+  assert.ok(!renderedDefault.includes("{min_summary_words}"));
+
+  const renderedCustom = renderNarrativePrompt("Sample scenario spec.", "", {
+    minSummaryWords: 55,
+  });
+  assert.match(
+    renderedCustom,
+    /executive_summary must be at least 55 words of complete sentences\./
+  );
+});
+
+test("LLM re-prompt repairs LOW_WORD_COUNT summary with llm_reprompt source, falls back to template_padding when still short, and satisfies audit-trail invariant", async () => {
+  const originalFetch = globalThis.fetch;
+  const shortSummary =
+    "Frontier laboratories accelerate autonomous research across fragmented energy grids while regulators negotiate modest safety checkpoints.";
+  const longSummary =
+    "Frontier laboratories steadily expand autonomous engineering systems across constrained regional power grids while competing governments negotiate uneven verification regimes. Commercial compute consortia consolidate wafer packaging capacity to sustain research momentum, yet persistent oversight delays force safety teams to rely on staged deployment gates, independent auditing bodies, and conservative incident reporting rules before releasing capable models into critical civic infrastructure.";
+
+  let mode: "recover" | "always_short" | "pass_first" = "recover";
+  let generateCallCount = 0;
+  const capturedPrompts: string[] = [];
+
+  globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    const u = String(url);
+    if (u.endsWith("/api/tags")) {
+      return new Response(
+        JSON.stringify({
+          models: [{ name: "qwen2.5:3b", digest: "sha256:mock-qwen" }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (u.endsWith("/api/generate")) {
+      generateCallCount += 1;
+      const body = JSON.parse(String(init?.body ?? "{}")) as { prompt?: string };
+      capturedPrompts.push(String(body.prompt ?? ""));
+      const seedParams = generateSpeculativeParameters(
+        mode === "pass_first" ? 953 : mode === "always_short" ? 952 : 951,
+        true
+      );
+      const base = synthesizeScenarioPayload(
+        seedParams,
+        "ps-mock",
+        "speculative",
+        mode === "pass_first" ? 953 : mode === "always_short" ? 952 : 951
+      );
+
+      if (mode === "pass_first") {
+        return new Response(JSON.stringify({ response: JSON.stringify(base) }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      if (generateCallCount === 1) {
+        const shortPayload: ScenarioPayload = {
+          ...base,
+          executive_summary: shortSummary,
+        };
+        return new Response(JSON.stringify({ response: JSON.stringify(shortPayload) }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      const expanded = mode === "recover" ? longSummary : shortSummary;
+      return new Response(
+        JSON.stringify({ response: JSON.stringify({ executive_summary: expanded }) }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    return new Response("not mocked", { status: 404 });
+  }) as typeof fetch;
+
+  try {
+    // (a) Short first, long on re-prompt -> llm_reprompt, zero template padding
+    mode = "recover";
+    generateCallCount = 0;
+    capturedPrompts.length = 0;
+    const recoveredRun = await executeExperimentStateless({
+      name: "Reprompt Recovery Test",
+      generation_method: "speculative",
+      count: 1,
+      random_seed: 951,
+      signals: [],
+      use_ollama: true,
+      model: "qwen2.5:3b",
+      temperature: 0.4,
+      max_llm_reprompts: 1,
+    });
+    assert.equal(generateCallCount, 2, "Expected initial call plus 1 targeted re-prompt");
+    assert.match(capturedPrompts[1], /executive_summary/);
+    assert.match(capturedPrompts[1], /40 words/);
+    assert.ok(capturedPrompts[1].includes(shortSummary));
+
+    type ValidationMeta = {
+      raw_first_pass_passed?: boolean;
+      post_repair_passed?: boolean;
+      fields_changed?: string[];
+      repair_sources?: Record<string, string>;
+      llm_reprompts_applied?: number;
+      template_padding_applied?: number;
+    };
+
+    const recScenario = recoveredRun.scenarios[0];
+    const recVal = recScenario.assembled_data.validation as ValidationMeta;
+    assert.equal(recScenario.status, "validated");
+    assert.equal(recVal.raw_first_pass_passed, false);
+    assert.equal(recVal.post_repair_passed, true);
+    assert.equal(recVal.repair_sources?.executive_summary, "llm_reprompt");
+    assert.equal(recVal.llm_reprompts_applied, 1);
+    assert.equal(recVal.template_padding_applied, 0);
+    assert.ok(recVal.fields_changed?.includes("executive_summary"));
+    assert.equal(recScenario.summary, longSummary);
+
+    // (b) Always short -> template_padding fallback + persisted post-repair record
+    mode = "always_short";
+    generateCallCount = 0;
+    capturedPrompts.length = 0;
+    const fallbackRun = await executeExperimentStateless({
+      name: "Reprompt Fallback Test",
+      generation_method: "speculative",
+      count: 1,
+      random_seed: 952,
+      signals: [],
+      use_ollama: true,
+      model: "qwen2.5:3b",
+      temperature: 0.4,
+      max_llm_reprompts: 1,
+    });
+    assert.equal(generateCallCount, 2, "Expected initial call plus 1 failed re-prompt");
+    const fbScenario = fallbackRun.scenarios[0];
+    const fbVal = fbScenario.assembled_data.validation as ValidationMeta;
+    assert.equal(fbScenario.status, "validated");
+    assert.equal(fbVal.raw_first_pass_passed, false);
+    assert.equal(fbVal.post_repair_passed, true);
+    assert.equal(fbVal.repair_sources?.executive_summary, "template_padding");
+    assert.equal(fbVal.llm_reprompts_applied, 0);
+    assert.equal(fbVal.template_padding_applied, 1);
+
+    // Control scenario that passes on first try
+    mode = "pass_first";
+    generateCallCount = 0;
+    const cleanRun = await executeExperimentStateless({
+      name: "First Pass Clean Test",
+      generation_method: "speculative",
+      count: 1,
+      random_seed: 953,
+      signals: [],
+      use_ollama: true,
+      model: "qwen2.5:3b",
+      temperature: 0.4,
+      max_llm_reprompts: 1,
+    });
+    assert.equal(generateCallCount, 1);
+
+    // Audit-trail invariant across the mixed batch:
+    // Every validated scenario with any failed validation record must have a later passing record
+    const allScenarios = [
+      ...recoveredRun.scenarios,
+      ...fallbackRun.scenarios,
+      ...cleanRun.scenarios,
+    ];
+    const allRecords = [
+      ...recoveredRun.validationRecords,
+      ...fallbackRun.validationRecords,
+      ...cleanRun.validationRecords,
+    ];
+
+    for (const sc of allScenarios) {
+      if (sc.status !== "validated") continue;
+      const scRecs = allRecords.filter((r) => r.scenario_id === sc.id);
+      assert.ok(scRecs.length > 0, `Expected validation records for ${sc.id}`);
+      const failedSem = scRecs.filter(
+        (r) => r.validation_stage === "semantic" && !r.passed
+      );
+      if (failedSem.length > 0) {
+        const lastFailIter = Math.max(...failedSem.map((r) => r.correction_iteration));
+        const passingAfter = scRecs.filter(
+          (r) =>
+            r.validation_stage === "semantic" &&
+            r.passed &&
+            r.correction_iteration > lastFailIter
+        );
+        assert.ok(
+          passingAfter.length > 0,
+          `Scenario ${sc.id} has failed semantic record at iter=${lastFailIter} without a later passing semantic record`
+        );
+        assert.deepStrictEqual(
+          passingAfter[0].execution_metadata?.repair_sources,
+          sc.assembled_data.validation.repair_sources
+        );
+      }
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

@@ -799,11 +799,13 @@ export function PdfReportTab({
                   ],
                   [
                     "External Validity",
-                    `${data.external_validity?.prospective_resolved_count ?? data.external_validity?.resolved_count ?? 0} prosp · ${data.external_validity?.open_count ?? 0} open`,
-                    data.external_validity?.mean_brier_score !== null &&
-                    data.external_validity?.mean_brier_score !== undefined
+                    `${data.external_validity?.prospective_resolved_count ?? data.external_validity?.resolved_count ?? 0} prosp · ${data.external_validity?.retrospective_imported_resolved_count ?? data.external_validity?.backfill_resolved_count ?? 0} retro/imp`,
+                    (data.external_validity?.prospective_resolved_count ?? data.external_validity?.resolved_count ?? 0) < 10
+                      ? "No calibration claim can be made."
+                      : data.external_validity?.mean_brier_score !== null &&
+                        data.external_validity?.mean_brier_score !== undefined
                       ? `Brier=${data.external_validity.mean_brier_score.toFixed(4)}${data.external_validity.brier_skill_score !== null && data.external_validity.brier_skill_score !== undefined ? ` · BSS=${data.external_validity.brier_skill_score >= 0 ? "+" : ""}${data.external_validity.brier_skill_score.toFixed(3)}` : ""}`
-                      : `${data.external_validity?.calibration_status ?? "insufficient_data"}${(data.external_validity?.backfill_resolved_count ?? 0) > 0 ? ` (${data.external_validity?.backfill_resolved_count} backfill)` : ""}`,
+                      : `${data.external_validity?.calibration_status ?? "insufficient_data"}`,
                   ],
                 ].map(([label, val, sub]) => (
                   <div
@@ -1075,6 +1077,26 @@ export function PdfReportTab({
                       <span className="font-semibold text-slate-900">Optimizer Selection Effect: </span>
                       {crossMethod.optimizerEffectNote}
                     </div>
+                    <div className={`mt-1 rounded border p-2 ${crossMethod.confounders.model_confounded ? "border-amber-300 bg-amber-50/80" : "border-slate-200 bg-white/80"}`}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-slate-900">Confounders:</span>
+                        {crossMethod.confounders.model_confounded && (
+                          <span className="rounded border border-amber-400 bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-900">
+                            MODEL CONFOUNDED
+                          </span>
+                        )}
+                        <span className="text-[10.5px] text-slate-600">{crossMethod.confounders.note}</span>
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[10px] text-slate-700">
+                        {crossMethod.confounders.per_method
+                          .filter((m) => m.n > 0)
+                          .map((m) => (
+                            <span key={m.method}>
+                              {m.method} (n={m.n}): model={m.models.join(", ") || "unspecified"} · T={m.temperatures.length ? m.temperatures.join("/") : "n/a"} · seed={m.seeds.length ? m.seeds.join("/") : "n/a"}
+                            </span>
+                          ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -1131,19 +1153,32 @@ export function PdfReportTab({
                     </h2>
                   </div>
                   <div className="flex items-center gap-3 font-mono text-xs font-semibold text-slate-700">
-                    {data.diagnostic_gate && (
-                      <span
-                        className={`rounded border px-2 py-0.5 text-[11px] font-bold tracking-wide ${
-                          data.diagnostic_gate.publication_state === "blocked"
-                            ? "border-rose-500 bg-rose-100 text-rose-800"
-                            : data.diagnostic_gate.publication_state === "flagged"
-                            ? "border-amber-400 bg-amber-100 text-amber-800"
-                            : "border-emerald-400 bg-emerald-100 text-emerald-800"
-                        }`}
-                      >
-                        GATE: {data.diagnostic_gate.publication_state.toUpperCase()}
-                      </span>
-                    )}
+                    {data.diagnostic_gate && (() => {
+                      const sampleOnly =
+                        data.diagnostic_gate.publication_state === "flagged" &&
+                        data.diagnostic_gate.blocking_reasons.length === 0 &&
+                        data.diagnostic_gate.flag_reasons.length > 0 &&
+                        data.diagnostic_gate.flag_reasons.every(
+                          (r) =>
+                            r.reason_class === "sample_size_only" ||
+                            r.code === "EVIDENCE_LOW_SAMPLE_COUNT"
+                        );
+                      return (
+                        <span
+                          className={`rounded border px-2 py-0.5 text-[11px] font-bold tracking-wide ${
+                            data.diagnostic_gate.publication_state === "blocked"
+                              ? "border-rose-500 bg-rose-100 text-rose-800"
+                              : data.diagnostic_gate.publication_state === "flagged"
+                              ? "border-amber-400 bg-amber-100 text-amber-800"
+                              : "border-emerald-400 bg-emerald-100 text-emerald-800"
+                          }`}
+                        >
+                          {sampleOnly
+                            ? "GATE: TOO SMALL TO ASSESS"
+                            : `GATE: ${data.diagnostic_gate.publication_state.toUpperCase()}`}
+                        </span>
+                      );
+                    })()}
                     <span>
                       Overall Status:{" "}
                       <span
@@ -1161,7 +1196,17 @@ export function PdfReportTab({
                   </div>
                 </div>
 
-                {data.diagnostic_gate && (
+                {data.diagnostic_gate && (() => {
+                  const sampleOnly =
+                    data.diagnostic_gate.publication_state === "flagged" &&
+                    data.diagnostic_gate.blocking_reasons.length === 0 &&
+                    data.diagnostic_gate.flag_reasons.length > 0 &&
+                    data.diagnostic_gate.flag_reasons.every(
+                      (r) =>
+                        r.reason_class === "sample_size_only" ||
+                        r.code === "EVIDENCE_LOW_SAMPLE_COUNT"
+                    );
+                  return (
                   <div
                     className={`rounded-md p-4 ${
                       data.diagnostic_gate.publication_state === "blocked"
@@ -1182,12 +1227,15 @@ export function PdfReportTab({
                               : "bg-emerald-700"
                           }`}
                         >
-                          PUBLICATION GATE:{" "}
-                          {data.diagnostic_gate.publication_state.toUpperCase()}
+                          {sampleOnly
+                            ? "PUBLICATION GATE: TOO SMALL TO ASSESS"
+                            : `PUBLICATION GATE: ${data.diagnostic_gate.publication_state.toUpperCase()}`}
                         </span>
                         <span className="text-xs font-semibold text-slate-900">
                           {data.diagnostic_gate.publication_state === "blocked"
                             ? "Batch/corpus blocked from cleared publication due to active diagnostic gate violations"
+                            : sampleOnly
+                            ? "Too small to assess (sample size below 3) — not counted as a quality flag"
                             : data.diagnostic_gate.publication_state === "flagged"
                             ? "Advisory gate flags present — review caveats before publication"
                             : "All automated diagnostic gate thresholds satisfied"}
@@ -1261,7 +1309,9 @@ export function PdfReportTab({
                     {data.diagnostic_gate.flag_reasons.length > 0 && (
                       <div className="mt-2.5 space-y-1 border-t border-amber-200/80 pt-2 text-[11px] text-amber-900">
                         <div className="font-semibold">
-                          Advisory Flags ({data.diagnostic_gate.flag_reasons.length}):
+                          {sampleOnly
+                            ? `Sample-Size Notice (${data.diagnostic_gate.flag_reasons.length} — not counted as quality flag):`
+                            : `Advisory Flags (${data.diagnostic_gate.flag_reasons.length}):`}
                         </div>
                         <ul className="list-disc space-y-0.5 pl-4">
                           {data.diagnostic_gate.flag_reasons.map((r) => (
@@ -1274,7 +1324,8 @@ export function PdfReportTab({
                       </div>
                     )}
                   </div>
-                )}
+                  );
+                })()}
 
                 <p className="text-xs leading-relaxed text-slate-700">
                   {observatoryHealth.summaryText}
@@ -2272,6 +2323,26 @@ export function PdfReportTab({
                       Table Commentary (Tables 2A & 2B):{" "}
                     </span>
                     {explanations.comparativeTable}
+                  </div>
+                  <div className={`rounded border p-3 text-[11px] leading-relaxed ${crossMethod.confounders.model_confounded ? "border-amber-300 bg-amber-50/70" : "border-slate-200 bg-white"}`}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-slate-900">Confounders (Table 2B):</span>
+                      {crossMethod.confounders.model_confounded && (
+                        <span className="rounded border border-amber-400 bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-900">
+                          MODEL CONFOUNDED
+                        </span>
+                      )}
+                      <span className="text-slate-600">{crossMethod.confounders.note}</span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[10px] text-slate-700">
+                      {crossMethod.confounders.per_method
+                        .filter((m) => m.n > 0)
+                        .map((m) => (
+                          <span key={m.method}>
+                            {m.method} (n={m.n}): model={m.models.join(", ") || "unspecified"} · T={m.temperatures.length ? m.temperatures.join("/") : "n/a"} · seed={m.seeds.length ? m.seeds.join("/") : "n/a"}
+                          </span>
+                        ))}
+                    </div>
                   </div>
                 </div>
               </section>

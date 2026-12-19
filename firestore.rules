@@ -209,6 +209,7 @@ service cloud.firestore {
           'errors',
           'warnings',
           'correction_iteration',
+          'execution_metadata',
           'created_at',
           'createdAt'
         ]) &&
@@ -222,6 +223,7 @@ service cloud.firestore {
         isValidValidationIssuesList(data.errors) &&
         isValidValidationIssuesList(data.warnings) &&
         data.correction_iteration is number &&
+        (!('execution_metadata' in data) || (data.execution_metadata is map && data.execution_metadata.size() <= 40)) &&
         data.created_at is string && data.created_at.size() <= 64 &&
         data.createdAt == request.time;
     }
@@ -418,6 +420,9 @@ service cloud.firestore {
           'forecast_prob',
           'status',
           'resolution_note',
+          'entered_at',
+          'forecast_origin',
+          'evidence_ref',
           'brier_score',
           'created_at',
           'updated_at',
@@ -433,6 +438,9 @@ service cloud.firestore {
         data.forecast_prob is number && data.forecast_prob >= 0.01 && data.forecast_prob <= 0.99 &&
         data.status in ['open', 'resolved_yes', 'resolved_no', 'ambiguous'] &&
         data.resolution_note is string && data.resolution_note.size() <= 600 &&
+        (!('entered_at' in data) || (data.entered_at is string && data.entered_at.size() >= 10 && data.entered_at.size() <= 64)) &&
+        (!('forecast_origin' in data) || data.forecast_origin in ['prospective', 'retrospective', 'imported']) &&
+        (!('evidence_ref' in data) || data.evidence_ref == null || (data.evidence_ref is string && data.evidence_ref.size() <= 500)) &&
         (data.brier_score == null || (data.brier_score is number && data.brier_score >= 0 && data.brier_score <= 1)) &&
         data.created_at is string && data.created_at.size() <= 64 &&
         data.updated_at is string && data.updated_at.size() <= 64 &&
@@ -566,6 +574,9 @@ service cloud.firestore {
           incoming().forecast_prob == existing().forecast_prob &&
           incoming().created_at == existing().created_at &&
           incoming().createdAt == existing().createdAt &&
+          (!('entered_at' in existing()) || incoming().entered_at == existing().entered_at) &&
+          (!('forecast_origin' in existing()) || incoming().forecast_origin == existing().forecast_origin) &&
+          (!('evidence_ref' in existing()) || incoming().evidence_ref == existing().evidence_ref) &&
           incoming().diff(existing()).affectedKeys().hasOnly([
             'status',
             'resolution_note',

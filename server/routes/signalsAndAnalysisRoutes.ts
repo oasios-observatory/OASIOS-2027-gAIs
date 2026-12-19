@@ -551,6 +551,8 @@ export function registerSignalsAndAnalysisRoutes(
       forecast_prob?: number;
       resolution_criteria?: string | null;
       is_backfill?: boolean;
+      forecast_origin?: string;
+      evidence_ref?: string | null;
     };
     if (!body?.question?.trim() || body.question.trim().length < 10) {
       return res
@@ -573,16 +575,37 @@ export function registerSignalsAndAnalysisRoutes(
         .status(400)
         .json({ error: "forecast_prob must be between 0.01 and 0.99." });
     }
-    const created = store.addForesightScorecard({
-      question: body.question,
-      domain: body.domain || "alignment",
-      issued_date: body.issued_date,
-      target_date: body.target_date,
-      forecast_prob: body.forecast_prob,
-      resolution_criteria: body.resolution_criteria ?? null,
-      is_backfill: body.is_backfill,
-    });
-    return res.status(201).json({ scorecard: created });
+    const allowedOrigins = new Set(["prospective", "retrospective", "imported"]);
+    if (
+      body.forecast_origin !== undefined &&
+      (typeof body.forecast_origin !== "string" || !allowedOrigins.has(body.forecast_origin))
+    ) {
+      return res.status(400).json({
+        error: "forecast_origin must be 'prospective', 'retrospective', or 'imported'.",
+      });
+    }
+    try {
+      const created = store.addForesightScorecard({
+        question: body.question,
+        domain: body.domain || "alignment",
+        issued_date: body.issued_date,
+        target_date: body.target_date,
+        forecast_prob: body.forecast_prob,
+        resolution_criteria: body.resolution_criteria ?? null,
+        is_backfill: body.is_backfill,
+        forecast_origin: body.forecast_origin as
+          | "prospective"
+          | "retrospective"
+          | "imported"
+          | undefined,
+        evidence_ref: body.evidence_ref ?? null,
+      });
+      return res.status(201).json({ scorecard: created });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Invalid scorecard provenance.";
+      return res.status(400).json({ error: msg });
+    }
   });
 
   router.patch("/validity/scorecards/:id", (req, res) => {

@@ -187,6 +187,9 @@ export function ExperimentsTab({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedbackLinks, setFeedbackLinks] = useState<
+    Array<{ label: string; experimentId: string }>
+  >([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   function deriveExperimentGate(exp: ExperimentSummary): {
@@ -305,6 +308,7 @@ export function ExperimentsTab({
     setCreating(true);
     setErrorMsg(null);
     setFeedback(null);
+    setFeedbackLinks([]);
     try {
       if (user) {
         if (method === "genetic") {
@@ -686,6 +690,7 @@ export function ExperimentsTab({
     setBusyId(exp.id);
     setErrorMsg(null);
     setFeedback(null);
+    setFeedbackLinks([]);
     try {
       const sourceScenarios = scenarios.filter((s) => s.experiment_id === exp.id);
       const llmOverrides = ollamaToggleTouched
@@ -733,6 +738,12 @@ export function ExperimentsTab({
         setFeedback(
           `Re-sampled '${exp.name}' into recovery batch '${json.experiment.name}' (original kept for audit).${formatGateFeedbackSuffix(json.diagnostic_gate)}${formatResampleLlmFeedback(json.diagnostic_gate, json.scenarios)}`
         );
+        setFeedbackLinks([
+          { label: "Audit original batch", experimentId: exp.id },
+          ...(json.experiment?.id
+            ? [{ label: "Inspect new batch", experimentId: json.experiment.id as string }]
+            : []),
+        ]);
         await onRefresh();
         return;
       }
@@ -753,6 +764,12 @@ export function ExperimentsTab({
       setFeedback(
         `Programmatic re-sampling created '${json.experiment.name}' (original blocked batch preserved for audit).${formatGateFeedbackSuffix(json.diagnostic_gate)}${formatResampleLlmFeedback(json.diagnostic_gate, json.scenarios)}`
       );
+      setFeedbackLinks([
+        { label: "Audit original batch", experimentId: exp.id },
+        ...(json.experiment?.id
+          ? [{ label: "Inspect new batch", experimentId: json.experiment.id as string }]
+          : []),
+      ]);
       await onRefresh();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Re-sampling failed");
@@ -980,7 +997,21 @@ export function ExperimentsTab({
 
         {feedback && (
           <div className="mt-3 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-            {feedback}
+            <div>{feedback}</div>
+            {feedbackLinks.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                {feedbackLinks.map((link) => (
+                  <button
+                    key={`${link.experimentId}-${link.label}`}
+                    type="button"
+                    onClick={() => onInspectExperimentScenarios(link.experimentId)}
+                    className="rounded border border-emerald-300 bg-white px-2 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                  >
+                    {link.label} →
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
         {errorMsg && (
@@ -1005,10 +1036,10 @@ export function ExperimentsTab({
           <table className="w-full table-fixed text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
               <tr>
-                <th className="w-[46%] px-4 py-2.5 font-medium">Experiment</th>
-                <th className="w-[21%] px-3 py-2.5 font-medium">Status &amp; Gate</th>
-                <th className="w-[14%] px-3 py-2.5 font-medium">Scenarios</th>
-                <th className="w-[19%] px-4 py-2.5 font-medium text-right">Actions</th>
+                <th className="w-[39%] px-4 py-2.5 font-medium">Experiment</th>
+                <th className="w-[28%] px-3 py-2.5 font-medium">Status &amp; Gate</th>
+                <th className="w-[13%] px-3 py-2.5 font-medium">Scenarios</th>
+                <th className="w-[20%] px-4 py-2.5 font-medium text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1092,13 +1123,40 @@ export function ExperimentsTab({
                         )}
                       </div>
                       {gateInfo.state && gateInfo.state !== "cleared" && (
-                        <div
-                          className="mt-1 line-clamp-2 text-[10px] leading-snug text-slate-600"
-                          title={gateInfo.summary}
-                        >
-                          {gateInfo.summary}
+                        <div className="mt-1 space-y-1">
+                          <div
+                            className="break-words text-[10.5px] leading-snug text-slate-600"
+                            title={gateInfo.summary}
+                          >
+                            {gateInfo.summary}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onInspectExperimentScenarios(exp.id)}
+                            className="text-[10.5px] font-medium text-indigo-600 hover:underline"
+                            title="Open this experiment's scenarios to inspect provenance, validation records, and re-run audit"
+                          >
+                            Audit in Scenarios →
+                          </button>
                         </div>
                       )}
+                      {(() => {
+                        const sourceId =
+                          gateInfo.fullGate?.resample_provenance?.resampled_from_experiment_id;
+                        if (!sourceId || !experiments.some((e) => e.id === sourceId)) {
+                          return null;
+                        }
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => onInspectExperimentScenarios(sourceId)}
+                            className="mt-1 block text-[10px] font-medium text-slate-500 hover:text-indigo-600 hover:underline"
+                            title="Open the original source batch's scenarios for audit"
+                          >
+                            Audit source batch →
+                          </button>
+                        );
+                      })()}
                     </td>
                     <td className="px-3 py-3 align-top font-mono">
                       <button
@@ -1117,9 +1175,12 @@ export function ExperimentsTab({
                             gateInfo.state === "flagged" &&
                             (gateInfo.fullGate
                               ? gateInfo.fullGate.blocking_reasons.length === 0 &&
-                                gateInfo.fullGate.flag_reasons.length === 1 &&
-                                gateInfo.fullGate.flag_reasons[0].code ===
-                                  "EVIDENCE_LOW_SAMPLE_COUNT"
+                                gateInfo.fullGate.flag_reasons.length > 0 &&
+                                gateInfo.fullGate.flag_reasons.every(
+                                  (r) =>
+                                    r.reason_class === "sample_size_only" ||
+                                    r.code === "EVIDENCE_LOW_SAMPLE_COUNT"
+                                )
                               : gateInfo.summary.includes("below the 3-scenario minimum"));
                           return (
                             <button
@@ -1133,8 +1194,8 @@ export function ExperimentsTab({
                               }`}
                               title={
                                 lowSampleOnly
-                                  ? "The original batch stays flagged for audit and a new larger experiment is created."
-                                  : "Programmatic recovery: generate a fresh stratified batch while preserving this batch for audit"
+                                  ? "The original batch stays flagged for audit in Scenarios (click 'Audit in Scenarios' or its scenario count to inspect validation records and provenance); a new larger experiment is created."
+                                  : "Programmatic recovery: generate a fresh stratified batch while preserving this batch for audit in Scenarios"
                               }
                             >
                               <RotateCcw className="h-3 w-3" />
@@ -1232,8 +1293,33 @@ export function ExperimentsTab({
                   <span>· {modelShort}</span>
                 </div>
                 {gateInfo.state && gateInfo.state !== "cleared" && (
-                  <div className="text-[10.5px] text-slate-600">{gateInfo.summary}</div>
+                  <div className="space-y-1 text-[10.5px] text-slate-600">
+                    <div>{gateInfo.summary}</div>
+                    <button
+                      type="button"
+                      onClick={() => onInspectExperimentScenarios(exp.id)}
+                      className="font-medium text-indigo-600 hover:underline"
+                    >
+                      Audit in Scenarios →
+                    </button>
+                  </div>
                 )}
+                {(() => {
+                  const sourceId =
+                    gateInfo.fullGate?.resample_provenance?.resampled_from_experiment_id;
+                  if (!sourceId || !experiments.some((e) => e.id === sourceId)) {
+                    return null;
+                  }
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => onInspectExperimentScenarios(sourceId)}
+                      className="block text-[10.5px] font-medium text-slate-500 hover:text-indigo-600 hover:underline"
+                    >
+                      Audit source batch →
+                    </button>
+                  );
+                })()}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <button
                     type="button"
@@ -1249,9 +1335,12 @@ export function ExperimentsTab({
                         gateInfo.state === "flagged" &&
                         (gateInfo.fullGate
                           ? gateInfo.fullGate.blocking_reasons.length === 0 &&
-                            gateInfo.fullGate.flag_reasons.length === 1 &&
-                            gateInfo.fullGate.flag_reasons[0].code ===
-                              "EVIDENCE_LOW_SAMPLE_COUNT"
+                            gateInfo.fullGate.flag_reasons.length > 0 &&
+                            gateInfo.fullGate.flag_reasons.every(
+                              (r) =>
+                                r.reason_class === "sample_size_only" ||
+                                r.code === "EVIDENCE_LOW_SAMPLE_COUNT"
+                            )
                           : gateInfo.summary.includes("below the 3-scenario minimum"));
                       return (
                         <button

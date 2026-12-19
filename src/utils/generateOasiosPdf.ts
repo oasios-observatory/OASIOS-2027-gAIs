@@ -1725,13 +1725,26 @@ function drawCrossMethodTradeOffBox(
   });
   const maxNoteLines = Math.max(1, ...wrappedNotes.map((l) => l.length));
   const subCardH = 11.2 + maxNoteLines * 2.8;
+  const activeConfounders = insight.confounders.per_method.filter((m) => m.n > 0);
+  const confounderText = [
+    insight.confounders.model_confounded ? "CONFOUNDERS [MODEL CONFOUNDED]:" : "CONFOUNDERS:",
+    insight.confounders.note,
+    ...activeConfounders.map(
+      (m) =>
+        `${m.method} (n=${m.n}): model=${m.models.join(", ") || "unspecified"}, T=${m.temperatures.length ? m.temperatures.join("/") : "n/a"}, seed=${m.seeds.length ? m.seeds.join("/") : "n/a"}`
+    ),
+  ].join(" | ");
   doc.setFont("helvetica", "normal");
   doc.setFontSize(6.5);
   const caveatLines = doc.splitTextToSize(
     pdfSafe(`${insight.sampleCaveat}  ${insight.optimizerEffectNote}`),
     contentWidth - 7
   ) as string[];
-  const boxH = headerH + subCardH + 2.4 + caveatLines.length * 3.0 + 1.8;
+  const confounderLines = doc.splitTextToSize(
+    pdfSafe(confounderText),
+    contentWidth - 7
+  ) as string[];
+  const boxH = headerH + subCardH + 2.4 + caveatLines.length * 3.0 + 1.5 + confounderLines.length * 2.8 + 1.8;
   ensureSpace(c, boxH + 4);
 
   doc.setFillColor(238, 242, 255);
@@ -1781,7 +1794,16 @@ function drawCrossMethodTradeOffBox(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(6.5);
   doc.setTextColor(51, 65, 85);
-  doc.text(caveatLines, margin + 3.5, cardsY + subCardH + 2.4);
+  const caveatY = cardsY + subCardH + 2.4;
+  doc.text(caveatLines, margin + 3.5, caveatY);
+  doc.setFont("courier", "normal");
+  doc.setFontSize(6.0);
+  doc.setTextColor(
+    insight.confounders.model_confounded ? 180 : 71,
+    insight.confounders.model_confounded ? 83 : 85,
+    insight.confounders.model_confounded ? 9 : 105
+  );
+  doc.text(confounderLines, margin + 3.5, caveatY + caveatLines.length * 3.0 + 1.5);
 
   c.y += boxH + 4;
 }
@@ -1792,6 +1814,13 @@ function drawDiagnosticGateBanner(
 ): void {
   const { doc, margin, contentWidth } = c;
   const state = gate.publication_state;
+  const sampleOnly =
+    state === "flagged" &&
+    gate.blocking_reasons.length === 0 &&
+    gate.flag_reasons.length > 0 &&
+    gate.flag_reasons.every(
+      (r) => r.reason_class === "sample_size_only" || r.code === "EVIDENCE_LOW_SAMPLE_COUNT"
+    );
   const palette =
     state === "blocked"
       ? {
@@ -1805,7 +1834,9 @@ function drawDiagnosticGateBanner(
           headerBg: [180, 83, 9] as [number, number, number],
           bodyBg: [255, 251, 235] as [number, number, number],
           border: [217, 119, 6] as [number, number, number],
-          titleText: "PUBLICATION GATE: FLAGGED -- ADVISORY CAVEATS ACTIVE",
+          titleText: sampleOnly
+            ? "PUBLICATION GATE: TOO SMALL TO ASSESS -- SAMPLE SIZE BELOW 3"
+            : "PUBLICATION GATE: FLAGGED -- ADVISORY CAVEATS ACTIVE",
         }
       : {
           headerBg: [4, 120, 87] as [number, number, number],
@@ -2410,14 +2441,18 @@ function drawEmpiricalAndProvenanceSection(
   if (data.external_validity) {
     const ev = data.external_validity;
     const prospCount = ev.prospective_resolved_count ?? ev.resolved_count;
-    const brierLabel =
+    const retroCount = ev.retrospective_imported_resolved_count ?? ev.backfill_resolved_count ?? 0;
+    const retroBrier = ev.retrospective_imported_brier_score ?? ev.backfill_brier_score ?? null;
+    const prospBrierLabel =
       ev.mean_brier_score !== null
-        ? `Brier=${ev.mean_brier_score.toFixed(4)}${ev.brier_skill_score !== null && ev.brier_skill_score !== undefined ? ` | BSS=${ev.brier_skill_score >= 0 ? "+" : ""}${ev.brier_skill_score.toFixed(3)}` : ""}`
-        : `${ev.calibration_status}${(ev.backfill_resolved_count ?? 0) > 0 ? ` (${ev.backfill_resolved_count} backfill)` : ""}`;
+        ? `Prosp Brier=${ev.mean_brier_score.toFixed(4)}${ev.brier_skill_score !== null && ev.brier_skill_score !== undefined ? ` | BSS=${ev.brier_skill_score >= 0 ? "+" : ""}${ev.brier_skill_score.toFixed(3)}` : ""}`
+        : `Prosp=${ev.calibration_status}`;
+    const retroLabel = `Retro/Imp n=${retroCount}${retroBrier !== null ? ` Brier=${retroBrier.toFixed(4)}` : ""}`;
+    const claimNote = prospCount < 10 ? `\n${ev.calibration_claim_note || "No calibration claim can be made."}` : "";
     drawExplanationBox(
       c,
-      `External Validity & Foresight Calibration (${prospCount} prospective | ${ev.open_count} open | ${brierLabel})`,
-      ev.note
+      `External Validity & Foresight Calibration (Prosp n=${prospCount} | Retro/Imp n=${retroCount} | ${ev.open_count} open)`,
+      `${prospBrierLabel} | ${retroLabel}\n${ev.note}${claimNote}`
     );
     if (ev.calibration_bins && prospCount > 0) {
       drawTable(
@@ -2442,16 +2477,16 @@ function drawEmpiricalAndProvenanceSection(
         c,
         "Table 10B: Foresight Scorecards & Out-of-Sample Brier Calibration",
         [
-          { header: "Falsifiable Question", width: 64 },
-          { header: "Origin", width: 18, mono: true },
-          { header: "Target", width: 24, mono: true },
+          { header: "Falsifiable Question", width: 60 },
+          { header: "Origin", width: 24, mono: true },
+          { header: "Target", width: 22, mono: true },
           { header: "Prob.", width: 16, align: "right", mono: true },
           { header: "Status", width: 32, mono: true },
           { header: "Brier", width: 24, align: "right", mono: true },
         ],
         ev.scorecards.slice(0, 20).map((card) => [
           card.question,
-          card.is_backfill ? "backfill" : "pre-reg",
+          card.forecast_origin ?? "imported",
           card.target_date,
           card.forecast_prob.toFixed(2),
           card.status,
@@ -2660,11 +2695,13 @@ export function generateOasiosPdfReport(input: {
       ],
       [
         "External Validity",
-        `${data.external_validity?.prospective_resolved_count ?? data.external_validity?.resolved_count ?? 0} prosp | ${data.external_validity?.open_count ?? 0} open`,
-        data.external_validity?.mean_brier_score !== null &&
-        data.external_validity?.mean_brier_score !== undefined
+        `${data.external_validity?.prospective_resolved_count ?? data.external_validity?.resolved_count ?? 0} prosp | ${data.external_validity?.retrospective_imported_resolved_count ?? data.external_validity?.backfill_resolved_count ?? 0} retro/imp`,
+        (data.external_validity?.prospective_resolved_count ?? data.external_validity?.resolved_count ?? 0) < 10
+          ? "No calibration claim can be made."
+          : data.external_validity?.mean_brier_score !== null &&
+            data.external_validity?.mean_brier_score !== undefined
           ? `Brier=${data.external_validity.mean_brier_score.toFixed(4)}${data.external_validity.brier_skill_score !== null && data.external_validity.brier_skill_score !== undefined ? ` | BSS=${data.external_validity.brier_skill_score >= 0 ? "+" : ""}${data.external_validity.brier_skill_score.toFixed(3)}` : ""}`
-          : `${data.external_validity?.calibration_status ?? "insufficient_data"}${(data.external_validity?.backfill_resolved_count ?? 0) > 0 ? ` (${data.external_validity?.backfill_resolved_count} backfill)` : ""}`,
+          : `${data.external_validity?.calibration_status ?? "insufficient_data"}`,
       ],
     ]);
 
@@ -3125,6 +3162,14 @@ export function generateOasiosPdfReport(input: {
     );
 
     drawExplanationBox(c, "Commentary on Tables 2A & 2B", explanations.comparativeTable);
+    const activeConf = crossMethod.confounders.per_method.filter((m) => m.n > 0);
+    drawExplanationBox(
+      c,
+      crossMethod.confounders.model_confounded
+        ? "Confounders (Table 2B) — MODEL CONFOUNDED"
+        : "Confounders (Table 2B)",
+      `${crossMethod.confounders.note}\n${activeConf.map((m) => `${m.method} (n=${m.n}): model=${m.models.join(", ") || "unspecified"} | T=${m.temperatures.length ? m.temperatures.join("/") : "n/a"} | seed=${m.seeds.length ? m.seeds.join("/") : "n/a"}`).join("\n")}`
+    );
   }
 
   // 05. Phase Space, Regimes & Curated Exemplar Index

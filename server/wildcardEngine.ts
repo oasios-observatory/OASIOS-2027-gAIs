@@ -161,6 +161,10 @@ export async function branchScenarioFromWildcard(input: {
     },
     peerPayloads: input.peerPayloads ?? [parentScenario.assembled_data.scenario],
     timestamp: now,
+    preRepromptPayload: narrativeOut.preRepromptPayload ?? null,
+    llmRepromptAttempts: narrativeOut.llmRepromptAttempts,
+    llmRepromptFields: narrativeOut.llmRepromptFields,
+    llmRepromptRejectedFields: narrativeOut.llmRepromptRejectedFields,
   });
 
   return {

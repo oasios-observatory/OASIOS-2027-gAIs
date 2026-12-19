@@ -288,6 +288,7 @@ export interface DiagnosticGateReason {
     | "batch_sample_size"
     | "rejected_scenarios";
   severity: "blocking" | "advisory";
+  reason_class?: "sample_size_only" | "quality" | "governance";
   observed: number;
   threshold: number;
   operator: "<" | ">";
@@ -505,6 +506,10 @@ export interface ScenarioItem {
       metadata_repairs_applied?: number;
       substantive_repairs_applied?: number;
       rejected_colliding_repairs?: number;
+      fields_changed?: string[];
+      repair_sources?: Record<string, "llm_reprompt" | "template_padding">;
+      llm_reprompts_applied?: number;
+      template_padding_applied?: number;
     };
     provenance?: EvolutionProvenance;
     uncertainty_quantification?: ScenarioUncertaintyQuantification;
@@ -541,6 +546,7 @@ export interface ValidationRecord {
   errors: ValidationIssue[];
   warnings: ValidationIssue[];
   correction_iteration: number;
+  execution_metadata?: Record<string, unknown>;
   created_at?: string;
 }
 
@@ -838,6 +844,8 @@ export interface QuantitativeObservation {
 
 export type ScorecardStatus = "open" | "resolved_yes" | "resolved_no" | "ambiguous";
 
+export type ForecastOrigin = "prospective" | "retrospective" | "imported";
+
 export interface ForesightScorecard {
   id: string;
   question: string;
@@ -850,6 +858,9 @@ export interface ForesightScorecard {
   resolution_criteria?: string | null;
   pre_registered?: boolean;
   is_backfill?: boolean;
+  entered_at?: string;
+  forecast_origin?: ForecastOrigin;
+  evidence_ref?: string | null;
   brier_score: number | null;
   created_at: string;
   updated_at: string;
@@ -892,12 +903,16 @@ export interface ExternalValiditySummary {
   total_questions: number;
   open_count: number;
   resolved_count: number;
+  prospective_total_count?: number;
   prospective_resolved_count?: number;
   backfill_resolved_count?: number;
+  retrospective_imported_resolved_count?: number;
   ambiguous_count: number;
   mean_brier_score: number | null;
   brier_skill_score?: number | null;
   backfill_brier_score?: number | null;
+  retrospective_imported_brier_score?: number | null;
+  calibration_claim_note?: string;
   calibration_bins?: CalibrationBin[];
   calibration_status: "insufficient_data" | "preliminary" | "active";
   note: string;

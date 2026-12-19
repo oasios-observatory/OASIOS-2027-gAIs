@@ -338,6 +338,20 @@ export interface CrossMethodMetricDelta {
   directionNote: string;
 }
 
+export interface MethodConfounderEntry {
+  method: "speculative" | "evidence_based" | "genetic" | "multi_asi";
+  n: number;
+  models: string[];
+  temperatures: number[];
+  seeds: number[];
+}
+
+export interface CrossMethodConfounders {
+  per_method: MethodConfounderEntry[];
+  model_confounded: boolean;
+  note: string;
+}
+
 export interface CrossMethodInsight {
   headline: string;
   comparisonPair: "genetic_vs_evidence" | "evidence_vs_speculative" | "single_cohort";
@@ -347,6 +361,7 @@ export interface CrossMethodInsight {
   optimizerEffectNote: string;
   sampleCaveat: string;
   metrics: CrossMethodMetricDelta[];
+  confounders: CrossMethodConfounders;
 }
 
 export interface HealthMetricItem {
@@ -1087,6 +1102,48 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
     ? `Optimizer selection note (${usedSpec.objective}, w=${usedSpec.weights.novelty}/${usedSpec.weights.diversity}/${usedSpec.weights.consistency}/${usedSpec.weights.significance}): ${usedSpec.selection_bias_note} Observed genetic extremes reflect this fitness objective rather than unbiased properties of possible futures.`
     : "Optimizer selection note: Genetic trajectories are selected by multi-objective fitness pressure (novelty, diversity, consistency, significance) rather than neutral probability sampling.";
 
+  const methodsOrder = ["speculative", "evidence_based", "genetic", "multi_asi"] as const;
+  const scenariosList = data.scenarios ?? [];
+  const perMethod: MethodConfounderEntry[] = methodsOrder.map((method) => {
+    const subset = scenariosList.filter((s) => s.generation_method === method);
+    const models = [...new Set(subset.map((s) => String(s.model_name ?? "").trim()).filter(Boolean))].sort();
+    const temperatures = [
+      ...new Set(
+        subset
+          .map((s) => s.assembled_data?.provenance?.llm_temperature)
+          .filter((t): t is number => typeof t === "number" && Number.isFinite(t))
+      ),
+    ].sort((a, b) => a - b);
+    const seeds = [
+      ...new Set(
+        subset
+          .map((s) => s.random_seed)
+          .filter((seed): seed is number => typeof seed === "number" && Number.isFinite(seed))
+      ),
+    ].sort((a, b) => a - b);
+    return {
+      method,
+      n: subset.length,
+      models,
+      temperatures,
+      seeds,
+    };
+  });
+  const activeMethods = perMethod.filter((m) => m.n > 0);
+  const distinctModelSets = new Set(
+    activeMethods.map((m) => (m.models.length > 0 ? m.models.join("|") : "unspecified"))
+  );
+  const modelConfounded = activeMethods.length >= 2 && distinctModelSets.size > 1;
+  const confounders: CrossMethodConfounders = {
+    per_method: perMethod,
+    model_confounded: modelConfounded,
+    note: modelConfounded
+      ? "Methods use different generator models; method and model effects are confounded. Run scripts/run-method-comparison.ts with a fixed model and temperature."
+      : activeMethods.length >= 2
+      ? "Active methods share the same recorded generator model set."
+      : "Single active method; cross-method model confounding cannot be evaluated.",
+  };
+
   if (hasGen && hasEv) {
     const genAuto = autonomyRow?.genetic?.mean ?? 0;
     const evAuto = autonomyRow?.evidence_based.mean ?? 0;
@@ -1186,6 +1243,7 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
           directionNote: dDecep > 0 ? "Wider upper deception tail" : "Lower deceptive mean",
         },
       ],
+      confounders,
     };
   }
 
@@ -1282,6 +1340,7 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
           directionNote: dDecep > 0 ? "Higher empirical risk signal" : "Reduced deception drift",
         },
       ],
+      confounders,
     };
   }
 
@@ -1326,9 +1385,10 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
         ciText: `±${formatNum(deceptionRow?.all.ci95_halfwidth ?? 0, 3)}`,
         directionNote: "Single-cohort baseline",
       },
-    ],
-  };
-}
+      ],
+      confounders,
+    };
+  }
 
 export function buildObservatoryHealth(
   data: ReportDataPayload
@@ -1458,16 +1518,35 @@ export function buildObservatoryHealth(
       ? "Attention"
       : "Nominal";
 
+  const isSampleSizeOnlyReason = (r: { code: string; reason_class?: string }) =>
+    r.reason_class === "sample_size_only" || r.code === "EVIDENCE_LOW_SAMPLE_COUNT";
+  const qualityFlagReasons = gate
+    ? gate.flag_reasons.filter((r) => !isSampleSizeOnlyReason(r))
+    : [];
+  const sampleSizeOnlyFlags = gate
+    ? gate.flag_reasons.filter((r) => isSampleSizeOnlyReason(r))
+    : [];
+  const onlySampleSizeFlagged =
+    Boolean(gate) &&
+    gateState === "flagged" &&
+    (gate?.blocking_reasons.length ?? 0) === 0 &&
+    qualityFlagReasons.length === 0 &&
+    sampleSizeOnlyFlags.length > 0;
+
   const gateMetricRow: HealthMetricItem[] = gate
     ? [
         {
           label: "Automated Publication Gate",
-          value: `${gate.publication_state.toUpperCase()} (${gate.blocking_reasons.length} blk / ${gate.flag_reasons.length} flg)`,
+          value: onlySampleSizeFlagged
+            ? `TOO SMALL TO ASSESS (${gate.blocking_reasons.length} blk / 0 quality flg)`
+            : `${gate.publication_state.toUpperCase()} (${gate.blocking_reasons.length} blk / ${qualityFlagReasons.length} flg${sampleSizeOnlyFlags.length > 0 ? ` · ${sampleSizeOnlyFlags.length} sample-size` : ""})`,
           benchmark: `n_eff>=${gate.thresholds.evidence_min_n_eff.toFixed(1)} · Top1<=${gate.thresholds.top1_provenance_capture_max_pct}%`,
-          status: gateStatusLabel,
+          status: onlySampleSizeFlagged ? "Attention" : gateStatusLabel,
           note:
             gate.blocking_reasons.length > 0
               ? gate.blocking_reasons.map((r) => r.message).join(" | ")
+              : onlySampleSizeFlagged
+              ? `Too small to assess (sample size only, not counted as a quality flag): ${sampleSizeOnlyFlags.map((r) => r.message).join(" | ")}`
               : gate.flag_reasons.length > 0
               ? gate.flag_reasons.map((r) => r.message).join(" | ")
               : `Cleared all 4 publication rules (ev_n_eff=${gate.metrics.evidence_n_eff ?? "n/a"}, top1=${gate.metrics.top1_provenance_capture_pct}%, sem_warn=${gate.metrics.semantic_warnings_on_validated}, boilerplate=${gate.metrics.boilerplate_rate_pct}%).`,
@@ -1552,12 +1631,23 @@ export function buildObservatoryHealth(
     data.external_validity?.prospective_resolved_count ??
     data.external_validity?.resolved_count ??
     0;
-  const evBackfill = data.external_validity?.backfill_resolved_count ?? 0;
+  const evRetroImported =
+    data.external_validity?.retrospective_imported_resolved_count ??
+    data.external_validity?.backfill_resolved_count ??
+    0;
+  const evRetroImportedBrier =
+    data.external_validity?.retrospective_imported_brier_score ??
+    data.external_validity?.backfill_brier_score ??
+    null;
   const evTotal = data.external_validity?.total_questions ?? 0;
   const bssText =
     data.external_validity?.brier_skill_score !== null &&
     data.external_validity?.brier_skill_score !== undefined
       ? `, BSS=${data.external_validity.brier_skill_score >= 0 ? "+" : ""}${data.external_validity.brier_skill_score.toFixed(3)}`
+      : "";
+  const calClaimNote =
+    evProspective < 10
+      ? data.external_validity?.calibration_claim_note || "No calibration claim can be made."
       : "";
   const empiricalStatus: HealthMetricItem["status"] =
     data.empirical_layer?.summary_status === "adequate" ? "Nominal" : "Attention";
@@ -1582,12 +1672,12 @@ export function buildObservatoryHealth(
     {
       label: "Empirical Time-Series & External Validity",
       value: `${data.empirical_layer?.summary_status ?? "insufficient_data"} (${obsVerifiedCount} verified${obsSeedCount > 0 ? `, ${obsSeedCount} seed` : ""})`,
-      benchmark: `${evProspective}/${evTotal} prospective${evBackfill > 0 ? ` (${evBackfill} backfill)` : ""}`,
+      benchmark: `${evProspective} prosp / ${evRetroImported} retro+imp (${evTotal} total)`,
       status: empiricalStatus,
       note:
-        obsVerifiedCount > 0 || evProspective > 0 || evBackfill > 0
-          ? `${obsVerifiedCount} verified external obs${obsSeedCount > 0 ? ` (${obsSeedCount} illustrative seed excluded)` : ""}; ${evProspective} prospective resolved scorecard(s)${data.external_validity?.mean_brier_score !== null && data.external_validity?.mean_brier_score !== undefined ? ` (Brier=${data.external_validity.mean_brier_score.toFixed(4)}${bssText})` : ""}${evBackfill > 0 && data.external_validity?.backfill_brier_score !== null && data.external_validity?.backfill_brier_score !== undefined ? `; backfill Brier=${data.external_validity.backfill_brier_score.toFixed(4)}` : ""}.`
-          : "Text/abstract trend co-occurrence only; quantitative longitudinal panel series and resolved scorecards remain insufficient_data.",
+        obsVerifiedCount > 0 || evProspective > 0 || evRetroImported > 0
+          ? `${obsVerifiedCount} verified external obs${obsSeedCount > 0 ? ` (${obsSeedCount} illustrative seed excluded)` : ""}; Prospective resolved n=${evProspective}${data.external_validity?.mean_brier_score !== null && data.external_validity?.mean_brier_score !== undefined ? ` (Brier=${data.external_validity.mean_brier_score.toFixed(4)}${bssText})` : " (Brier=n/a)"}; Retrospective/imported resolved n=${evRetroImported}${evRetroImportedBrier !== null ? ` (Brier=${evRetroImportedBrier.toFixed(4)})` : ""}.${calClaimNote ? ` ${calClaimNote}` : ""}`
+          : `Text/abstract trend co-occurrence only; quantitative longitudinal panel series and resolved scorecards remain insufficient_data.${calClaimNote ? ` ${calClaimNote}` : ""}`,
     },
   ];
 

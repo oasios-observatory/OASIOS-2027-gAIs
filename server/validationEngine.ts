@@ -11,6 +11,7 @@ import {
 } from "./scenarioEngine.ts";
 import type {
   ParameterConfig,
+  RepairSource,
   ScenarioPayload,
   ScenarioRecord,
   ValidationIssue,
@@ -24,6 +25,7 @@ export interface ValidationSettings {
   semantic: {
     min_section_words: number;
     min_summary_words: number;
+    max_llm_reprompts: number;
     duplicate_similarity_threshold: number;
     batch_duplicate_threshold: number;
     require_latin_script: boolean;
@@ -39,6 +41,7 @@ const DEFAULT_VALIDATION_SETTINGS: ValidationSettings = {
   semantic: {
     min_section_words: 25,
     min_summary_words: 40,
+    max_llm_reprompts: 1,
     duplicate_similarity_threshold: 0.8,
     batch_duplicate_threshold: 0.6,
     require_latin_script: true,
@@ -80,6 +83,12 @@ export function loadValidationSettings(): ValidationSettings {
           Number.isFinite(v.semantic.min_summary_words)
             ? v.semantic.min_summary_words
             : DEFAULT_VALIDATION_SETTINGS.semantic.min_summary_words,
+        max_llm_reprompts:
+          typeof v.semantic?.max_llm_reprompts === "number" &&
+          Number.isFinite(v.semantic.max_llm_reprompts) &&
+          v.semantic.max_llm_reprompts >= 0
+            ? Math.trunc(v.semantic.max_llm_reprompts)
+            : DEFAULT_VALIDATION_SETTINGS.semantic.max_llm_reprompts,
         duplicate_similarity_threshold:
           typeof v.semantic?.duplicate_similarity_threshold === "number" &&
           Number.isFinite(v.semantic.duplicate_similarity_threshold)
@@ -1037,6 +1046,7 @@ export interface RepairAttemptSummary {
     after: unknown;
     reason_codes: string[];
     repair_class: RepairClass;
+    repair_source?: RepairSource;
   }>;
 }
 
@@ -1061,6 +1071,7 @@ export function validateScenarioWithRepair(
   rejectedCollidingRepairs: number;
   attemptCount: number;
   fieldsChanged: string[];
+  repairSources: Record<string, RepairSource>;
   conflictTypes: string[];
   repairHistory: RepairAttemptSummary[];
   terminationReason: string;
@@ -1121,6 +1132,7 @@ export function validateScenarioWithRepair(
   let rejectedCollidingRepairs = 0;
   let attemptCount = 0;
   const fieldsChangedSet = new Set<string>();
+  const repairSources: Record<string, RepairSource> = {};
   const conflictTypesSet = new Set<string>();
   const repairHistory: RepairAttemptSummary[] = [];
 
@@ -1261,12 +1273,14 @@ export function validateScenarioWithRepair(
           JSON.stringify(chosenValue) !== JSON.stringify(beforeVal)
         ) {
           setSectionValue(current, secPath, chosenValue);
+          repairSources[secPath] = "template_padding";
           changes.push({
             field: secPath,
             before: beforeVal,
             after: chosenValue,
             reason_codes: [...reasons],
             repair_class: "substantive_rewrite",
+            repair_source: "template_padding",
           });
         } else if (sawPeerCollision) {
           rejectedCollidingRepairs += 1;
@@ -1345,6 +1359,7 @@ export function validateScenarioWithRepair(
     rejectedCollidingRepairs,
     attemptCount,
     fieldsChanged: [...fieldsChangedSet],
+    repairSources,
     conflictTypes: [...conflictTypesSet],
     repairHistory,
     terminationReason,

@@ -294,6 +294,10 @@
         "correction_iteration": {
           "type": "number"
         },
+        "execution_metadata": {
+          "type": "object",
+          "description": "Optional validation and repair provenance metadata (including repair_sources)."
+        },
         "created_at": {
           "type": "string",
           "maxLength": 64
@@ -631,6 +635,18 @@
         "resolution_note": {
           "type": "string",
           "maxLength": 600
+        },
+        "entered_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "forecast_origin": {
+          "type": "string",
+          "enum": ["prospective", "retrospective", "imported"]
+        },
+        "evidence_ref": {
+          "type": ["string", "null"],
+          "maxLength": 500
         },
         "brier_score": {
           "type": ["number", "null"]
