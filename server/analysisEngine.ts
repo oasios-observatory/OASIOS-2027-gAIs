@@ -524,6 +524,9 @@ export function buildAnalysisSuite(input: {
         license_terms: gov.license_terms,
         review_status: gov.review_status,
         independence_group: gov.independence_group,
+        editorial_note: gov.editorial_note,
+        is_override: Boolean(gov.is_override),
+        verified_at: gov.verified_at,
       };
     })
     .sort((a, b) => b.count - a.count || b.mean_relevance - a.mean_relevance);
@@ -538,6 +541,12 @@ export function buildAnalysisSuite(input: {
     total_sources: sourceBreakdown.length,
     independence_group_count: independenceGroups.size,
     reviewed_or_editorial_signals: reviewStatusGroups([
+      "peer_reviewed_journal",
+      "government_regulatory_agency",
+      "standards_body_publication",
+      "independent_think_tank",
+      "benchmark_evaluation_org",
+      "verified_dataset_registry",
       "editorial_journalism",
       "expert_moderated_forum",
       "analyst_curated_newsletter",
@@ -546,14 +555,19 @@ export function buildAnalysisSuite(input: {
     preprint_or_community_signals: reviewStatusGroups([
       "preprint_unreviewed",
       "community_curated",
+      "open_source_maintainer_release",
+      "technical_documentation",
     ]),
     vendor_disclosure_signals: reviewStatusGroups([
       "vendor_primary_disclosure",
       "vendor_research_blog",
+      "regulatory_filing_or_earnings",
     ]),
     unverified_or_crowd_signals: reviewStatusGroups([
       "crowd_submitted_unverified",
+      "prediction_market_signal",
       "unreviewed_code_artifact",
+      "social_media_unverified",
       "unverified_external",
     ]),
     sources: sourceBreakdown.map((s) => ({
@@ -565,6 +579,9 @@ export function buildAnalysisSuite(input: {
       license_terms: s.license_terms,
       review_status: s.review_status,
       independence_group: s.independence_group,
+      editorial_note: s.editorial_note,
+      is_override: s.is_override,
+      verified_at: s.verified_at,
     })),
   };
 
@@ -1407,10 +1424,38 @@ export function buildAnalysisSuite(input: {
       verifiedSeries.map((o) => o.observed_date.slice(0, 10))
     ).size;
     const obsCount = verifiedSeries.length;
+    const earliest = obsCount > 0 ? verifiedSeries[0] : null;
     const latest = obsCount > 0 ? verifiedSeries[obsCount - 1] : null;
     const prev = obsCount > 1 ? verifiedSeries[obsCount - 2] : null;
+    const earliestDate = earliest ? earliest.observed_date.slice(0, 10) : null;
+    const latestDate = latest ? latest.observed_date.slice(0, 10) : null;
+    const dateRange =
+      earliestDate && latestDate
+        ? earliestDate === latestDate
+          ? earliestDate
+          : `${earliestDate} to ${latestDate}`
+        : null;
     const trendDelta =
       latest && prev ? ROUND3(latest.value - prev.value) : null;
+
+    const missingForPartial = Math.max(0, 3 - obsCount);
+    const missingForAdequateObs = Math.max(0, 6 - obsCount);
+    const missingForAdequateDates = Math.max(0, 2 - distinctDates);
+    const missingToAdequacyParts: string[] = [];
+    if (missingForAdequateObs > 0) {
+      missingToAdequacyParts.push(
+        `+${missingForAdequateObs} verified obs`
+      );
+    }
+    if (missingForAdequateDates > 0) {
+      missingToAdequacyParts.push(
+        `+${missingForAdequateDates} distinct date${missingForAdequateDates === 1 ? "" : "s"}`
+      );
+    }
+    const missingToAdequacy =
+      missingToAdequacyParts.length === 0
+        ? "Meets adequate threshold"
+        : `${missingToAdequacyParts.join(", ")} for adequate${missingForPartial > 0 ? ` (+${missingForPartial} obs for partial)` : ""}`;
 
     let adequacy: "insufficient_data" | "partial" | "adequate" = "insufficient_data";
     let reason =
@@ -1435,9 +1480,15 @@ export function buildAnalysisSuite(input: {
       observation_count: obsCount,
       seed_observation_count: seedCount,
       distinct_dates: distinctDates,
+      earliest_date: earliestDate,
+      date_range: dateRange,
       latest_value: latest ? ROUND3(latest.value) : null,
       latest_date: latest ? latest.observed_date : null,
       trend_delta: trendDelta,
+      missing_for_partial: missingForPartial,
+      missing_for_adequate_obs: missingForAdequateObs,
+      missing_for_adequate_dates: missingForAdequateDates,
+      missing_to_adequacy: missingToAdequacy,
       adequacy,
       reason,
     };

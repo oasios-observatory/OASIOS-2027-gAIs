@@ -11,7 +11,11 @@ import {
 } from "../evolutionEngine.ts";
 import {
   assertSafePublicUrl,
+  isValidFeedCategory,
+  withSourceGovernanceOverrides,
+  type FeedCategory,
   type FeedSourceRecord,
+  type SourceGovernanceOverride,
 } from "../feedConnectors.ts";
 import {
   MULTI_ASI_OPTIONS,
@@ -144,6 +148,7 @@ export function registerPipelineAndTransferRoutes(
       objective?: EvolutionObjective;
       mutation_rate?: number;
       mutation_strength?: number;
+      source_governance_overrides?: SourceGovernanceOverride[] | Record<string, SourceGovernanceOverride>;
     };
 
     const method = body?.generation_method ?? "speculative";
@@ -196,61 +201,67 @@ export function registerPipelineAndTransferRoutes(
     }
 
     try {
-      const result = await executeExperimentStateless({
-        experiment_id: body.experiment_id,
-        name: body.name,
-        description: body.description ?? null,
-        generation_method: method,
-        random_seed: resolvedSeed,
-        created_at: body.created_at,
-        count: resolvedCount,
-        existing_parameter_count: body.existing_parameter_count ?? 0,
-        signals: Array.isArray(body.signals) ? body.signals : [],
-        use_ollama: Boolean(body.use_ollama),
-        model: body.model,
-        temperature: body.temperature,
-        classification: body.classification ?? null,
-        min_relevance: body.min_relevance ?? null,
-        max_signals: body.max_signals ?? null,
-        evidence_weight: body.evidence_weight ?? null,
-        exclude_unverified_sources: body.exclude_unverified_sources ?? true,
-        existing_signal_usage: body.existing_signal_usage ?? null,
-        parent_scenarios: parentScenarios,
-        archive_scenarios: body.archive_scenarios,
-        generations: body.generations,
-        population_size: body.population_size,
-        offspring_count: body.offspring_count,
-        breeding_mode: body.breeding_mode,
-        crossover_strategy: body.crossover_strategy,
-        objective: body.objective,
-        mutation_rate: body.mutation_rate,
-        mutation_strength: body.mutation_strength,
-      });
-      let resampledRecovery = null;
-      if (
-        body?.auto_resample &&
-        method === "evidence_based" &&
-        result.diagnostic_gate.publication_state === "blocked"
-      ) {
-        resampledRecovery = await resampleBlockedEvidenceStateless({
-          source_experiment_id: result.experiment.id,
-          source_experiment_name: result.experiment.name,
-          description: result.experiment.description,
-          random_seed: result.experiment.random_seed,
-          count: resolvedCount,
-          signals: Array.isArray(body.signals) ? body.signals : [],
-          use_ollama: body.use_ollama,
-          model: body.model,
-          temperature: body.temperature,
-          classification: body.classification ?? null,
-          min_relevance: body.min_relevance ?? null,
-          max_signals: body.max_signals ?? null,
-          evidence_weight: body.evidence_weight ?? null,
-          exclude_unverified_sources: body.exclude_unverified_sources ?? true,
-          previous_publication_state: result.diagnostic_gate.publication_state,
-          source_scenarios: result.scenarios,
-        });
-      }
+      const { result, resampledRecovery } = await withSourceGovernanceOverrides(
+        body.source_governance_overrides,
+        async () => {
+          const execResult = await executeExperimentStateless({
+            experiment_id: body.experiment_id,
+            name: body.name,
+            description: body.description ?? null,
+            generation_method: method,
+            random_seed: resolvedSeed,
+            created_at: body.created_at,
+            count: resolvedCount,
+            existing_parameter_count: body.existing_parameter_count ?? 0,
+            signals: Array.isArray(body.signals) ? body.signals : [],
+            use_ollama: Boolean(body.use_ollama),
+            model: body.model,
+            temperature: body.temperature,
+            classification: body.classification ?? null,
+            min_relevance: body.min_relevance ?? null,
+            max_signals: body.max_signals ?? null,
+            evidence_weight: body.evidence_weight ?? null,
+            exclude_unverified_sources: body.exclude_unverified_sources ?? true,
+            existing_signal_usage: body.existing_signal_usage ?? null,
+            parent_scenarios: parentScenarios,
+            archive_scenarios: body.archive_scenarios,
+            generations: body.generations,
+            population_size: body.population_size,
+            offspring_count: body.offspring_count,
+            breeding_mode: body.breeding_mode,
+            crossover_strategy: body.crossover_strategy,
+            objective: body.objective,
+            mutation_rate: body.mutation_rate,
+            mutation_strength: body.mutation_strength,
+          });
+          let recovery = null;
+          if (
+            body?.auto_resample &&
+            method === "evidence_based" &&
+            execResult.diagnostic_gate.publication_state === "blocked"
+          ) {
+            recovery = await resampleBlockedEvidenceStateless({
+              source_experiment_id: execResult.experiment.id,
+              source_experiment_name: execResult.experiment.name,
+              description: execResult.experiment.description,
+              random_seed: execResult.experiment.random_seed,
+              count: resolvedCount,
+              signals: Array.isArray(body.signals) ? body.signals : [],
+              use_ollama: body.use_ollama,
+              model: body.model,
+              temperature: body.temperature,
+              classification: body.classification ?? null,
+              min_relevance: body.min_relevance ?? null,
+              max_signals: body.max_signals ?? null,
+              evidence_weight: body.evidence_weight ?? null,
+              exclude_unverified_sources: body.exclude_unverified_sources ?? true,
+              previous_publication_state: execResult.diagnostic_gate.publication_state,
+              source_scenarios: execResult.scenarios,
+            });
+          }
+          return { result: execResult, resampledRecovery: recovery };
+        }
+      );
       return res.json({
         ...result,
         publication_state: result.diagnostic_gate.publication_state,
@@ -381,12 +392,16 @@ export function registerPipelineAndTransferRoutes(
       name?: string;
       url?: string;
       description?: string;
+      category?: string;
       sync_now?: boolean;
       limit?: number;
     };
     if (!body?.name?.trim() || !body?.url?.trim()) {
       return res.status(400).json({ error: "Feed name and URL are required." });
     }
+    const feedCategory: FeedCategory = isValidFeedCategory(body.category)
+      ? body.category
+      : "Custom Feeds";
     try {
       const safeUrl = await assertSafePublicUrl(body.url.trim());
       const slug =
@@ -405,7 +420,7 @@ export function registerPipelineAndTransferRoutes(
       const newFeed: FeedSourceRecord = {
         id: `custom_${slug}_${hash}`,
         name: body.name.trim(),
-        category: "Custom Feeds",
+        category: feedCategory,
         kind: "rss_atom",
         source_slug: slug,
         url: safeUrl.toString(),
@@ -482,6 +497,7 @@ export function registerPipelineAndTransferRoutes(
       parameterSets?: ParameterSetRecord[];
       quantitativeObservations?: QuantitativeObservation[];
       foresightScorecards?: ForesightScorecard[];
+      sourceGovernanceOverrides?: SourceGovernanceOverride[] | Record<string, SourceGovernanceOverride>;
     };
 
     const experiments = Array.isArray(body?.experiments) ? body.experiments : [];
@@ -502,17 +518,19 @@ export function registerPipelineAndTransferRoutes(
       : [];
     const calibrationReports = store.getCalibrationReports();
 
-    const suite = buildAnalysisSuite({
-      experiments,
-      scenarios,
-      signals,
-      parameterSetSignals: [],
-      scenarioSignals: [],
-      validationResults: validationRecords,
-      calibrationReports,
-      quantitativeObservations,
-      foresightScorecards,
-    });
+    const suite = withSourceGovernanceOverrides(body?.sourceGovernanceOverrides, () =>
+      buildAnalysisSuite({
+        experiments,
+        scenarios,
+        signals,
+        parameterSetSignals: [],
+        scenarioSignals: [],
+        validationResults: validationRecords,
+        calibrationReports,
+        quantitativeObservations,
+        foresightScorecards,
+      })
+    );
 
     const by_method = {
       speculative: {
@@ -583,26 +601,29 @@ export function registerPipelineAndTransferRoutes(
       validationRecords?: ValidationRecord[];
       quantitativeObservations?: QuantitativeObservation[];
       foresightScorecards?: ForesightScorecard[];
+      sourceGovernanceOverrides?: SourceGovernanceOverride[] | Record<string, SourceGovernanceOverride>;
     };
 
-    const payload = buildReportDataPayload({
-      experiments: Array.isArray(body?.experiments) ? body.experiments : [],
-      parameterSetsCount: Number(body?.parameterSetsCount ?? 0),
-      scenarios: Array.isArray(body?.scenarios) ? body.scenarios : [],
-      signals: Array.isArray(body?.signals) ? body.signals : [],
-      validationResults: Array.isArray(body?.validationRecords)
-        ? body.validationRecords
-        : [],
-      scenarioSignals: [],
-      parameterSetSignals: [],
-      calibrationReports: store.getCalibrationReports(),
-      quantitativeObservations: Array.isArray(body?.quantitativeObservations)
-        ? body.quantitativeObservations
-        : [],
-      foresightScorecards: Array.isArray(body?.foresightScorecards)
-        ? body.foresightScorecards
-        : [],
-    });
+    const payload = withSourceGovernanceOverrides(body?.sourceGovernanceOverrides, () =>
+      buildReportDataPayload({
+        experiments: Array.isArray(body?.experiments) ? body.experiments : [],
+        parameterSetsCount: Number(body?.parameterSetsCount ?? 0),
+        scenarios: Array.isArray(body?.scenarios) ? body.scenarios : [],
+        signals: Array.isArray(body?.signals) ? body.signals : [],
+        validationResults: Array.isArray(body?.validationRecords)
+          ? body.validationRecords
+          : [],
+        scenarioSignals: [],
+        parameterSetSignals: [],
+        calibrationReports: store.getCalibrationReports(),
+        quantitativeObservations: Array.isArray(body?.quantitativeObservations)
+          ? body.quantitativeObservations
+          : [],
+        foresightScorecards: Array.isArray(body?.foresightScorecards)
+          ? body.foresightScorecards
+          : [],
+      })
+    );
     return res.json(payload);
   });
 

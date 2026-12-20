@@ -95,7 +95,7 @@ Evidence-based generation conditions baseline priors using external weak signals
 7. Independent per-dimension bounded $\tanh$ log-odds parameter synthesis
 8. Provenance attribution (`anchor_signals` with influence weights and directional rationales)
 
-Evidence-based batches are checked against Diagnostic Publication Gates (`n_eff >= 3.0`, top-1 capture `<= 40%`, boilerplate `<= 10%`) with programmatic recovery re-sampling when blocked.
+Evidence-based batches are checked against Diagnostic Publication Gates (`n_eff >= 3.0`, top-1 capture `<= 35%`, boilerplate `<= 10%`) with programmatic recovery re-sampling when blocked.
 
 ## 3.3 Genetic Generation
 
@@ -213,6 +213,33 @@ The Analysis Engine (`server/analysisEngine.ts`) and frontend analytics workspac
 - **Empirical Baselines & Foresight Scorecards**: Records quantitative real-world indicator time series and Brier-scored foresight calibration questions.
 - **PDF & Report Exports**: Generates downloadable scientific PDF dossiers (`jsPDF`) and HTML/JSON calibration summaries.
 
+## Adding Quantitative Observations (Empirical Layer)
+
+Empirical adequacy is evaluated per indicator using **verified external observations only** (`illustrative_seed` entries are excluded):
+
+- **`partial`**: `>= 3` verified external observations.
+- **`adequate`**: `>= 6` verified external observations spanning `>= 2` distinct dates.
+
+Import dated observations in bulk via `POST /api/empirical/observations/import` with either a JSON `{ observations: [...] }` array or a `{ csv: "..." }` string:
+
+- **Required columns**: `indicator_id`, `observed_date` (`YYYY-MM-DD`), `value` (finite number), `source_name`, and `source_url` (`http://` or `https://`, required whenever `data_origin` is `verified_external`).
+- **Optional columns**: `unit`, `note`, `data_origin` (`verified_external` default, or `illustrative_seed`).
+- **Valid `indicator_id` values**:
+  - `ind_compute_elasticity`
+  - `ind_alignment_eval_pass`
+  - `ind_cognitive_labor_displacement`
+  - `ind_compute_metering_verification`
+
+Example CSV import:
+
+```bash
+curl -X POST http://127.0.0.1:3000/api/empirical/observations/import \
+  -H "Content-Type: application/json" \
+  -d '{
+    "csv": "indicator_id,observed_date,value,unit,source_name,source_url,note\nind_alignment_eval_pass,2026-01-15,12.4,%,METR Eval Ledger,https://example.org/evals/2026-01,Q1 snapshot"
+  }'
+```
+
 ---
 
 # 7. Technical Stack
@@ -221,12 +248,12 @@ OASIOS runs as a full-stack TypeScript web platform optimized for deterministic 
 
 | Component | Technology |
 |---|---|
-| Language & Runtime | TypeScript, Node.js >= 20 (`v22 LTS` recommended), `tsx` |
+| Language & Runtime | TypeScript, Node.js >= 22.18 (`npm start` uses native TS stripping; `npm run test:rules` requires Node >= 24.12), `tsx` |
 | Backend HTTP Server | Express 5 (`server.ts`, `server/routes.ts`) |
 | Frontend & Bundler | React 19, Vite 8, Tailwind CSS v4, Lucide icons |
 | PDF & Visual Analytics | jsPDF (`src/utils/generateOasiosPdf.ts`), SVG phase-space & chart components |
 | Local LLM Runtime (Optional) | Ollama (`config/ollama.json`, `/api/generate`) with deterministic template fallback |
-| Primary Persistence | Atomic JSON store (`data/processed/oasios_store.json`) |
+| Primary Persistence | Atomic JSON store (`data/processed/oasios_store.json`, seeded from `data/seed/oasios_store.json` on fresh start) |
 | Cloud Sync (Optional) | Firebase Auth + Cloud Firestore (`src/services/firestoreOasios.ts`, `firestore.rules`) |
 | Schema & Rule Validation | Ajv Draft-07 (`config/schemas/*.json`) + cross-field & semantic validators |
 | Evolution & Simulation | Custom seeded NSGA-II genetic engine (`server/evolutionEngine.ts`) & Multi-ASI topology engine (`server/multiAsiEngine.ts`) |
@@ -235,7 +262,7 @@ OASIOS runs as a full-stack TypeScript web platform optimized for deterministic 
 
 ## Hardware Requirements
 
-- **Deterministic / Offline Mode**: Any modern Linux, macOS, or Windows machine with Node.js >= 20 and ~512 MB RAM.
+- **Deterministic / Offline Mode**: Any modern Linux, macOS, or Windows machine with Node.js >= 22.18 and ~512 MB RAM (Node.js >= 24.12 only if running `npm run test:rules`).
 - **With Local Ollama LLM (`Gemma3:4b` default)**: 8–16 GB RAM recommended (GPU optional).
 
 ## Performance Considerations
@@ -367,15 +394,15 @@ OASIOS runs as a full-stack **Node.js + Express 5 + React/Vite** application (`h
 
 ## Option A: Cross-Platform Interactive Setup (Linux, macOS, Windows)
 
-Requires **Node.js >= 20** (`v22 LTS` recommended). From the downloaded or cloned workspace directory:
+Requires **Node.js >= 22.18** (for native TypeScript stripping on `npm start`; **Node.js >= 24.12** if running `npm run test:rules`). From the downloaded or cloned workspace directory:
 
 ```bash
 npm run setup
 ```
 
 What `npm run setup` does automatically:
-1. Verifies Node.js >= 20 and checks if port `3000` is available (prompts/suggests an alternate port if busy).
-2. Creates `.env` from `.env.example` and initializes `data/processed/` and `reports/`.
+1. Verifies Node.js version and checks if port `3000` is available (prompts/suggests an alternate port if busy).
+2. Creates `.env` from `.env.example` and initializes `data/processed/` (seeded from `data/seed/oasios_store.json` on first run) and `reports/`.
 3. Installs dependencies (`npm ci` with automatic fallback to `npm install`).
 4. Validates JSON schemas and builds the production Vite bundle (`dist/`).
 5. **Smoke-tests** the Express 5 production server on an ephemeral port (`/api/health` + SPA route) and prints OS-specific launch commands.

@@ -316,7 +316,11 @@ export function BriefingsAndLimitationsSection({
                           indicator
                         </td>
                         <td className="px-3 py-1.5 font-medium text-slate-900">
-                          {ind.name}
+                          <div>{ind.name}</div>
+                          <div className="font-mono text-[10px] font-normal text-slate-500">
+                            n={ind.observation_count ?? 0} verified
+                            {ind.date_range ? ` · ${ind.date_range}` : " · no dates"}
+                          </div>
                         </td>
                         <td
                           className={`px-3 py-1.5 text-right font-mono text-[11px] font-semibold ${
@@ -330,7 +334,12 @@ export function BriefingsAndLimitationsSection({
                           {ind.adequacy}
                         </td>
                         <td className="px-3 py-1.5 text-[11px] text-slate-600">
-                          {ind.reason}
+                          {ind.missing_to_adequacy && (
+                            <div className="font-medium text-slate-800">
+                              {ind.missing_to_adequacy}
+                            </div>
+                          )}
+                          <div>{ind.reason}</div>
                         </td>
                       </tr>
                     ))}

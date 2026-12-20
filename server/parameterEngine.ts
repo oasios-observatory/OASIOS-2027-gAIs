@@ -1,4 +1,8 @@
-import { getSourceGovernance } from "./feedConnectors.ts";
+import {
+  getSourceGovernance,
+  getSourceReviewWeightMultiplier,
+  UNVERIFIED_SOURCE_REVIEW_STATUSES,
+} from "./feedConnectors.ts";
 import {
   repairCrossFieldRules,
   validateParameters,
@@ -390,16 +394,10 @@ export interface EvidenceAccumulationSummary {
   >;
 }
 
-const UNVERIFIED_GOVERNANCE_STATUSES = new Set([
-  "crowd_submitted_unverified",
-  "unreviewed_code_artifact",
-  "unverified_external",
-]);
+const UNVERIFIED_GOVERNANCE_STATUSES = UNVERIFIED_SOURCE_REVIEW_STATUSES;
 
 function governanceWeightMultiplier(reviewStatus: string): number {
-  if (reviewStatus === "unreviewed_code_artifact") return 0.45;
-  if (UNVERIFIED_GOVERNANCE_STATUSES.has(reviewStatus)) return 0.65;
-  return 1.05;
+  return getSourceReviewWeightMultiplier(reviewStatus);
 }
 
 function roundRobinStratifiedPick(

@@ -314,7 +314,118 @@ test("POST /api/empirical/observations/import validates CSV and JSON payloads cl
     assert.match(csvBody.rejected[2].reason, /Non-numeric value/);
     assert.match(csvBody.rejected[3].reason, /Missing source_name/);
     assert.match(csvBody.rejected[4].reason, /http:\/\//);
+
+    const sourceUrlPolicyCsv = await fetch(
+      `${baseUrl}/empirical/observations/import`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          csv: [
+            "indicator_id,observed_date,value,source_name,source_url,data_origin",
+            "ind_compute_elasticity,2026-02-01,18.5,Source Without URL,,verified_external",
+            "ind_compute_elasticity,2026-02-02,19.0,Seed Without URL,,illustrative_seed",
+          ].join("\n"),
+        }),
+      }
+    );
+    assert.equal(sourceUrlPolicyCsv.status, 201);
+    const policyBody = (await sourceUrlPolicyCsv.json()) as {
+      imported_count: number;
+      rejected_count: number;
+      rejected: Array<{ row: number; reason: string }>;
+    };
+    assert.equal(policyBody.rejected_count, 1);
+    assert.equal(policyBody.imported_count, 1);
+    assert.match(policyBody.rejected[0].reason, /source_url/i);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test("empirical_layer indicators report date_range and exact gap to partial/adequate thresholds", () => {
+  const mkObs = (id: string, date: string, value: number) => ({
+    id,
+    indicator_id: "ind_compute_elasticity",
+    observed_date: date,
+    value,
+    unit: "MW",
+    source_name: "Test Source",
+    source_url: "https://example.org/data",
+    note: null,
+    data_origin: "verified_external" as const,
+    created_at: `${date}T00:00:00.000Z`,
+  });
+
+  const baseInput = {
+    experiments: [],
+    scenarios: [],
+    signals: [],
+    parameterSetSignals: [],
+    scenarioSignals: [],
+    validationResults: [],
+    calibrationReports: [],
+    foresightScorecards: [],
+  };
+
+  const twoObsSuite = buildAnalysisSuite({
+    ...baseInput,
+    quantitativeObservations: [
+      mkObs("o1", "2026-01-10", 10),
+      mkObs("o2", "2026-02-20", 12),
+    ],
+  });
+  const twoInd = twoObsSuite.empirical_layer.indicators.find(
+    (i) => i.id === "ind_compute_elasticity"
+  );
+  assert.ok(twoInd);
+  assert.equal(twoInd.adequacy, "insufficient_data");
+  assert.equal(twoInd.earliest_date, "2026-01-10");
+  assert.equal(twoInd.date_range, "2026-01-10 to 2026-02-20");
+  assert.equal(twoInd.missing_for_partial, 1);
+  assert.equal(twoInd.missing_for_adequate_obs, 4);
+  assert.equal(twoInd.missing_for_adequate_dates, 0);
+  assert.match(twoInd.missing_to_adequacy ?? "", /\+4 verified obs.*adequate.*\+1 obs for partial/);
+
+  const singleDatePartialSuite = buildAnalysisSuite({
+    ...baseInput,
+    quantitativeObservations: [
+      mkObs("o1", "2026-03-01", 10),
+      mkObs("o2", "2026-03-01", 11),
+      mkObs("o3", "2026-03-01", 12),
+    ],
+  });
+  const partialInd = singleDatePartialSuite.empirical_layer.indicators.find(
+    (i) => i.id === "ind_compute_elasticity"
+  );
+  assert.ok(partialInd);
+  assert.equal(partialInd.adequacy, "partial");
+  assert.equal(partialInd.date_range, "2026-03-01");
+  assert.equal(partialInd.missing_for_partial, 0);
+  assert.equal(partialInd.missing_for_adequate_obs, 3);
+  assert.equal(partialInd.missing_for_adequate_dates, 1);
+  assert.match(partialInd.missing_to_adequacy ?? "", /\+3 verified obs, \+1 distinct date/);
+
+  const adequateSuite = buildAnalysisSuite({
+    ...baseInput,
+    quantitativeObservations: [
+      mkObs("o1", "2026-01-01", 10),
+      mkObs("o2", "2026-01-02", 11),
+      mkObs("o3", "2026-01-03", 12),
+      mkObs("o4", "2026-02-01", 13),
+      mkObs("o5", "2026-02-02", 14),
+      mkObs("o6", "2026-02-03", 15),
+    ],
+  });
+  const adequateInd = adequateSuite.empirical_layer.indicators.find(
+    (i) => i.id === "ind_compute_elasticity"
+  );
+  assert.ok(adequateInd);
+  assert.equal(adequateInd.adequacy, "adequate");
+  assert.equal(adequateInd.date_range, "2026-01-01 to 2026-02-03");
+  assert.equal(adequateInd.missing_for_partial, 0);
+  assert.equal(adequateInd.missing_for_adequate_obs, 0);
+  assert.equal(adequateInd.missing_for_adequate_dates, 0);
+  assert.equal(adequateInd.missing_to_adequacy, "Meets adequate threshold");
+});
+

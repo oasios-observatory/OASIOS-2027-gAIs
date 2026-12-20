@@ -15,6 +15,13 @@ import {
   type SweepSourceMode,
   type SweepTargetMetric,
 } from "../simulationSweepEngine.ts";
+import {
+  ALL_SOURCE_REVIEW_STATUSES,
+  getBuiltinSourceGovernanceRegistry,
+  isValidFeedCategory,
+  isValidSourceReviewStatus,
+  type FeedCategory,
+} from "../feedConnectors.ts";
 import { store } from "../store.ts";
 import type { ScorecardStatus } from "../types.ts";
 
@@ -101,16 +108,25 @@ export function registerSignalsAndAnalysisRoutes(
       name?: string;
       url?: string;
       description?: string;
+      category?: string;
       sync_now?: boolean;
     };
     if (!body?.name?.trim() || !body?.url?.trim()) {
       return res.status(400).json({ error: "Feed name and URL are required." });
+    }
+    let category: FeedCategory | undefined;
+    if (body.category !== undefined) {
+      if (!isValidFeedCategory(body.category)) {
+        return res.status(400).json({ error: "Invalid feed category." });
+      }
+      category = body.category;
     }
     try {
       const feed = await store.addCustomFeed({
         name: body.name,
         url: body.url,
         description: body.description,
+        category,
       });
       if (body.sync_now !== false) {
         const sync = await store.syncFeed(feed.id, { limit: 6 });
@@ -128,7 +144,13 @@ export function registerSignalsAndAnalysisRoutes(
     if (!feed) {
       return res.status(404).json({ error: "Feed not found." });
     }
-    const body = req.body as { enabled?: boolean };
+    const body = req.body as { enabled?: boolean; category?: string };
+    if (body?.category !== undefined) {
+      if (!isValidFeedCategory(body.category)) {
+        return res.status(400).json({ error: "Invalid feed category." });
+      }
+      store.setFeedCategory(feed.id, body.category);
+    }
     if (typeof body?.enabled === "boolean") {
       store.setFeedEnabled(feed.id, body.enabled);
     }
@@ -140,13 +162,66 @@ export function registerSignalsAndAnalysisRoutes(
     if (!feed) {
       return res.status(404).json({ error: "Feed not found." });
     }
-    if (feed.builtin) {
-      return res
-        .status(400)
-        .json({ error: "Built-in feeds cannot be deleted; disable instead." });
-    }
-    store.deleteCustomFeed(feed.id);
+    store.deleteFeed(feed.id);
     return res.json({ deleted: true, id: feed.id });
+  });
+
+  router.get("/signals/governance", (_req, res) => {
+    return res.json({
+      entries: store.listSourceGovernanceEntries(),
+      builtin_entries: getBuiltinSourceGovernanceRegistry(),
+      overrides: [...store.sourceGovernanceOverrides.values()],
+      available_statuses: [...ALL_SOURCE_REVIEW_STATUSES],
+    });
+  });
+
+  router.put("/signals/governance/:slug", (req, res) => {
+    const slug = String(req.params.slug ?? "").trim();
+    const body = req.body as {
+      review_status?: string;
+      display_name?: string;
+      license_terms?: string;
+      independence_group?: string;
+      editorial_note?: string;
+    };
+    if (!slug) {
+      return res.status(400).json({ error: "Source slug is required." });
+    }
+    if (!isValidSourceReviewStatus(body?.review_status)) {
+      return res.status(400).json({
+        error: `Invalid review_status. Expected one of: ${ALL_SOURCE_REVIEW_STATUSES.join(", ")}`,
+      });
+    }
+    const saved = store.upsertSourceGovernanceOverride({
+      slug,
+      review_status: body.review_status,
+      display_name: body.display_name,
+      license_terms: body.license_terms,
+      independence_group: body.independence_group,
+      editorial_note: body.editorial_note,
+    });
+    if (!saved) {
+      return res.status(400).json({ error: "Unable to save source governance override." });
+    }
+    return res.json({
+      override: saved,
+      entries: store.listSourceGovernanceEntries(),
+      overrides: [...store.sourceGovernanceOverrides.values()],
+    });
+  });
+
+  router.delete("/signals/governance/:slug", (req, res) => {
+    const slug = String(req.params.slug ?? "").trim();
+    const deleted = store.deleteSourceGovernanceOverride(slug);
+    if (!deleted) {
+      return res.status(404).json({ error: "No governance override found for source." });
+    }
+    return res.json({
+      deleted: true,
+      slug,
+      entries: store.listSourceGovernanceEntries(),
+      overrides: [...store.sourceGovernanceOverrides.values()],
+    });
   });
 
   router.post("/signals/feeds/sync", async (req, res) => {
@@ -490,6 +565,13 @@ export function registerSignalsAndAnalysisRoutes(
 
       let cleanUrl: string | null = null;
       const rawUrl = String(row.source_url ?? "").trim();
+      if (!rawUrl && dataOrigin === "verified_external") {
+        rejected.push({
+          row: rowNum,
+          reason: "Missing source_url (required for verified_external observations)",
+        });
+        return;
+      }
       if (rawUrl) {
         try {
           const parsed = new URL(rawUrl);

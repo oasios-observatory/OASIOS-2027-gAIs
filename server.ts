@@ -101,13 +101,52 @@ export function injectQuery(url, queryToInject) {
 export class ErrorOverlay extends HTMLElement {}
 `;
 
+const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+export function enforceSameOriginForMutations(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+): void {
+  if (!STATE_CHANGING_METHODS.has(req.method.toUpperCase())) {
+    next();
+    return;
+  }
+  const originHeader = req.get("origin");
+  if (!originHeader) {
+    next();
+    return;
+  }
+  let originHost: string;
+  try {
+    const parsed = new URL(originHeader);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      res.status(403).json({ error: "Cross-origin state-changing request rejected." });
+      return;
+    }
+    originHost = parsed.host.toLowerCase();
+  } catch {
+    res.status(403).json({ error: "Cross-origin state-changing request rejected." });
+    return;
+  }
+  const forwardedHost = req.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const expectedHost = (forwardedHost || req.get("host") || "").trim().toLowerCase();
+  if (!expectedHost || originHost !== expectedHost) {
+    res.status(403).json({
+      error: "Cross-origin state-changing request rejected.",
+    });
+    return;
+  }
+  next();
+}
+
 export function createOasiosApp(options?: {
   isProd?: boolean;
   distDir?: string;
 }): express.Express {
   const app = express();
   app.use(express.json({ limit: "32mb" }));
-  app.use(express.urlencoded({ limit: "32mb", extended: true }));
+  app.use(enforceSameOriginForMutations);
 
   app.use("/api", createApiRouter());
   app.use(

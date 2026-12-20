@@ -411,6 +411,36 @@ export interface DiagnosticGateReason {
   message: string;
 }
 
+export interface BoilerplateMethodBreakdown {
+  total_scenarios: number;
+  boilerplate_scenarios: number;
+  boilerplate_rate_pct: number;
+  template_padded_scenarios: number;
+  prose_collision_scenarios: number;
+  wildcard_collision_scenarios: number;
+  validation_flagged_scenarios: number;
+}
+
+export interface BoilerplatePairBreakdown {
+  total_colliding_pairs: number;
+  parent_child_pairs: number;
+  sibling_pairs: number;
+  unrelated_pairs: number;
+  same_experiment_pairs: number;
+  cross_experiment_pairs: number;
+  prose_only_pairs: number;
+  wildcard_only_pairs: number;
+  both_prose_and_wildcard_pairs: number;
+}
+
+export interface BoilerplateBreakdown {
+  by_method: Record<GenerationMethod, BoilerplateMethodBreakdown>;
+  pairs: BoilerplatePairBreakdown;
+  template_padded_scenarios: number;
+  template_padded_in_boilerplate: number;
+  unrelated_boilerplate_scenarios: number;
+}
+
 export interface DiagnosticGateAssessment {
   scope: "batch" | "report";
   publication_state: PublicationState;
@@ -437,6 +467,7 @@ export interface DiagnosticGateAssessment {
     semantic_warnings_on_validated: number;
     boilerplate_scenarios: number;
     boilerplate_rate_pct: number;
+    boilerplate_breakdown?: BoilerplateBreakdown;
     unverified_source_share_pct?: number;
     top1_unverified_source?: string | null;
     top1_unverified_source_share_pct?: number;

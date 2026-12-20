@@ -39,3 +39,10 @@ temp/
 
 # Local development
 .pyactx/
+
+# Node build & dependencies
+node_modules/
+dist/
+
+# Local runtime state (seed copy lives in data/seed/oasios_store.json)
+data/processed/oasios_store.json

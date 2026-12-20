@@ -11,6 +11,10 @@ import {
   ShieldCheck,
   Terminal,
 } from "lucide-react";
+import {
+  SOURCE_GOVERNANCE_GROUPS,
+  SOURCE_REVIEW_STATUS_CATALOG,
+} from "../constants/sourceGovernance";
 
 interface SchemasPayload {
   parameter_schema: Record<string, unknown> | null;
@@ -145,6 +149,13 @@ const SECTIONS: DocSectionMeta[] = [
       "arxiv",
       "github",
       "provenance",
+      "verification",
+      "governance",
+      "source status",
+      "peer review",
+      "prediction market",
+      "unverified",
+      "weight",
     ],
   },
   {
@@ -848,7 +859,7 @@ export function DocumentationTab({
                   repair (<code className="rounded bg-slate-100 px-1">max_correction_attempts: 2</code>)
                   fixes both drifted parameter fields and conflicting prose fields. Completed batches
                   then pass through Diagnostic Publication Gates (<code className="rounded bg-slate-100 px-1">n_eff &gt;= 3.0</code>,
-                  top-1 signal capture <code className="rounded bg-slate-100 px-1">&lt;= 40%</code>, boilerplate{" "}
+                  top-1 signal capture <code className="rounded bg-slate-100 px-1">&lt;= 35%</code>, boilerplate{" "}
                   <code className="rounded bg-slate-100 px-1">&lt;= 10%</code>).
                 </p>
               </div>
@@ -917,6 +928,116 @@ export function DocumentationTab({
                 syndicated multi-feed stories are grouped before trend detection or parameter synthesis,
                 while <code className="rounded bg-slate-100 px-1">direction-rules-v1</code> annotates
                 per-dimension polarity for the bounded Bayesian evidence pathway.
+              </p>
+            </div>
+
+            <div className="space-y-4 rounded border border-slate-200 p-4 text-xs">
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                  <ShieldCheck className="h-4 w-4 text-indigo-600" />
+                  Source Verification Statuses &amp; Governance Tiers (
+                  {SOURCE_REVIEW_STATUS_CATALOG.length} Types)
+                </h3>
+                <p className="mt-1 leading-relaxed text-slate-600">
+                  Every signal source resolves to a <code className="rounded bg-slate-100 px-1">review_status</code>{" "}
+                  that controls two downstream behaviors: (1) its{" "}
+                  <strong>evidence weight multiplier</strong> during Bayesian parameter synthesis
+                  (<code className="rounded bg-slate-100 px-1">1.05x</code> verified,{" "}
+                  <code className="rounded bg-slate-100 px-1">0.65x</code> unverified/crowd/market,{" "}
+                  <code className="rounded bg-slate-100 px-1">0.45x</code> unreviewed code or social
+                  posts), and (2) whether its signals count toward the{" "}
+                  <strong>25% unverified corpus share cap</strong> in report-scope diagnostic gates.
+                  You can override any source&apos;s status from{" "}
+                  <strong>Signal Intelligence &rarr; Verify sources</strong>.
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                {SOURCE_GOVERNANCE_GROUPS.map((group) => {
+                  const entries = SOURCE_REVIEW_STATUS_CATALOG.filter(
+                    (s) => s.group === group.key
+                  );
+                  const isUnverifiedGroup = group.key === "unverified_and_crowd";
+                  return (
+                    <div
+                      key={group.key}
+                      className={`rounded-md border p-3 ${
+                        isUnverifiedGroup
+                          ? "border-amber-200 bg-amber-50/40"
+                          : "border-slate-200 bg-slate-50/40"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <div className="font-semibold text-slate-900">{group.shortLabel}</div>
+                        <div
+                          className={`font-mono text-[10px] font-semibold ${
+                            isUnverifiedGroup ? "text-amber-800" : "text-emerald-700"
+                          }`}
+                        >
+                          {isUnverifiedGroup
+                            ? "Counts toward 25% unverified cap"
+                            : "Verified · exempt from 25% cap"}
+                        </div>
+                      </div>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
+                        {group.summary}
+                      </p>
+
+                      <div className="mt-2.5 overflow-x-auto rounded border border-slate-200 bg-white">
+                        <table className="w-full min-w-[600px] divide-y divide-slate-200 text-left text-[11px]">
+                          <thead className="bg-slate-50 text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
+                            <tr>
+                              <th className="px-2.5 py-1.5">Status ID / Label</th>
+                              <th className="px-2.5 py-1.5 text-right">Weight</th>
+                              <th className="px-2.5 py-1.5">Meaning &amp; Typical Examples</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {entries.map((entry) => (
+                              <tr key={entry.value} className="align-top">
+                                <td className="px-2.5 py-2 whitespace-nowrap">
+                                  <div className="font-semibold text-slate-900">
+                                    {entry.label}
+                                  </div>
+                                  <code className="text-[10px] text-slate-500">
+                                    {entry.value}
+                                  </code>
+                                </td>
+                                <td className="px-2.5 py-2 text-right font-mono font-semibold tabular-nums whitespace-nowrap">
+                                  <span
+                                    className={
+                                      entry.unverified
+                                        ? "text-amber-700"
+                                        : "text-emerald-700"
+                                    }
+                                  >
+                                    {entry.weight}
+                                  </span>
+                                </td>
+                                <td className="px-2.5 py-2 leading-relaxed text-slate-600">
+                                  <div>{entry.description}</div>
+                                  <div className="mt-0.5 text-[10px] text-slate-400">
+                                    Examples: {entry.examples}
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <p className="text-[11px] leading-relaxed text-slate-500">
+                Note: Overriding a source&apos;s verification status persists locally (via{" "}
+                <code className="rounded bg-slate-100 px-1">PUT /api/signals/governance/:slug</code>)
+                or in your signed-in Firestore workspace under{" "}
+                <code className="rounded bg-slate-100 px-1">sourceGovernance</code>, and never
+                alters the 25% diagnostic gate threshold itself. Vendor sources retain their
+                corporate <code className="rounded bg-slate-100 px-1">independence_group</code> so
+                shared parent organizations are still disclosed separately.
               </p>
             </div>
           </div>
@@ -1303,7 +1424,7 @@ export function DocumentationTab({
               </div>
               <div className="space-y-1.5 text-slate-600">
                 <p>
-                  Run locally on Linux, macOS, or Windows with <strong>Node.js 20+</strong> (<code>v22 LTS</code> recommended). Local state persists zero-config in <code>data/processed/oasios_store.json</code> (with optional Firebase Firestore sync when signed in and cross-machine JSON export/import merge in the <strong>Scenarios</strong> and <strong>Signals</strong> tabs). Without Ollama running, OASIOS executes deterministically via <code>oasios-deterministic-template-v2</code>.
+                  Run locally on Linux, macOS, or Windows with <strong>Node.js 22.18+</strong> (<code>24.12+</code> if running <code>npm run test:rules</code>). Local state persists zero-config in <code>data/processed/oasios_store.json</code> (seeded from <code>data/seed/oasios_store.json</code> on first start, with optional Firebase Firestore sync when signed in and cross-machine JSON export/import merge in the <strong>Scenarios</strong> and <strong>Signals</strong> tabs). Without Ollama running, OASIOS executes deterministically via <code>oasios-deterministic-template-v2</code>.
                 </p>
                 <pre className="overflow-x-auto rounded border border-slate-200 bg-white p-2.5 font-mono text-[11px] text-slate-800">{`# Cross-platform guided setup & health check (Linux / macOS / Windows):
 npm run setup

@@ -1020,10 +1020,16 @@ export function AnalysisTab({
                     </div>
                     <div className="mt-1 font-mono text-[11px] tabular-nums text-slate-700">
                       n={ind.observation_count ?? 0} · dates={ind.distinct_dates ?? 0}
+                      {ind.date_range ? ` · range=${ind.date_range}` : ""}
                       {ind.latest_value !== null && ind.latest_value !== undefined
                         ? ` · latest=${ind.latest_value} (${ind.latest_date})`
                         : ""}
                     </div>
+                    {ind.missing_to_adequacy && (
+                      <div className="mt-0.5 font-mono text-[10.5px] font-medium text-slate-800">
+                        {ind.missing_to_adequacy}
+                      </div>
+                    )}
                     <div className="mt-1 text-[11px] leading-relaxed text-slate-600">
                       {ind.reason}
                     </div>

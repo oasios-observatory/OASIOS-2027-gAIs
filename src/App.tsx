@@ -154,6 +154,9 @@ export function App() {
   const [comparative, setComparative] = useState<Parameters<typeof AnalysisTab>[0]["comparative"]>(null);
   const [analysisSuite, setAnalysisSuite] = useState<AnalysisSuiteData | null>(null);
   const [reportData, setReportData] = useState<ReportDataPayload | null>(null);
+  const [sourceGovernanceOverrides, setSourceGovernanceOverrides] = useState<
+    import("./types").SourceGovernanceOverride[]
+  >([]);
   const [schemas, setSchemas] = useState<Parameters<typeof DocumentationTab>[0]["schemas"]>(null);
 
   const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null);
@@ -214,6 +217,7 @@ export function App() {
         const snapshot = await loadOrBootstrapWorkspace(activeUser.uid);
         const obsList = snapshot.quantitativeObservations ?? [];
         const scCards = snapshot.foresightScorecards ?? [];
+        const govOverrides = snapshot.sourceGovernanceOverrides ?? [];
         setExperiments(snapshot.experiments);
         setParameterSets(snapshot.parameterSets);
         setScenarios(snapshot.scenarios);
@@ -223,6 +227,7 @@ export function App() {
         setReports(snapshot.calibrationReports);
         setQuantitativeObservations(obsList);
         setForesightScorecards(scCards);
+        setSourceGovernanceOverrides(govOverrides);
         setOverview(buildOverviewFromSnapshot(snapshot));
 
         const [suiteRes, reportRes] = await Promise.all([
@@ -236,6 +241,7 @@ export function App() {
               validationRecords: snapshot.validationRecords,
               quantitativeObservations: obsList,
               foresightScorecards: scCards,
+              sourceGovernanceOverrides: govOverrides,
             }),
           }),
           fetch("/api/pipeline/report-data", {
@@ -249,6 +255,7 @@ export function App() {
               validationRecords: snapshot.validationRecords,
               quantitativeObservations: obsList,
               foresightScorecards: scCards,
+              sourceGovernanceOverrides: govOverrides,
             }),
           }),
         ]);
@@ -283,13 +290,14 @@ export function App() {
     }
 
     // Signed-out preview mode (ephemeral server baseline)
-    const [ovRes, expRes, scRes, sigRes, feedRes, repRes, compRes, suiteRes, reportRes] =
+    const [ovRes, expRes, scRes, sigRes, feedRes, govRes, repRes, compRes, suiteRes, reportRes] =
       await Promise.all([
         fetch("/api/overview"),
         fetch("/api/experiments"),
         fetch("/api/scenarios"),
         fetch("/api/signals"),
         fetch("/api/signals/feeds"),
+        fetch("/api/signals/governance"),
         fetch("/api/reports"),
         fetch("/api/analysis/comparative"),
         fetch("/api/analysis/suite"),
@@ -314,6 +322,10 @@ export function App() {
     if (feedRes.ok) {
       const json = await feedRes.json();
       setFeeds(json.feeds ?? []);
+    }
+    if (govRes.ok) {
+      const json = await govRes.json();
+      setSourceGovernanceOverrides(json.overrides ?? []);
     }
     if (repRes.ok) {
       const json = await repRes.json();
@@ -361,6 +373,7 @@ export function App() {
       setValidationRecords([]);
       setQuantitativeObservations([]);
       setForesightScorecards([]);
+      setSourceGovernanceOverrides([]);
     } finally {
       setAuthBusy(false);
     }
@@ -574,6 +587,7 @@ export function App() {
             trends={trends}
             trendValidation={trendValidation}
             signalAnalysis={analysisSuite?.signal_analysis ?? null}
+            sourceGovernanceOverrides={sourceGovernanceOverrides}
             onRefresh={refreshAll}
           />
         )}

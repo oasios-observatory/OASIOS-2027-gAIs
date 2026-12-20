@@ -5,6 +5,9 @@
   "author": "Mikhail Bukhtoyarov",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
     "dev": "tsx server.ts",
     "build": "tsx scripts/check-schemas.ts && vite build",

@@ -330,7 +330,9 @@ test("strict 35% per-signal reuse cap holds on both constrained pools and real p
   );
 
   // 2. Persisted disk corpus batch (n=10) -> max reuse <= 3/10 (30% <= 35%)
-  const storePath = path.resolve(process.cwd(), "data", "processed", "oasios_store.json");
+  const runtimeStorePath = path.resolve(process.cwd(), "data", "processed", "oasios_store.json");
+  const seedStorePath = path.resolve(process.cwd(), "data", "seed", "oasios_store.json");
+  const storePath = fs.existsSync(runtimeStorePath) ? runtimeStorePath : seedStorePath;
   if (fs.existsSync(storePath)) {
     const raw = JSON.parse(fs.readFileSync(storePath, "utf-8")) as { signals?: SignalRecord[] };
     const corpus = (raw.signals ?? []).map(reprocessSignalRecord);

@@ -280,6 +280,58 @@ service cloud.firestore {
         data.createdAt == request.time;
     }
 
+    function isValidSourceGovernanceOverride(data, userId, slug) {
+      return data.keys().hasAll([
+          'slug',
+          'ownerId',
+          'review_status',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug',
+          'ownerId',
+          'review_status',
+          'display_name',
+          'license_terms',
+          'independence_group',
+          'editorial_note',
+          'verified_at',
+          'updatedAt'
+        ]) &&
+        data.slug == slug &&
+        data.ownerId == userId &&
+        data.review_status in [
+          'peer_reviewed_journal',
+          'government_regulatory_agency',
+          'standards_body_publication',
+          'independent_think_tank',
+          'benchmark_evaluation_org',
+          'verified_dataset_registry',
+          'editorial_journalism',
+          'expert_moderated_forum',
+          'analyst_curated_newsletter',
+          'academic_lab_blog',
+          'preprint_unreviewed',
+          'community_curated',
+          'open_source_maintainer_release',
+          'technical_documentation',
+          'vendor_primary_disclosure',
+          'vendor_research_blog',
+          'regulatory_filing_or_earnings',
+          'crowd_submitted_unverified',
+          'prediction_market_signal',
+          'unreviewed_code_artifact',
+          'social_media_unverified',
+          'unverified_external'
+        ] &&
+        (!('display_name' in data) || (data.display_name is string && data.display_name.size() <= 160)) &&
+        (!('license_terms' in data) || (data.license_terms is string && data.license_terms.size() <= 240)) &&
+        (!('independence_group' in data) || (data.independence_group is string && data.independence_group.size() <= 120)) &&
+        (!('editorial_note' in data) || (data.editorial_note is string && data.editorial_note.size() <= 500)) &&
+        (!('verified_at' in data) || (data.verified_at is string && data.verified_at.size() <= 64)) &&
+        data.updatedAt == request.time;
+    }
+
     function isValidFeedConfig(data, userId, feedId) {
       return data.keys().hasAll([
           'id',
@@ -325,6 +377,7 @@ service cloud.firestore {
           'Research Labs',
           'Tech & AI News',
           'Academic & Preprints',
+          'All Rights Reserved',
           'Custom Feeds'
         ] &&
         data.kind in [
@@ -532,6 +585,7 @@ service cloud.firestore {
           incoming().builtin == existing().builtin &&
           incoming().diff(existing()).affectedKeys().hasOnly([
             'enabled',
+            'category',
             'last_synced_at',
             'last_status',
             'last_error',
@@ -540,9 +594,7 @@ service cloud.firestore {
             'last_duplicate_count',
             'updatedAt'
           ]);
-        allow delete: if isWorkspaceOwner(userId) &&
-          isValidId(feedId) &&
-          existing().builtin == false;
+        allow delete: if isWorkspaceOwner(userId) && isValidId(feedId);
       }
 
       match /empiricalObservations/{observationId} {
@@ -585,6 +637,20 @@ service cloud.firestore {
             'updatedAt'
           ]);
         allow delete: if isWorkspaceOwner(userId) && isValidId(scorecardId);
+      }
+
+      match /sourceGovernance/{slug} {
+        allow get: if isWorkspaceOwner(userId) && isValidId(slug);
+        allow list: if isWorkspaceOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isWorkspaceOwner(userId) &&
+          isValidId(slug) &&
+          isValidSourceGovernanceOverride(incoming(), userId, slug);
+        allow update: if isWorkspaceOwner(userId) &&
+          isValidId(slug) &&
+          isValidSourceGovernanceOverride(incoming(), userId, slug) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().slug == existing().slug;
+        allow delete: if isWorkspaceOwner(userId) && isValidId(slug);
       }
     }
   }

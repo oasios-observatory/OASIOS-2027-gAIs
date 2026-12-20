@@ -1,4 +1,7 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import dns from "node:dns/promises";
+import http from "node:http";
+import https from "node:https";
 import net from "node:net";
 
 export type FeedConnectorKind =
@@ -9,12 +12,23 @@ export type FeedConnectorKind =
   | "hackernews"
   | "rss_atom";
 
-export type FeedCategory =
-  | "Tech Company Blogs"
-  | "Research Labs"
-  | "Tech & AI News"
-  | "Academic & Preprints"
-  | "Custom Feeds";
+export const ALL_FEED_CATEGORIES = [
+  "Tech Company Blogs",
+  "Research Labs",
+  "Tech & AI News",
+  "Academic & Preprints",
+  "All Rights Reserved",
+  "Custom Feeds",
+] as const;
+
+export type FeedCategory = (typeof ALL_FEED_CATEGORIES)[number];
+
+export function isValidFeedCategory(value: unknown): value is FeedCategory {
+  return (
+    typeof value === "string" &&
+    (ALL_FEED_CATEGORIES as readonly string[]).includes(value)
+  );
+}
 
 export interface FeedSourceRecord {
   id: string;
@@ -43,18 +57,70 @@ export interface RawFeedItem {
   publication_date: string | null;
 }
 
-export type SourceReviewStatus =
-  | "preprint_unreviewed"
-  | "expert_moderated_forum"
-  | "editorial_journalism"
-  | "analyst_curated_newsletter"
-  | "vendor_primary_disclosure"
-  | "vendor_research_blog"
-  | "academic_lab_blog"
-  | "community_curated"
-  | "crowd_submitted_unverified"
-  | "unreviewed_code_artifact"
-  | "unverified_external";
+export const ALL_SOURCE_REVIEW_STATUSES = [
+  "peer_reviewed_journal",
+  "government_regulatory_agency",
+  "standards_body_publication",
+  "independent_think_tank",
+  "benchmark_evaluation_org",
+  "verified_dataset_registry",
+  "editorial_journalism",
+  "expert_moderated_forum",
+  "analyst_curated_newsletter",
+  "academic_lab_blog",
+  "preprint_unreviewed",
+  "community_curated",
+  "open_source_maintainer_release",
+  "technical_documentation",
+  "vendor_primary_disclosure",
+  "vendor_research_blog",
+  "regulatory_filing_or_earnings",
+  "crowd_submitted_unverified",
+  "prediction_market_signal",
+  "unreviewed_code_artifact",
+  "social_media_unverified",
+  "unverified_external",
+] as const;
+
+export type SourceReviewStatus = (typeof ALL_SOURCE_REVIEW_STATUSES)[number];
+
+export const UNVERIFIED_SOURCE_REVIEW_STATUSES = new Set<string>([
+  "crowd_submitted_unverified",
+  "prediction_market_signal",
+  "unreviewed_code_artifact",
+  "social_media_unverified",
+  "unverified_external",
+]);
+
+export function getSourceReviewWeightMultiplier(reviewStatus: string): number {
+  if (
+    reviewStatus === "unreviewed_code_artifact" ||
+    reviewStatus === "social_media_unverified"
+  ) {
+    return 0.45;
+  }
+  if (UNVERIFIED_SOURCE_REVIEW_STATUSES.has(reviewStatus)) {
+    return 0.65;
+  }
+  return 1.05;
+}
+
+export function isValidSourceReviewStatus(value: unknown): value is SourceReviewStatus {
+  return (
+    typeof value === "string" &&
+    (ALL_SOURCE_REVIEW_STATUSES as readonly string[]).includes(value)
+  );
+}
+
+export interface SourceGovernanceOverride {
+  slug: string;
+  review_status: SourceReviewStatus;
+  display_name?: string;
+  license_terms?: string;
+  independence_group?: string;
+  editorial_note?: string;
+  verified_at?: string;
+}
 
 export interface SourceGovernanceEntry {
   source_name: string;
@@ -63,6 +129,8 @@ export interface SourceGovernanceEntry {
   review_status: SourceReviewStatus;
   independence_group: string;
   editorial_note: string;
+  is_override?: boolean;
+  verified_at?: string;
 }
 
 const SOURCE_GOVERNANCE_REGISTRY: Record<string, SourceGovernanceEntry> = {
@@ -289,56 +357,283 @@ export function normalizeSourceSlug(rawSourceName: string): string {
   return s || "unknown";
 }
 
+const runtimeGovernanceOverrides = new Map<string, SourceGovernanceOverride>();
+const requestGovernanceOverrides = new AsyncLocalStorage<
+  Map<string, SourceGovernanceOverride> | null
+>();
+
+export function normalizeGovernanceOverrides(
+  raw: unknown
+): SourceGovernanceOverride[] {
+  const list: unknown[] = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === "object"
+      ? Object.values(raw as Record<string, unknown>)
+      : [];
+  const normalized: SourceGovernanceOverride[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+    const rawSlug = typeof obj.slug === "string" ? obj.slug : "";
+    const slug = normalizeSourceSlug(rawSlug);
+    if (!slug || slug === "unknown") continue;
+    if (!isValidSourceReviewStatus(obj.review_status)) continue;
+    const ov: SourceGovernanceOverride = {
+      slug,
+      review_status: obj.review_status,
+    };
+    if (typeof obj.display_name === "string" && obj.display_name.trim()) {
+      ov.display_name = obj.display_name.trim().slice(0, 160);
+    }
+    if (typeof obj.license_terms === "string" && obj.license_terms.trim()) {
+      ov.license_terms = obj.license_terms.trim().slice(0, 240);
+    }
+    if (typeof obj.independence_group === "string" && obj.independence_group.trim()) {
+      ov.independence_group = obj.independence_group
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 120);
+    }
+    if (typeof obj.editorial_note === "string") {
+      const note = obj.editorial_note.trim().slice(0, 500);
+      if (note) ov.editorial_note = note;
+    }
+    if (typeof obj.verified_at === "string" && obj.verified_at.trim()) {
+      ov.verified_at = obj.verified_at.trim().slice(0, 64);
+    }
+    normalized.push(ov);
+  }
+  return normalized;
+}
+
+export function setSourceGovernanceOverrides(
+  overrides: SourceGovernanceOverride[]
+): void {
+  runtimeGovernanceOverrides.clear();
+  for (const ov of normalizeGovernanceOverrides(overrides)) {
+    runtimeGovernanceOverrides.set(ov.slug, ov);
+  }
+}
+
+export function getSourceGovernanceOverrides(): SourceGovernanceOverride[] {
+  return [...runtimeGovernanceOverrides.values()].map((o) => ({ ...o }));
+}
+
+export function getBuiltinSourceGovernanceRegistry(): SourceGovernanceEntry[] {
+  return Object.values(SOURCE_GOVERNANCE_REGISTRY).map((entry) => ({ ...entry }));
+}
+
+export function withSourceGovernanceOverrides<T>(
+  overrides: SourceGovernanceOverride[] | Record<string, SourceGovernanceOverride> | null | undefined,
+  fn: () => T
+): T {
+  const list = normalizeGovernanceOverrides(overrides);
+  if (overrides === undefined) {
+    return fn();
+  }
+  const map = new Map<string, SourceGovernanceOverride>();
+  for (const ov of list) {
+    map.set(ov.slug, ov);
+  }
+  return requestGovernanceOverrides.run(map, fn);
+}
+
 export function getSourceGovernance(sourceName: string): SourceGovernanceEntry {
   const slug = normalizeSourceSlug(sourceName);
-  const found = SOURCE_GOVERNANCE_REGISTRY[slug];
-  if (found) {
-    return { ...found, source_name: sourceName || found.source_name };
+  const baseFound = SOURCE_GOVERNANCE_REGISTRY[slug];
+  const base: SourceGovernanceEntry = baseFound
+    ? { ...baseFound, source_name: sourceName || baseFound.source_name }
+    : {
+        source_name: sourceName || "unknown",
+        display_name: sourceName || "External Source",
+        license_terms: "Unverified External Feed (Verify License/ToS Before Sync)",
+        review_status: "unverified_external",
+        independence_group: `external_${slug}`,
+        editorial_note: "Custom or unrecognized source; license and independence unverified.",
+      };
+
+  const scoped = requestGovernanceOverrides.getStore();
+  const override = scoped ? scoped.get(slug) : runtimeGovernanceOverrides.get(slug);
+  if (!override) {
+    return base;
   }
+
   return {
-    source_name: sourceName || "unknown",
-    display_name: sourceName || "External Source",
-    license_terms: "Unverified External Feed (Verify License/ToS Before Sync)",
-    review_status: "unverified_external",
-    independence_group: `external_${slug}`,
-    editorial_note: "Custom or unrecognized source; license and independence unverified.",
+    ...base,
+    display_name: override.display_name || base.display_name,
+    license_terms: override.license_terms || base.license_terms,
+    review_status: override.review_status,
+    independence_group: override.independence_group || base.independence_group,
+    editorial_note:
+      override.editorial_note !== undefined ? override.editorial_note : base.editorial_note,
+    is_override: true,
+    verified_at: override.verified_at,
   };
 }
 
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 8500;
+const MAX_REDIRECTS = 5;
 
-function isPrivateOrReservedIp(ip: string): boolean {
-  const clean = ip.replace(/^\[|\]$/g, "");
+export type DnsRecord = { address: string; family: number };
+export type DnsLookupFn = (hostname: string) => Promise<DnsRecord[]>;
+
+export interface PinnedAddress {
+  address: string;
+  family: 4 | 6;
+}
+
+export interface SafeResolvedUrl {
+  url: URL;
+  pinned?: PinnedAddress;
+}
+
+export interface SafeFetchRequest {
+  url: URL;
+  pinned?: PinnedAddress;
+  headers: Record<string, string>;
+  timeoutMs: number;
+  maxBytes: number;
+  lookup: (
+    hostname: string,
+    options: unknown,
+    callback: (
+      err: NodeJS.ErrnoException | null,
+      address: string | DnsRecord[],
+      family?: number
+    ) => void
+  ) => void;
+}
+
+export interface SafeFetchResponse {
+  statusCode: number;
+  headers: http.IncomingHttpHeaders;
+  body: string;
+}
+
+export interface FetchTextOptions {
+  lookup?: DnsLookupFn;
+  maxRedirects?: number;
+  timeoutMs?: number;
+  maxBytes?: number;
+  requestFn?: (req: SafeFetchRequest) => Promise<SafeFetchResponse>;
+}
+
+const defaultDnsLookup: DnsLookupFn = async (hostname: string) => {
+  const records = await dns.lookup(hostname, { all: true });
+  return records.map((r) => ({ address: r.address, family: r.family }));
+};
+
+function expandIpv6(rawIp: string): number[] | null {
+  const withoutZone = rawIp.split("%")[0].toLowerCase();
+  let working = withoutZone;
+
+  // Convert trailing dotted-quad IPv4 (e.g. ::ffff:192.0.2.1) into two 16-bit hextets
+  const lastColon = working.lastIndexOf(":");
+  if (lastColon !== -1 && working.slice(lastColon + 1).includes(".")) {
+    const ipv4Part = working.slice(lastColon + 1);
+    if (!net.isIPv4(ipv4Part)) return null;
+    const octets = ipv4Part.split(".").map(Number);
+    const h6 = ((octets[0] << 8) | octets[1]).toString(16);
+    const h7 = ((octets[2] << 8) | octets[3]).toString(16);
+    working = `${working.slice(0, lastColon)}:${h6}:${h7}`;
+  }
+
+  const dblParts = working.split("::");
+  if (dblParts.length > 2) return null;
+
+  const left = dblParts[0] ? dblParts[0].split(":").filter(Boolean) : [];
+  const right =
+    dblParts.length === 2 && dblParts[1]
+      ? dblParts[1].split(":").filter(Boolean)
+      : [];
+
+  let hexParts: string[];
+  if (dblParts.length === 2) {
+    const missing = 8 - (left.length + right.length);
+    if (missing < 0) return null;
+    hexParts = [...left, ...Array(missing).fill("0"), ...right];
+  } else {
+    if (left.length !== 8) return null;
+    hexParts = left;
+  }
+
+  if (hexParts.length !== 8) return null;
+  const values: number[] = [];
+  for (const part of hexParts) {
+    if (!/^[0-9a-f]{1,4}$/.test(part)) return null;
+    values.push(parseInt(part, 16));
+  }
+  return values;
+}
+
+export function isPrivateOrReservedIp(ip: string): boolean {
+  const clean = ip.replace(/^\[|\]$/g, "").split("%")[0].trim();
   if (net.isIPv4(clean)) {
     const parts = clean.split(".").map(Number);
     if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
-    const [a, b] = parts;
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
-    if (a >= 224) return true; // Multicast / reserved
+    const [a, b, c] = parts;
+    if (a === 0 || a === 10 || a === 127) return true; // "This" network, RFC1918, loopback
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
+    if (a === 169 && b === 254) return true; // Link-local
+    if (a === 172 && b >= 16 && b <= 31) return true; // RFC1918
+    if (a === 192 && b === 0 && c === 0) return true; // IETF protocol assignments 192.0.0.0/24
+    if (a === 192 && b === 0 && c === 2) return true; // TEST-NET-1 192.0.2.0/24
+    if (a === 192 && b === 168) return true; // RFC1918
+    if (a === 198 && (b === 18 || b === 19)) return true; // Benchmarking 198.18.0.0/15
+    if (a === 198 && b === 51 && c === 100) return true; // TEST-NET-2 198.51.100.0/24
+    if (a === 203 && b === 0 && c === 113) return true; // TEST-NET-3 203.0.113.0/24
+    if (a >= 224) return true; // Multicast + reserved 224.0.0.0-255.255.255.255 (incl. 240.0.0.0/4)
     return false;
   }
 
   if (net.isIPv6(clean)) {
-    const lower = clean.toLowerCase();
-    if (lower === "::" || lower === "::1") return true;
-    if (lower.startsWith("fe80:") || lower.startsWith("fc") || lower.startsWith("fd")) {
+    const hextets = expandIpv6(clean);
+    if (!hextets) return true;
+    const [h0, h1, h2, h3, h4, h5, h6, h7] = hextets;
+    // Unspecified (::) and loopback (::1)
+    if (
+      h0 === 0 &&
+      h1 === 0 &&
+      h2 === 0 &&
+      h3 === 0 &&
+      h4 === 0 &&
+      h5 === 0 &&
+      h6 === 0 &&
+      (h7 === 0 || h7 === 1)
+    ) {
       return true;
     }
-    if (lower.startsWith("::ffff:")) {
-      return isPrivateOrReservedIp(lower.slice(7));
+    // IPv4-mapped IPv6 (::ffff:0:0/96), including hex-normalized forms like ::ffff:7f00:1
+    if (
+      h0 === 0 &&
+      h1 === 0 &&
+      h2 === 0 &&
+      h3 === 0 &&
+      h4 === 0 &&
+      h5 === 0xffff
+    ) {
+      const mappedIpv4 = `${(h6 >> 8) & 0xff}.${h6 & 0xff}.${(h7 >> 8) & 0xff}.${h7 & 0xff}`;
+      return isPrivateOrReservedIp(mappedIpv4);
     }
+    // Unique local fc00::/7
+    if ((h0 & 0xfe00) === 0xfc00) return true;
+    // Link-local fe80::/10
+    if ((h0 & 0xffc0) === 0xfe80) return true;
+    // Documentation 2001:db8::/32
+    if (h0 === 0x2001 && h1 === 0x0db8) return true;
     return false;
   }
 
   return true;
 }
 
-export async function assertSafePublicUrl(rawUrl: string): Promise<URL> {
+export async function resolveAndValidatePublicUrl(
+  rawUrl: string,
+  lookupFn: DnsLookupFn = defaultDnsLookup
+): Promise<SafeResolvedUrl> {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl.trim());
@@ -351,25 +646,27 @@ export async function assertSafePublicUrl(rawUrl: string): Promise<URL> {
   }
 
   const host = parsed.hostname.toLowerCase();
+  const bareHost = host.replace(/^\[|\]$/g, "");
   if (
-    !host ||
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host.endsWith(".local") ||
-    host.endsWith(".internal")
+    !bareHost ||
+    bareHost === "localhost" ||
+    bareHost.endsWith(".localhost") ||
+    bareHost.endsWith(".local") ||
+    bareHost.endsWith(".internal")
   ) {
     throw new Error("Local or internal hostnames are not permitted.");
   }
 
-  if (net.isIP(host)) {
-    if (isPrivateOrReservedIp(host)) {
+  const ipFamily = net.isIP(bareHost);
+  if (ipFamily === 4 || ipFamily === 6) {
+    if (isPrivateOrReservedIp(bareHost)) {
       throw new Error("Private or loopback IP addresses are not permitted.");
     }
-    return parsed;
+    return { url: parsed, pinned: { address: bareHost, family: ipFamily } };
   }
 
   try {
-    const records = await dns.lookup(host, { all: true });
+    const records = await lookupFn(bareHost);
     if (records.length === 0) {
       throw new Error("Feed host could not be resolved.");
     }
@@ -378,81 +675,195 @@ export async function assertSafePublicUrl(rawUrl: string): Promise<URL> {
         throw new Error("Feed host resolves to a restricted network address.");
       }
     }
+    const first = records[0];
+    const resolvedFamily =
+      first.family === 6 || net.isIPv6(first.address) ? 6 : 4;
+    return {
+      url: parsed,
+      pinned: { address: first.address, family: resolvedFamily },
+    };
   } catch (err) {
-    if (err instanceof Error && err.message.includes("restricted")) {
+    if (
+      err instanceof Error &&
+      (err.message.includes("restricted") ||
+        err.message.includes("could not be resolved"))
+    ) {
       throw err;
     }
-    throw new Error(`Unable to resolve feed host '${host}'.`, { cause: err });
+    throw new Error(`Unable to resolve feed host '${bareHost}'.`, { cause: err });
   }
-
-  return parsed;
 }
 
-async function fetchTextWithLimit(url: string, acceptHeader: string): Promise<string> {
-  const safeUrl = await assertSafePublicUrl(url);
-  const res = await fetch(safeUrl.toString(), {
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    redirect: "manual",
-    headers: {
+export async function assertSafePublicUrl(
+  rawUrl: string,
+  lookupFn?: DnsLookupFn
+): Promise<URL> {
+  const { url } = await resolveAndValidatePublicUrl(rawUrl, lookupFn);
+  return url;
+}
+
+function makePinnedLookup(pinned?: PinnedAddress): SafeFetchRequest["lookup"] {
+  return (_hostname, options, callback) => {
+    if (!pinned) {
+      callback(new Error("Missing vetted IP address for pinned lookup."), "");
+      return;
+    }
+    const wantAll =
+      Boolean(options) &&
+      typeof options === "object" &&
+      Boolean((options as { all?: boolean }).all);
+    if (wantAll) {
+      callback(null, [{ address: pinned.address, family: pinned.family }]);
+      return;
+    }
+    callback(null, pinned.address, pinned.family);
+  };
+}
+
+function executePinnedHttpRequest(reqCfg: SafeFetchRequest): Promise<SafeFetchResponse> {
+  const { url, pinned, headers, timeoutMs, maxBytes, lookup } = reqCfg;
+  const isHttps = url.protocol === "https:";
+  const transport = isHttps ? https : http;
+  const bareHost = url.hostname.replace(/^\[|\]$/g, "");
+  const isLiteralIp = net.isIP(bareHost) !== 0;
+
+  return new Promise<SafeFetchResponse>((resolve, reject) => {
+    let settled = false;
+    const finishResolve = (val: SafeFetchResponse) => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
+    const finishReject = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+
+    const port = url.port
+      ? Number(url.port)
+      : isHttps
+      ? 443
+      : 80;
+
+    const reqOptions: https.RequestOptions = {
+      protocol: url.protocol,
+      hostname: pinned?.address ?? bareHost,
+      port,
+      path: `${url.pathname}${url.search}`,
+      method: "GET",
+      headers,
+      family: pinned?.family,
+      lookup: lookup as https.RequestOptions["lookup"],
+      ...(isHttps && !isLiteralIp ? { servername: bareHost } : {}),
+    };
+
+    const req = transport.request(reqOptions, (res) => {
+      const statusCode = res.statusCode ?? 0;
+      const contentLength = Number(res.headers["content-length"] ?? "0");
+      if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+        req.destroy();
+        finishReject(new Error("Feed response exceeds maximum 4 MB size limit."));
+        return;
+      }
+
+      // Redirect responses do not need body buffering
+      if (statusCode >= 300 && statusCode < 400) {
+        res.resume();
+        finishResolve({ statusCode, headers: res.headers, body: "" });
+        return;
+      }
+
+      const chunks: Buffer[] = [];
+      let total = 0;
+      res.on("data", (chunk: Buffer | string) => {
+        const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+        total += buf.byteLength;
+        if (total > maxBytes) {
+          const remain = maxBytes - (total - buf.byteLength);
+          if (remain > 0) chunks.push(buf.subarray(0, remain));
+          res.destroy();
+          finishResolve({
+            statusCode,
+            headers: res.headers,
+            body: Buffer.concat(chunks).toString("utf-8"),
+          });
+          return;
+        }
+        chunks.push(buf);
+      });
+      res.on("end", () => {
+        finishResolve({
+          statusCode,
+          headers: res.headers,
+          body: Buffer.concat(chunks).toString("utf-8"),
+        });
+      });
+      res.on("error", (err) => finishReject(err));
+    });
+
+    req.setTimeout(timeoutMs, () => {
+      req.destroy(new Error(`Feed request timed out after ${timeoutMs}ms.`));
+    });
+    req.on("error", (err) => finishReject(err));
+    req.end();
+  });
+}
+
+export async function fetchTextWithLimit(
+  url: string,
+  acceptHeader: string,
+  options?: FetchTextOptions
+): Promise<string> {
+  const lookupFn = options?.lookup ?? defaultDnsLookup;
+  const maxRedirects = options?.maxRedirects ?? MAX_REDIRECTS;
+  const timeoutMs = options?.timeoutMs ?? FETCH_TIMEOUT_MS;
+  const maxBytes = options?.maxBytes ?? MAX_RESPONSE_BYTES;
+  const requestFn = options?.requestFn ?? executePinnedHttpRequest;
+
+  let currentUrl = url;
+  for (let hop = 0; hop <= maxRedirects; hop += 1) {
+    const resolved = await resolveAndValidatePublicUrl(currentUrl, lookupFn);
+    const headers: Record<string, string> = {
+      Host: resolved.url.host,
       "User-Agent": "OASIOS-Observatory/0.1 (Signal Intelligence)",
       Accept: acceptHeader,
-    },
-  });
+    };
 
-  if (res.status >= 300 && res.status < 400) {
-    const location = res.headers.get("location");
-    if (!location) {
-      throw new Error(`HTTP ${res.status} redirect without location`);
-    }
-    const nextUrl = new URL(location, safeUrl).toString();
-    const verifiedNext = await assertSafePublicUrl(nextUrl);
-    const redirected = await fetch(verifiedNext.toString(), {
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      redirect: "manual",
-      headers: {
-        "User-Agent": "OASIOS-Observatory/0.1 (Signal Intelligence)",
-        Accept: acceptHeader,
-      },
+    const res = await requestFn({
+      url: resolved.url,
+      pinned: resolved.pinned,
+      headers,
+      timeoutMs,
+      maxBytes,
+      lookup: makePinnedLookup(resolved.pinned),
     });
-    if (!redirected.ok) {
-      throw new Error(`HTTP ${redirected.status} from redirected feed`);
-    }
-    return readBoundedBody(redirected);
-  }
 
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status} from feed endpoint`);
-  }
-
-  return readBoundedBody(res);
-}
-
-async function readBoundedBody(res: Response): Promise<string> {
-  const contentLength = Number(res.headers.get("content-length") ?? "0");
-  if (contentLength > MAX_RESPONSE_BYTES) {
-    throw new Error("Feed response exceeds maximum 4 MB size limit.");
-  }
-  const reader = res.body?.getReader();
-  if (!reader) {
-    const txt = await res.text();
-    return txt.slice(0, MAX_RESPONSE_BYTES);
-  }
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      total += value.byteLength;
-      if (total > MAX_RESPONSE_BYTES) {
-        await reader.cancel();
-        break;
+    if (res.statusCode >= 300 && res.statusCode < 400) {
+      if (hop === maxRedirects) {
+        throw new Error(`Exceeded maximum redirect limit (${maxRedirects}).`);
       }
-      chunks.push(value);
+      const rawLocation = res.headers.location;
+      const location = Array.isArray(rawLocation) ? rawLocation[0] : rawLocation;
+      if (!location) {
+        throw new Error(`HTTP ${res.statusCode} redirect without location`);
+      }
+      currentUrl = new URL(location, resolved.url).toString();
+      continue;
     }
+
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw new Error(
+        hop > 0
+          ? `HTTP ${res.statusCode} from redirected feed`
+          : `HTTP ${res.statusCode} from feed endpoint`
+      );
+    }
+
+    return res.body;
   }
-  const merged = Buffer.concat(chunks);
-  return merged.toString("utf-8");
+
+  throw new Error(`Exceeded maximum redirect limit (${maxRedirects}).`);
 }
 
 function decodeEntities(input: string): string {
@@ -704,11 +1115,11 @@ export function createBuiltinFeedCatalog(): FeedSourceRecord[] {
       description: "Technical alignment, interpretability, corrigibility, and oversight essays.",
     }),
 
-    // Tech & AI News
+    // All Rights Reserved (metadata/abstract only)
     makeBuiltinFeed({
       id: "mit_tech_review",
       name: "MIT Technology Review AI",
-      category: "Tech & AI News",
+      category: "All Rights Reserved",
       kind: "rss_atom",
       source_slug: "mit_tech_review",
       url: "https://www.technologyreview.com/topic/artificial-intelligence/feed",
@@ -717,7 +1128,7 @@ export function createBuiltinFeedCatalog(): FeedSourceRecord[] {
     makeBuiltinFeed({
       id: "ars_technica",
       name: "Ars Technica Tech Lab",
-      category: "Tech & AI News",
+      category: "All Rights Reserved",
       kind: "rss_atom",
       source_slug: "ars_technica",
       url: "https://feeds.arstechnica.com/arstechnica/technology-lab",

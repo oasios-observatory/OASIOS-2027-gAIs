@@ -1,0 +1,93 @@
+{
+  "id": "nc_06_missing_implications_alignment",
+  "category": "missing_required_section",
+  "defect_description": "Required implications.alignment section is omitted.",
+  "expected_validator": "StructuralValidator",
+  "expected_code": "SCHEMA_VIOLATION",
+  "payload": {
+    "title": "Trajectories Toward Distributed Synthesis: A Deep-Horizon Horizon",
+    "executive_summary": "Across a 30-year transition, machine capability evolves via a protracted, incremental maturation of specialized machine intelligence in novel non-transformer stacks shaped by abundant modular datacenter availability free from severe hardware choke points. Decision-makers across a multipolar global landscape spanning rival states, alliances, and industrial hubs calibrate laissez faire instruments (0.28) and alignment proofs (0.25) to absorb 5.86x productivity shocks cleanly.",
+    "target_horizon_years": 30,
+    "emergence_profile": {
+      "mode": "distributed_collective_intelligence",
+      "takeoff_speed": "moderate_years",
+      "capability_pace": "gradual",
+      "strategic_decisiveness": 0.201
+    },
+    "narrative_arcs": {
+      "catalyst": "Frontier labs trigger rapid benchmark jumps by unifying novel non-transformer models under plateauing interconnects and 0.61 compiler tuning. Continuous evaluation harnesses discipline releases across 6 oligopoly participants without physical supply hurdles.",
+      "acceleration": "Persistent tool-wielding research collectives cut experimental design cycles using 0.19 compounding feedback and 0.67 operational freedom. Supervisory boards confront acute lag as laissez faire reporting rules bend under fast-moving capabilities and global consensus friction.",
+      "inflection_point": "Legacy deterrence gives way across a moderate, years-scale curve once distributed collective intelligence engines establish 0.20 operational margin. Spillover through moderate leakage erodes hardware isolation just as safety evaluators audit lingering deception risk (0.72).",
+      "stabilization": "Post-threshold public life settles into durable tool assistance partnerships, anchoring pragmatic civic tolerance while retaining contested oversight tribunals alongside automated execution. Capital returns flow across universal basic income settlements, as market competition and voluntary liability norms substitute for statutory licensing under global consensus ties (minimal enforcement at 0.28)."
+    },
+    "implications": {
+      "economic": "Global value-added accelerates 5.86x as autonomous agents absorb 0.70 of routine clerical and legal contracts. Central treasuries structure universal basic income settlements inside an oligopoly equilibrium conditioned by 0.77 open alternatives.",
+      "geopolitical": "Competing continental federations and national champions contest computational sovereignty over 6 distributed centers (restrained urgency 0.32). Containing unexpected moderate leakage drift along elastic compute corridors hinges heavily on brittle global consensus arms-control choreography.",
+      "societal": "Cultural practices and public administration pivot toward tool assistance mediation with guarded trust and hybrid agency retention. Arbitration panels standardize malpractice underwriting covering 0.67 tooling as 0.70 task reshuffling matures."
+    },
+    "wildcards": [
+      "Modular container clusters democratize mid-scale pretraining for academic laboratories across 6 nations.",
+      "Community fine-tuning collectives outperform proprietary APIs on specialized biomedical verification benchmarks.",
+      "Undisclosed weight exfiltration exposes brittle fragile safeguards ahead of scheduled oversight audits."
+    ],
+    "regime_tags": [
+      "gradual_transition_regime",
+      "acute_alignment_vulnerability",
+      "uncoordinated_regulatory_landscape",
+      "concentrated_compute_power"
+    ]
+  },
+  "parameters": {
+    "ai_capability_progression": {
+      "pace": "gradual",
+      "recursive_self_improvement_rate": 0.193,
+      "horizon_years": 30
+    },
+    "technological_development": {
+      "compute_scaling": "plateauing",
+      "algorithmic_efficiency_gain": 0.607,
+      "hardware_bottleneck": "none"
+    },
+    "ai_architecture": {
+      "paradigm": "novel_non_transformer",
+      "agentic_autonomy": 0.666,
+      "interpretability_level": 0.647
+    },
+    "economic_transformation": {
+      "automation_displacement": 0.699,
+      "productivity_multiplier": 5.86,
+      "distribution_model": "universal_basic_income"
+    },
+    "governance_regime": {
+      "regulatory_model": "laissez_faire",
+      "enforcement_capacity": 0.28,
+      "international_coordination": "global_consensus"
+    },
+    "alignment_and_control": {
+      "alignment_maturity": 0.25,
+      "corrigibility": "fragile",
+      "deception_risk": 0.72
+    },
+    "geopolitical_competition": {
+      "race_intensity": 0.32,
+      "polarity": "multipolar",
+      "espionage_and_proliferation": "moderate_leakage"
+    },
+    "human_ai_relationship": {
+      "integration_mode": "tool_assistance",
+      "human_agency_preservation": 0.52,
+      "societal_trust": 0.622
+    },
+    "technological_concentration": {
+      "market_structure": "oligopoly",
+      "open_source_viability": 0.768,
+      "frontier_actor_count": 6
+    },
+    "asi_emergence": {
+      "emergence_mode": "distributed_collective_intelligence",
+      "takeoff_speed": "moderate_years",
+      "strategic_decisiveness": 0.201
+    }
+  },
+  "peer_payloads": []
+}

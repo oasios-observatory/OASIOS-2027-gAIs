@@ -21,6 +21,7 @@ import type {
   ScenarioItem,
   ScorecardStatus,
   SignalItem,
+  SourceGovernanceOverride,
   ValidationRecord,
 } from "../types";
 
@@ -44,6 +45,7 @@ export interface WorkspaceSnapshot {
   quantitativeObservations: QuantitativeObservation[];
   foresightScorecards: ForesightScorecard[];
   calibrationReports: CalibrationReport[];
+  sourceGovernanceOverrides: SourceGovernanceOverride[];
 }
 
 const MAX_BATCH_OPS = 380;
@@ -441,6 +443,7 @@ export async function loadOrBootstrapWorkspace(
     feeds,
     observationsRaw,
     scorecardsRaw,
+    sourceGovernanceOverrides,
   ] = await Promise.all([
     fetchCollectionBounded<ExperimentSummary>(uid, "experiments"),
     fetchCollectionBounded<ParameterSetDoc>(uid, "parameterSets"),
@@ -450,20 +453,20 @@ export async function loadOrBootstrapWorkspace(
     fetchCollectionBounded<FeedSourceItem>(uid, "feeds", 100),
     fetchCollectionBounded<QuantitativeObservation>(uid, "empiricalObservations", 400),
     fetchCollectionBounded<ForesightScorecard>(uid, "scorecards", 300),
+    fetchCollectionBounded<SourceGovernanceOverride>(uid, "sourceGovernance", 200),
   ]);
 
-  // Ensure any new built-in feeds introduced in the app catalog exist in Firestore
-  const existingFeedIds = new Set(feeds.map((f) => f.id));
-  const missingBuiltinFeeds = defaults.feeds.filter((f) => !existingFeedIds.has(f.id));
-  if (missingBuiltinFeeds.length > 0) {
+  // Only seed missing built-in feeds if the workspace has no feed documents yet
+  // (avoids resurrecting preset feeds that the user explicitly deleted).
+  if (feeds.length === 0 && defaults.feeds.length > 0) {
     await commitSetOpsChunked(
-      missingBuiltinFeeds.map((f) => ({
+      defaults.feeds.map((f) => ({
         ref: doc(db, "users", uid, "feeds", sanitizeId(f.id)),
         data: buildFeedDoc(uid, f),
       })),
       `users/${uid}/feeds`
     );
-    feeds.push(...missingBuiltinFeeds);
+    feeds.push(...defaults.feeds);
   }
 
   const scenarios = [...scenariosRaw].sort((a, b) =>
@@ -494,6 +497,7 @@ export async function loadOrBootstrapWorkspace(
     quantitativeObservations,
     foresightScorecards,
     calibrationReports: defaults.calibrationReports ?? [],
+    sourceGovernanceOverrides,
   };
 }
 
@@ -684,6 +688,23 @@ export async function updateFeedEnabledDoc(
   }
 }
 
+export async function updateFeedCategoryDoc(
+  uid: string,
+  feedId: string,
+  category: FeedSourceItem["category"]
+): Promise<void> {
+  const safeId = sanitizeId(feedId);
+  const ref = doc(db, "users", uid, "feeds", safeId);
+  try {
+    await updateDoc(ref, {
+      category,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/feeds/${safeId}`);
+  }
+}
+
 export async function deleteCustomFeedDoc(
   uid: string,
   feedId: string
@@ -784,6 +805,69 @@ export async function deleteForesightScorecardDoc(
     await batch.commit();
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `users/${uid}/scorecards/${safeId}`);
+  }
+}
+
+export async function saveSourceGovernanceOverrideDoc(
+  uid: string,
+  override: SourceGovernanceOverride
+): Promise<void> {
+  const safeSlug = sanitizeId(
+    override.slug
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+  );
+  const payload: Record<string, unknown> = {
+    slug: safeSlug,
+    ownerId: uid,
+    review_status: override.review_status,
+    verified_at: trimStr(override.verified_at ?? new Date().toISOString(), 64),
+    updatedAt: serverTimestamp(),
+  };
+  if (typeof override.display_name === "string" && override.display_name.trim()) {
+    payload.display_name = trimStr(override.display_name.trim(), 160);
+  }
+  if (typeof override.license_terms === "string" && override.license_terms.trim()) {
+    payload.license_terms = trimStr(override.license_terms.trim(), 240);
+  }
+  if (typeof override.independence_group === "string" && override.independence_group.trim()) {
+    payload.independence_group = trimStr(
+      override.independence_group
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, "_")
+        .replace(/^_+|_+$/g, ""),
+      120
+    );
+  }
+  if (typeof override.editorial_note === "string" && override.editorial_note.trim()) {
+    payload.editorial_note = trimStr(override.editorial_note.trim(), 500);
+  }
+  await commitSetOpsChunked(
+    [{ ref: doc(db, "users", uid, "sourceGovernance", safeSlug), data: payload }],
+    `users/${uid}/sourceGovernance/${safeSlug}`
+  );
+}
+
+export async function deleteSourceGovernanceOverrideDoc(
+  uid: string,
+  slug: string
+): Promise<void> {
+  const safeSlug = sanitizeId(
+    slug
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+  );
+  const batch = writeBatch(db);
+  batch.delete(doc(db, "users", uid, "sourceGovernance", safeSlug));
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `users/${uid}/sourceGovernance/${safeSlug}`);
   }
 }
 

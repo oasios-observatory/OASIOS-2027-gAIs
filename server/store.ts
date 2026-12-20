@@ -18,8 +18,19 @@ import {
   assertSafePublicUrl,
   createBuiltinFeedCatalog,
   fetchFeedItems,
+  getBuiltinSourceGovernanceRegistry,
+  getSourceGovernance,
+  isValidFeedCategory,
+  isValidSourceReviewStatus,
+  normalizeGovernanceOverrides,
+  normalizeSourceSlug,
+  setSourceGovernanceOverrides,
+  type FeedCategory,
   type FeedSourceRecord,
   type RawFeedItem,
+  type SourceGovernanceEntry,
+  type SourceGovernanceOverride,
+  type SourceReviewStatus,
 } from "./feedConnectors.ts";
 import {
   MULTI_ASI_PRESETS,
@@ -94,12 +105,21 @@ interface PersistedStoreSnapshot {
   validationResults: ValidationRecord[];
   quantitativeObservations?: QuantitativeObservation[];
   foresightScorecards?: ForesightScorecard[];
+  deletedBuiltinFeedIds?: string[];
+  sourceGovernanceOverrides?: SourceGovernanceOverride[];
 }
 
 const STORE_FILE_PATH = path.resolve(
   process.cwd(),
   "data",
   "processed",
+  "oasios_store.json"
+);
+
+export const SEED_STORE_FILE_PATH = path.resolve(
+  process.cwd(),
+  "data",
+  "seed",
   "oasios_store.json"
 );
 
@@ -126,6 +146,8 @@ export class OasiosStore {
   readonly parameterSets = new Map<string, ParameterSetRecord>();
   readonly signals = new Map<string, SignalRecord>();
   readonly feeds = new Map<string, FeedSourceRecord>();
+  readonly deletedBuiltinFeedIds = new Set<string>();
+  readonly sourceGovernanceOverrides = new Map<string, SourceGovernanceOverride>();
   readonly parameterSetSignals: ParameterSetSignalLink[] = [];
   readonly scenarios = new Map<string, ScenarioRecord>();
   readonly scenarioSignals: ScenarioSignalLink[] = [];
@@ -133,24 +155,40 @@ export class OasiosStore {
   readonly quantitativeObservations: QuantitativeObservation[] = [];
   readonly foresightScorecards = new Map<string, ForesightScorecard>();
   private readonly storeFilePath: string;
+  private readonly seedFilePath: string | null;
   private seeded = false;
   private multiAsiBaselineDone = false;
 
-  constructor(storeFilePath = STORE_FILE_PATH) {
+  constructor(storeFilePath = STORE_FILE_PATH, seedFilePath?: string | null) {
     this.storeFilePath = storeFilePath;
+    this.seedFilePath =
+      seedFilePath !== undefined
+        ? seedFilePath
+        : storeFilePath === STORE_FILE_PATH
+        ? SEED_STORE_FILE_PATH
+        : null;
   }
 
   ensureSeeded(): void {
     if (this.seeded) return;
     this.seeded = true;
-    const loaded = this.loadFromDisk();
+    let loaded = this.loadFromDisk();
+    if (!loaded && this.seedFilePath && fs.existsSync(this.seedFilePath)) {
+      try {
+        fs.mkdirSync(path.dirname(this.storeFilePath), { recursive: true });
+        fs.copyFileSync(this.seedFilePath, this.storeFilePath);
+        loaded = this.loadFromDisk();
+      } catch (err) {
+        console.warn(`Warning: failed to load seed store from ${this.seedFilePath}:`, err);
+      }
+    }
     if (!loaded) {
       this.seedInitialData();
       this.saveToDisk();
     } else {
-      // Ensure any newly added built-in feeds are registered alongside persisted feeds
+      // Ensure any newly added built-in feeds are registered (unless explicitly deleted by the user)
       for (const feed of createBuiltinFeedCatalog()) {
-        if (!this.feeds.has(feed.id)) {
+        if (!this.feeds.has(feed.id) && !this.deletedBuiltinFeedIds.has(feed.id)) {
           this.feeds.set(feed.id, feed);
         }
       }
@@ -263,9 +301,35 @@ export class OasiosStore {
       }
       this.recomputeEventClusters();
 
+      this.deletedBuiltinFeedIds.clear();
+      for (const id of parsed.deletedBuiltinFeedIds ?? []) {
+        if (typeof id === "string" && id.trim()) {
+          this.deletedBuiltinFeedIds.add(id.trim());
+        }
+      }
+
+      this.sourceGovernanceOverrides.clear();
+      const loadedOverrides = normalizeGovernanceOverrides(
+        parsed.sourceGovernanceOverrides ?? []
+      );
+      for (const ov of loadedOverrides) {
+        this.sourceGovernanceOverrides.set(ov.slug, ov);
+      }
+      setSourceGovernanceOverrides([...this.sourceGovernanceOverrides.values()]);
+
       this.feeds.clear();
       for (const feed of parsed.feeds ?? []) {
-        this.feeds.set(feed.id, feed);
+        const gov = getSourceGovernance(feed.source_slug ?? feed.name);
+        if (
+          feed.builtin &&
+          feed.category === "Tech & AI News" &&
+          /all rights reserved/i.test(gov.license_terms)
+        ) {
+          this.feeds.set(feed.id, { ...feed, category: "All Rights Reserved" });
+          legacyMigrated = true;
+        } else {
+          this.feeds.set(feed.id, feed);
+        }
       }
 
       this.parameterSetSignals.length = 0;
@@ -374,6 +438,8 @@ export class OasiosStore {
         validationResults: this.validationResults,
         quantitativeObservations: this.quantitativeObservations,
         foresightScorecards: [...this.foresightScorecards.values()],
+        deletedBuiltinFeedIds: [...this.deletedBuiltinFeedIds],
+        sourceGovernanceOverrides: [...this.sourceGovernanceOverrides.values()],
       };
       const tmpPath = `${this.storeFilePath}.tmp`;
       fs.writeFileSync(tmpPath, JSON.stringify(snapshot, null, 2), "utf-8");
@@ -1664,12 +1730,16 @@ export class OasiosStore {
     name: string;
     url: string;
     description?: string;
+    category?: FeedCategory;
   }): Promise<FeedSourceRecord> {
     const safeUrl = await assertSafePublicUrl(input.url);
+    const category: FeedCategory = isValidFeedCategory(input.category)
+      ? input.category
+      : "Custom Feeds";
     const record: FeedSourceRecord = {
       id: `custom_${crypto.randomUUID().slice(0, 8)}`,
       name: input.name.trim(),
-      category: "Custom Feeds",
+      category,
       kind: "rss_atom",
       url: safeUrl.toString(),
       description:
@@ -1696,12 +1766,130 @@ export class OasiosStore {
     return feed;
   }
 
-  deleteCustomFeed(feedId: string): boolean {
+  setFeedCategory(
+    feedId: string,
+    category: FeedCategory
+  ): FeedSourceRecord | null {
     const feed = this.feeds.get(feedId);
-    if (!feed || feed.builtin) return false;
+    if (!feed || !isValidFeedCategory(category)) return null;
+    feed.category = category;
+    this.saveToDisk();
+    return feed;
+  }
+
+  deleteFeed(feedId: string): boolean {
+    const feed = this.feeds.get(feedId);
+    if (!feed) return false;
+    if (feed.builtin) {
+      this.deletedBuiltinFeedIds.add(feed.id);
+    }
     this.feeds.delete(feedId);
     this.saveToDisk();
     return true;
+  }
+
+  deleteCustomFeed(feedId: string): boolean {
+    return this.deleteFeed(feedId);
+  }
+
+  upsertSourceGovernanceOverride(input: {
+    slug: string;
+    review_status: SourceReviewStatus;
+    display_name?: string;
+    license_terms?: string;
+    independence_group?: string;
+    editorial_note?: string;
+  }): SourceGovernanceOverride | null {
+    const slug = normalizeSourceSlug(input.slug);
+    if (!slug || slug === "unknown" || !isValidSourceReviewStatus(input.review_status)) {
+      return null;
+    }
+    const existing = this.sourceGovernanceOverrides.get(slug);
+    const next: SourceGovernanceOverride = {
+      slug,
+      review_status: input.review_status,
+      verified_at: new Date().toISOString(),
+    };
+    const displayName =
+      input.display_name !== undefined ? input.display_name : existing?.display_name;
+    if (typeof displayName === "string" && displayName.trim()) {
+      next.display_name = displayName.trim().slice(0, 160);
+    }
+    const licenseTerms =
+      input.license_terms !== undefined ? input.license_terms : existing?.license_terms;
+    if (typeof licenseTerms === "string" && licenseTerms.trim()) {
+      next.license_terms = licenseTerms.trim().slice(0, 240);
+    }
+    const indepGroup =
+      input.independence_group !== undefined
+        ? input.independence_group
+        : existing?.independence_group;
+    if (typeof indepGroup === "string" && indepGroup.trim()) {
+      next.independence_group = indepGroup
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 120);
+    }
+    const note =
+      input.editorial_note !== undefined ? input.editorial_note : existing?.editorial_note;
+    if (typeof note === "string" && note.trim()) {
+      next.editorial_note = note.trim().slice(0, 500);
+    }
+    this.sourceGovernanceOverrides.set(slug, next);
+    setSourceGovernanceOverrides([...this.sourceGovernanceOverrides.values()]);
+    this.saveToDisk();
+    return next;
+  }
+
+  deleteSourceGovernanceOverride(rawSlug: string): boolean {
+    const slug = normalizeSourceSlug(rawSlug);
+    const existed = this.sourceGovernanceOverrides.delete(slug);
+    if (!existed) return false;
+    setSourceGovernanceOverrides([...this.sourceGovernanceOverrides.values()]);
+    this.saveToDisk();
+    return true;
+  }
+
+  listSourceGovernanceEntries(): Array<
+    SourceGovernanceEntry & { slug: string; signal_count: number; share_pct: number }
+  > {
+    const slugSet = new Set<string>();
+    const counts = new Map<string, number>();
+    const totalSignals = this.signals.size || 1;
+
+    for (const builtin of getBuiltinSourceGovernanceRegistry()) {
+      slugSet.add(normalizeSourceSlug(builtin.source_name));
+    }
+    for (const feed of this.feeds.values()) {
+      slugSet.add(normalizeSourceSlug(feed.source_slug ?? feed.name));
+    }
+    for (const sig of this.signals.values()) {
+      const slug = normalizeSourceSlug(sig.source_name);
+      slugSet.add(slug);
+      counts.set(slug, (counts.get(slug) ?? 0) + 1);
+    }
+    for (const ovSlug of this.sourceGovernanceOverrides.keys()) {
+      slugSet.add(ovSlug);
+    }
+
+    return [...slugSet]
+      .filter((s) => Boolean(s && s !== "unknown"))
+      .map((slug) => {
+        const entry = getSourceGovernance(slug);
+        const signalCount = counts.get(slug) ?? 0;
+        return {
+          ...entry,
+          slug,
+          signal_count: signalCount,
+          share_pct:
+            this.signals.size > 0
+              ? Math.round((signalCount / totalSignals) * 1000) / 10
+              : 0,
+        };
+      })
+      .sort((a, b) => b.signal_count - a.signal_count || a.slug.localeCompare(b.slug));
   }
 
   async syncFeed(

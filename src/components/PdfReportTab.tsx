@@ -775,6 +775,23 @@ export function PdfReportTab({
                 Generator / LLM:{" "}
                 {genModelSummary?.shortLabel ?? "oasios-deterministic-template-v2"}
               </span>
+              {data.provenance?.git_dirty && (
+                <>
+                  <span aria-hidden="true" className="print:hidden">·</span>
+                  <span
+                    className="print:hidden rounded border border-amber-400/60 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-amber-200"
+                    title={
+                      data.provenance.git_warning ||
+                      "Uncommitted or untracked changes present relative to HEAD."
+                    }
+                  >
+                    Uncommitted changes
+                    {data.provenance.git_commit
+                      ? ` (${data.provenance.git_commit.slice(0, 7)})`
+                      : ""}
+                  </span>
+                </>
+              )}
             </div>
           </div>
 
@@ -1282,6 +1299,60 @@ export function PdfReportTab({
                         </div>
                       </div>
                     </div>
+
+                    {data.diagnostic_gate.metrics.boilerplate_breakdown && (() => {
+                      const bb = data.diagnostic_gate.metrics.boilerplate_breakdown;
+                      const rows = (
+                        ["speculative", "evidence_based", "genetic", "multi_asi"] as const
+                      )
+                        .map((method) => ({ method, ...bb.by_method[method] }))
+                        .filter((r) => r.total_scenarios > 0);
+                      return (
+                        <div className="mt-3 rounded border border-slate-200 bg-white/90 p-2.5 text-[11px]">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-slate-900">
+                              Boilerplate Breakdown (diagnostic only — thresholds unchanged)
+                            </span>
+                            <span className="font-mono text-[10px] text-slate-600 tabular-nums">
+                              Pairs: {bb.pairs.total_colliding_pairs} total ({bb.pairs.parent_child_pairs} parent-child · {bb.pairs.sibling_pairs} sibling · {bb.pairs.unrelated_pairs} unrelated) | Template-padded: {bb.template_padded_scenarios} ({bb.template_padded_in_boilerplate} colliding)
+                            </span>
+                          </div>
+                          {rows.length > 0 && (
+                            <div className="mt-2 overflow-x-auto">
+                              <table className="w-full text-left font-mono text-[10px] tabular-nums">
+                                <thead className="border-b border-slate-200 text-slate-500">
+                                  <tr>
+                                    <th className="py-1 pr-2 font-medium">Method</th>
+                                    <th className="py-1 px-2 text-right font-medium">Colliding / n</th>
+                                    <th className="py-1 px-2 text-right font-medium">Rate</th>
+                                    <th className="py-1 px-2 text-right font-medium">Prose</th>
+                                    <th className="py-1 px-2 text-right font-medium">Wildcard</th>
+                                    <th className="py-1 pl-2 text-right font-medium">Padded</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 text-slate-700">
+                                  {rows.map((r) => (
+                                    <tr key={r.method}>
+                                      <td className="py-1 pr-2 font-medium text-slate-900">{r.method}</td>
+                                      <td className="py-1 px-2 text-right">{r.boilerplate_scenarios}/{r.total_scenarios}</td>
+                                      <td className="py-1 px-2 text-right">{r.boilerplate_rate_pct.toFixed(1)}%</td>
+                                      <td className="py-1 px-2 text-right">{r.prose_collision_scenarios}</td>
+                                      <td className="py-1 px-2 text-right">{r.wildcard_collision_scenarios}</td>
+                                      <td className="py-1 pl-2 text-right">{r.template_padded_scenarios}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                          {bb.pairs.total_colliding_pairs > 0 && (
+                            <div className="mt-1.5 font-mono text-[10px] text-slate-500 tabular-nums">
+                              Collision mix: {bb.pairs.prose_only_pairs} prose-only · {bb.pairs.wildcard_only_pairs} wildcard-only · {bb.pairs.both_prose_and_wildcard_pairs} both ({bb.pairs.same_experiment_pairs} intra-exp / {bb.pairs.cross_experiment_pairs} cross-exp)
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {data.diagnostic_gate.blocking_reasons.length > 0 && (
                       <div className="mt-3 space-y-1.5 border-t border-rose-200 pt-2.5 text-xs text-rose-900">

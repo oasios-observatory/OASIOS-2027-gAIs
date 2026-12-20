@@ -1,3 +1,4 @@
+import negativeControlsSummary from "../../config/benchmarks/negative_controls_summary.json";
 import type {
   AnalysisSuiteData,
   CalibrationReport,
@@ -1602,6 +1603,19 @@ export function buildObservatoryHealth(
       note: calSummary
         ? `${calLatestDate ? `As of ${calLatestDate} (${calDateRange}); ` : ""}${calSummary.non_mock_runs} real run(s), ${calSummary.non_mock_scenarios} scen (${calSummary.mock_runs_excluded} mock excl.); ${summary.total_repairs_applied} live repairs (${metadataRepairs} meta / ${substantiveRepairs} subst${rejectedCollidingRepairs > 0 ? ` / ${rejectedCollidingRepairs} rej` : ""}).`
         : `${summary.total_repairs_applied} live repairs (${metadataRepairs} meta / ${substantiveRepairs} subst)`,
+    },
+    {
+      label: "Validator Detection Rate (Negative Controls)",
+      value: `${negativeControlsSummary.controls_rejected}/${negativeControlsSummary.controls_total} (${negativeControlsSummary.detection_rate_pct.toFixed(1)}%)`,
+      benchmark: "Validator property (not scenarios)",
+      status:
+        negativeControlsSummary.controls_rejected ===
+        negativeControlsSummary.controls_total
+          ? "Nominal"
+          : negativeControlsSummary.detection_rate_pct >= 75
+          ? "Attention"
+          : "Critical",
+      note: `Property of the validators, not of the generated scenarios. Rejected ${negativeControlsSummary.controls_rejected}/${negativeControlsSummary.controls_total} deliberately defective control payloads. Detection gaps (${negativeControlsSummary.detection_gaps.length}): ${negativeControlsSummary.detection_gaps.length > 0 ? negativeControlsSummary.detection_gaps.join(", ") : "none"}.`,
     },
   ];
 

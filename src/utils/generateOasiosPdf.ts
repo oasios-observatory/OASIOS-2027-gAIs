@@ -1958,6 +1958,26 @@ function drawObservatoryHealthSection(
         ],
       ]
     );
+    if (g.metrics.boilerplate_breakdown) {
+      const bb = g.metrics.boilerplate_breakdown;
+      const methodLines = (
+        ["speculative", "evidence_based", "genetic", "multi_asi"] as const
+      )
+        .filter((m) => bb.by_method[m].total_scenarios > 0)
+        .map((m) => {
+          const r = bb.by_method[m];
+          return `${m}: ${r.boilerplate_scenarios}/${r.total_scenarios} (${r.boilerplate_rate_pct.toFixed(1)}%) | prose=${r.prose_collision_scenarios}, wildcard=${r.wildcard_collision_scenarios}, padded=${r.template_padded_scenarios}`;
+        });
+      drawExplanationBox(
+        c,
+        "Boilerplate Diagnostic Breakdown (by method & lineage — thresholds unchanged)",
+        [
+          ...methodLines,
+          `Pairs (${bb.pairs.total_colliding_pairs} total): parent-child=${bb.pairs.parent_child_pairs}, sibling=${bb.pairs.sibling_pairs}, unrelated=${bb.pairs.unrelated_pairs} | intra-exp=${bb.pairs.same_experiment_pairs}, cross-exp=${bb.pairs.cross_experiment_pairs}`,
+          `Collision mix: prose-only=${bb.pairs.prose_only_pairs}, wildcard-only=${bb.pairs.wildcard_only_pairs}, both=${bb.pairs.both_prose_and_wildcard_pairs} | Template-padded: ${bb.template_padded_scenarios} (${bb.template_padded_in_boilerplate} colliding)`,
+        ].join("\n")
+      );
+    }
   }
   drawExplanationBox(c, "Observatory Integrity Summary", health.summaryText);
 
@@ -2401,9 +2421,11 @@ function drawEmpiricalAndProvenanceSection(
     const empRows: string[][] = [
       ...emp.indicators.map((ind) => [
         "indicator",
-        ind.name,
+        `${ind.name} (n=${ind.observation_count ?? 0}${ind.date_range ? `, ${ind.date_range}` : ", no dates"})`,
         ind.adequacy,
-        ind.reason,
+        ind.missing_to_adequacy
+          ? `${ind.missing_to_adequacy}. ${ind.reason}`
+          : ind.reason,
       ]),
       ...emp.claims.map((cl) => [
         "claim",

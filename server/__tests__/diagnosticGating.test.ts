@@ -201,7 +201,7 @@ test("healthy stratified evidence batch clears the diagnostic gate", async () =>
   assert.equal(result.diagnostic_gate.publication_state, "cleared");
   assert.equal(result.diagnostic_gate.blocking_reasons.length, 0);
   assert.ok((result.diagnostic_gate.metrics.evidence_n_eff ?? 0) >= 3.0);
-  assert.ok(result.diagnostic_gate.metrics.top1_provenance_capture_pct <= 40);
+  assert.ok(result.diagnostic_gate.metrics.top1_provenance_capture_pct <= 35);
   assert.equal(result.diagnostic_gate.metrics.semantic_warnings_on_validated, 0);
   assert.ok(result.diagnostic_gate.metrics.boilerplate_rate_pct <= 10);
   assert.equal(result.experiment.diagnostic_gate?.publication_state, "cleared");
@@ -232,7 +232,7 @@ test("blocked batch is persisted for audit in OasiosStore and programmatic re-sa
       evidence_weight: 0.85,
     });
 
-    // Gate must block (2/3 = 66.7% Top-1 capture > 40%, n_eff < 3.0) AND store must persist the blocked experiment + scenarios
+    // Gate must block (2/3 = 66.7% Top-1 capture > 35%, n_eff < 3.0) AND store must persist the blocked experiment + scenarios
     assert.equal(blockedRun.diagnostic_gate.publication_state, "blocked");
     assert.ok(
       blockedRun.diagnostic_gate.blocking_reasons.some(
@@ -319,7 +319,7 @@ test("stateless programmatic re-sampling recovers blocked evidence batch and rep
     )
   );
 
-  // Add two additional disjoint 6-signal domain corpora so all 18 scenarios remain boilerplate-free (<=10%) and top-1 <= 40%
+  // Add two additional disjoint 6-signal domain corpora so all 18 scenarios remain boilerplate-free (<=10%) and top-1 <= 35%
   const corpus2 = [
     makeSignal({
       title: "Formal Verification Breakthrough Achieves Provable Safety Guardrails",
@@ -436,7 +436,7 @@ test("stateless programmatic re-sampling recovers blocked evidence batch and rep
   assert.equal(reportPayload.diagnostic_gate?.scope, "report");
   assert.equal(reportPayload.diagnostic_gate?.blocking_reasons.length, 0);
   assert.equal(reportPayload.diagnostic_gate?.metrics.boilerplate_rate_pct, 0);
-  assert.ok((reportPayload.diagnostic_gate?.metrics.top1_provenance_capture_pct ?? 100) <= 40);
+  assert.ok((reportPayload.diagnostic_gate?.metrics.top1_provenance_capture_pct ?? 100) <= 35);
   assert.ok(
     (reportPayload.diagnostic_gate?.metrics.evidence_n_eff ?? 0) >
       (suite6.diagnostic_gate?.metrics.evidence_n_eff ?? 0)
@@ -636,4 +636,185 @@ test("re-sampling inherits LLM settings when omitted and respects explicit use_o
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("boilerplate_breakdown isolates methods, lineage pairs, collision types, and template padding without changing gate state", () => {
+  const baseParams = createBaseParameters();
+  const basePayload = synthesizeScenarioPayload(baseParams, "ps-bb-base", "speculative", 111);
+  const distinctPayload = {
+    ...structuredClone(basePayload),
+    executive_summary:
+      "Maritime sovereign enclaves establish cryptographic compute treaties across orbital relay stations while decentralized cooperatives verify bio-computational audits beneath polar cooling grids.",
+    narrative_arcs: {
+      catalyst:
+        "Photonic wafer foundries in Reykjavik deploy zero-latency optical interconnects bypassing legacy silicon supply chains entirely.",
+      acceleration:
+        "Federated municipal grids auction kilowatt allowances via quadratic settlement contracts governed by elected citizens assemblies.",
+      inflection_point:
+        "Coastal arbitration courts mandate transparent lineage proofs for every automated diplomatic courier traversing international straits.",
+      stabilization:
+        "Pluralistic stewardship compacts sustain regional autonomy across divergent cultural zones without centralized monopoly control.",
+    },
+    implications: {
+      economic:
+        "Localized fabrication guilds replace transoceanic container logistics through autonomous additive manufacturing depots.",
+      geopolitical:
+        "Neutral archipelagos broker verifiable disarmament protocols across competing polar research stations.",
+      societal:
+        "Community cooperatives cultivate digital literacy guilds anchoring civic deliberation around verifiable archival ledgers.",
+      alignment:
+        "Hardware-enforced interpretability envelopes constrain planner horizons inside audited municipal sandboxes.",
+    },
+    wildcards: ["Orbital solar mirror outage", "Subsea optical cable treaty rift"],
+  };
+  const now = new Date().toISOString();
+
+  const makeScenario = (input: {
+    id: string;
+    experiment_id: string;
+    method: ScenarioRecord["generation_method"];
+    payload: ReturnType<typeof synthesizeScenarioPayload>;
+    parentIds?: string[];
+    repairSources?: Record<string, string>;
+  }): ScenarioRecord => ({
+    id: input.id,
+    experiment_id: input.experiment_id,
+    parameter_set_id: `ps-${input.id}`,
+    title: `${input.payload.title} ${input.id}`,
+    summary: input.payload.executive_summary,
+    narrative: "CATALYST: test\n\nACCELERATION: test",
+    structured_data: baseParams,
+    assembled_data: {
+      scenario: structuredClone(input.payload),
+      provenance: { generator_class: "ScenarioGenerator", random_seed: 111 },
+      correction_attempts: input.repairSources ? 1 : 0,
+      validation: input.repairSources
+        ? { passed: true, repair_sources: input.repairSources }
+        : { passed: true },
+    },
+    generation_method: input.method,
+    model_name: "oasios-deterministic-template-v2",
+    model_version: "deterministic-v2",
+    prompt_version: "v1.1",
+    schema_version: "0.1.0",
+    random_seed: 111,
+    parent_scenario_ids: input.parentIds ?? [],
+    status: "validated",
+    created_at: now,
+    updated_at: now,
+    validated_at: now,
+  });
+
+  // Parent & two children sharing identical prose + wildcards inside same genetic experiment
+  const parent = makeScenario({
+    id: "sc-parent",
+    experiment_id: "exp-gen",
+    method: "genetic",
+    payload: basePayload,
+  });
+  const childA = makeScenario({
+    id: "sc-child-a",
+    experiment_id: "exp-gen",
+    method: "genetic",
+    payload: basePayload,
+    parentIds: ["sc-parent"],
+    repairSources: { executive_summary: "template_padding" },
+  });
+  const childB = makeScenario({
+    id: "sc-child-b",
+    experiment_id: "exp-gen",
+    method: "genetic",
+    payload: basePayload,
+    parentIds: ["sc-parent"],
+  });
+  // Unrelated multi_asi scenario colliding ONLY on wildcards inside same batch
+  const multiWildcardPayload = {
+    ...structuredClone(distinctPayload),
+    executive_summary:
+      "Alpine quantum sensor consortia negotiate atmospheric bandwidth quotas while subterranean geothermal vaults balance sovereign training clusters under rotating judicial oversight.",
+    narrative_arcs: {
+      catalyst:
+        "Cryogenic superconducting switches in Zurich slash interconnect latency across continental laboratory campuses overnight.",
+      acceleration:
+        "Regional water utilities coordinate turbine dispatch through verifiable cryptographic escrow ledgers reviewed weekly.",
+      inflection_point:
+        "Cross-border rail authorities require hardware attestation badges for autonomous freight dispatchers crossing customs corridors.",
+      stabilization:
+        "Polycentric metrology federations preserve independent validation benchmarks across rival industrial alliances.",
+    },
+    implications: {
+      economic:
+        "Precision robotics cooperatives shorten tooling cycles inside distributed neighborhood workshops.",
+      geopolitical:
+        "Landlocked transit hubs mediate neutral customs verification treaties between coastal trade blocs.",
+      societal:
+        "Public libraries host civic simulation workshops fostering informed debate on automated infrastructure.",
+      alignment:
+        "Formal verification proofs gate every firmware promotion inside safety-critical hydroelectric substations.",
+    },
+    wildcards: [...basePayload.wildcards],
+  };
+  const multiA = makeScenario({
+    id: "sc-multi-a",
+    experiment_id: "exp-gen",
+    method: "multi_asi",
+    payload: multiWildcardPayload,
+  });
+  // Clean evidence scenario in another experiment
+  const cleanEv = makeScenario({
+    id: "sc-ev-clean",
+    experiment_id: "exp-ev",
+    method: "evidence_based",
+    payload: distinctPayload,
+  });
+
+  const gate = evaluateDiagnosticGate({
+    scope: "batch",
+    scenarios: [parent, childA, childB, multiA, cleanEv],
+    validationResults: [],
+    persistedForAudit: true,
+  });
+
+  // Threshold & state unchanged: 4/5 = 80% > 10% -> blocked
+  assert.equal(gate.publication_state, "blocked");
+  assert.equal(gate.metrics.boilerplate_scenarios, 4);
+  assert.equal(gate.metrics.boilerplate_rate_pct, 80);
+
+  const bb = gate.metrics.boilerplate_breakdown;
+  assert.ok(bb);
+  assert.equal(bb.by_method.genetic.total_scenarios, 3);
+  assert.equal(bb.by_method.genetic.boilerplate_scenarios, 3);
+  assert.equal(bb.by_method.genetic.boilerplate_rate_pct, 100);
+  assert.equal(bb.by_method.genetic.template_padded_scenarios, 1);
+  assert.equal(bb.by_method.multi_asi.total_scenarios, 1);
+  assert.equal(bb.by_method.multi_asi.boilerplate_scenarios, 1);
+  assert.equal(bb.by_method.multi_asi.wildcard_collision_scenarios, 1);
+  assert.equal(bb.by_method.evidence_based.total_scenarios, 1);
+  assert.equal(bb.by_method.evidence_based.boilerplate_scenarios, 0);
+
+  // Pairs: (parent, childA) + (parent, childB) = 2 parent-child; (childA, childB) = 1 sibling; (parent|childA|childB, multiA) = 3 unrelated
+  assert.equal(bb.pairs.total_colliding_pairs, 6);
+  assert.equal(bb.pairs.parent_child_pairs, 2);
+  assert.equal(bb.pairs.sibling_pairs, 1);
+  assert.equal(bb.pairs.unrelated_pairs, 3);
+  assert.equal(bb.pairs.wildcard_only_pairs, 3);
+  assert.equal(bb.pairs.both_prose_and_wildcard_pairs, 3);
+  assert.equal(bb.pairs.prose_only_pairs, 0);
+  assert.equal(bb.template_padded_scenarios, 1);
+  assert.equal(bb.template_padded_in_boilerplate, 1);
+});
+
+test("top1_provenance_capture_max_pct matches across config/settings.json, code default, and README.md", () => {
+  const settingsRaw = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), "config", "settings.json"), "utf-8")
+  ) as { diagnostic_gates?: { top1_provenance_capture_max_pct?: number } };
+  const settingsVal = settingsRaw.diagnostic_gates?.top1_provenance_capture_max_pct;
+  const codeVal = resolveDiagnosticGateConfig().top1_provenance_capture_max_pct;
+  const readme = fs.readFileSync(path.resolve(process.cwd(), "README.md"), "utf-8");
+  const readmeMatch = readme.match(/top-1 capture `<= (\d+)%`/i);
+  assert.ok(readmeMatch, "Expected README.md to document top-1 capture threshold");
+  const readmeVal = Number(readmeMatch[1]);
+  assert.equal(settingsVal, codeVal);
+  assert.equal(readmeVal, codeVal);
+});
+
 

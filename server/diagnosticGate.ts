@@ -1,9 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getSourceGovernance } from "./feedConnectors.ts";
+import {
+  getSourceGovernance,
+  UNVERIFIED_SOURCE_REVIEW_STATUSES,
+} from "./feedConnectors.ts";
 import type {
+  BoilerplateBreakdown,
+  BoilerplateMethodBreakdown,
+  BoilerplatePairBreakdown,
   DiagnosticGateAssessment,
   DiagnosticGateReason,
+  GenerationMethod,
   ParameterSetSignalLink,
   PublicationState,
   ScenarioRecord,
@@ -407,6 +414,26 @@ export function evaluateDiagnosticGate(input: {
   let semanticWarningsOnValidated = 0;
   let nonSemanticWarningsOnValidated = 0;
   const boilerplateScenarioIds = new Set<string>();
+  const validationFlaggedScenarioIds = new Set<string>();
+  const proseCollisionScenarioIds = new Set<string>();
+  const wildcardCollisionScenarioIds = new Set<string>();
+  const unrelatedBoilerplateScenarioIds = new Set<string>();
+  const templatePaddedScenarioIds = new Set<string>();
+
+  const hasTemplatePaddingRecord = (meta: unknown): boolean => {
+    if (!meta || typeof meta !== "object") return false;
+    const sources = (meta as Record<string, unknown>).repair_sources;
+    if (!sources || typeof sources !== "object") return false;
+    return Object.values(sources as Record<string, unknown>).some(
+      (v) => v === "template_padding"
+    );
+  };
+
+  for (const sc of scenarios) {
+    if (hasTemplatePaddingRecord(sc.assembled_data?.validation)) {
+      templatePaddedScenarioIds.add(sc.id);
+    }
+  }
 
   for (const vr of latestValidationByScenarioStage.values()) {
     if (vr.validation_stage === "semantic" && validatedSet.has(vr.scenario_id)) {
@@ -414,15 +441,35 @@ export function evaluateDiagnosticGate(input: {
     } else if (validatedSet.has(vr.scenario_id)) {
       nonSemanticWarningsOnValidated += vr.warnings.length;
     }
-    const hasBoilerplateFlag = [...vr.errors, ...vr.warnings].some(
-      (issue) =>
-        issue.code === "BATCH_BOILERPLATE_DUPLICATE" ||
-        issue.code === "BATCH_DUPLICATE_WILDCARDS"
+    if (hasTemplatePaddingRecord(vr.execution_metadata)) {
+      templatePaddedScenarioIds.add(vr.scenario_id);
+    }
+    const issues = [...vr.errors, ...vr.warnings];
+    const hasProseFlag = issues.some(
+      (issue) => issue.code === "BATCH_BOILERPLATE_DUPLICATE"
     );
-    if (hasBoilerplateFlag) {
+    const hasWildcardFlag = issues.some(
+      (issue) => issue.code === "BATCH_DUPLICATE_WILDCARDS"
+    );
+    if (hasProseFlag || hasWildcardFlag) {
       boilerplateScenarioIds.add(vr.scenario_id);
+      validationFlaggedScenarioIds.add(vr.scenario_id);
+      if (hasProseFlag) proseCollisionScenarioIds.add(vr.scenario_id);
+      if (hasWildcardFlag) wildcardCollisionScenarioIds.add(vr.scenario_id);
     }
   }
+
+  const pairBreakdown: BoilerplatePairBreakdown = {
+    total_colliding_pairs: 0,
+    parent_child_pairs: 0,
+    sibling_pairs: 0,
+    unrelated_pairs: 0,
+    same_experiment_pairs: 0,
+    cross_experiment_pairs: 0,
+    prose_only_pairs: 0,
+    wildcard_only_pairs: 0,
+    both_prose_and_wildcard_pairs: 0,
+  };
 
   // Pairwise cross-scenario boilerplate scan directly over scenario payloads:
   // - Intra-experiment (or batch scope): any single section or wildcard collision > batchDuplicateThreshold flags boilerplate.
@@ -434,6 +481,12 @@ export function evaluateDiagnosticGate(input: {
           extractNarrativeSections(
             (sc.assembled_data?.scenario ?? {}) as unknown as Record<string, unknown>
           )
+        )
+    );
+    const parentSets = scenarios.map(
+      (sc) =>
+        new Set(
+          Array.isArray(sc.parent_scenario_ids) ? sc.parent_scenario_ids : []
         )
     );
     for (let i = 0; i < totalScenarios; i += 1) {
@@ -455,12 +508,56 @@ export function evaluateDiagnosticGate(input: {
           scenarios[j].assembled_data?.scenario?.wildcards
         );
         const wildcardCollided = wSim > batchDuplicateThreshold;
+        const proseCollided = sameExperiment
+          ? collidedSections >= 1
+          : collidedSections >= 3 || (collidedSections >= 2 && wildcardCollided);
         const isPairBoilerplate = sameExperiment
           ? collidedSections >= 1 || wildcardCollided
           : collidedSections >= 3 || (collidedSections >= 2 && wildcardCollided);
         if (isPairBoilerplate) {
-          boilerplateScenarioIds.add(scenarios[i].id);
-          boilerplateScenarioIds.add(scenarios[j].id);
+          const idA = scenarios[i].id;
+          const idB = scenarios[j].id;
+          boilerplateScenarioIds.add(idA);
+          boilerplateScenarioIds.add(idB);
+          pairBreakdown.total_colliding_pairs += 1;
+
+          if (sameExperiment) {
+            pairBreakdown.same_experiment_pairs += 1;
+          } else {
+            pairBreakdown.cross_experiment_pairs += 1;
+          }
+
+          if (proseCollided && wildcardCollided) {
+            pairBreakdown.both_prose_and_wildcard_pairs += 1;
+          } else if (proseCollided) {
+            pairBreakdown.prose_only_pairs += 1;
+          } else {
+            pairBreakdown.wildcard_only_pairs += 1;
+          }
+
+          if (proseCollided) {
+            proseCollisionScenarioIds.add(idA);
+            proseCollisionScenarioIds.add(idB);
+          }
+          if (wildcardCollided) {
+            wildcardCollisionScenarioIds.add(idA);
+            wildcardCollisionScenarioIds.add(idB);
+          }
+
+          const isParentChild =
+            parentSets[i].has(idB) || parentSets[j].has(idA);
+          const isSibling =
+            !isParentChild &&
+            [...parentSets[i]].some((pid) => parentSets[j].has(pid));
+          if (isParentChild) {
+            pairBreakdown.parent_child_pairs += 1;
+          } else if (isSibling) {
+            pairBreakdown.sibling_pairs += 1;
+          } else {
+            pairBreakdown.unrelated_pairs += 1;
+            unrelatedBoilerplateScenarioIds.add(idA);
+            unrelatedBoilerplateScenarioIds.add(idB);
+          }
         }
       }
     }
@@ -469,6 +566,41 @@ export function evaluateDiagnosticGate(input: {
   const boilerplateScenarios = boilerplateScenarioIds.size;
   const boilerplateRatePct =
     totalScenarios > 0 ? ROUND1((boilerplateScenarios / totalScenarios) * 100) : 0;
+
+  const methods: readonly GenerationMethod[] = [
+    "speculative",
+    "evidence_based",
+    "genetic",
+    "multi_asi",
+  ];
+  const byMethod = {} as Record<GenerationMethod, BoilerplateMethodBreakdown>;
+  for (const method of methods) {
+    const subset = scenarios.filter((s) => s.generation_method === method);
+    const total = subset.length;
+    const bp = subset.filter((s) => boilerplateScenarioIds.has(s.id)).length;
+    const padded = subset.filter((s) => templatePaddedScenarioIds.has(s.id)).length;
+    const prose = subset.filter((s) => proseCollisionScenarioIds.has(s.id)).length;
+    const wildcard = subset.filter((s) => wildcardCollisionScenarioIds.has(s.id)).length;
+    const valFlagged = subset.filter((s) => validationFlaggedScenarioIds.has(s.id)).length;
+    byMethod[method] = {
+      total_scenarios: total,
+      boilerplate_scenarios: bp,
+      boilerplate_rate_pct: total > 0 ? ROUND1((bp / total) * 100) : 0,
+      template_padded_scenarios: padded,
+      prose_collision_scenarios: prose,
+      wildcard_collision_scenarios: wildcard,
+      validation_flagged_scenarios: valFlagged,
+    };
+  }
+  const boilerplateBreakdown: BoilerplateBreakdown = {
+    by_method: byMethod,
+    pairs: pairBreakdown,
+    template_padded_scenarios: templatePaddedScenarioIds.size,
+    template_padded_in_boilerplate: [...templatePaddedScenarioIds].filter((id) =>
+      boilerplateScenarioIds.has(id)
+    ).length,
+    unrelated_boilerplate_scenarios: unrelatedBoilerplateScenarioIds.size,
+  };
 
   // Evaluate blocking and advisory gate rules
   const blockingReasons: DiagnosticGateReason[] = [];
@@ -607,11 +739,7 @@ export function evaluateDiagnosticGate(input: {
 
   // 5. Per-source unverified feed cap (report scope with >= 10 signals)
   const gateSignals = input.signals ?? [];
-  const UNVERIFIED_STATUSES = new Set([
-    "crowd_submitted_unverified",
-    "unreviewed_code_artifact",
-    "unverified_external",
-  ]);
+  const UNVERIFIED_STATUSES = UNVERIFIED_SOURCE_REVIEW_STATUSES;
   let unverifiedCount = 0;
   const unverifiedBySource = new Map<string, number>();
   for (const sig of gateSignals) {
@@ -700,6 +828,7 @@ export function evaluateDiagnosticGate(input: {
       semantic_warnings_on_validated: semanticWarningsOnValidated,
       boilerplate_scenarios: boilerplateScenarios,
       boilerplate_rate_pct: boilerplateRatePct,
+      boilerplate_breakdown: boilerplateBreakdown,
       unverified_source_share_pct: unverifiedSourceSharePct,
       top1_unverified_source: top1UnverifiedSource,
       top1_unverified_source_share_pct: top1UnverifiedSourceSharePct,

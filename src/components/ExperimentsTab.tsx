@@ -257,10 +257,10 @@ export function ExperimentsTab({
         fullGate: null,
       };
     }
-    if (top1Pct > 40) {
+    if (top1Pct > 35) {
       return {
         state: "blocked",
-        summary: `Top-1 provenance capture ${top1Pct}% (> 40%)`,
+        summary: `Top-1 provenance capture ${top1Pct}% (> 35%)`,
         canResample: exp.generation_method === "evidence_based",
         fullGate: null,
       };

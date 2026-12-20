@@ -295,6 +295,36 @@ export interface DiagnosticGateReason {
   message: string;
 }
 
+export interface BoilerplateMethodBreakdown {
+  total_scenarios: number;
+  boilerplate_scenarios: number;
+  boilerplate_rate_pct: number;
+  template_padded_scenarios: number;
+  prose_collision_scenarios: number;
+  wildcard_collision_scenarios: number;
+  validation_flagged_scenarios: number;
+}
+
+export interface BoilerplatePairBreakdown {
+  total_colliding_pairs: number;
+  parent_child_pairs: number;
+  sibling_pairs: number;
+  unrelated_pairs: number;
+  same_experiment_pairs: number;
+  cross_experiment_pairs: number;
+  prose_only_pairs: number;
+  wildcard_only_pairs: number;
+  both_prose_and_wildcard_pairs: number;
+}
+
+export interface BoilerplateBreakdown {
+  by_method: Record<GenerationMethod, BoilerplateMethodBreakdown>;
+  pairs: BoilerplatePairBreakdown;
+  template_padded_scenarios: number;
+  template_padded_in_boilerplate: number;
+  unrelated_boilerplate_scenarios: number;
+}
+
 export interface DiagnosticGateAssessment {
   scope: "batch" | "report";
   publication_state: PublicationState;
@@ -321,6 +351,7 @@ export interface DiagnosticGateAssessment {
     semantic_warnings_on_validated: number;
     boilerplate_scenarios: number;
     boilerplate_rate_pct: number;
+    boilerplate_breakdown?: BoilerplateBreakdown;
     unverified_source_share_pct?: number;
     top1_unverified_source?: string | null;
     top1_unverified_source_share_pct?: number;
@@ -663,6 +694,7 @@ export type FeedCategory =
   | "Research Labs"
   | "Tech & AI News"
   | "Academic & Preprints"
+  | "All Rights Reserved"
   | "Custom Feeds";
 
 export interface FeedSourceItem {
@@ -735,6 +767,40 @@ export interface CorrelationMatrixBlock {
   top_spearman_pairs?: Array<{ dim_a: string; dim_b: string; r: number; rho: number }>;
 }
 
+export type SourceReviewStatus =
+  | "peer_reviewed_journal"
+  | "government_regulatory_agency"
+  | "standards_body_publication"
+  | "independent_think_tank"
+  | "benchmark_evaluation_org"
+  | "verified_dataset_registry"
+  | "editorial_journalism"
+  | "expert_moderated_forum"
+  | "analyst_curated_newsletter"
+  | "academic_lab_blog"
+  | "preprint_unreviewed"
+  | "community_curated"
+  | "open_source_maintainer_release"
+  | "technical_documentation"
+  | "vendor_primary_disclosure"
+  | "vendor_research_blog"
+  | "regulatory_filing_or_earnings"
+  | "crowd_submitted_unverified"
+  | "prediction_market_signal"
+  | "unreviewed_code_artifact"
+  | "social_media_unverified"
+  | "unverified_external";
+
+export interface SourceGovernanceOverride {
+  slug: string;
+  review_status: SourceReviewStatus;
+  display_name?: string;
+  license_terms?: string;
+  independence_group?: string;
+  editorial_note?: string;
+  verified_at?: string;
+}
+
 export interface SourceGovernanceEntry {
   source_name: string;
   display_name: string;
@@ -744,6 +810,9 @@ export interface SourceGovernanceEntry {
   license_terms: string;
   review_status: string;
   independence_group: string;
+  editorial_note?: string;
+  is_override?: boolean;
+  verified_at?: string;
 }
 
 export interface ClassifierBenchmarkSummary {
@@ -933,9 +1002,15 @@ export interface EmpiricalLayerData {
     observation_count?: number;
     seed_observation_count?: number;
     distinct_dates?: number;
+    earliest_date?: string | null;
+    date_range?: string | null;
     latest_value?: number | null;
     latest_date?: string | null;
     trend_delta?: number | null;
+    missing_for_partial?: number;
+    missing_for_adequate_obs?: number;
+    missing_for_adequate_dates?: number;
+    missing_to_adequacy?: string;
     adequacy: "insufficient_data" | "partial" | "adequate";
     reason: string;
   }>;
