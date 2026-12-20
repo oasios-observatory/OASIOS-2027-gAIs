@@ -87,7 +87,7 @@ export function resolveOllamaConfig(): OllamaRuntimeConfig {
   const timeoutSec =
     typeof ollamaCfg.timeout === "number" && Number.isFinite(ollamaCfg.timeout)
       ? Math.max(10, Math.min(600, Math.trunc(ollamaCfg.timeout)))
-      : 300;
+      : 450;
   const retries =
     typeof ollamaCfg.retries === "number" && Number.isFinite(ollamaCfg.retries)
       ? Math.max(0, Math.min(10, Math.trunc(ollamaCfg.retries)))

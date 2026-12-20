@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
+import https from "node:https";
 import path from "node:path";
 import {
   getInstalledOllamaModelDigest,
@@ -9,6 +11,87 @@ import {
 import { mapToScenarioSpecification } from "./parameterEngine.ts";
 import { SeededRandom } from "./prng.ts";
 import type { GenerationMethod, ParameterConfig, ScenarioPayload } from "./types.ts";
+
+const NATIVE_FETCH = globalThis.fetch;
+
+async function postOllamaGenerateJson(
+  urlStr: string,
+  bodyObj: Record<string, unknown>,
+  signal: AbortSignal,
+  timeoutMs: number
+): Promise<{ ok: boolean; status: number; text: () => Promise<string>; json: () => Promise<unknown> }> {
+  if (globalThis.fetch !== NATIVE_FETCH) {
+    return globalThis.fetch(urlStr, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal,
+      body: JSON.stringify(bodyObj),
+    });
+  }
+
+  // Use node:http/https directly so Node fetch/undici's default 300s headersTimeout
+  // does not abort long-running local Ollama generations before timeoutMs.
+  const payload = Buffer.from(JSON.stringify(bodyObj), "utf-8");
+  const parsed = new URL(urlStr);
+  const transport = parsed.protocol === "https:" ? https : http;
+
+  return new Promise((resolve, reject) => {
+    const req = transport.request(
+      parsed,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": payload.byteLength,
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("end", () => {
+          const rawText = Buffer.concat(chunks).toString("utf-8");
+          const status = res.statusCode ?? 0;
+          resolve({
+            ok: status >= 200 && status < 300,
+            status,
+            text: async () => rawText,
+            json: async () => JSON.parse(rawText) as unknown,
+          });
+        });
+        res.on("error", reject);
+      }
+    );
+
+    const onAbort = () => {
+      const abortErr = new Error("The operation was aborted.");
+      abortErr.name = "AbortError";
+      req.destroy(abortErr);
+    };
+
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+
+    req.on("timeout", () => {
+      const timeoutErr = new Error(`Ollama request timed out after ${timeoutMs}ms.`);
+      timeoutErr.name = "AbortError";
+      req.destroy(timeoutErr);
+    });
+    req.on("error", (err) => {
+      signal.removeEventListener("abort", onAbort);
+      reject(err);
+    });
+    req.on("close", () => {
+      signal.removeEventListener("abort", onAbort);
+    });
+
+    req.write(payload);
+    req.end();
+  });
+}
 
 const FALLBACK_SPECULATIVE_PROMPT = `You are a rigorous Artificial Superintelligence foresight analyst. Write one speculative future scenario exploring the ASI development pathway described below.
 
@@ -1538,17 +1621,15 @@ export async function generateNarrativeWithOptionalOllama(
         : semDefaults.maxLlmReprompts;
 
     const controller = new AbortController();
-    const timeoutMs = Math.min(300_000, Math.max(15_000, cfg.timeout_seconds * 1000));
+    const timeoutMs = Math.min(600_000, Math.max(15_000, cfg.timeout_seconds * 1000));
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const prompt = renderNarrativePrompt(promptContext, variation.guidanceText, {
         minSummaryWords: effectiveMinSummaryWords,
       });
-      const res = await fetch(`${cfg.host}/api/generate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
+      const res = await postOllamaGenerateJson(
+        `${cfg.host}/api/generate`,
+        {
           model: targetModel,
           prompt,
           stream: false,
@@ -1559,8 +1640,10 @@ export async function generateNarrativeWithOptionalOllama(
             num_ctx: cfg.context_length,
             ...(randomSeed !== null ? { seed: randomSeed } : {}),
           },
-        }),
-      });
+        },
+        controller.signal,
+        timeoutMs
+      );
       if (!res.ok) {
         const bodySnippet = await res.text().catch(() => "");
         ollamaError = `Ollama /api/generate returned HTTP ${res.status}${
@@ -1723,11 +1806,9 @@ export async function generateNarrativeWithOptionalOllama(
                 const rpController = new AbortController();
                 const rpTimer = setTimeout(() => rpController.abort(), timeoutMs);
                 try {
-                  const rpRes = await fetch(`${cfg.host}/api/generate`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    signal: rpController.signal,
-                    body: JSON.stringify({
+                  const rpRes = await postOllamaGenerateJson(
+                    `${cfg.host}/api/generate`,
+                    {
                       model: targetModel,
                       prompt: repromptText,
                       stream: false,
@@ -1738,8 +1819,10 @@ export async function generateNarrativeWithOptionalOllama(
                         num_ctx: cfg.context_length,
                         ...(randomSeed !== null ? { seed: randomSeed + rpAttempt * 31 } : {}),
                       },
-                    }),
-                  });
+                    },
+                    rpController.signal,
+                    timeoutMs
+                  );
                   if (!rpRes.ok) {
                     for (const fp of pendingFields) llmRepromptRejectedFields.add(fp);
                     break;
