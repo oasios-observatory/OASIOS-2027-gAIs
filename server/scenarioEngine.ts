@@ -93,6 +93,38 @@ async function postOllamaGenerateJson(
   });
 }
 
+export function parseOllamaJsonObject(raw: string): Record<string, unknown> {
+  const trimmed = raw.trim();
+  try {
+    const parsed = JSON.parse(trimmed) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch {
+    // Fall through to fence/substring recovery for local models that wrap JSON.
+  }
+  const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  if (fenceMatch?.[1]) {
+    try {
+      const parsed = JSON.parse(fenceMatch[1].trim()) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
+      }
+    } catch {
+      // Fall through to outer-brace extraction.
+    }
+  }
+  const firstBrace = trimmed.indexOf("{");
+  const lastBrace = trimmed.lastIndexOf("}");
+  if (firstBrace >= 0 && lastBrace > firstBrace) {
+    const parsed = JSON.parse(trimmed.slice(firstBrace, lastBrace + 1)) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  }
+  throw new SyntaxError("Response did not contain a valid JSON object.");
+}
+
 const FALLBACK_SPECULATIVE_PROMPT = `You are a rigorous Artificial Superintelligence foresight analyst. Write one speculative future scenario exploring the ASI development pathway described below.
 
 {prompt_context}
@@ -136,10 +168,10 @@ function readSemanticPromptSettings(): {
         Number.isFinite(sem.max_llm_reprompts) &&
         sem.max_llm_reprompts >= 0
           ? Math.trunc(sem.max_llm_reprompts)
-          : 1,
+          : 2,
     };
   } catch {
-    return { minSummaryWords: 40, minSectionWords: 25, maxLlmReprompts: 1 };
+    return { minSummaryWords: 40, minSectionWords: 25, maxLlmReprompts: 2 };
   }
 }
 
@@ -187,6 +219,30 @@ const NARRATIVE_ANALYST_PERSONAS = [
     instruction:
       "Write from the perspective of an operations director managing weight security, red-teaming cadence, talent concentration, and internal deployment thresholds.",
   },
+  {
+    id: "compute_supply_strategist",
+    label: "Global Supply-Chain & Energy Strategist",
+    instruction:
+      "Write from the perspective of a commodities and industrial-logistics strategist examining critical minerals, grid interconnects, fab tooling monopolies, and cross-border shipping dependencies.",
+  },
+  {
+    id: "labor_welfare_policy",
+    label: "Labor & Social-Protection Architect",
+    instruction:
+      "Write from the perspective of a labor economist and social-policy designer tracking occupational displacement, wage polarization, union bargaining, and public safety-net financing.",
+  },
+  {
+    id: "cyber_intelligence_analyst",
+    label: "Cyber Defense & Intelligence Analyst",
+    instruction:
+      "Write from the perspective of a national cyber-defense analyst focused on automated vulnerability discovery, critical-infrastructure hardening, attribution friction, and escalation control.",
+  },
+  {
+    id: "science_accelerator_lead",
+    label: "Automated Science & R&D Director",
+    instruction:
+      "Write from the perspective of a biomedical and materials-science director tracking closed-loop lab automation, regulatory approval bottlenecks, and rapid scientific discovery spillovers.",
+  },
 ];
 
 const NARRATIVE_MORPHOLOGICAL_LENSES = [
@@ -220,6 +276,24 @@ const NARRATIVE_MORPHOLOGICAL_LENSES = [
     instruction:
       "Open with concrete regional or sector-specific pressures that spill over into global coordination and economic restructuring.",
   },
+  {
+    id: "silent_accumulation",
+    label: "Silent Capability Accumulation",
+    instruction:
+      "Trace gradual, under-the-radar efficiency gains and workflow integration that cross a decisive threshold before public debate catches up.",
+  },
+  {
+    id: "verification_race",
+    label: "Verification vs. Deployment Race",
+    instruction:
+      "Frame every turning point around the widening or narrowing gap between deployment speed and independent auditability.",
+  },
+  {
+    id: "dual_use_diffusion",
+    label: "Dual-Use Diffusion Dynamics",
+    instruction:
+      "Highlight how frontier capabilities leak, distill, or commoditize into open-weights ecosystems, reshaping defense and offense balances.",
+  },
 ];
 
 const NARRATIVE_STYLE_CUES = [
@@ -227,6 +301,9 @@ const NARRATIVE_STYLE_CUES = [
   "Adopt a sober intelligence-briefing cadence with distinct opening imagery for every section.",
   "Write in a spare historical-retrospective register that contrasts expectations with operational reality.",
   "Employ a systems-dynamics narrative style connecting feedback loops across economics, politics, and safety.",
+  "Write like an investigative field dispatch grounded in specific decision-makers, procurement choices, and operational trade-offs.",
+  "Adopt a comparative policy-memo voice contrasting how two distinct jurisdictions or sectors absorb the same inflection.",
+  "Use a counterfactual-audit register explaining which early warning signs were misread and which safeguards actually held.",
 ];
 
 export interface NarrativeVariationGuidance {
@@ -1563,7 +1640,7 @@ export async function generateNarrativeWithOptionalOllama(
       cfg.temperature
     );
 
-    let ollamaError: string | null;
+    let ollamaError: string | null = null;
     const probe = await getInstalledOllamaModelDigest(targetModel, 1500);
     if (!probe.reachable) {
       ollamaError = probe.error ?? `Ollama unreachable at ${cfg.host}.`;
@@ -1620,42 +1697,58 @@ export async function generateNarrativeWithOptionalOllama(
         ? Math.trunc(options.maxLlmReprompts)
         : semDefaults.maxLlmReprompts;
 
-    const controller = new AbortController();
     const timeoutMs = Math.min(600_000, Math.max(15_000, cfg.timeout_seconds * 1000));
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const prompt = renderNarrativePrompt(promptContext, variation.guidanceText, {
-        minSummaryWords: effectiveMinSummaryWords,
-      });
-      const res = await postOllamaGenerateJson(
-        `${cfg.host}/api/generate`,
-        {
-          model: targetModel,
-          prompt,
-          stream: false,
-          format: "json",
-          options: {
-            temperature: effectiveTemperature,
-            top_p: cfg.top_p,
-            num_ctx: cfg.context_length,
-            ...(randomSeed !== null ? { seed: randomSeed } : {}),
+    const maxAttempts = Math.max(1, Math.min(4, cfg.retries + 1));
+    const prompt = renderNarrativePrompt(promptContext, variation.guidanceText, {
+      minSummaryWords: effectiveMinSummaryWords,
+    });
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      let shouldRetry = false;
+      try {
+        const res = await postOllamaGenerateJson(
+          `${cfg.host}/api/generate`,
+          {
+            model: targetModel,
+            prompt,
+            stream: false,
+            format: "json",
+            options: {
+              temperature: effectiveTemperature,
+              top_p: cfg.top_p,
+              num_ctx: cfg.context_length,
+              ...(randomSeed !== null
+                ? { seed: randomSeed + (attempt - 1) * 17 }
+                : {}),
+            },
           },
-        },
-        controller.signal,
-        timeoutMs
-      );
-      if (!res.ok) {
-        const bodySnippet = await res.text().catch(() => "");
-        ollamaError = `Ollama /api/generate returned HTTP ${res.status}${
-          bodySnippet ? `: ${bodySnippet.slice(0, 160)}` : ""
-        }`;
-      } else {
-        const data = (await res.json()) as { response?: string };
-        if (!data.response || !data.response.trim()) {
-          ollamaError = `Ollama /api/generate returned an empty response payload for model ${targetModel}.`;
+          controller.signal,
+          timeoutMs
+        );
+        if (!res.ok) {
+          const bodySnippet = await res.text().catch(() => "");
+          ollamaError = `Ollama /api/generate returned HTTP ${res.status}${
+            bodySnippet ? `: ${bodySnippet.slice(0, 160)}` : ""
+          }`;
+          shouldRetry = res.status === 429 || res.status >= 500;
         } else {
-          const parsed = JSON.parse(data.response) as Partial<ScenarioPayload>;
-          if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
+          const data = (await res.json()) as { response?: string };
+          if (!data.response || !data.response.trim()) {
+            ollamaError = `Ollama /api/generate returned an empty response payload for model ${targetModel}.`;
+            shouldRetry = true;
+          } else {
+            let parsed: Partial<ScenarioPayload> | null = null;
+            try {
+              parsed = parseOllamaJsonObject(data.response) as Partial<ScenarioPayload>;
+            } catch (parseErr) {
+              const parseMsg =
+                parseErr instanceof Error ? parseErr.message : String(parseErr);
+              ollamaError = `Ollama returned malformed JSON for model ${targetModel}: ${parseMsg}`;
+              shouldRetry = true;
+            }
+            if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
             const ep =
               parsed.emergence_profile && typeof parsed.emergence_profile === "object"
                 ? parsed.emergence_profile
@@ -1832,7 +1925,7 @@ export async function generateNarrativeWithOptionalOllama(
                     for (const fp of pendingFields) llmRepromptRejectedFields.add(fp);
                     continue;
                   }
-                  const rpParsed = JSON.parse(rpData.response) as Record<string, unknown>;
+                  const rpParsed = parseOllamaJsonObject(rpData.response);
                   const nextPending: string[] = [];
                   for (const fp of pendingFields) {
                     const directVal = rpParsed?.[fp];
@@ -1910,19 +2003,32 @@ export async function generateNarrativeWithOptionalOllama(
               llmRepromptFields,
               llmRepromptRejectedFields: [...llmRepromptRejectedFields],
               llmRepromptFirstPassLowWordFields: initialLowWordFields,
-            };
+              };
+            }
+            if (parsed && !(typeof parsed.title === "string" && parsed.title.trim())) {
+              ollamaError = `Ollama JSON response from ${targetModel} omitted a valid scenario title.`;
+              shouldRetry = true;
+            }
           }
-          ollamaError = `Ollama JSON response from ${targetModel} omitted a valid scenario title.`;
         }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const isAbort = err instanceof Error && err.name === "AbortError";
+        ollamaError = isAbort
+          ? `Ollama /api/generate timed out after ${timeoutMs}ms for model ${targetModel}.`
+          : `Ollama generation failed for model ${targetModel}: ${msg}`;
+        // Retry transient socket/read errors, but do not multiply long timeouts or offline refusals.
+        shouldRetry = !isAbort && !/ECONNREFUSED|ENOTFOUND/i.test(msg);
+      } finally {
+        clearTimeout(timer);
       }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      const isAbort = err instanceof Error && err.name === "AbortError";
-      ollamaError = isAbort
-        ? `Ollama /api/generate timed out after ${timeoutMs}ms for model ${targetModel}.`
-        : `Ollama generation failed for model ${targetModel}: ${msg}`;
-    } finally {
-      clearTimeout(timer);
+
+      if (!shouldRetry || attempt >= maxAttempts) {
+        break;
+      }
+      console.warn(
+        `[OASIOS Ollama retry] target=${targetModel} attempt=${attempt}/${maxAttempts} reason=${ollamaError ?? "retryable error"}`
+      );
     }
 
     const recordedError =

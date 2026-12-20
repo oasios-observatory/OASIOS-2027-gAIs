@@ -7,8 +7,8 @@
     "default_random_seed": 200,
     "default_multi_asi_seed": 450,
     "default_offspring_count": 4,
-    "default_mutation_rate": 0.25,
-    "default_mutation_strength": 0.18,
+    "default_mutation_rate": 0.35,
+    "default_mutation_strength": 0.24,
     "default_clone_distance_epsilon": 0.08,
     "default_comparison_seeds": 5
 }

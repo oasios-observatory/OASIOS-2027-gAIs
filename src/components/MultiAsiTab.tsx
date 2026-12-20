@@ -334,7 +334,7 @@ export function MultiAsiTab({
   const [randomSeed, setRandomSeed] = useState("452");
   const [useOllama, setUseOllama] = useState(false);
   const [ollamaModel, setOllamaModel] = useState("Gemma3:4b");
-  const [ollamaTemperature, setOllamaTemperature] = useState(0.7);
+  const [ollamaTemperature, setOllamaTemperature] = useState(0.85);
 
   const [instances, setInstances] = useState<AsiInstanceSpec[]>([
     {

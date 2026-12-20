@@ -94,7 +94,7 @@ function loadStoredOllamaPrefs(): StoredOllamaPrefs {
   const defaults: StoredOllamaPrefs = {
     useOllama: false,
     ollamaModel: "Gemma3:4b",
-    ollamaTemperature: 0.7,
+    ollamaTemperature: 0.85,
   };
   try {
     const raw = window.localStorage.getItem(OLLAMA_PREFS_STORAGE_KEY);

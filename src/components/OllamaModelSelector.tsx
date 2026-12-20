@@ -173,7 +173,7 @@ export function OllamaModelSelector({
               className={`inline-flex items-center gap-1.5 text-xs ${
                 useOllama ? "text-slate-600" : "text-slate-400"
               }`}
-              title="Sampling temperature sent to Ollama (0.0 = strict/low-variance, 0.7 = balanced default, 1.5 = creative). Ignored during deterministic fallback."
+              title="Sampling temperature sent to Ollama (0.0 = strict/low-variance, 0.85 = diverse default, 1.5 = creative). Ignored during deterministic fallback."
             >
               <span>Temp:</span>
               <input

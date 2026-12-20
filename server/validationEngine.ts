@@ -41,7 +41,7 @@ const DEFAULT_VALIDATION_SETTINGS: ValidationSettings = {
   semantic: {
     min_section_words: 25,
     min_summary_words: 40,
-    max_llm_reprompts: 1,
+    max_llm_reprompts: 2,
     duplicate_similarity_threshold: 0.8,
     batch_duplicate_threshold: 0.6,
     require_latin_script: true,

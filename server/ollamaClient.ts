@@ -41,11 +41,11 @@ export interface OllamaDiscoveryResult {
   models: OllamaInstalledModel[];
 }
 
-export function sanitizeLlmTemperature(value: unknown, fallback = 0.7): number {
+export function sanitizeLlmTemperature(value: unknown, fallback = 0.85): number {
   const safeFallback =
     typeof fallback === "number" && Number.isFinite(fallback)
       ? Math.max(0, Math.min(2, Math.round(fallback * 100) / 100))
-      : 0.7;
+      : 0.85;
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return safeFallback;
   }
@@ -95,11 +95,11 @@ export function resolveOllamaConfig(): OllamaRuntimeConfig {
   const temperature =
     typeof ollamaCfg.temperature === "number" && Number.isFinite(ollamaCfg.temperature)
       ? ollamaCfg.temperature
-      : 0.7;
+      : 0.85;
   const topP =
     typeof ollamaCfg.top_p === "number" && Number.isFinite(ollamaCfg.top_p)
       ? ollamaCfg.top_p
-      : 0.9;
+      : 0.95;
   const contextLength =
     typeof ollamaCfg.context_length === "number" && Number.isFinite(ollamaCfg.context_length)
       ? Math.max(512, Math.trunc(ollamaCfg.context_length))
