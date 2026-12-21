@@ -19,6 +19,12 @@ interface NegativeControlFixture {
   payload: Record<string, unknown>;
   parameters: ParameterConfig;
   peer_payloads?: Array<ScenarioPayload | Record<string, unknown>>;
+  attached_signal_metadata?: Array<{
+    signal_id: string;
+    dimension: string;
+    direction_polarity: string;
+    parameter_value?: number;
+  }>;
 }
 
 interface NegativeControlsSummary {
@@ -43,10 +49,7 @@ interface NegativeControlsSummary {
 const FIXTURES_DIR = path.resolve("server/__tests__/fixtures/negative-controls");
 const SUMMARY_PATH = path.resolve("config/benchmarks/negative_controls_summary.json");
 
-const KNOWN_DETECTION_GAPS = new Set<string>([
-  "nc_17_ignores_focal_domain",
-  "nc_18_polarity_inverted_evidence_refs",
-]);
+const KNOWN_DETECTION_GAPS = new Set<string>();
 
 function evaluateControl(fixture: NegativeControlFixture): {
   results: ValidatorResult[];
@@ -71,7 +74,8 @@ function evaluateControl(fixture: NegativeControlFixture): {
   const r3 = runConsistencyValidation(
     fixture.payload,
     fixture.parameters,
-    settings.consistency.strategic_decisiveness_tolerance
+    settings.consistency.strategic_decisiveness_tolerance,
+    fixture.attached_signal_metadata
   );
   const results = [r1, r2, r3];
   const errorCodes = results.flatMap((r) => r.errors.map((e) => e.code));

@@ -622,6 +622,7 @@ export function registerPipelineAndTransferRoutes(
         foresightScorecards: Array.isArray(body?.foresightScorecards)
           ? body.foresightScorecards
           : [],
+        simulationLabSummary: store.getLatestSimulationLabSummary(),
       })
     );
     return res.json(payload);

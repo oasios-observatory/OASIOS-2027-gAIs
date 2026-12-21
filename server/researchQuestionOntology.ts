@@ -397,6 +397,28 @@ export function classifyScenarioResearchQuestions(
   };
 }
 
+export const RQ_BALANCE_MIN_SIGNALS = 3;
+export const RQ_BALANCE_MIN_SCENARIOS = 2;
+export const RQ_BALANCE_MIN_SCENARIO_SHARE_PCT = 15;
+
+export function classifyResearchQuestionCoverage(
+  signalsCount: number,
+  scenariosCount: number,
+  totalScenarios: number,
+): CoverageStatus {
+  if (signalsCount === 0 && scenariosCount === 0) return "empty";
+  const sharePct =
+    totalScenarios > 0 ? (scenariosCount / totalScenarios) * 100 : 0;
+  if (
+    signalsCount < RQ_BALANCE_MIN_SIGNALS ||
+    scenariosCount < RQ_BALANCE_MIN_SCENARIOS ||
+    (totalScenarios >= 10 && sharePct < RQ_BALANCE_MIN_SCENARIO_SHARE_PCT)
+  ) {
+    return "thin";
+  }
+  return "balanced";
+}
+
 export function computeResearchQuestionBalance(
   signals: Array<Partial<SignalRecord> & { id?: string }>,
   scenarios: Array<Partial<ScenarioRecord> & { id?: string }>,
@@ -455,12 +477,11 @@ export function computeResearchQuestionBalance(
   const rows: ResearchQuestionCoverageRow[] = RESEARCH_QUESTIONS.map((rq) => {
     const sCount = signalCounts.get(rq.id) ?? 0;
     const scCount = scenarioCounts.get(rq.id) ?? 0;
-    const coverageStatus: CoverageStatus =
-      sCount === 0 && scCount === 0
-        ? "empty"
-        : sCount < 3 || scCount < 2
-          ? "thin"
-          : "balanced";
+    const coverageStatus = classifyResearchQuestionCoverage(
+      sCount,
+      scCount,
+      totalScenarios,
+    );
     if (coverageStatus === "empty") emptyQuestions.push(rq.id);
     else if (coverageStatus === "thin") thinQuestions.push(rq.id);
     else balancedCount += 1;

@@ -1068,6 +1068,27 @@ export function DocumentationTab({
               </p>
             </div>
 
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3 text-[11px]">
+              <div className="rounded border border-slate-200 bg-white p-3 space-y-1">
+                <div className="font-semibold text-slate-900">Phase 4: Simulation Lab Upgrades</div>
+                <p className="text-slate-600 leading-relaxed">
+                  Multi-seed replication envelopes (1–15 replicates, mean/median/IQR &amp; 95% bootstrap CIs), reproducible <code>SweepManifest</code> hashes (<code>seed</code>, <code>engine_version</code>, <code>corpus_sha256</code>, <code>config_hash</code>), 2D parameter interaction heatmaps, method-normalized deterministic comparisons, size-bounded persistence (max 20), and JSON/CSV export.
+                </p>
+              </div>
+              <div className="rounded border border-slate-200 bg-white p-3 space-y-1">
+                <div className="font-semibold text-slate-900">Phase 5: Time-Series Research</div>
+                <p className="text-slate-600 leading-relaxed">
+                  Event-cluster deduplicated daily/weekly/monthly aggregation, rolling windows (7d/14d/30d), linear velocity, independence-group diversity adjustment, z-score/CUSUM changepoint detection, feed-coverage bias flags, and lagged Spearman/Pearson cross-correlation strictly isolating <code>verified_external</code> from <code>illustrative_seed</code> observations with an explicit <code>insufficient_data</code> gate.
+                </p>
+              </div>
+              <div className="rounded border border-slate-200 bg-white p-3 space-y-1">
+                <div className="font-semibold text-slate-900">Phase 6 &amp; Validation Hardening</div>
+                <p className="text-slate-600 leading-relaxed">
+                  Interactive <strong>Signal Phase Space</strong> (8 axes: <code>relevance_score</code>, <code>confidence_score</code>, <code>signal_age_days</code>, <code>source_review_weight</code>, <code>directional_polarity_magnitude</code>, <code>dimension_impact_spread</code>, <code>linked_scenario_count</code>, <code>event_cluster_multiplicity</code>; color by domain/tier/group; SVG/PNG export), Source Matrix, Directional Polarity, Event Clusters, Residual Triage, and <strong>18/18 negative controls</strong> caught by the 3-stage validator.
+                </p>
+              </div>
+            </div>
+
             <div className="rounded border border-slate-200 bg-slate-50 p-4 text-xs space-y-2">
               <div className="font-semibold text-slate-900">Sweep Controls &amp; Reproducibility</div>
               <p className="text-[11px] leading-relaxed text-slate-600">
@@ -1398,11 +1419,16 @@ export function DocumentationTab({
                     ["GET/POST /api/signals/feeds", "List or register SSRF-safe live RSS/Atom feeds (plus /api/signals/feeds/sync)"],
                     ["GET /api/database/export", "Export portable JSON bundles (?scope=all|scenarios|signals&download=1)"],
                     ["POST /api/database/import", "Duplicate-checked dry-run inspection or merge into local store (/api/pipeline/prepare-database-merge)"],
-                    ["GET/POST /api/empirical/observations", "Manage quantitative empirical baseline indicator series (verified_external vs illustrative_seed)"],
-                    ["POST /api/empirical/observations/import", "Bulk CSV/JSON import with deduplication for quantitative empirical observations"],
+                    ["GET /api/signals/time-series", "Deduplicated daily/weekly/monthly signal series, rolling stats, velocity, diversity adjustment, and feed-bias diagnostics"],
+                    ["GET /api/signals/changepoints", "Deterministic z-score and two-sided CUSUM burst/drop/regime-shift candidates with top signals and domains"],
+                    ["GET /api/empirical/cross-correlation", "Lagged Spearman/Pearson alignment strictly separating verified_external vs illustrative_seed with insufficient_data gate"],
+                    ["GET/POST /api/empirical/observations", "Manage quantitative empirical baseline indicator series (source_url http/https required when data_origin=verified_external)"],
+                    ["POST /api/empirical/observations/import", "Bulk CSV/JSON import with deduplication and strict data_origin parity validation"],
                     ["GET/POST/PATCH /api/validity/scorecards", "Manage pre-registered external validity foresight questions, lock resolutions, and compute prospective vs backfill Brier/BSS"],
-                    ["GET /api/analysis/suite & /api/report-data", "Statistical suite (30D Gower n_eff, CIs, scorecards, calibration bins) and PDF/HTML report payloads"],
-                    ["POST /api/analysis/sweep", "Run deterministic 30D Simulation Lab sweep (attractors, Morris sensitivity, robustness, tipping-point scans, CART rules, Models A/B/C)"],
+                    ["GET /api/analysis/suite & /api/report-data", "Statistical suite (30D Gower n_eff, CIs, scorecards, calibration bins) and PDF/HTML report payloads including Sections 11 & 12"],
+                    ["POST /api/analysis/sweep", "Run deterministic 30D Simulation Lab sweep (multi-seed replication envelopes, manifest, Morris sensitivity, 2D heatmap, method comparison)"],
+                    ["POST /api/analysis/sweep/heatmap", "Fast 2D parameter interaction heatmap / phase-slice rescan for tipping edges"],
+                    ["GET/POST/DELETE /api/analysis/sweeps", "List, persist (max 20), inspect latest (/latest), or delete saved Simulation Lab sweep summaries"],
                     ["GET /api/schemas & /api/reports", "Draft-07 JSON schemas and historical calibration reports"],
                     ["POST /api/evolution/run & /api/pipeline/evolve", "Execute NSGA-II genetic cross-breeding & mutation pipeline"],
                     ["GET /api/multi-asi/presets", "List curated Multi-ASI roster templates and domain option catalogs"],

@@ -207,11 +207,14 @@ The Analysis Engine (`server/analysisEngine.ts`) and frontend analytics workspac
 
 - **Comparative Analysis**: Compares horizons, productivity multipliers, strategic decisiveness, and alignment maturity across `speculative`, `evidence_based`, `genetic`, and `multi_asi` methodologies.
 - **30D Phase Space & Diversity**: Computes interactive custom axes (`continuous_2d`, `mixed`, `categorical_grid`), 30-dimension Gower effective sample size (`n_eff`), and bootstrap percentile confidence intervals.
+- **Simulation Lab (`server/simulationSweepEngine.ts`)**: Runs multi-seed replication envelopes (mean, median, IQR, 95% bootstrap CIs), reproducible `SweepManifest` hashing, Morris elementary-effect sensitivity, 2D parameter interaction tipping-point slices, method-normalized deterministic comparisons, and size-bounded saved sweep summaries (max 20) with JSON/CSV export.
+- **Time-Series Research (`server/timeSeriesEngine.ts`)**: Event-cluster deduplicated daily/weekly/monthly aggregation, rolling windows (7d/14d/30d), linear velocity, independence-group diversity adjustment, z-score/CUSUM changepoint detection, feed-coverage bias flags, and lagged Spearman/Pearson cross-correlation strictly separating `verified_external` from `illustrative_seed` observations.
+- **Signal Phase Space & Diagnostics (`src/utils/signalPhaseSpaceCatalog.ts`)**: Interactive 8-dimension Signal Phase Space with domain/tier/group coloring, filters, inline detail cards, SVG/PNG export, Source-Independence vs. Volume matrix, Directional Polarity diverging bars, Event Cluster syndication viewer, and Residual (`general_weak_signal`) triage near the AI-context gate.
 - **Temporal Trajectory & Causal Graphs**: Visualizes time-stepped regime progression, alignment lag, capability/governance curves, and inflection events per scenario (`ScenarioTrajectoryPanel`).
 - **Multi-ASI Interaction Topology**: Renders circular SVG actor-interaction networks for 2–12 interacting ASIs (`MultiAsiTopology`).
 - **Evolutionary Lineage & Selection**: Tracks parent/offspring phylogenies, fitness distributions, and NSGA-II trade-offs.
-- **Empirical Baselines & Foresight Scorecards**: Records quantitative real-world indicator time series and Brier-scored foresight calibration questions.
-- **PDF & Report Exports**: Generates downloadable scientific PDF dossiers (`jsPDF`) and HTML/JSON calibration summaries.
+- **Empirical Baselines & Foresight Scorecards**: Records quantitative real-world indicator time series (`data_origin`: `verified_external` requires `http://`/`https://` `source_url`; `illustrative_seed` isolated from verified adequacy metrics) and Brier-scored foresight calibration questions.
+- **PDF & Report Exports**: Generates downloadable scientific PDF dossiers (`jsPDF`) including **Figure 1D** (Signal Phase Space), **Section 11** (Simulation Lab Findings or `no_sweep_saved`), **Section 12** (Time-Series & Signal Dynamics), and provenance manifest hashes, plus HTML/JSON calibration summaries.
 
 ## Adding Quantitative Observations (Empirical Layer)
 
@@ -258,7 +261,7 @@ OASIOS runs as a full-stack TypeScript web platform optimized for deterministic 
 | Schema & Rule Validation | Ajv Draft-07 (`config/schemas/*.json`) + cross-field & semantic validators |
 | Evolution & Simulation | Custom seeded NSGA-II genetic engine (`server/evolutionEngine.ts`) & Multi-ASI topology engine (`server/multiAsiEngine.ts`) |
 | Live Feed Connectors | Built-in SSRF-safe RSS/Atom/arXiv/HN/API connectors (`server/feedConnectors.ts`) |
-| Testing | Node built-in test runner via `tsx --test server/__tests__/*.test.ts` |
+| Testing | Node built-in test runner via `npm test` (`tsx --test server/__tests__/*.test.ts src/__tests__/*.test.ts`) and Firestore emulator rules via `npm run test:rules` (`firestore.rules.test.ts`) |
 
 ## Hardware Requirements
 
@@ -316,11 +319,13 @@ oasios-observatory/
 │   ├── routes/                      # Modular API route handlers (experiments, signals/analysis, pipeline/transfer)
 │   ├── scenarioEngine.ts            # Narrative synthesis, Ollama integration & deterministic templates
 │   ├── signalEngine.ts              # Signal scoring, directionality, cross-feed event clustering & trends
+│   ├── simulationSweepEngine.ts     # Multi-seed Simulation Lab sweeps, Morris sensitivity, 2D heatmaps & manifests
 │   ├── store.ts                     # Stateful store & atomic JSON persistence (oasios_store.json)
+│   ├── timeSeriesEngine.ts          # Deduplicated time-series, diversity volume, CUSUM bursts & lag correlation
 │   ├── trajectoryEngine.ts          # Temporal scenario trajectories, causal links & uncertainty quantification
 │   ├── transferEngine.ts            # Export/import bundle validation & duplicate-checked merge planner
 │   ├── types.ts                     # Canonical backend TypeScript interfaces
-│   ├── validationEngine.ts          # 3-stage validation, semantic/conflict repair & batch checks
+│   ├── validationEngine.ts          # 3-stage validation, semantic/conflict repair & batch checks (18/18 neg. controls)
 │   ├── wildcardEngine.ts            # Structured wildcard normalization & counterfactual branching
 │   ├── wildcardShockBuilder.ts      # Parameter shock synthesis for branched scenarios
 │   └── __tests__/                   # Automated backend, modeling, and security tests
@@ -329,9 +334,9 @@ oasios-observatory/
 │   ├── App.tsx                      # Navigation: Overview, Experiments, Evolution, Multi-ASI, Scenarios, Signals, Analysis, PDF, Docs
 │   ├── firebase.ts                  # Optional Firebase Auth + Firestore initialization
 │   ├── types.ts
-│   ├── components/                  # Workspace tabs, MultiAsiTopology, ScenarioTrajectoryPanel, DatabaseTransferPanel
+│   ├── components/                  # Workspace tabs, SimulationLabPanel, TimeSeriesResearchPanel, MultiAsiTopology
 │   ├── services/firestoreOasios.ts  # Client Firestore read/write & batch workspace persistence
-│   ├── utils/                       # Report analytics, phase-space catalog, PDF generator
+│   ├── utils/                       # Report analytics, scenario & signal phase-space catalogs, PDF generator & pdfSections/
 │   └── __tests__/                   # Client utility & phase-space unit tests
 │
 ├── scripts/
@@ -414,10 +419,12 @@ npm run setup -- --with-ollama  # Also verify/pull Ollama model (default: Gemma3
 npm run setup -- --port 3001 -y # Non-interactive install configured for port 3001
 ```
 
-Then start the application locally:
+Then start the application locally (`HOST` defaults to `127.0.0.1`; pass `HOST=0.0.0.0` or `--host 0.0.0.0` to bind externally):
 ```bash
 npm run start:local             # Cross-platform production server (http://localhost:3000)
 npm run dev                     # Development server (Vite middleware + Express API)
+npm test                        # Run backend and frontend unit/integration tests
+npm run test:rules              # Run Firestore security rules tests against the local emulator (requires Java & firebase-tools)
 ```
 
 ## Option B: Linux One-Command Installer (with CLI & systemd support)
@@ -450,7 +457,7 @@ oasios uninstall  # Remove launcher & services (add --purge to remove data)
 
 ## Option C: Manual Step-by-Step Setup
 
-1. **Install Node.js 20+** (`v22 LTS` recommended) from https://nodejs.org/
+1. **Install Node.js >= 22.18** (`>= 24.12` if running `npm run test:rules`) from https://nodejs.org/
 2. **Install & configure**:
    ```bash
    npm install
@@ -539,7 +546,7 @@ Scenario generation and scenario evaluation are treated as distinct processes, a
 
 **Development Stage:** Active full-stack TypeScript implementation.
 
-All four pipelines (speculative, evidence-based via `bounded_bayesian_log_odds_v1`, NSGA-II genetic evolution, and 2–12 actor Multi-ASI synthesis), along with Draft-07 schema parity checks, 3-stage semantic/consistency validation with targeted repair, diagnostic publication gates, temporal trajectories, uncertainty quantification, structured wildcard branching, cross-feed event clustering, interactive 30D phase-space visualization, PDF/HTML reporting, duplicate-checked database export/import merge, local JSON persistence, optional Ollama LLM synthesis, and optional Firestore synchronization are implemented and covered by 68 automated tests (`npm test`).
+All four pipelines (speculative, evidence-based via `bounded_bayesian_log_odds_v1`, NSGA-II genetic evolution, and 2–12 actor Multi-ASI synthesis), along with Draft-07 schema parity checks, 3-stage semantic/consistency validation with targeted repair, diagnostic publication gates, temporal trajectories, uncertainty quantification, structured wildcard branching, cross-feed event clustering, interactive 30D phase-space visualization, PDF/HTML reporting, duplicate-checked database export/import merge, local JSON persistence, optional Ollama LLM synthesis, and optional Firestore synchronization are implemented and covered by **165 automated tests** (165 passing, 0 `todo`; 18/18 negative controls detected) via `npm test` across 21 backend test files (`server/__tests__/`) and 3 frontend test files (`src/__tests__/`), plus Firestore emulator security-rule tests (`npm run test:rules`).
 
 ---
 

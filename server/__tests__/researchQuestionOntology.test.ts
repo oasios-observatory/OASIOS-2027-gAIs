@@ -4,6 +4,7 @@ import { createBaseParameters } from "../parameterEngine.ts";
 import { buildScenarioRecordWithValidation } from "../pipelineShared.ts";
 import {
   RESEARCH_QUESTIONS,
+  classifyResearchQuestionCoverage,
   classifyScenarioResearchQuestions,
   classifySignalResearchQuestions,
   computeResearchQuestionBalance,
@@ -180,3 +181,15 @@ test("computeResearchQuestionBalance reports mapped/quarantined counts and thin/
   assert.ok(balance.thin_questions.includes("rq5_key_drivers"));
   assert.equal(balance.balance_score_pct, 0);
 });
+
+test("classifyResearchQuestionCoverage enforces scenario share floor when totalScenarios >= 10", () => {
+  assert.equal(classifyResearchQuestionCoverage(5, 1, 10), "thin");
+  assert.equal(classifyResearchQuestionCoverage(5, 2, 10), "balanced");
+  assert.equal(classifyResearchQuestionCoverage(5, 2, 20), "thin"); // 10% < 15%
+  assert.equal(classifyResearchQuestionCoverage(5, 3, 20), "balanced"); // 15% >= 15%
+  assert.equal(classifyResearchQuestionCoverage(5, 1, 5), "thin"); // < 2 scenarios
+  assert.equal(classifyResearchQuestionCoverage(5, 2, 5), "balanced"); // totalScenarios < 10 -> no share floor
+  assert.equal(classifyResearchQuestionCoverage(2, 3, 10), "thin"); // < 3 signals
+  assert.equal(classifyResearchQuestionCoverage(0, 0, 10), "empty");
+});
+

@@ -30,6 +30,7 @@ import {
   buildPhasedScenarioBriefings,
   buildReportExplanations,
   computeTrajectoryUncertaintySummary,
+  formatOptimizerFormula,
   selectExemplarScenarios,
   summarizeScenarioGeneratorModels,
   type ReportConfig,
@@ -40,11 +41,13 @@ import { TrajectoryUncertaintySection } from "./pdf/TrajectoryUncertaintySection
 
 export function PdfReportTab({
   initialData,
+  loadError,
   customPhaseSpace,
   onCustomPhaseSpaceChange,
   onRefreshWorkspace,
 }: {
   initialData?: ReportDataPayload | null;
+  loadError?: string | null;
   customPhaseSpace?: CustomPhaseSpaceConfig;
   onCustomPhaseSpaceChange?: (next: CustomPhaseSpaceConfig) => void;
   onRefreshWorkspace?: () => Promise<void>;
@@ -260,6 +263,8 @@ export function PdfReportTab({
       quantitative_observations: data.quantitative_observations,
       external_validity: data.external_validity,
       trajectory_uncertainty_summary: trajectoryUncertaintySummary,
+      simulation_lab_summary: data.simulation_lab_summary ?? null,
+      time_series_dynamics: data.time_series_dynamics ?? null,
       summary: data.summary,
       signal_analysis: {
         summary: data.signal_analysis.summary,
@@ -328,7 +333,7 @@ export function PdfReportTab({
   ) {
     return (
       <div className="rounded-lg border border-rose-200 bg-white p-8 text-center text-sm text-rose-700">
-        <div>Unable to build report data: {error ?? "Unknown error"}</div>
+        <div>Unable to build report data: {error ?? loadError ?? "Unknown error"}</div>
         <button
           type="button"
           onClick={() => void loadReportData()}
@@ -344,13 +349,13 @@ export function PdfReportTab({
   const normalizedComparison = data.scenario_analysis.parameter_comparison.filter(
     (r) => r.normalized
   );
-  const nonMockCalibrations = data.scenario_analysis.calibration_reports
-    .filter((r) => !r.mock)
-    .slice(0, 8);
+  const nonMockCalibrations = data.scenario_analysis.calibration_reports.filter(
+    (r) => !r.mock
+  );
   const visibleCalibrations =
     nonMockCalibrations.length > 0
       ? nonMockCalibrations
-      : data.scenario_analysis.calibration_reports.slice(0, 8);
+      : data.scenario_analysis.calibration_reports;
   const maxProvLinks = Math.max(
     1,
     ...data.scenario_analysis.provenance_impact.map((p) => p.links_count)
@@ -1009,9 +1014,14 @@ export function PdfReportTab({
                   <div className="text-xs font-semibold text-slate-900">
                     Executive Synthesis
                   </div>
-                  <p className="mt-1.5 font-editorial text-sm leading-relaxed text-slate-700">
-                    {explanations.executiveSynthesis}
-                  </p>
+                  <div className="mt-1.5 space-y-2 font-editorial text-sm leading-relaxed text-slate-700">
+                    {explanations.executiveSynthesis
+                      .split(/\n{2,}/)
+                      .filter(Boolean)
+                      .map((para, idx) => (
+                        <p key={idx}>{para}</p>
+                      ))}
+                  </div>
                 </div>
 
                 {genModelSummary && (
@@ -2953,7 +2963,7 @@ export function PdfReportTab({
                                     {opt.weights.consistency}/{opt.weights.significance}
                                   </td>
                                   <td className="px-3 py-2 text-[11px] text-slate-600">
-                                    {opt.significance_formula}
+                                    {formatOptimizerFormula(opt)}
                                   </td>
                                 </tr>
                               ))}
@@ -2986,6 +2996,138 @@ export function PdfReportTab({
               phasedBriefings={phasedBriefings}
               limitationsGuide={limitationsGuide}
             />
+
+            {/* Section 11: Simulation Lab Findings Preview */}
+            <section className="space-y-3 border-t border-slate-200 pt-6">
+              <div>
+                <div className="font-mono text-[10px] font-semibold uppercase tracking-widest text-indigo-700">
+                  Section 11
+                </div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Simulation Lab Findings &amp; Tipping-Point Slice
+                </h3>
+              </div>
+              {!data.simulation_lab_summary ? (
+                <div className="rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <span className="font-mono font-semibold">no_sweep_saved</span>: Run and save a multi-seed sweep in the Analysis → Simulation Lab panel to embed Morris sensitivity drivers, noise robustness envelopes, method-normalized comparison, and 2D tipping-point slices in this report.
+                </div>
+              ) : (
+                <div className="space-y-2 rounded border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+                  <div className="flex flex-wrap gap-4 font-mono text-[11px] text-slate-800">
+                    <span>
+                      Manifest:{" "}
+                      <strong>
+                        {data.simulation_lab_summary.manifest.manifest_id}
+                      </strong>
+                    </span>
+                    <span>
+                      Config hash:{" "}
+                      <strong>
+                        {data.simulation_lab_summary.manifest.config_hash.slice(0, 12)}
+                      </strong>
+                    </span>
+                    <span>
+                      Seed/Replicates:{" "}
+                      <strong>
+                        {data.simulation_lab_summary.manifest.seed} /{" "}
+                        {data.simulation_lab_summary.manifest.replicates}
+                      </strong>
+                    </span>
+                    <span>
+                      Target mean:{" "}
+                      <strong>
+                        {data.simulation_lab_summary.replication_headline.target_mean.mean.toFixed(3)}
+                      </strong>{" "}
+                      (95% CI [
+                      {data.simulation_lab_summary.replication_headline.target_mean.ci95_low.toFixed(3)}
+                      ,{" "}
+                      {data.simulation_lab_summary.replication_headline.target_mean.ci95_high.toFixed(3)}
+                      ])
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-600">
+                    Top Morris drivers:{" "}
+                    {data.simulation_lab_summary.top_sensitivity
+                      .slice(0, 5)
+                      .map((r) => `${r.key} (mu*=${r.mu_star.toFixed(3)})`)
+                      .join(", ")}
+                  </div>
+                  <div className="text-[11px] text-slate-600">
+                    2D slice:{" "}
+                    {data.simulation_lab_summary.heatmap_summary.x_label} ×{" "}
+                    {data.simulation_lab_summary.heatmap_summary.y_label} (
+                    {data.simulation_lab_summary.heatmap_summary.resolution}×
+                    {data.simulation_lab_summary.heatmap_summary.resolution},{" "}
+                    {data.simulation_lab_summary.heatmap_summary.ridge_summary})
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Section 12: Time-Series & Signal Dynamics Preview */}
+            <section className="space-y-3 border-t border-slate-200 pt-6">
+              <div>
+                <div className="font-mono text-[10px] font-semibold uppercase tracking-widest text-indigo-700">
+                  Section 12
+                </div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Time-Series &amp; Signal Dynamics
+                </h3>
+              </div>
+              {!data.time_series_dynamics ? (
+                <div className="rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
+                  Time-series dynamics summary not attached to this report payload.
+                </div>
+              ) : (
+                <div className="space-y-2 rounded border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+                  <div className="flex flex-wrap gap-4 font-mono text-[11px] text-slate-800">
+                    <span>
+                      Deduped:{" "}
+                      <strong>
+                        {data.time_series_dynamics.summary.total_deduplicated_signals}
+                      </strong>{" "}
+                      ({data.time_series_dynamics.summary.total_duplicates_excluded} dupes)
+                    </span>
+                    <span>
+                      Velocity:{" "}
+                      <strong>
+                        {data.time_series_dynamics.summary.velocity_count.slope_per_bucket >= 0
+                          ? "+"
+                          : ""}
+                        {data.time_series_dynamics.summary.velocity_count.slope_per_bucket.toFixed(2)}
+                        /bin
+                      </strong>{" "}
+                      ({data.time_series_dynamics.summary.velocity_count.direction})
+                    </span>
+                    <span>
+                      Changepoints:{" "}
+                      <strong>
+                        {data.time_series_dynamics.changepoints.length}
+                      </strong>
+                    </span>
+                    <span>
+                      Bias flags:{" "}
+                      <strong>
+                        {data.time_series_dynamics.feed_coverage_bias.length}
+                      </strong>
+                    </span>
+                    <span>
+                      Lag checks (verified_external):{" "}
+                      <strong>
+                        {data.time_series_dynamics.cross_correlations.length}
+                      </strong>{" "}
+                      ({data.time_series_dynamics.illustrative_seed_excluded_count} seed excluded)
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-600">
+                    Window: {data.time_series_dynamics.parameters.bucket} buckets ·{" "}
+                    {data.time_series_dynamics.parameters.window_days}d rolling ·{" "}
+                    range {data.time_series_dynamics.date_range.start ?? "--"} to{" "}
+                    {data.time_series_dynamics.date_range.end ?? "--"}
+                  </div>
+                </div>
+              )}
+            </section>
           </div>
           )}
         </div>

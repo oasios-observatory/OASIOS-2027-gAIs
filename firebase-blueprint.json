@@ -566,6 +566,13 @@
           "type": "string",
           "maxLength": 600
         },
+        "data_origin": {
+          "type": "string",
+          "enum": [
+            "verified_external",
+            "illustrative_seed"
+          ]
+        },
         "created_at": {
           "type": "string",
           "maxLength": 64

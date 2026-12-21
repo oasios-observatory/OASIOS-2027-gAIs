@@ -17,6 +17,9 @@ import {
   buildObservatoryHealth,
   buildPhasedScenarioBriefings,
   computeTrajectoryUncertaintySummary,
+  FIGURE_3A_X_AXIS,
+  FIGURE_3A_Y_AXIS,
+  formatOptimizerFormula,
   summarizeScenarioGeneratorModels,
   type CrossMethodInsight,
   type EnrichedScenarioItem,
@@ -29,6 +32,11 @@ import {
   type ReportExplanations,
 } from "./reportAnalytics";
 import { drawTrajectoryAndUncertaintySection } from "./pdfSections/trajectoryUncertaintyPdf";
+import {
+  drawSignalPhaseSpaceFigure,
+  drawSimulationLabSection,
+  drawTimeSeriesDynamicsSection,
+} from "./pdfSections/phase7SectionsPdf";
 
 function pdfSafe(input: string | number | null | undefined): string {
   if (input === null || input === undefined) return "";
@@ -184,9 +192,20 @@ function drawKpiRow(c: PdfCursor, items: Array<[string, string, string]>): void 
 function drawExplanationBox(c: PdfCursor, label: string, body: string): void {
   const { doc, margin, contentWidth } = c;
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.6);
-  const lines = doc.splitTextToSize(pdfSafe(body), contentWidth - 10) as string[];
-  const boxHeight = 9 + lines.length * 4.0;
+  doc.setFontSize(8.4);
+  const paragraphs = pdfSafe(body)
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const paragraphLines = paragraphs.map((p) =>
+    doc.splitTextToSize(p, contentWidth - 10) as string[]
+  );
+  const totalLines = paragraphLines.reduce((acc, l) => acc + l.length, 0);
+  const paraGap = 1.9;
+  const boxHeight =
+    9.5 +
+    totalLines * 3.85 +
+    Math.max(0, paragraphLines.length - 1) * paraGap;
   ensureSpace(c, boxHeight + 4);
 
   doc.setFillColor(248, 250, 252);
@@ -202,7 +221,11 @@ function drawExplanationBox(c: PdfCursor, label: string, body: string): void {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.4);
   doc.setTextColor(30, 41, 59);
-  doc.text(lines, margin + 4, c.y + 9.5);
+  let textY = c.y + 9.4;
+  paragraphLines.forEach((lines, idx) => {
+    doc.text(lines, margin + 4, textY);
+    textY += lines.length * 3.85 + (idx < paragraphLines.length - 1 ? paraGap : 0);
+  });
 
   c.y += boxHeight + 5;
 }
@@ -214,59 +237,91 @@ interface TableColumn {
   mono?: boolean;
 }
 
+interface DrawTableOptions {
+  compact?: boolean;
+  badgeColumn?: number;
+  noUnderscoreBreak?: boolean;
+}
+
+function getBadgePalette(label: string): {
+  bg: [number, number, number];
+  fg: [number, number, number];
+} {
+  const lower = label.toLowerCase();
+  if (lower.includes("insufficient") || lower.includes("empty")) {
+    return { bg: [254, 243, 199], fg: [146, 64, 14] };
+  }
+  if (lower.includes("adequate") || lower.includes("triggered") || lower.includes("balanced")) {
+    return { bg: [209, 250, 229], fg: [6, 95, 70] };
+  }
+  return { bg: [224, 231, 255], fg: [55, 48, 163] };
+}
+
 function drawTable(
   c: PdfCursor,
   caption: string,
   columns: TableColumn[],
-  rows: string[][]
+  rows: string[][],
+  options?: DrawTableOptions
 ): void {
   const { doc, margin, contentWidth } = c;
+  const compact = Boolean(options?.compact);
+  const badgeCol = options?.badgeColumn;
+  const fontSize = compact ? 6.7 : 7.2;
+  const lineStep = compact ? 2.95 : 3.5;
+  const rowPadY = compact ? 1.5 : 2.4;
+  const minRowH = compact ? 4.6 : 6.0;
+  const headerH = compact ? 5.8 : 7.0;
+  const textBaseline = compact ? 3.25 : 4.0;
 
   const wrappedRows = rows.map((row) => {
     const wrappedCells: string[][] = columns.map((col, idx) => {
-      doc.setFont(col.mono ? "courier" : "helvetica", "normal");
-      doc.setFontSize(7.2);
-      const cellStr = row[idx] ?? "";
-      return splitCellWithUnderscores(
-        doc,
-        cellStr,
-        Math.max(8, col.width - 3.6)
+      const isBadge = badgeCol === idx;
+      doc.setFont(
+        isBadge ? "helvetica" : col.mono ? "courier" : "helvetica",
+        isBadge ? "bold" : "normal"
       );
+      doc.setFontSize(isBadge ? Math.min(fontSize, 6.2) : fontSize);
+      const cellStr = row[idx] ?? "";
+      const availW = Math.max(8, col.width - (isBadge ? 5.0 : 3.6));
+      return options?.noUnderscoreBreak
+        ? (doc.splitTextToSize(pdfSafe(cellStr), availW) as string[])
+        : splitCellWithUnderscores(doc, cellStr, availW);
     });
     const maxLines = Math.max(1, ...wrappedCells.map((l) => l.length));
-    const rowHeight = Math.max(6.0, maxLines * 3.5 + 2.4);
+    const rowHeight = Math.max(minRowH, maxLines * lineStep + rowPadY);
     return { wrappedCells, rowHeight };
   });
 
-  const firstRowH = wrappedRows[0]?.rowHeight ?? 7;
+  const firstRowH = wrappedRows[0]?.rowHeight ?? headerH;
   // Keep caption + header + at least the first data row together to prevent orphaned headers
-  ensureSpace(c, 12 + firstRowH);
+  ensureSpace(c, (compact ? 10 : 12) + firstRowH);
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.2);
+  doc.setFontSize(compact ? 8.8 : 9.2);
   doc.setTextColor(15, 23, 42);
   doc.text(pdfSafe(caption), margin, c.y);
-  c.y += 3.5;
+  c.y += compact ? 3.0 : 3.5;
 
   const drawHeader = () => {
     doc.setFillColor(241, 245, 249);
     doc.setDrawColor(203, 213, 225);
     doc.setLineWidth(0.25);
-    doc.rect(margin, c.y, contentWidth, 7, "FD");
+    doc.rect(margin, c.y, contentWidth, headerH, "FD");
 
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.3);
+    doc.setFontSize(compact ? 6.9 : 7.3);
     doc.setTextColor(51, 65, 85);
 
     let x = margin;
     for (const col of columns) {
       const textX = col.align === "right" ? x + col.width - 1.8 : x + 1.8;
-      doc.text(pdfSafe(col.header), textX, c.y + 4.7, {
+      doc.text(pdfSafe(col.header), textX, c.y + (compact ? 4.0 : 4.7), {
         align: col.align ?? "left",
       });
       x += col.width;
     }
-    c.y += 7;
+    c.y += headerH;
   };
 
   drawHeader();
@@ -292,19 +347,37 @@ function drawTable(
     let x = margin;
     for (let colIdx = 0; colIdx < columns.length; colIdx += 1) {
       const col = columns[colIdx];
-      doc.setFont(col.mono ? "courier" : "helvetica", "normal");
-      doc.setFontSize(7.2);
-      doc.setTextColor(15, 23, 42);
       const lines = wrappedCells[colIdx];
-      const textX = col.align === "right" ? x + col.width - 1.8 : x + 1.8;
-      doc.text(lines, textX, c.y + 4.0, { align: col.align ?? "left" });
+      if (badgeCol === colIdx && lines.length > 0) {
+        const badgeText = lines[0];
+        const rawLabel = rows[rIdx][colIdx] ?? badgeText;
+        const pal = getBadgePalette(rawLabel);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(Math.min(fontSize, 6.2));
+        const pillH = Math.max(3.8, lines.length * (lineStep - 0.35) + 1.4);
+        const maxLineW = Math.max(...lines.map((ln) => doc.getTextWidth(ln)));
+        const pillW = Math.min(col.width - 2.4, maxLineW + 3.6);
+        const pillX =
+          col.align === "right" ? x + col.width - pillW - 1.2 : x + 1.2;
+        const pillY = c.y + (rowHeight - pillH) / 2;
+        doc.setFillColor(pal.bg[0], pal.bg[1], pal.bg[2]);
+        doc.roundedRect(pillX, pillY, pillW, pillH, 1.0, 1.0, "F");
+        doc.setTextColor(pal.fg[0], pal.fg[1], pal.fg[2]);
+        doc.text(lines, pillX + pillW / 2, pillY + 2.65, { align: "center" });
+      } else {
+        doc.setFont(col.mono ? "courier" : "helvetica", "normal");
+        doc.setFontSize(fontSize);
+        doc.setTextColor(15, 23, 42);
+        const textX = col.align === "right" ? x + col.width - 1.8 : x + 1.8;
+        doc.text(lines, textX, c.y + textBaseline, { align: col.align ?? "left" });
+      }
       x += col.width;
     }
 
     c.y += rowHeight;
   }
 
-  c.y += 4;
+  c.y += compact ? 2.4 : 4;
 }
 
 const SIGNAL_CLASS_RGB: Record<string, [number, number, number]> = {
@@ -436,7 +509,7 @@ function drawFigure1BQuadrantScatter(c: PdfCursor, data: ReportDataPayload): voi
   doc.setTextColor(51, 65, 85);
   doc.text("Curated Exemplar", margin + contentWidth - 32.5, c.y + 6.1);
 
-  const padL = 16;
+  const padL = 19;
   const padR = 8;
   const padT = 11;
   const padB = 12;
@@ -489,6 +562,10 @@ function drawFigure1BQuadrantScatter(c: PdfCursor, data: ReportDataPayload): voi
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.0);
   doc.setTextColor(71, 85, 105);
+  doc.text("Relevance [0.00 - 1.00]", margin + 4.8, plotY + plotH / 2, {
+    angle: 90,
+    align: "center",
+  });
   doc.text("Classifier Confidence [0.00 - 1.00]", plotX + plotW / 2, c.y + chartHeight - 2, {
     align: "center",
   });
@@ -846,7 +923,7 @@ function drawFigure3APhaseSpaceScatter(
   doc.setFontSize(9.2);
   doc.setTextColor(15, 23, 42);
   doc.text(
-    `Figure 3A: 2D Scenario Phase Space (Alignment Maturity vs. Deception Risk, n=${points.length})`,
+    `Figure 3A: 2D Scenario Phase Space (${FIGURE_3A_X_AXIS} vs. ${FIGURE_3A_Y_AXIS}, n=${points.length})`,
     margin,
     c.y
   );
@@ -880,7 +957,7 @@ function drawFigure3APhaseSpaceScatter(
   doc.circle(margin + 128, c.y + 5.2, 1.8, "S");
   doc.text("Exemplar Scenario", margin + 132, c.y + 6);
 
-  const padL = 16;
+  const padL = 19;
   const padR = 8;
   const padT = 10;
   const padB = 12;
@@ -928,7 +1005,11 @@ function drawFigure3APhaseSpaceScatter(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(6.9);
   doc.setTextColor(71, 85, 105);
-  doc.text("Alignment Maturity [0.00 - 1.00]", plotX + plotW / 2, c.y + chartHeight - 2, {
+  doc.text(`${FIGURE_3A_Y_AXIS} [0.00 - 1.00]`, margin + 4.8, plotY + plotH / 2, {
+    angle: 90,
+    align: "center",
+  });
+  doc.text(`${FIGURE_3A_X_AXIS} [0.00 - 1.00]`, plotX + plotW / 2, c.y + chartHeight - 2, {
     align: "center",
   });
 
@@ -1531,15 +1612,18 @@ function drawFigure4ACorrelationHeatmap(c: PdfCursor, data: ReportDataPayload): 
 function drawFigure4BProvenanceImpact(c: PdfCursor, data: ReportDataPayload): void {
   const items = data.scenario_analysis.provenance_impact;
   const conc = data.scenario_analysis.provenance_concentration;
+  // Set monospace font metrics before splitTextToSize so text wraps strictly inside the callout box
+  c.doc.setFont("courier", "normal");
+  c.doc.setFontSize(6.3);
   const concLines = conc
     ? (c.doc.splitTextToSize(
         pdfSafe(
           `Concentration Audit: ${conc.unique_signals_linked} unique signals linked | Top-1 capture=${conc.top1_evidence_capture_pct}% | HHI=${conc.herfindahl_hhi.toFixed(4)} | ${conc.diagnostic_note}`
         ),
-        c.contentWidth - 8
+        c.contentWidth - 10
       ) as string[])
     : [];
-  const concH = concLines.length > 0 ? 5 + concLines.length * 3.2 : 0;
+  const concH = concLines.length > 0 ? 5.2 + concLines.length * 3.1 : 0;
   const chartHeight =
     items.length === 0 ? 20 + concH : Math.max(28, 16 + concH + items.length * 8.5);
   ensureSpace(c, chartHeight + 10);
@@ -1561,11 +1645,13 @@ function drawFigure4BProvenanceImpact(c: PdfCursor, data: ReportDataPayload): vo
 
   if (concLines.length > 0) {
     doc.setFillColor(254, 243, 199);
-    doc.rect(margin + 2, c.y + 2, contentWidth - 4, concH - 1.5, "F");
+    doc.setDrawColor(252, 211, 77);
+    doc.setLineWidth(0.2);
+    doc.roundedRect(margin + 2, c.y + 2, contentWidth - 4, concH - 1.2, 0.8, 0.8, "FD");
     doc.setFont("courier", "normal");
-    doc.setFontSize(6.5);
+    doc.setFontSize(6.3);
     doc.setTextColor(120, 53, 15);
-    doc.text(concLines, margin + 4, c.y + 5.2);
+    doc.text(concLines, margin + 4.2, c.y + 5.1);
   }
 
   if (items.length === 0) {
@@ -1614,7 +1700,7 @@ function drawFigure4BProvenanceImpact(c: PdfCursor, data: ReportDataPayload): vo
 
 function drawFigure5CalibrationChart(c: PdfCursor, data: ReportDataPayload): void {
   const nonMock = data.scenario_analysis.calibration_reports.filter((r) => !r.mock);
-  const reports = (nonMock.length > 0 ? nonMock : data.scenario_analysis.calibration_reports).slice(0, 8);
+  const reports = nonMock.length > 0 ? nonMock : data.scenario_analysis.calibration_reports;
   if (reports.length === 0) return;
 
   const calSummary = data.scenario_analysis.calibration_summary;
@@ -1738,13 +1824,24 @@ function drawCrossMethodTradeOffBox(
   doc.setFontSize(6.5);
   const caveatLines = doc.splitTextToSize(
     pdfSafe(`${insight.sampleCaveat}  ${insight.optimizerEffectNote}`),
-    contentWidth - 7
+    contentWidth - 8
   ) as string[];
+  // Measure monospace confounder block using the exact font/size used when drawing
+  doc.setFont("courier", "normal");
+  doc.setFontSize(5.9);
   const confounderLines = doc.splitTextToSize(
     pdfSafe(confounderText),
-    contentWidth - 7
+    contentWidth - 11
   ) as string[];
-  const boxH = headerH + subCardH + 2.4 + caveatLines.length * 3.0 + 1.5 + confounderLines.length * 2.8 + 1.8;
+  const confBoxH = 3.2 + confounderLines.length * 2.75;
+  const boxH =
+    headerH +
+    subCardH +
+    2.4 +
+    caveatLines.length * 3.0 +
+    1.8 +
+    confBoxH +
+    2.4;
   ensureSpace(c, boxH + 4);
 
   doc.setFillColor(238, 242, 255);
@@ -1796,14 +1893,27 @@ function drawCrossMethodTradeOffBox(
   doc.setTextColor(51, 65, 85);
   const caveatY = cardsY + subCardH + 2.4;
   doc.text(caveatLines, margin + 3.5, caveatY);
-  doc.setFont("courier", "normal");
-  doc.setFontSize(6.0);
-  doc.setTextColor(
-    insight.confounders.model_confounded ? 180 : 71,
-    insight.confounders.model_confounded ? 83 : 85,
-    insight.confounders.model_confounded ? 9 : 105
+  const confBoxY = caveatY + caveatLines.length * 3.0 + 0.6;
+  doc.setFillColor(
+    insight.confounders.model_confounded ? 254 : 241,
+    insight.confounders.model_confounded ? 243 : 245,
+    insight.confounders.model_confounded ? 199 : 249
   );
-  doc.text(confounderLines, margin + 3.5, caveatY + caveatLines.length * 3.0 + 1.5);
+  doc.setDrawColor(
+    insight.confounders.model_confounded ? 252 : 203,
+    insight.confounders.model_confounded ? 211 : 213,
+    insight.confounders.model_confounded ? 77 : 225
+  );
+  doc.setLineWidth(0.2);
+  doc.roundedRect(margin + 3.0, confBoxY, contentWidth - 6.0, confBoxH, 0.8, 0.8, "FD");
+  doc.setFont("courier", "normal");
+  doc.setFontSize(5.9);
+  doc.setTextColor(
+    insight.confounders.model_confounded ? 146 : 71,
+    insight.confounders.model_confounded ? 64 : 85,
+    insight.confounders.model_confounded ? 14 : 105
+  );
+  doc.text(confounderLines, margin + 4.8, confBoxY + 3.0);
 
   c.y += boxH + 4;
 }
@@ -2071,6 +2181,19 @@ function drawObservatoryHealthSection(
         r.coverage_status.toUpperCase(),
       ])
     );
+    const { doc, margin, contentWidth } = c;
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(6.8);
+    doc.setTextColor(100, 116, 139);
+    const rqRuleLines = doc.splitTextToSize(
+      pdfSafe(
+        "Status threshold rule: EMPTY = 0 signals and 0 scenarios; THIN = <3 signals, <2 scenarios, or <15% scenario share (when total scenarios >= 10); BALANCED = meets all minimums."
+      ),
+      contentWidth
+    ) as string[];
+    ensureSpace(c, rqRuleLines.length * 3.0 + 3.0);
+    doc.text(rqRuleLines, margin, c.y - 0.8);
+    c.y += rqRuleLines.length * 3.0 + 2.0;
   }
 
   drawTable(
@@ -2418,11 +2541,18 @@ function drawEmpiricalAndProvenanceSection(
       emp.note
     );
 
+    const formatEmpiricalBadge = (raw: string): string => {
+      if (raw === "insufficient_data") return "insufficient data";
+      if (raw === "text_abstract_cooccurrence_plus_panel") return "co-occurrence + panel";
+      if (raw === "text_abstract_cooccurrence_only") return "co-occurrence only";
+      return formatReadableToken(raw);
+    };
+
     const empRows: string[][] = [
       ...emp.indicators.map((ind) => [
         "indicator",
         `${ind.name} (n=${ind.observation_count ?? 0}${ind.date_range ? `, ${ind.date_range}` : ", no dates"})`,
-        ind.adequacy,
+        formatEmpiricalBadge(ind.adequacy),
         ind.missing_to_adequacy
           ? `${ind.missing_to_adequacy}. ${ind.reason}`
           : ind.reason,
@@ -2430,19 +2560,19 @@ function drawEmpiricalAndProvenanceSection(
       ...emp.claims.map((cl) => [
         "claim",
         cl.statement,
-        cl.adequacy,
+        formatEmpiricalBadge(cl.adequacy),
         cl.verdict,
       ]),
       ...emp.signposts.map((sp) => [
         "signpost",
         sp.signpost,
-        sp.status,
-        `${sp.threshold} (observed=${sp.observed_signals})`,
+        formatEmpiricalBadge(sp.status),
+        `${sp.threshold} | weak-signal mentions=${sp.observed_signals} (unverified text); verified logged obs=${sp.observation_support ?? 0}`,
       ]),
       [
         "trends",
         `${emp.trends.validated_theme_count} text co-occurrence themes`,
-        emp.trends.adequacy,
+        formatEmpiricalBadge(emp.trends.adequacy),
         emp.trends.status_label,
       ],
     ];
@@ -2452,11 +2582,12 @@ function drawEmpiricalAndProvenanceSection(
       "Table 10A: Empirical Grounding Matrix (Indicators, Claims, Signposts & Trends)",
       [
         { header: "Artifact", width: 20, mono: true },
-        { header: "Indicator / Claim / Signpost", width: 58 },
-        { header: "State", width: 28, align: "right", mono: true },
-        { header: "Adequacy Detail", width: 72 },
+        { header: "Indicator / Claim / Signpost", width: 54 },
+        { header: "State", width: 36, align: "right" },
+        { header: "Adequacy Detail", width: 68 },
       ],
-      empRows
+      empRows,
+      { badgeColumn: 2, noUnderscoreBreak: true }
     );
   }
 
@@ -2470,7 +2601,11 @@ function drawEmpiricalAndProvenanceSection(
         ? `Prosp Brier=${ev.mean_brier_score.toFixed(4)}${ev.brier_skill_score !== null && ev.brier_skill_score !== undefined ? ` | BSS=${ev.brier_skill_score >= 0 ? "+" : ""}${ev.brier_skill_score.toFixed(3)}` : ""}`
         : `Prosp=${ev.calibration_status}`;
     const retroLabel = `Retro/Imp n=${retroCount}${retroBrier !== null ? ` Brier=${retroBrier.toFixed(4)}` : ""}`;
-    const claimNote = prospCount < 10 ? `\n${ev.calibration_claim_note || "No calibration claim can be made."}` : "";
+    const rawClaimNote = ev.calibration_claim_note || "No calibration claim can be made.";
+    const claimNote =
+      prospCount < 10 && !ev.note.includes(rawClaimNote)
+        ? `\n${rawClaimNote}`
+        : "";
     drawExplanationBox(
       c,
       `External Validity & Foresight Calibration (Prosp n=${prospCount} | Retro/Imp n=${retroCount} | ${ev.open_count} open)`,
@@ -2491,7 +2626,8 @@ function drawEmpiricalAndProvenanceSection(
           String(b.count),
           b.mean_forecast_prob !== null ? `${Math.round(b.mean_forecast_prob * 100)}%` : "--",
           b.empirical_yes_rate !== null ? `${Math.round(b.empirical_yes_rate * 100)}%` : "--",
-        ])
+        ]),
+        { compact: true }
       );
     }
     if (ev.scorecards.length > 0) {
@@ -2513,7 +2649,8 @@ function drawEmpiricalAndProvenanceSection(
           card.forecast_prob.toFixed(2),
           card.status,
           typeof card.brier_score === "number" ? card.brier_score.toFixed(4) : "--",
-        ])
+        ]),
+        { compact: true }
       );
     }
   }
@@ -2534,12 +2671,20 @@ function drawEmpiricalAndProvenanceSection(
         ? " [DIRTY TREE: run cleared reports from clean git commit]"
         : " [clean git tree]"
       : " [untracked snapshot: run cleared reports from clean git tree when available]";
+    const simProvLine = data.simulation_lab_summary
+      ? `Simulation Lab Manifest: id=${data.simulation_lab_summary.manifest.manifest_id} | config_hash=${data.simulation_lab_summary.manifest.config_hash.slice(0, 12)} | seed=${data.simulation_lab_summary.manifest.seed} | r=${data.simulation_lab_summary.manifest.replicates} | engine=${data.simulation_lab_summary.manifest.engine_version}`
+      : "Simulation Lab Manifest: no_sweep_saved";
+    const tsProvLine = data.time_series_dynamics
+      ? `Time-Series Parameters: bucket=${data.time_series_dynamics.parameters.bucket} | window=${data.time_series_dynamics.parameters.window_days}d (${data.time_series_dynamics.parameters.rolling_window_bins} bins) | residual=${data.time_series_dynamics.parameters.include_residual} | excl_unverified=${data.time_series_dynamics.parameters.exclude_unverified} | origin=${data.time_series_dynamics.parameters.data_origin_scope} | range=${data.time_series_dynamics.date_range.start ?? "--"}..${data.time_series_dynamics.date_range.end ?? "--"}`
+      : "Time-Series Parameters: not computed";
     const provText = [
       `Attribution: Author=${prov.attribution.author} | Software License=${licenseText}`,
       `Commit & Snapshot: git=${prov.git_commit}${gitStateNote}${prov.git_warning ? ` (${prov.git_warning})` : ""} | snapshot=${prov.snapshot_id} | corpus_sha256=${prov.corpus_sha256}`,
       `Per-Scenario Reproducibility: ${hashCount}/${scList.length} scenario(s) carry prompt_sha256, variation_persona, variation_lens, and seed_hash.`,
       `Scenario Generator / LLM: ${cfgSource}=${prov.config_model.provider}:${prov.config_model.default_model} (T=${prov.config_model.temperature}, top_p=${prov.config_model.top_p}) | ${prov.llm_runtime?.observed_summary ?? prov.observed_models.map((m) => `${m.model} (${m.scenarios_count})`).join(", ")}`,
       `Date Ranges: signals=${prov.signal_date_range.min ?? "--"} to ${prov.signal_date_range.max ?? "--"} | scenarios=${prov.scenario_date_range.min?.slice(0, 10) ?? "--"} to ${prov.scenario_date_range.max?.slice(0, 10) ?? "--"}`,
+      simProvLine,
+      tsProvLine,
       `Reproducibility: ${prov.reproduction_steps.join(" -> ")}`,
     ].join("\n");
     drawExplanationBox(c, "Report Provenance & Reproducibility Manifest", provText);
@@ -2907,6 +3052,16 @@ export function generateOasiosPdfReport(input: {
       "Interpretation of Figure 1C",
       explanations.signalSourcesAndTimeline
     );
+
+    drawSignalPhaseSpaceFigure(c, data, {
+      pdfSafe,
+      ensureSpace,
+      formatReadableToken,
+      drawSectionHeading,
+      drawKpiRow,
+      drawExplanationBox,
+      drawTable,
+    });
 
     drawTable(
       c,
@@ -3357,7 +3512,7 @@ export function generateOasiosPdfReport(input: {
           opt.objective,
           String(opt.observed_scenarios),
           `${opt.weights.novelty}/${opt.weights.diversity}/${opt.weights.consistency}/${opt.weights.significance}`,
-          opt.significance_formula,
+          formatOptimizerFormula(opt),
         ])
       );
     }
@@ -3403,6 +3558,22 @@ export function generateOasiosPdfReport(input: {
 
   // 10. Empirical Layer & Report Provenance Manifest
   drawEmpiricalAndProvenanceSection(c, data);
+
+  const phase7Helpers = {
+    pdfSafe,
+    ensureSpace,
+    formatReadableToken,
+    drawSectionHeading,
+    drawKpiRow,
+    drawExplanationBox,
+    drawTable,
+  };
+
+  // 11. Simulation Lab Findings
+  drawSimulationLabSection(c, data.simulation_lab_summary ?? null, phase7Helpers);
+
+  // 12. Time-Series & Signal Dynamics
+  drawTimeSeriesDynamicsSection(c, data.time_series_dynamics ?? null, phase7Helpers);
 
   // Stamp running header & footer across pages
   const totalPages = doc.getNumberOfPages();

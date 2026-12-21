@@ -184,17 +184,31 @@ export function buildScenarioRecordWithValidation(input: {
     input.llmRepromptAttempts >= 0
       ? Math.trunc(input.llmRepromptAttempts)
       : 0;
+  const allowedProperNouns: string[] = [];
+  const multiAsiComp = (
+    input.extraProvenance as
+      | { multi_asi?: { asi_instances?: Array<{ codename?: string; sponsor_name?: string }> } }
+      | undefined
+  )?.multi_asi;
+  if (Array.isArray(multiAsiComp?.asi_instances)) {
+    for (const inst of multiAsiComp.asi_instances) {
+      if (typeof inst.codename === "string") allowedProperNouns.push(inst.codename);
+      if (typeof inst.sponsor_name === "string") allowedProperNouns.push(inst.sponsor_name);
+    }
+  }
   const hasPreReprompt = Boolean(input.preRepromptPayload && llmRepromptFields.length > 0);
   const preCheck = hasPreReprompt
     ? validateScenarioWithRepair(input.preRepromptPayload!, input.parameters, {
         maxCorrectionAttempts: 0,
         peerPayloads: input.peerPayloads,
         randomSeed: input.seed,
+        allowedProperNouns,
       })
     : null;
   const validation = validateScenarioWithRepair(input.payload, input.parameters, {
     peerPayloads: input.peerPayloads,
     randomSeed: input.seed,
+    allowedProperNouns,
   });
   const combinedReports = preCheck
     ? [

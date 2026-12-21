@@ -8,6 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import type { User } from "firebase/auth";
+import { TimeSeriesResearchPanel } from "./TimeSeriesResearchPanel.tsx";
 import {
   BarChart3,
   Download,
@@ -41,11 +42,17 @@ import type {
 import { STATUS_META_BY_VALUE } from "../constants/sourceGovernance";
 import { SourceGovernancePanel } from "./SourceGovernancePanel";
 import {
+  ClusterSyndicationViewer,
+  DirectionalPolarityChart,
+  ResidualTriagePanel,
   SignalClassificationChart,
+  SignalPhaseSpaceChart,
   SignalQuadrantScatter,
   SignalSourceTimelineChart,
   SignalTrendsChart,
+  SourceIndependenceMatrixChart,
 } from "./charts/SignalVisualizations";
+import { enrichSignalsForPhaseSpace } from "../utils/signalPhaseSpaceCatalog.ts";
 
 const FEED_CATEGORY_ORDER: FeedCategory[] = [
   "Tech Company Blogs",
@@ -169,7 +176,16 @@ export function SignalsTab({
   const [governancePanelOpen, setGovernancePanelOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [vizTab, setVizTab] = useState<
-    "classifications" | "quadrant" | "trends" | "sources"
+    | "classifications"
+    | "quadrant"
+    | "phase-space"
+    | "source-matrix"
+    | "polarity"
+    | "clusters"
+    | "residual-triage"
+    | "trends"
+    | "sources"
+    | "time-series"
   >("classifications");
 
   // Live feeds state
@@ -261,32 +277,45 @@ export function SignalsTab({
     return map;
   }, [signalAnalysis, sourceGovernanceOverrides]);
 
-  const getSourceGovernanceTier = (src: string) => {
-    const s = src.toLowerCase();
-    const effectiveStatus = governanceStatusBySource.get(s);
-    if (effectiveStatus) {
-      const meta = STATUS_META_BY_VALUE.get(effectiveStatus);
-      if (meta?.unverified) {
+  const phaseSpaceData = useMemo(
+    () =>
+      enrichSignalsForPhaseSpace({
+        signals,
+        signalAnalysis,
+        sourceGovernanceOverrides,
+      }),
+    [signals, signalAnalysis, sourceGovernanceOverrides]
+  );
+
+  const getSourceGovernanceTier = useCallback(
+    (src: string) => {
+      const s = src.toLowerCase();
+      const effectiveStatus = governanceStatusBySource.get(s);
+      if (effectiveStatus) {
+        const meta = STATUS_META_BY_VALUE.get(effectiveStatus);
+        if (meta?.unverified) {
+          return "unverified";
+        }
+        if (meta?.group === "preprint_technical_and_community") {
+          return "preprint_or_community";
+        }
+        return "editorial_or_vendor";
+      }
+      if (
+        s.includes("github") ||
+        s.includes("hackernews") ||
+        s === "hn" ||
+        s === "custom"
+      ) {
         return "unverified";
       }
-      if (meta?.group === "preprint_technical_and_community") {
+      if (s.includes("arxiv") || s.includes("huggingface") || s.includes("alignment")) {
         return "preprint_or_community";
       }
       return "editorial_or_vendor";
-    }
-    if (
-      s.includes("github") ||
-      s.includes("hackernews") ||
-      s === "hn" ||
-      s === "custom"
-    ) {
-      return "unverified";
-    }
-    if (s.includes("arxiv") || s.includes("huggingface") || s.includes("alignment")) {
-      return "preprint_or_community";
-    }
-    return "editorial_or_vendor";
-  };
+    },
+    [governanceStatusBySource]
+  );
 
   const isCommercialRssFeed = (feed: FeedSourceItem) =>
     feed.category === "All Rights Reserved" ||
@@ -319,7 +348,7 @@ export function SignalsTab({
       }
       return true;
     });
-  }, [signals, filter, sourceFilter, governanceFilter, searchQuery]);
+  }, [signals, filter, sourceFilter, governanceFilter, searchQuery, getSourceGovernanceTier]);
 
   async function handleSyncAll() {
     setSyncingAll(true);
@@ -1246,8 +1275,14 @@ export function SignalsTab({
                 [
                   ["classifications", "Classification Quality"],
                   ["quadrant", "Relevance × Confidence"],
+                  ["phase-space", "Signal Phase Space"],
+                  ["source-matrix", "Source Matrix"],
+                  ["polarity", "Directional Polarity"],
+                  ["clusters", "Event Clusters"],
+                  ["residual-triage", "Residual Triage"],
                   ["trends", "Validated Trends"],
                   ["sources", "Sources & Timeline"],
+                  ["time-series", "Time-Series Research"],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -1311,6 +1346,24 @@ export function SignalsTab({
           {vizTab === "quadrant" && (
             <SignalQuadrantScatter points={signalAnalysis.scatter_points} />
           )}
+          {vizTab === "phase-space" && (
+            <SignalPhaseSpaceChart data={phaseSpaceData} />
+          )}
+          {vizTab === "source-matrix" && (
+            <SourceIndependenceMatrixChart data={phaseSpaceData} />
+          )}
+          {vizTab === "polarity" && (
+            <DirectionalPolarityChart data={phaseSpaceData} />
+          )}
+          {vizTab === "clusters" && (
+            <ClusterSyndicationViewer
+              data={phaseSpaceData}
+              clusteringSummary={signalAnalysis.event_clustering}
+            />
+          )}
+          {vizTab === "residual-triage" && (
+            <ResidualTriagePanel data={phaseSpaceData} />
+          )}
           {vizTab === "trends" && (
             <div className="space-y-2">
               {trendValidation?.is_overlapping && trendValidation.total_mention_share_pct && (
@@ -1327,6 +1380,7 @@ export function SignalsTab({
               timeline={signalAnalysis.timeline}
             />
           )}
+          {vizTab === "time-series" && <TimeSeriesResearchPanel />}
         </div>
       )}
 

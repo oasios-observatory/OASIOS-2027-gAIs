@@ -398,9 +398,13 @@ export function buildAnalysisSuite(input: {
 
   // Signal Provenance Aggregation
   const sigLinkCounts = new Map<string, number>();
+  const sigLinkedScenarioIds = new Map<string, Set<string>>();
   const sigWeights = new Map<string, number[]>();
   for (const link of effectiveScenarioSignals) {
     sigLinkCounts.set(link.signal_id, (sigLinkCounts.get(link.signal_id) ?? 0) + 1);
+    const idSet = sigLinkedScenarioIds.get(link.signal_id) ?? new Set<string>();
+    idSet.add(link.scenario_id);
+    sigLinkedScenarioIds.set(link.signal_id, idSet);
   }
   for (const link of effectiveParamSignals) {
     const arr = sigWeights.get(link.signal_id) ?? [];
@@ -478,6 +482,7 @@ export function buildAnalysisSuite(input: {
     confidence_score: ROUND3(s.confidence_score),
     publication_date: s.publication_date,
     linked_scenarios: sigLinkCounts.get(s.id) ?? 0,
+    linked_scenario_ids: [...(sigLinkedScenarioIds.get(s.id) ?? [])].slice(0, 20),
   }));
 
   // 3. Signal Source Breakdown & Source Governance

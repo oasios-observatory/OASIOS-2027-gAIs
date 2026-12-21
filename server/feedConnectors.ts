@@ -593,16 +593,14 @@ export function isPrivateOrReservedIp(ip: string): boolean {
     const hextets = expandIpv6(clean);
     if (!hextets) return true;
     const [h0, h1, h2, h3, h4, h5, h6, h7] = hextets;
-    // Unspecified (::) and loopback (::1)
+    // Unspecified (::), loopback (::1), and deprecated IPv4-compatible IPv6 (::x.y.z.w / ::/96)
     if (
       h0 === 0 &&
       h1 === 0 &&
       h2 === 0 &&
       h3 === 0 &&
       h4 === 0 &&
-      h5 === 0 &&
-      h6 === 0 &&
-      (h7 === 0 || h7 === 1)
+      h5 === 0
     ) {
       return true;
     }
@@ -618,6 +616,21 @@ export function isPrivateOrReservedIp(ip: string): boolean {
       const mappedIpv4 = `${(h6 >> 8) & 0xff}.${h6 & 0xff}.${(h7 >> 8) & 0xff}.${h7 & 0xff}`;
       return isPrivateOrReservedIp(mappedIpv4);
     }
+    // NAT64 well-known prefix 64:ff9b::/96
+    if (
+      h0 === 0x0064 &&
+      h1 === 0xff9b &&
+      h2 === 0 &&
+      h3 === 0 &&
+      h4 === 0 &&
+      h5 === 0
+    ) {
+      return true;
+    }
+    // Teredo 2001:0000::/32
+    if (h0 === 0x2001 && h1 === 0x0000) return true;
+    // 6to4 2002::/16
+    if (h0 === 0x2002) return true;
     // Unique local fc00::/7
     if ((h0 & 0xfe00) === 0xfc00) return true;
     // Link-local fe80::/10
@@ -646,7 +659,7 @@ export async function resolveAndValidatePublicUrl(
   }
 
   const host = parsed.hostname.toLowerCase();
-  const bareHost = host.replace(/^\[|\]$/g, "");
+  const bareHost = host.replace(/^\[|\]$/g, "").replace(/\.+$/, "");
   if (
     !bareHost ||
     bareHost === "localhost" ||

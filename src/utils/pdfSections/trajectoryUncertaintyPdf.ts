@@ -40,7 +40,8 @@ export interface PdfSectionHelpers {
       align?: "left" | "right";
       mono?: boolean;
     }>,
-    rows: string[][]
+    rows: string[][],
+    options?: { compact?: boolean }
   ) => void;
 }
 

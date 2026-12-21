@@ -343,6 +343,106 @@ test("POST /api/empirical/observations/import validates CSV and JSON payloads cl
   }
 });
 
+test("POST /api/empirical/observations enforces http/https source_url for verified_external", async () => {
+  const app = express();
+  app.use(express.json());
+  const router = express.Router();
+  registerSignalsAndAnalysisRoutes(router);
+  app.use("/api", router);
+
+  const server = app.listen(0);
+  try {
+    const addr = server.address();
+    assert.ok(addr && typeof addr === "object");
+    const baseUrl = `http://127.0.0.1:${addr.port}/api`;
+
+    const missingDefault = await fetch(`${baseUrl}/empirical/observations`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        indicator_id: "ind_compute_elasticity",
+        observed_date: "2026-04-01",
+        value: 18.1,
+        source_name: "External Lab",
+      }),
+    });
+    assert.equal(missingDefault.status, 400);
+    assert.match(((await missingDefault.json()) as { error: string }).error, /source_url/i);
+
+    const emptyVerified = await fetch(`${baseUrl}/empirical/observations`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        indicator_id: "ind_compute_elasticity",
+        observed_date: "2026-04-01",
+        value: 18.1,
+        source_name: "External Lab",
+        source_url: "   ",
+        data_origin: "verified_external",
+      }),
+    });
+    assert.equal(emptyVerified.status, 400);
+    assert.match(((await emptyVerified.json()) as { error: string }).error, /source_url/i);
+
+    const badScheme = await fetch(`${baseUrl}/empirical/observations`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        indicator_id: "ind_compute_elasticity",
+        observed_date: "2026-04-01",
+        value: 18.1,
+        source_name: "External Lab",
+        source_url: "ftp://example.org/file",
+        data_origin: "verified_external",
+      }),
+    });
+    assert.equal(badScheme.status, 400);
+    assert.match(((await badScheme.json()) as { error: string }).error, /http:\/\//i);
+
+    const validVerified = await fetch(`${baseUrl}/empirical/observations`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        indicator_id: "ind_compute_elasticity",
+        observed_date: "2026-04-01",
+        value: 18.1,
+        source_name: "External Lab",
+        source_url: "https://example.org/compute-report",
+        data_origin: "verified_external",
+      }),
+    });
+    assert.equal(validVerified.status, 201);
+    const verifiedJson = (await validVerified.json()) as {
+      observation: { data_origin: string; source_url: string };
+    };
+    assert.equal(verifiedJson.observation.data_origin, "verified_external");
+    assert.equal(
+      verifiedJson.observation.source_url,
+      "https://example.org/compute-report"
+    );
+
+    const seedNoUrl = await fetch(`${baseUrl}/empirical/observations`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        indicator_id: "ind_compute_elasticity",
+        observed_date: "2026-04-02",
+        value: 18.2,
+        source_name: "Illustrative Seed",
+        data_origin: "illustrative_seed",
+      }),
+    });
+    assert.equal(seedNoUrl.status, 201);
+    const seedJson = (await seedNoUrl.json()) as {
+      observation: { data_origin: string; source_url: string | null };
+    };
+    assert.equal(seedJson.observation.data_origin, "illustrative_seed");
+    assert.equal(seedJson.observation.source_url, null);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
 test("empirical_layer indicators report date_range and exact gap to partial/adequate thresholds", () => {
   const mkObs = (id: string, date: string, value: number) => ({
     id,

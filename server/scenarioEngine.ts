@@ -345,6 +345,8 @@ export function buildNarrativeVariationGuidance(
     `- Morphological framing axis: ${lens.label}. ${lens.instruction}`,
     `- Register: ${styleCue}`,
     `- Anchor concrete details around ${emergence} emergence, ${polarity} geopolitics, and ${bottleneck}. Vary sentence openings and avoid generic phrases across all sections.`,
+    "- Entity discipline: do NOT invent unnamed proper-noun agents, models, or projects (e.g., Chronos, Echo, Prometheus, Nexus) unless explicitly provided in the input context or actor roster.",
+    "- Tone consistency: match emotional register strictly to the parameter snapshot (alignment maturity, deception risk, enforcement capacity, societal trust) across every section without shifting from optimistic setup to bleak continuation or vice versa.",
   ].join("\n");
 
   return {
@@ -502,14 +504,32 @@ export function indefiniteArticle(phrase: string): "a" | "an" {
     return "a";
   }
   const lower = trimmed.toLowerCase();
-  if (/^(uni|use|user|eu|one)/.test(lower)) {
+  if (/^(uni|use|user|usu|eu|one|once|ubiqu|utop)/.test(lower)) {
     return "a";
+  }
+  if (/^(honest|honor|hour)/.test(lower)) {
+    return "an";
   }
   return /^[aeiou]/.test(lower) ? "an" : "a";
 }
 
 export function withIndefiniteArticle(phrase: string): string {
   return `${indefiniteArticle(phrase)} ${phrase}`;
+}
+
+export function readableProliferationPhrase(proliferation: string): string {
+  switch (proliferation) {
+    case "uncontrolled":
+      return "uncontrolled proliferation";
+    case "open_weights_diffusion":
+      return "open-weights diffusion";
+    case "moderate_leakage":
+      return "moderate leakage";
+    case "contained":
+      return "contained";
+    default:
+      return proliferation.replace(/_/g, " ");
+  }
 }
 
 export function readableArchPhrase(paradigm: string): string {
@@ -873,8 +893,10 @@ function describeGeopolitics(
   rng: SeededRandom
 ): string {
   const raceLevel = race >= 0.7 ? "acute" : race <= 0.35 ? "restrained" : "steady";
-  const prolifText = proliferation.replace(/_/g, " ");
+  const prolifText = readableProliferationPhrase(proliferation);
   const coordText = coord.replace(/_/g, " ");
+  const bilateralCoordPhrase =
+    coord === "bilateral" ? "bilateral" : `bilateral ${coordText}`;
   const noBottleneck = bottleneck === "none";
   const bottleNoun = readableBottleneckNoun(bottleneck);
   if (polarity === "unipolar") {
@@ -893,7 +915,7 @@ function describeGeopolitics(
           `Allied export rules monitoring elastic datacenter fleets curb unexpected ${prolifText} capability spillover throughout ongoing ${coordText} negotiations.`,
           `Continuous workload attestation across unconstrained compute corridors limits unauthorized ${prolifText} technology diffusion via ${coordText} compacts.`,
           `Tiered API quotas across widely accessible clusters offset emerging ${prolifText} pressures within structured ${coordText} diplomacy.`,
-          `Cryptographic provenance ledgers verify frontier cluster usage across bilateral ${coordText} channels despite ${prolifText} arbitrage.`,
+          `Cryptographic provenance ledgers verify frontier cluster usage across ${bilateralCoordPhrase} channels despite ${prolifText} arbitrage.`,
         ])
       : rng.choice([
           `Targeted export controls over ${bottleNoun} supply chains govern ${prolifText} capability drift inside formal ${coordText} diplomacy.`,
@@ -901,7 +923,7 @@ function describeGeopolitics(
           `Allied customs embargoes protecting critical ${bottleNoun} inputs curb unexpected ${prolifText} capability spillover throughout ongoing ${coordText} negotiations.`,
           `Continuous export monitoring across regional ${bottleNoun} assembly corridors limits unauthorized ${prolifText} technology diffusion via ${coordText} compacts.`,
           `Tiered cloud access quotas guarding sensitive ${bottleNoun} clusters offset emerging ${prolifText} pressures within structured ${coordText} diplomacy.`,
-          `Hardware provenance ledgers tied directly to ${bottleNoun} logistics constrain ${prolifText} arbitrage across bilateral ${coordText} channels.`,
+          `Hardware provenance ledgers tied directly to ${bottleNoun} logistics constrain ${prolifText} arbitrage across ${bilateralCoordPhrase} channels.`,
         ]);
     return `${clause1} ${clause2}`;
   }
@@ -920,7 +942,7 @@ function describeGeopolitics(
           `Fierce contention over algorithmic breakthroughs and ${prolifText} incidents strains already brittle ${coordText} diplomatic confidence-building steps despite plentiful compute.`,
           `Divergent regional alliances fortify closed cloud enclaves while guarding aggressively against ${prolifText} intelligence surprises under ${coordText} diplomacy.`,
           `Competing cryptographic boundaries and verification zones harden ample hardware supply routes against ${prolifText} espionage amid ${coordText} accords.`,
-          `Mirrored industrial subsidies expand independent fabrication lines without acute shortages while ${prolifText} incidents test bilateral ${coordText} crisis channels.`,
+          `Mirrored industrial subsidies expand independent fabrication lines without acute shortages while ${prolifText} incidents test ${bilateralCoordPhrase} crisis channels.`,
           `Bilateral inspection standoffs over mirrored datacenter fleets amplify ${prolifText} deterrence anxiety throughout intermittent ${coordText} summits.`,
         ])
       : rng.choice([
@@ -928,7 +950,7 @@ function describeGeopolitics(
           `Fierce contention over scarce ${bottleNoun} reserves and ${prolifText} incidents strains already brittle ${coordText} diplomatic confidence-building steps.`,
           `Divergent regional alliances fortify closed ${bottleNoun} corridors while guarding aggressively against ${prolifText} intelligence surprises under ${coordText} diplomacy.`,
           `Competing cryptographic boundaries and verification zones harden ${bottleNoun} supply routes against ${prolifText} espionage amid ${coordText} accords.`,
-          `Mirrored industrial subsidies isolate sensitive ${bottleNoun} fabrication lines while ${prolifText} incidents test bilateral ${coordText} crisis channels.`,
+          `Mirrored industrial subsidies isolate sensitive ${bottleNoun} fabrication lines while ${prolifText} incidents test ${bilateralCoordPhrase} crisis channels.`,
           `Bilateral inspection standoffs over shared ${bottleNoun} chokepoints amplify ${prolifText} deterrence anxiety throughout intermittent ${coordText} summits.`,
         ]);
     return `${clause1} ${clause2}`;
@@ -1007,27 +1029,37 @@ function synthesizeExecutiveSummary(
   const modeText = emg.emergence_mode.replace(/_/g, " ");
   const distText = econ.distribution_model.replace(/_/g, " ");
 
-  const sent1 = rng.choice([
+  const sent1WithPolarity = `Within ${polarityDesc}, transformative ${modeText} emerges over ${cap.horizon_years} years through ${paceDesc} despite ${bottleneckDesc}.`;
+  const sent1Choices = [
     `Over ${withIndefiniteArticle(`${cap.horizon_years}-year window`)}, ${archText} advances yield ${paceDesc} while navigating ${bottleneckDesc}.`,
     `Across ${withIndefiniteArticle(`${cap.horizon_years}-year transition`)}, machine capability evolves via ${paceDesc} in ${archText} stacks shaped by ${bottleneckDesc}.`,
-    `Within ${polarityDesc}, transformative ${modeText} emerges over ${cap.horizon_years} years through ${paceDesc} despite ${bottleneckDesc}.`,
+    sent1WithPolarity,
     `Spanning ${cap.horizon_years} years, ${modeText} capability builds via ${paceDesc} conditioned primarily by ${bottleneckDesc}.`,
     `Projected across ${withIndefiniteArticle(`${cap.horizon_years}-year arc`)}, frontier ${archText} deployments drive ${paceDesc} around ${bottleneckDesc}.`,
     `Tracing ${withIndefiniteArticle(`${cap.horizon_years}-year runway`)}, autonomous R&D generates ${paceDesc} shaped by ${bottleneckDesc}.`,
     `Inside ${withIndefiniteArticle(`${cap.horizon_years}-year forecast horizon`)}, ${archText} architectures sustain ${paceDesc} amidst ${bottleneckDesc}.`,
     `Extending over ${cap.horizon_years} years, systemic intelligence scales toward ${modeText} through ${paceDesc} conditioned by ${bottleneckDesc}.`,
-  ]);
+  ];
+  const sent1 = rng.choice(sent1Choices);
+  const polarityAlreadyStated = sent1 === sent1WithPolarity;
 
-  const sent2 = rng.choice([
+  const sent2WithoutPolarity = [
     `Operating under ${regText} oversight (alignment maturity ${align.alignment_maturity.toFixed(2)}, enforcement ${gov.enforcement_capacity.toFixed(2)}), institutions channel ${econ.productivity_multiplier}x productivity upside toward ${distText} stability.`,
-    `Inside ${polarityDesc} with ${regText} governance (alignment ${align.alignment_maturity.toFixed(2)}, enforcement ${gov.enforcement_capacity.toFixed(2)}), global actors weigh ${econ.productivity_multiplier}x output expansion against long-horizon containment risks.`,
     `Institutional readiness—combining ${regText} enforcement (${gov.enforcement_capacity.toFixed(2)}) with alignment assurance (${align.alignment_maturity.toFixed(2)})—determines whether ${econ.productivity_multiplier}x economic multipliers strengthen stewardship.`,
     `Set against ${regText} rules and ${distText} transfers, societies confront ${econ.productivity_multiplier}x automation leverage while assurance (${align.alignment_maturity.toFixed(2)}) and enforcement (${gov.enforcement_capacity.toFixed(2)}) mediate safety.`,
     `Balancing ${econ.productivity_multiplier}x macroeconomic expansion under ${distText} norms hinges on ${regText} safeguards (${gov.enforcement_capacity.toFixed(2)} enforcement) matching ${align.alignment_maturity.toFixed(2)} control maturity.`,
-    `Policy coordination across ${polarityDesc} leverages ${regText} verification (${gov.enforcement_capacity.toFixed(2)}) and ${align.alignment_maturity.toFixed(2)} safety assurance to steer ${econ.productivity_multiplier}x surplus under ${distText}.`,
     `Durable containment rests on synchronizing ${regText} accountability (${gov.enforcement_capacity.toFixed(2)}) with ${align.alignment_maturity.toFixed(2)} alignment reliability as ${econ.productivity_multiplier}x productivity transforms ${distText}.`,
+  ];
+  const sent2WithPolarity = [
+    `Inside ${polarityDesc} with ${regText} governance (alignment ${align.alignment_maturity.toFixed(2)}, enforcement ${gov.enforcement_capacity.toFixed(2)}), global actors weigh ${econ.productivity_multiplier}x output expansion against long-horizon containment risks.`,
+    `Policy coordination across ${polarityDesc} leverages ${regText} verification (${gov.enforcement_capacity.toFixed(2)}) and ${align.alignment_maturity.toFixed(2)} safety assurance to steer ${econ.productivity_multiplier}x surplus under ${distText}.`,
     `Decision-makers across ${polarityDesc} calibrate ${regText} instruments (${gov.enforcement_capacity.toFixed(2)}) and alignment proofs (${align.alignment_maturity.toFixed(2)}) to absorb ${econ.productivity_multiplier}x productivity shocks cleanly.`,
-  ]);
+  ];
+  const sent2 = rng.choice(
+    polarityAlreadyStated
+      ? sent2WithoutPolarity
+      : [...sent2WithoutPolarity, ...sent2WithPolarity]
+  );
 
   return `${sent1} ${sent2}`;
 }
@@ -1046,9 +1078,10 @@ function synthesizeTitle(
     cap.horizon_years <= 8
       ? "Near-Term"
       : cap.horizon_years >= 22
-      ? "Deep-Horizon"
+      ? "Long-Range"
       : "Mid-Century";
-  return `${prefix} ${core}: A ${horizonNote} Horizon`;
+  const suffix = /\bhorizon\b/i.test(core) ? "Outlook" : "Horizon";
+  return `${prefix} ${core}: A ${horizonNote} ${suffix}`;
 }
 
 function synthesizeCatalyst(
@@ -1144,6 +1177,9 @@ function synthesizeAcceleration(
     `Self-healing experiment harnesses push scientific modeling forward at ${rsi} iteration tempo paired with ${auto} delegated latitude.`,
   ]);
 
+  const regLicensingPhrase = regText.includes("licensing")
+    ? regText
+    : `${regText} licensing`;
   const oversightClause = rng.choice([
     `Concurrently, ${regText} oversight bodies struggle to harmonize evaluation benchmarks across ${coordText} diplomatic channels.`,
     `Public safety ministries rush to adapt ${regText} compliance thresholds inside brittle ${coordText} international accords.`,
@@ -1152,7 +1188,7 @@ function synthesizeAcceleration(
     `Supervisory boards confront acute lag as ${regText} reporting rules bend under fast-moving capabilities and ${coordText} friction.`,
     `National enforcement bureaus debate emergency ${regText} mandates while sustaining tenuous ${coordText} crisis hotlines.`,
     `Standards institutes scramble to revise ${regText} model registries across fractured ${coordText} liaison networks.`,
-    `Parliamentary panels scrutinize whether ${regText} licensing triggers track reality amidst ${coordText} diplomatic strain.`,
+    `Parliamentary panels scrutinize whether ${regLicensingPhrase} triggers track reality amidst ${coordText} diplomatic strain.`,
     `Civilian auditors deploy automated probes to enforce ${regText} compliance baselines under ${coordText} agreements.`,
     `Regional regulators calibrate ${regText} threshold alerts while balancing sovereign priorities against ${coordText} pacts.`,
     `Cross-agency review committees draft emergency ${regText} disclosures to bolster strained ${coordText} verification links.`,
@@ -1171,10 +1207,13 @@ function synthesizeInflectionPoint(
   const emg = parameters.asi_emergence;
   const modeAdj = readableEmergenceAdjective(emg.emergence_mode);
   const takeoffText = readableTakeoffPhrase(emg.takeoff_speed);
-  const prolifText = geo.espionage_and_proliferation.replace(/_/g, " ");
+  const prolifText = readableProliferationPhrase(geo.espionage_and_proliferation);
   const dec = align.deception_risk.toFixed(2);
   const decisiveness = emg.strategic_decisiveness.toFixed(2);
 
+  const modeIntelPhrase = modeAdj.includes("intelligence")
+    ? modeAdj
+    : `${modeAdj} intelligence`;
   const pivotClause = rng.choice([
     `A sharp structural pivot hits as ${modeAdj} systems consolidate ${decisiveness} strategic decisiveness over ${withIndefiniteArticle(`${takeoffText} span`)}.`,
     `Equilibrium ruptures during ${withIndefiniteArticle(`${takeoffText} threshold`)} once ${modeAdj} coordination crosses ${decisiveness} asymmetric leverage.`,
@@ -1184,7 +1223,7 @@ function synthesizeInflectionPoint(
     `Legacy deterrence gives way across ${withIndefiniteArticle(`${takeoffText} curve`)} once ${modeAdj} engines establish ${decisiveness} operational margin.`,
     `Global power balances tip decisively through ${withIndefiniteArticle(`${takeoffText} inflection`)} propelled by ${modeAdj} entities (${decisiveness} leverage).`,
     `Pre-frontier stability yields within ${withIndefiniteArticle(`${takeoffText} interval`)} after ${modeAdj} networks unlock ${decisiveness} decisive reach.`,
-    `Competitive benchmarks turn obsolete across ${withIndefiniteArticle(`${takeoffText} crossover`)} as ${modeAdj} intelligence achieves ${decisiveness} superiority.`,
+    `Competitive benchmarks turn obsolete across ${withIndefiniteArticle(`${takeoffText} crossover`)} as ${modeIntelPhrase} achieves ${decisiveness} superiority.`,
     `Macro-strategic alignment reorganizes around ${withIndefiniteArticle(`${takeoffText} threshold`)} led by ${modeAdj} systems (${decisiveness} decisiveness).`,
     `Conventional geopolitical assumptions fracture across ${withIndefiniteArticle(`${takeoffText} step-change`)} as ${modeAdj} units score ${decisiveness} leverage.`,
     `Frontier leadership consolidates sharply during ${withIndefiniteArticle(`${takeoffText} regime flip`)} anchored by ${modeAdj} actors (${decisiveness} margin).`,
@@ -1194,7 +1233,7 @@ function synthesizeInflectionPoint(
     geo.espionage_and_proliferation === "contained"
       ? rng.choice([
           `Maintaining ${prolifText} boundaries limits external weight diffusion while hidden deception exposure registers ${dec}.`,
-          `Air-gapped enclaves uphold ${prolifText} hardware containment even as safety evaluators audit lingering deception risk (${dec}).`,
+          `Air-gapped enclaves uphold ${prolifText} hardware isolation even as safety evaluators audit lingering deception risk (${dec}).`,
           `Hardened security perimeters enforce ${prolifText} custody controls while auditors probe deception indicators near ${dec}.`,
           `Cryptographic enclave separation preserves ${prolifText} exclusivity while oversight teams inspect covert risks near ${dec}.`,
         ])
@@ -1266,10 +1305,18 @@ function synthesizeEconomic(
     `National balance sheets absorb ${withIndefiniteArticle(`${prod}x productivity surge`)} accompanied by ${disp} transition friction in mid-skill careers.`,
   ]);
 
+  const distDividendPhrase =
+    econ.distribution_model === "public_compute_dividends"
+      ? distText
+      : `${distText} dividends`;
+  const mktEcosystemPhrase =
+    conc.market_structure === "competitive_ecosystem"
+      ? mktText
+      : `${mktText} ecosystem`;
   const policyClause = rng.choice([
     `Fiscal ministries deploy ${distText} transfers inside ${withIndefiniteArticle(`${mktText} market`)} shaped by ${openViab} open-weights viability.`,
     `Lawmakers anchor household purchasing power via ${distText} payouts across ${withIndefiniteArticle(`${mktText} sector`)} (${openViab} open share).`,
-    `Treasury stabilizers channel ${distText} dividends within ${withIndefiniteArticle(`${mktText} ecosystem`)} balanced against ${openViab} open rivals.`,
+    `Treasury stabilizers channel ${distDividendPhrase} within ${withIndefiniteArticle(mktEcosystemPhrase)} balanced against ${openViab} open rivals.`,
     `Macro planners pair ${distText} compacts with ${mktText} antitrust rules under ${openViab} public model diffusion.`,
     `Sovereign funds administer ${distText} allocations to offset rent extraction in ${withIndefiniteArticle(`${mktText} landscape`)} (${openViab} openness).`,
     `Tax authorities fund ${distText} cushions around automated compute surpluses in ${withIndefiniteArticle(`${mktText} hierarchy`)} (${openViab} open access).`,

@@ -2,14 +2,11 @@
   "schema_version": "1.0.0",
   "description": "Negative-control validation benchmark summary measuring validator defect detection (a property of the validators, not generated scenarios).",
   "controls_total": 18,
-  "controls_rejected": 16,
-  "controls_detected_including_warnings": 16,
-  "detection_rate": 0.8889,
-  "detection_rate_pct": 88.9,
-  "detection_gaps": [
-    "nc_17_ignores_focal_domain",
-    "nc_18_polarity_inverted_evidence_refs"
-  ],
+  "controls_rejected": 18,
+  "controls_detected_including_warnings": 18,
+  "detection_rate": 1,
+  "detection_rate_pct": 100,
+  "detection_gaps": [],
   "controls": [
     {
       "id": "nc_01_contradictory_geo_polarity",
@@ -209,9 +206,11 @@
       "category": "ignores_stated_focal_domain",
       "expected_validator": "SemanticValidator",
       "expected_code": "OFF_DOMAIN_NARRATIVE",
-      "detected": false,
-      "rejected": false,
-      "observed_error_codes": [],
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "OFF_DOMAIN_NARRATIVE"
+      ],
       "observed_warning_codes": []
     },
     {
@@ -219,9 +218,11 @@
       "category": "polarity_inverted_evidence_reference",
       "expected_validator": "ConsistencyValidator",
       "expected_code": "EVIDENCE_POLARITY_CONFLICT",
-      "detected": false,
-      "rejected": false,
-      "observed_error_codes": [],
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "EVIDENCE_POLARITY_CONFLICT"
+      ],
       "observed_warning_codes": []
     }
   ]

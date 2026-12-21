@@ -1,10 +1,26 @@
+import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
 import {
   extractFullSpaceProfile,
   gowerMixedDistance,
   type FullSpaceParameterProfile,
 } from "./diagnosticGate.ts";
-import { generateSpeculativeParameters } from "./parameterEngine.ts";
+import {
+  crossoverChromosomes,
+  mutateChromosome,
+} from "./evolutionEngine.ts";
+import {
+  buildInteractionEdges,
+  computeEcosystemMetrics,
+  scenarioToAsiInstance,
+  synthesizeMultiAsiParameters,
+} from "./multiAsiEngine.ts";
+import {
+  generateEvidenceParameters,
+  generateSpeculativeParameters,
+} from "./parameterEngine.ts";
 import { repairCrossFieldRules } from "./parameterRules.ts";
+import { SeededRandom } from "./prng.ts";
 import {
   compareIndependentModels,
   type IndependentModelComparisonResult,
@@ -15,11 +31,20 @@ import {
 } from "./trajectoryEngine.ts";
 import type {
   GenerationMethod,
+  MultiAsiEcosystemRegime,
   ParameterConfig,
   ScenarioRecord,
   ScenarioTrajectory,
   SignalRecord,
 } from "./types.ts";
+
+export const SIMULATION_ENGINE_VERSION = "oasios-sweep-v2.0.0";
+export const MAX_SAVED_SWEEP_SUMMARIES = 20;
+export const MAX_HEATMAP_RESOLUTION = 12;
+export const MIN_HEATMAP_RESOLUTION = 3;
+export const DEFAULT_HEATMAP_RESOLUTION = 7;
+export const DEFAULT_REPLICATES = 5;
+export const MAX_REPLICATES = 15;
 
 export type SweepSourceMode = "hybrid" | "synthetic" | "corpus";
 export type SweepTargetMetric =
@@ -192,20 +217,253 @@ export interface ConditionRule {
   lift: number;
 }
 
+export type HeatmapOutcomeMetric =
+  | "alignment_maturity"
+  | "deception_risk"
+  | "target_horizon_years"
+  | "max_alignment_lag"
+  | "peak_flashpoint_risk"
+  | "basin_classification";
+
+export interface DistributionStats {
+  n: number;
+  mean: number;
+  median: number;
+  q1: number;
+  q3: number;
+  iqr: number;
+  min: number;
+  max: number;
+  ci95_low: number;
+  ci95_high: number;
+}
+
+export interface ReplicateSnapshot {
+  replicate_index: number;
+  seed: number;
+  target_mean: number;
+  horizon_years: number;
+  max_alignment_lag: number;
+  peak_flashpoint_risk: number;
+  deception_risk: number;
+  repair_rate_pct: number;
+  high_flashpoint_share_pct: number;
+  mean_pairwise_gower: number;
+  selected_k: number;
+  silhouette_score: number;
+  dominant_regime: string;
+}
+
+export interface ReplicationEnvelope {
+  replicates: number;
+  seeds: number[];
+  bootstrap_resamples: number;
+  metrics: {
+    target_mean: DistributionStats;
+    max_alignment_lag: DistributionStats;
+    peak_flashpoint_risk: DistributionStats;
+    horizon_years: DistributionStats;
+    deception_risk: DistributionStats;
+    repair_rate_pct: DistributionStats;
+    high_flashpoint_share_pct: DistributionStats;
+    mean_pairwise_gower: DistributionStats;
+    silhouette_score: DistributionStats;
+  };
+  per_replicate: ReplicateSnapshot[];
+}
+
+export interface SweepManifest {
+  manifest_id: string;
+  seed: number;
+  replicates: number;
+  replicate_seeds: number[];
+  engine_version: string;
+  corpus_sha256: string;
+  param_ranges: Record<string, { min: number; max: number; unit: string }>;
+  timestamp: string;
+  method: string;
+  source_mode: SweepSourceMode;
+  target_metric: SweepTargetMetric;
+  condition_target: SweepConditionTarget;
+  sample_size: number;
+  corpus_count_used: number;
+  synthetic_count_used: number;
+  morris_trajectories: number;
+  scan_parameter: string;
+  heatmap_x_param: string;
+  heatmap_y_param: string;
+  heatmap_resolution: number;
+  heatmap_metric: HeatmapOutcomeMetric;
+  git_commit: string | null;
+  config_hash: string;
+}
+
+export interface HeatmapCell {
+  xi: number;
+  yi: number;
+  x_value: number;
+  y_value: number;
+  numeric_value: number;
+  label: string;
+  transition_regime: string;
+  basin_id: number | null;
+  basin_label: string | null;
+  repair_count: number;
+}
+
+export interface HeatmapTippingEdge {
+  from_x: number;
+  from_y: number;
+  to_x: number;
+  to_y: number;
+  delta: number;
+  regime_changed: boolean;
+  from_regime: string;
+  to_regime: string;
+}
+
+export interface ParameterInteractionHeatmap {
+  x_param: string;
+  x_label: string;
+  x_unit: string;
+  y_param: string;
+  y_label: string;
+  y_unit: string;
+  resolution: number;
+  metric: HeatmapOutcomeMetric;
+  is_categorical: boolean;
+  x_values: number[];
+  y_values: number[];
+  min_value: number;
+  max_value: number;
+  repair_cell_count: number;
+  unique_regimes: string[];
+  basin_counts: Array<{ label: string; count: number; share_pct: number }>;
+  tipping_edges: HeatmapTippingEdge[];
+  ridge_summary: string;
+  cells: HeatmapCell[][];
+}
+
+export interface MethodNormalizedRow {
+  method: GenerationMethod;
+  available: boolean;
+  reason: string | null;
+  engine: "deterministic_local";
+  n: number;
+  mean_horizon_years: number;
+  mean_alignment_lag: number;
+  mean_peak_flashpoint_risk: number;
+  mean_deception_risk: number;
+  mean_alignment_maturity: number;
+  repair_rate_pct: number;
+  high_flashpoint_share_pct: number;
+  mean_pairwise_gower: number;
+  regime_diversity: number;
+  dominant_regime: string;
+  dominant_emergence_mode: string;
+}
+
+export interface MethodNormalizedComparison {
+  seed: number;
+  sample_size_per_method: number;
+  engine: "deterministic_local";
+  disclosure: string;
+  methods: MethodNormalizedRow[];
+  pairwise_gower: Array<{
+    method_a: GenerationMethod;
+    method_b: GenerationMethod;
+    mean_gower_distance: number;
+  }>;
+}
+
+export interface SavedSimulationSweepSummary {
+  id: string;
+  label: string;
+  saved_at: string;
+  manifest: {
+    manifest_id: string;
+    seed: number;
+    replicates: number;
+    engine_version: string;
+    corpus_sha256: string;
+    config_hash: string;
+    git_commit: string | null;
+    timestamp: string;
+    source_mode: SweepSourceMode;
+    target_metric: SweepTargetMetric;
+    condition_target: SweepConditionTarget;
+    sample_size: number;
+    corpus_count_used: number;
+    synthetic_count_used: number;
+    heatmap_x_param: string;
+    heatmap_y_param: string;
+    heatmap_resolution: number;
+    heatmap_metric: HeatmapOutcomeMetric;
+  };
+  replication_headline: {
+    replicates: number;
+    target_metric: SweepTargetMetric;
+    target_mean: DistributionStats;
+    max_alignment_lag: DistributionStats;
+    peak_flashpoint_risk: DistributionStats;
+    horizon_years: DistributionStats;
+    deception_risk: DistributionStats;
+    repair_rate_pct: DistributionStats;
+  };
+  attractors_summary: {
+    selected_k: number;
+    silhouette_score: number;
+    mean_pairwise_gower: number;
+    basins: Array<{
+      cluster_id: number;
+      label: string;
+      share_pct: number;
+      mean_horizon_years: number;
+      mean_peak_flashpoint: number;
+      dominant_transition_regime: string;
+    }>;
+  };
+  top_sensitivity: Array<{
+    key: string;
+    label: string;
+    param_type: "numeric" | "categorical";
+    mu_star: number;
+    sigma: number;
+    normalized_importance: number;
+  }>;
+  heatmap_summary: {
+    x_label: string;
+    y_label: string;
+    resolution: number;
+    metric: HeatmapOutcomeMetric;
+    min_value: number;
+    max_value: number;
+    repair_cell_count: number;
+    ridge_summary: string;
+    top_tipping_edges: HeatmapTippingEdge[];
+    basin_counts: Array<{ label: string; count: number; share_pct: number }>;
+  };
+  method_comparison: MethodNormalizedRow[];
+  disclosure: string;
+}
+
 export interface SweepAnalysisResult {
   generated_at: string;
   disclosure: string;
+  manifest: SweepManifest;
   config: {
     source_mode: SweepSourceMode;
     target_metric: SweepTargetMetric;
     condition_target: SweepConditionTarget;
     seed: number;
+    replicates: number;
     sample_size: number;
     corpus_count_used: number;
     synthetic_count_used: number;
     morris_trajectories: number;
     scan_parameter: string;
   };
+  replication: ReplicationEnvelope;
   attractors: {
     selected_k: number;
     silhouette_score: number;
@@ -229,6 +487,7 @@ export interface SweepAnalysisResult {
     target_metric: SweepTargetMetric;
     scans: NonlinearTransitionScan[];
   };
+  heatmap: ParameterInteractionHeatmap;
   conditions: {
     target_label: SweepConditionTarget;
     in_sample_accuracy_pct: number;
@@ -236,6 +495,7 @@ export interface SweepAnalysisResult {
     rules: ConditionRule[];
   };
   independent_models: IndependentModelComparisonResult;
+  method_comparison: MethodNormalizedComparison | null;
 }
 
 interface EnsembleItem {
@@ -1134,53 +1394,169 @@ function extractConditionRules(
   };
 }
 
-export function runSimulationSweep(input: {
-  corpusScenarios?: ScenarioRecord[];
-  corpusSignals?: SignalRecord[];
-  source_mode?: SweepSourceMode;
-  target_metric?: SweepTargetMetric;
-  condition_target?: SweepConditionTarget;
-  sample_size?: number;
-  morris_trajectories?: number;
-  seed?: number;
-  scan_parameter?: string;
-}): SweepAnalysisResult {
-  const sourceMode: SweepSourceMode =
-    input.source_mode === "corpus" || input.source_mode === "synthetic"
-      ? input.source_mode
-      : "hybrid";
-  const targetMetric: SweepTargetMetric =
-    input.target_metric === "peak_flashpoint_risk" ||
-    input.target_metric === "horizon_years" ||
-    input.target_metric === "deception_risk"
-      ? input.target_metric
-      : "max_alignment_lag";
-  const conditionTarget: SweepConditionTarget =
-    input.condition_target === "emergence_mode" ||
-    input.condition_target === "takeoff_speed" ||
-    input.condition_target === "high_flashpoint_risk"
-      ? input.condition_target
-      : "transition_regime";
+let cachedGitCommit: string | null | undefined;
+function detectGitCommit(): string | null {
+  if (cachedGitCommit !== undefined) return cachedGitCommit;
+  try {
+    const out = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
+      encoding: "utf-8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 2000,
+    }).trim();
+    cachedGitCommit = out || null;
+  } catch {
+    cachedGitCommit = null;
+  }
+  return cachedGitCommit;
+}
 
-  const seed = Number.isFinite(input.seed) ? Math.trunc(input.seed!) : 2026;
-  const sampleSize = CLAMP(Math.trunc(input.sample_size ?? 80), 20, 200);
-  const morrisTrajectories = CLAMP(Math.trunc(input.morris_trajectories ?? 12), 6, 24);
-  const corpus = input.corpusScenarios ?? [];
+export function computeCorpusSha256(
+  scenarios: ScenarioRecord[] = [],
+  signals: SignalRecord[] = []
+): string {
+  const canonicalScenarios = [...scenarios]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((s) => ({
+      id: s.id,
+      updated_at: s.updated_at,
+      structured_data: s.structured_data,
+    }));
+  const canonicalSignals = [...signals]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((s) => ({
+      id: s.id,
+      title: s.title,
+      classification: s.classification,
+      source_name: s.source_name,
+    }));
+  return crypto
+    .createHash("sha256")
+    .update(JSON.stringify({ scenarios: canonicalScenarios, signals: canonicalSignals }))
+    .digest("hex");
+}
 
+function buildParamRanges(): Record<string, { min: number; max: number; unit: string }> {
+  const ranges: Record<string, { min: number; max: number; unit: string }> = {};
+  for (const desc of SWEEP_NUMERIC_PARAMS) {
+    ranges[desc.key] = { min: desc.min, max: desc.max, unit: desc.unit };
+  }
+  return ranges;
+}
+
+function quantile(sorted: number[], q: number): number {
+  if (sorted.length === 0) return 0;
+  const pos = CLAMP(q, 0, 1) * (sorted.length - 1);
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  if (lo === hi) return sorted[lo];
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+}
+
+export function computeDistributionStats(
+  values: number[],
+  seed: number,
+  bootstrapResamples = 400
+): DistributionStats {
+  if (values.length === 0) {
+    return {
+      n: 0,
+      mean: 0,
+      median: 0,
+      q1: 0,
+      q3: 0,
+      iqr: 0,
+      min: 0,
+      max: 0,
+      ci95_low: 0,
+      ci95_high: 0,
+    };
+  }
+  const sorted = [...values].sort((a, b) => a - b);
+  const m = mean(values);
+  const q1 = quantile(sorted, 0.25);
+  const med = quantile(sorted, 0.5);
+  const q3 = quantile(sorted, 0.75);
+  const iqr = q3 - q1;
+  const minVal = sorted[0];
+  const maxVal = sorted[sorted.length - 1];
+
+  if (values.length === 1 || bootstrapResamples <= 0) {
+    return {
+      n: values.length,
+      mean: ROUND4(m),
+      median: ROUND4(med),
+      q1: ROUND4(q1),
+      q3: ROUND4(q3),
+      iqr: ROUND4(iqr),
+      min: ROUND4(minVal),
+      max: ROUND4(maxVal),
+      ci95_low: ROUND4(m),
+      ci95_high: ROUND4(m),
+    };
+  }
+
+  const rng = createMulberry32(seed);
+  const bootMeans: number[] = [];
+  const n = values.length;
+  for (let b = 0; b < bootstrapResamples; b += 1) {
+    let sum = 0;
+    for (let i = 0; i < n; i += 1) {
+      sum += values[Math.floor(rng() * n)];
+    }
+    bootMeans.push(sum / n);
+  }
+  bootMeans.sort((a, b) => a - b);
+  const ciLow = Math.min(m, quantile(bootMeans, 0.025));
+  const ciHigh = Math.max(m, quantile(bootMeans, 0.975));
+
+  return {
+    n,
+    mean: ROUND4(m),
+    median: ROUND4(med),
+    q1: ROUND4(q1),
+    q3: ROUND4(q3),
+    iqr: ROUND4(Math.max(0, iqr)),
+    min: ROUND4(minVal),
+    max: ROUND4(maxVal),
+    ci95_low: ROUND4(CLAMP(ciLow, minVal, maxVal)),
+    ci95_high: ROUND4(CLAMP(ciHigh, minVal, maxVal)),
+  };
+}
+
+function buildEnsembleForSeed(input: {
+  corpus: ScenarioRecord[];
+  sourceMode: SweepSourceMode;
+  sampleSize: number;
+  seed: number;
+  replicateIndex?: number;
+}): { ensemble: EnsembleItem[]; corpusUsed: number; synthUsed: number } {
+  const { corpus, sourceMode, sampleSize, seed, replicateIndex = 0 } = input;
   const ensemble: EnsembleItem[] = [];
   let corpusUsed = 0;
   let synthUsed = 0;
 
   if (sourceMode === "corpus" || sourceMode === "hybrid") {
-    for (const sc of corpus.slice(0, sampleSize)) {
-      const ev = evaluateParameters(sc.structured_data, sc.generation_method);
+    const corpusSlice = corpus.slice(0, sampleSize);
+    for (let idx = 0; idx < corpusSlice.length; idx += 1) {
+      const sc = corpusSlice[idx];
+      // Replicate 0 uses exact corpus records; replicates >= 1 apply deterministic bootstrap resampling when corpus-only
+      const chosen =
+        replicateIndex > 0 && sourceMode === "corpus" && corpusSlice.length > 1
+          ? corpusSlice[
+              Math.floor(
+                createMulberry32(seed + replicateIndex * 97 + idx * 13)() *
+                  corpusSlice.length
+              )
+            ]
+          : sc;
+      const ev = evaluateParameters(chosen.structured_data, chosen.generation_method);
       ensemble.push({
-        id: sc.id,
-        title: sc.title,
+        id: chosen.id,
+        title: chosen.title,
         source: "corpus",
-        method: sc.generation_method,
+        method: chosen.generation_method,
         parameters: ev.repaired,
-        profile: profileFromParams(ev.repaired, sc.generation_method),
+        profile: profileFromParams(ev.repaired, chosen.generation_method),
         trajectory: ev.trajectory,
         targetValues: ev.targetValues,
         repairCount: ev.repairCount,
@@ -1211,15 +1587,634 @@ export function runSimulationSweep(input: {
     synthUsed += 1;
   }
 
-  // Run all 6 coupled analyses from the single deterministic ensemble
+  return { ensemble, corpusUsed, synthUsed };
+}
+
+function summarizeReplicate(
+  ensemble: EnsembleItem[],
+  replicateIndex: number,
+  seed: number,
+  targetMetric: SweepTargetMetric,
+  attractorsOverride?: SweepAnalysisResult["attractors"]
+): ReplicateSnapshot {
+  const n = Math.max(1, ensemble.length);
+  const att = attractorsOverride ?? discoverAttractors(ensemble);
+  const repairedCount = ensemble.filter((it) => it.repairCount > 0).length;
+  const highFlashCount = ensemble.filter(
+    (it) => it.targetValues.peak_flashpoint_risk >= 0.65
+  ).length;
+  return {
+    replicate_index: replicateIndex,
+    seed,
+    target_mean: ROUND4(mean(ensemble.map((it) => it.targetValues[targetMetric]))),
+    horizon_years: ROUND2(mean(ensemble.map((it) => it.targetValues.horizon_years))),
+    max_alignment_lag: ROUND4(
+      mean(ensemble.map((it) => it.targetValues.max_alignment_lag))
+    ),
+    peak_flashpoint_risk: ROUND4(
+      mean(ensemble.map((it) => it.targetValues.peak_flashpoint_risk))
+    ),
+    deception_risk: ROUND4(
+      mean(ensemble.map((it) => it.targetValues.deception_risk))
+    ),
+    repair_rate_pct: ROUND1((repairedCount / n) * 100),
+    high_flashpoint_share_pct: ROUND1((highFlashCount / n) * 100),
+    mean_pairwise_gower: att.mean_pairwise_gower,
+    selected_k: att.selected_k,
+    silhouette_score: att.silhouette_score,
+    dominant_regime: mostFrequent(ensemble.map((it) => it.trajectory.transition_regime)),
+  };
+}
+
+function readHeatmapMetricValue(
+  ev: ReturnType<typeof evaluateParameters>,
+  metric: HeatmapOutcomeMetric
+): number {
+  switch (metric) {
+    case "alignment_maturity":
+      return ROUND4(ev.repaired.alignment_and_control.alignment_maturity);
+    case "deception_risk":
+      return ROUND4(ev.repaired.alignment_and_control.deception_risk);
+    case "target_horizon_years":
+      return ROUND2(ev.repaired.ai_capability_progression.horizon_years);
+    case "max_alignment_lag":
+      return ROUND4(ev.trajectory.max_alignment_lag);
+    case "peak_flashpoint_risk":
+    case "basin_classification":
+    default:
+      return ROUND4(ev.trajectory.peak_flashpoint_risk);
+  }
+}
+
+export function scanParameterInteractionHeatmap(input: {
+  anchor: ParameterConfig;
+  x_param?: string;
+  y_param?: string;
+  resolution?: number;
+  metric?: HeatmapOutcomeMetric;
+  basins?: Array<{ cluster_id: number; label: string; medoid_params?: ParameterConfig }>;
+}): ParameterInteractionHeatmap {
+  const defaultX = "alignment_and_control.alignment_maturity";
+  const defaultY = "geopolitical_competition.race_intensity";
+
+  const xDesc =
+    SWEEP_NUMERIC_PARAMS.find((p) => p.key === input.x_param) ??
+    SWEEP_NUMERIC_PARAMS.find((p) => p.key === defaultX) ??
+    SWEEP_NUMERIC_PARAMS[0];
+  let yDesc =
+    SWEEP_NUMERIC_PARAMS.find((p) => p.key === input.y_param) ??
+    SWEEP_NUMERIC_PARAMS.find((p) => p.key === defaultY) ??
+    SWEEP_NUMERIC_PARAMS[1];
+  if (yDesc.key === xDesc.key) {
+    yDesc =
+      SWEEP_NUMERIC_PARAMS.find((p) => p.key !== xDesc.key) ?? SWEEP_NUMERIC_PARAMS[1];
+  }
+
+  const resolution = CLAMP(
+    Math.trunc(input.resolution ?? DEFAULT_HEATMAP_RESOLUTION),
+    MIN_HEATMAP_RESOLUTION,
+    MAX_HEATMAP_RESOLUTION
+  );
+  const validMetrics: HeatmapOutcomeMetric[] = [
+    "alignment_maturity",
+    "deception_risk",
+    "target_horizon_years",
+    "max_alignment_lag",
+    "peak_flashpoint_risk",
+    "basin_classification",
+  ];
+  const metric: HeatmapOutcomeMetric =
+    input.metric && validMetrics.includes(input.metric)
+      ? input.metric
+      : "peak_flashpoint_risk";
+  const isCategorical = metric === "basin_classification";
+
+  const xValues: number[] = [];
+  const yValues: number[] = [];
+  for (let i = 0; i < resolution; i += 1) {
+    const rx = xDesc.min + ((xDesc.max - xDesc.min) * i) / (resolution - 1);
+    const ry = yDesc.min + ((yDesc.max - yDesc.min) * i) / (resolution - 1);
+    xValues.push(xDesc.integer ? Math.round(rx) : ROUND3(rx));
+    yValues.push(yDesc.integer ? Math.round(ry) : ROUND3(ry));
+  }
+
+  const medoidProfiles = (input.basins ?? [])
+    .filter((b): b is { cluster_id: number; label: string; medoid_params: ParameterConfig } =>
+      Boolean(b.medoid_params)
+    )
+    .map((b) => ({
+      cluster_id: b.cluster_id,
+      label: b.label,
+      profile: profileFromParams(b.medoid_params, "speculative"),
+    }));
+
+  const cells: HeatmapCell[][] = [];
+  let minValue = Number.POSITIVE_INFINITY;
+  let maxValue = Number.NEGATIVE_INFINITY;
+  let repairCellCount = 0;
+  const regimeSet = new Set<string>();
+  const basinCountMap = new Map<string, number>();
+
+  for (let yi = 0; yi < resolution; yi += 1) {
+    const row: HeatmapCell[] = [];
+    for (let xi = 0; xi < resolution; xi += 1) {
+      const cand = structuredClone(input.anchor);
+      setNumericParam(cand, xDesc, xValues[xi]);
+      setNumericParam(cand, yDesc, yValues[yi]);
+      const ev = evaluateParameters(cand);
+      const regime = ev.trajectory.transition_regime;
+      regimeSet.add(regime);
+      if (ev.repairCount > 0) repairCellCount += 1;
+
+      let basinId: number | null = null;
+      let basinLabel: string | null = null;
+      if (medoidProfiles.length > 0) {
+        const prof = profileFromParams(ev.repaired, "speculative");
+        let bestDist = Number.POSITIVE_INFINITY;
+        for (const m of medoidProfiles) {
+          const d = gowerMixedDistance(prof, m.profile);
+          if (d < bestDist) {
+            bestDist = d;
+            basinId = m.cluster_id;
+            basinLabel = m.label;
+          }
+        }
+      } else {
+        basinLabel = regime.replace(/_/g, " ");
+      }
+
+      const categoryKey = basinLabel ?? regime.replace(/_/g, " ");
+      basinCountMap.set(categoryKey, (basinCountMap.get(categoryKey) ?? 0) + 1);
+
+      const val = readHeatmapMetricValue(ev, metric);
+      minValue = Math.min(minValue, val);
+      maxValue = Math.max(maxValue, val);
+
+      row.push({
+        xi,
+        yi,
+        x_value: xValues[xi],
+        y_value: yValues[yi],
+        numeric_value: val,
+        label: isCategorical ? categoryKey : String(val),
+        transition_regime: regime,
+        basin_id: basinId,
+        basin_label: basinLabel,
+        repair_count: ev.repairCount,
+      });
+    }
+    cells.push(row);
+  }
+
+  const edges: HeatmapTippingEdge[] = [];
+  for (let yi = 0; yi < resolution; yi += 1) {
+    for (let xi = 0; xi < resolution; xi += 1) {
+      const cur = cells[yi][xi];
+      const neighbors: HeatmapCell[] = [];
+      if (xi + 1 < resolution) neighbors.push(cells[yi][xi + 1]);
+      if (yi + 1 < resolution) neighbors.push(cells[yi + 1][xi]);
+      for (const nxt of neighbors) {
+        const delta = Math.abs(nxt.numeric_value - cur.numeric_value);
+        const regimeChanged = nxt.transition_regime !== cur.transition_regime;
+        if (regimeChanged || delta >= 0.08 * Math.max(0.5, maxValue - minValue)) {
+          edges.push({
+            from_x: cur.x_value,
+            from_y: cur.y_value,
+            to_x: nxt.x_value,
+            to_y: nxt.y_value,
+            delta: ROUND4(delta),
+            regime_changed: regimeChanged,
+            from_regime: cur.transition_regime,
+            to_regime: nxt.transition_regime,
+          });
+        }
+      }
+    }
+  }
+  edges.sort((a, b) => Number(b.regime_changed) - Number(a.regime_changed) || b.delta - a.delta);
+  const topEdges = edges.slice(0, 8);
+
+  const totalCells = resolution * resolution;
+  const basinCounts = [...basinCountMap.entries()]
+    .map(([label, count]) => ({
+      label,
+      count,
+      share_pct: ROUND1((count / totalCells) * 100),
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  const steepest = topEdges[0];
+  const ridgeSummary = steepest
+    ? steepest.regime_changed
+      ? `Regime flip between (${steepest.from_x}, ${steepest.from_y}) and (${steepest.to_x}, ${steepest.to_y}): ${steepest.from_regime.replace(/_/g, " ")} → ${steepest.to_regime.replace(/_/g, " ")} (Δ=${steepest.delta.toFixed(3)}).`
+      : `Steepest interaction gradient (Δ=${steepest.delta.toFixed(3)}) between (${steepest.from_x}, ${steepest.from_y}) and (${steepest.to_x}, ${steepest.to_y}).`
+    : `Smooth surface across ${resolution}×${resolution} slice (no abrupt regime flip detected).`;
+
+  return {
+    x_param: xDesc.key,
+    x_label: xDesc.label,
+    x_unit: xDesc.unit,
+    y_param: yDesc.key,
+    y_label: yDesc.label,
+    y_unit: yDesc.unit,
+    resolution,
+    metric,
+    is_categorical: isCategorical,
+    x_values: xValues,
+    y_values: yValues,
+    min_value: Number.isFinite(minValue) ? ROUND4(minValue) : 0,
+    max_value: Number.isFinite(maxValue) ? ROUND4(maxValue) : 0,
+    repair_cell_count: repairCellCount,
+    unique_regimes: [...regimeSet].sort(),
+    basin_counts: basinCounts,
+    tipping_edges: topEdges,
+    ridge_summary: ridgeSummary,
+    cells,
+  };
+}
+
+function summarizeMethodCohort(
+  method: GenerationMethod,
+  items: EnsembleItem[]
+): MethodNormalizedRow {
+  const n = items.length;
+  if (n === 0) {
+    return {
+      method,
+      available: false,
+      reason: "No samples generated for this method.",
+      engine: "deterministic_local",
+      n: 0,
+      mean_horizon_years: 0,
+      mean_alignment_lag: 0,
+      mean_peak_flashpoint_risk: 0,
+      mean_deception_risk: 0,
+      mean_alignment_maturity: 0,
+      repair_rate_pct: 0,
+      high_flashpoint_share_pct: 0,
+      mean_pairwise_gower: 0,
+      regime_diversity: 0,
+      dominant_regime: "none",
+      dominant_emergence_mode: "none",
+    };
+  }
+  const distMat = computeDistanceMatrix(items);
+  let pairSum = 0;
+  let pairCount = 0;
+  for (let i = 0; i < n; i += 1) {
+    for (let j = i + 1; j < n; j += 1) {
+      pairSum += distMat[i][j];
+      pairCount += 1;
+    }
+  }
+  const regimes = items.map((it) => it.trajectory.transition_regime);
+  const repairCount = items.filter((it) => it.repairCount > 0).length;
+  const highFlashCount = items.filter(
+    (it) => it.targetValues.peak_flashpoint_risk >= 0.65
+  ).length;
+  return {
+    method,
+    available: true,
+    reason: null,
+    engine: "deterministic_local",
+    n,
+    mean_horizon_years: ROUND2(mean(items.map((it) => it.targetValues.horizon_years))),
+    mean_alignment_lag: ROUND4(
+      mean(items.map((it) => it.targetValues.max_alignment_lag))
+    ),
+    mean_peak_flashpoint_risk: ROUND4(
+      mean(items.map((it) => it.targetValues.peak_flashpoint_risk))
+    ),
+    mean_deception_risk: ROUND4(
+      mean(items.map((it) => it.targetValues.deception_risk))
+    ),
+    mean_alignment_maturity: ROUND4(
+      mean(items.map((it) => it.parameters.alignment_and_control.alignment_maturity))
+    ),
+    repair_rate_pct: ROUND1((repairCount / n) * 100),
+    high_flashpoint_share_pct: ROUND1((highFlashCount / n) * 100),
+    mean_pairwise_gower: pairCount > 0 ? ROUND4(pairSum / pairCount) : 0,
+    regime_diversity: new Set(regimes).size,
+    dominant_regime: mostFrequent(regimes),
+    dominant_emergence_mode: mostFrequent(
+      items.map((it) => it.parameters.asi_emergence.emergence_mode)
+    ),
+  };
+}
+
+function runMethodNormalizedComparison(input: {
+  seed: number;
+  sampleSize: number;
+  corpusSignals: SignalRecord[];
+}): MethodNormalizedComparison {
+  const n = CLAMP(Math.min(input.sampleSize, 24), 8, 24);
+  const seed = input.seed;
+
+  const toItem = (
+    id: string,
+    title: string,
+    method: GenerationMethod,
+    params: ParameterConfig
+  ): EnsembleItem => {
+    const ev = evaluateParameters(params, method);
+    return {
+      id,
+      title,
+      source: "synthetic",
+      method,
+      parameters: ev.repaired,
+      profile: profileFromParams(ev.repaired, method),
+      trajectory: ev.trajectory,
+      targetValues: ev.targetValues,
+      repairCount: ev.repairCount,
+    };
+  };
+
+  // 1. Speculative cohort (fixed deterministic local generator)
+  const specItems: EnsembleItem[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const s = seed + i * 31;
+    specItems.push(
+      toItem(`norm_spec_${s}`, `Spec #${i + 1}`, "speculative", generateSpeculativeParameters(s, true))
+    );
+  }
+
+  // 2. Evidence-based cohort (requires corpus signals — never fabricates signals)
+  const evidenceItems: EnsembleItem[] = [];
+  if (input.corpusSignals.length > 0) {
+    for (let i = 0; i < n; i += 1) {
+      const s = seed + 1000 + i * 37;
+      const evOut = generateEvidenceParameters(input.corpusSignals, s, {
+        random_seed: s,
+        max_signals: Math.min(8, Math.max(3, input.corpusSignals.length)),
+        evidence_weight: 0.75,
+        exclude_unverified_sources: false,
+      });
+      evidenceItems.push(
+        toItem(`norm_ev_${s}`, `Evidence #${i + 1}`, "evidence_based", evOut.parameters)
+      );
+    }
+  }
+
+  // 3. Genetic cohort (deterministic crossover + mutation from speculative parents)
+  const geneticItems: EnsembleItem[] = [];
+  const genRng = new SeededRandom(seed + 2000);
+  for (let i = 0; i < n; i += 1) {
+    const parentA = specItems[i % specItems.length].parameters;
+    const parentB = specItems[(i * 3 + 1) % specItems.length].parameters;
+    const strategy = i % 2 === 0 ? "two_point_domain" : "arithmetic_blend";
+    const crossed = crossoverChromosomes(parentA, parentB, strategy, genRng);
+    const mutated = mutateChromosome(crossed.child, 0.35, 0.14, genRng, true);
+    geneticItems.push(
+      toItem(`norm_gen_${seed + i}`, `Genetic #${i + 1}`, "genetic", mutated.mutated)
+    );
+  }
+
+  // 4. Multi-ASI cohort (deterministic interaction synthesis from speculative base actors)
+  const multiRegimes: MultiAsiEcosystemRegime[] = [
+    "cooperative_federation",
+    "competitive_deterrence",
+    "asymmetric_hegemony",
+    "cognitive_ecology",
+    "recursive_conflict",
+  ];
+  const multiItems: EnsembleItem[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const s = seed + 3000 + i * 41;
+    const actorCount = 2 + (i % 3); // 2, 3, or 4 actors
+    const instances = Array.from({ length: actorCount }, (_, aIdx) => {
+      const base = specItems[(i + aIdx * 2) % specItems.length];
+      return scenarioToAsiInstance(
+        {
+          id: `${base.id}_a${aIdx}`,
+          title: `${base.title} Actor ${aIdx + 1}`,
+          structured_data: base.parameters,
+          generation_method: "speculative",
+        } as ScenarioRecord,
+        aIdx
+      );
+    });
+    const shareNorm = instances.reduce((acc, inst) => acc + Math.max(0.1, inst.capability_share), 0);
+    for (const inst of instances) {
+      inst.capability_share = ROUND3(Math.max(0.1, inst.capability_share) / shareNorm);
+    }
+    const regime = multiRegimes[i % multiRegimes.length];
+    const edges = buildInteractionEdges(instances, regime, new SeededRandom(s));
+    const metrics = computeEcosystemMetrics(instances, edges, regime);
+    const multiParams = synthesizeMultiAsiParameters(instances, edges, regime, metrics, s);
+    multiItems.push(
+      toItem(`norm_multi_${s}`, `Multi-ASI #${i + 1}`, "multi_asi", multiParams)
+    );
+  }
+
+  const cohorts: Array<{ method: GenerationMethod; items: EnsembleItem[] }> = [
+    { method: "speculative", items: specItems },
+    { method: "evidence_based", items: evidenceItems },
+    { method: "genetic", items: geneticItems },
+    { method: "multi_asi", items: multiItems },
+  ];
+
+  const methods: MethodNormalizedRow[] = cohorts.map(({ method, items }) => {
+    const row = summarizeMethodCohort(method, items);
+    if (method === "evidence_based" && input.corpusSignals.length === 0) {
+      row.reason = "No corpus signals loaded; evidence_based skipped to avoid fabricated inputs.";
+    }
+    return row;
+  });
+
+  const pairwiseGower: MethodNormalizedComparison["pairwise_gower"] = [];
+  for (let i = 0; i < cohorts.length; i += 1) {
+    for (let j = i + 1; j < cohorts.length; j += 1) {
+      const a = cohorts[i];
+      const b = cohorts[j];
+      if (a.items.length === 0 || b.items.length === 0) continue;
+      let sum = 0;
+      const pairs = Math.min(a.items.length, b.items.length, 16);
+      for (let idx = 0; idx < pairs; idx += 1) {
+        sum += gowerMixedDistance(a.items[idx].profile, b.items[idx].profile);
+      }
+      pairwiseGower.push({
+        method_a: a.method,
+        method_b: b.method,
+        mean_gower_distance: ROUND4(sum / Math.max(1, pairs)),
+      });
+    }
+  }
+
+  return {
+    seed,
+    sample_size_per_method: n,
+    engine: "deterministic_local",
+    disclosure:
+      "All four generation methods are executed with the fixed deterministic local engine (no LLM calls) under shared seeds and cross-field repair rules so differences reflect pipeline mechanics rather than model confounding.",
+    methods,
+    pairwise_gower: pairwiseGower,
+  };
+}
+
+export function summarizeSweepForStorage(
+  result: SweepAnalysisResult,
+  label?: string
+): SavedSimulationSweepSummary {
+  const cleanLabel =
+    label?.trim().slice(0, 80) ||
+    `${result.config.source_mode} sweep (seed ${result.config.seed}, r=${result.config.replicates})`;
+  return {
+    id: `sweep_${result.manifest.config_hash.slice(0, 10)}_${Date.now().toString(36)}`,
+    label: cleanLabel,
+    saved_at: new Date().toISOString(),
+    manifest: {
+      manifest_id: result.manifest.manifest_id,
+      seed: result.manifest.seed,
+      replicates: result.manifest.replicates,
+      engine_version: result.manifest.engine_version,
+      corpus_sha256: result.manifest.corpus_sha256,
+      config_hash: result.manifest.config_hash,
+      git_commit: result.manifest.git_commit,
+      timestamp: result.manifest.timestamp,
+      source_mode: result.manifest.source_mode,
+      target_metric: result.manifest.target_metric,
+      condition_target: result.manifest.condition_target,
+      sample_size: result.manifest.sample_size,
+      corpus_count_used: result.manifest.corpus_count_used,
+      synthetic_count_used: result.manifest.synthetic_count_used,
+      heatmap_x_param: result.manifest.heatmap_x_param,
+      heatmap_y_param: result.manifest.heatmap_y_param,
+      heatmap_resolution: result.manifest.heatmap_resolution,
+      heatmap_metric: result.manifest.heatmap_metric,
+    },
+    replication_headline: {
+      replicates: result.replication.replicates,
+      target_metric: result.config.target_metric,
+      target_mean: result.replication.metrics.target_mean,
+      max_alignment_lag: result.replication.metrics.max_alignment_lag,
+      peak_flashpoint_risk: result.replication.metrics.peak_flashpoint_risk,
+      horizon_years: result.replication.metrics.horizon_years,
+      deception_risk: result.replication.metrics.deception_risk,
+      repair_rate_pct: result.replication.metrics.repair_rate_pct,
+    },
+    attractors_summary: {
+      selected_k: result.attractors.selected_k,
+      silhouette_score: result.attractors.silhouette_score,
+      mean_pairwise_gower: result.attractors.mean_pairwise_gower,
+      basins: result.attractors.basins.slice(0, 4).map((b) => ({
+        cluster_id: b.cluster_id,
+        label: b.label,
+        share_pct: b.share_pct,
+        mean_horizon_years: b.mean_horizon_years,
+        mean_peak_flashpoint: b.mean_peak_flashpoint,
+        dominant_transition_regime: b.dominant_transition_regime,
+      })),
+    },
+    top_sensitivity: result.sensitivity.rankings.slice(0, 8).map((r) => ({
+      key: r.key,
+      label: r.label,
+      param_type: r.param_type,
+      mu_star: r.mu_star,
+      sigma: r.sigma,
+      normalized_importance: r.normalized_importance,
+    })),
+    heatmap_summary: {
+      x_label: result.heatmap.x_label,
+      y_label: result.heatmap.y_label,
+      resolution: result.heatmap.resolution,
+      metric: result.heatmap.metric,
+      min_value: result.heatmap.min_value,
+      max_value: result.heatmap.max_value,
+      repair_cell_count: result.heatmap.repair_cell_count,
+      ridge_summary: result.heatmap.ridge_summary,
+      top_tipping_edges: result.heatmap.tipping_edges.slice(0, 3),
+      basin_counts: result.heatmap.basin_counts.slice(0, 5),
+    },
+    method_comparison: result.method_comparison?.methods ?? [],
+    disclosure: result.disclosure,
+  };
+}
+
+let simulationSweepReader: (() => SavedSimulationSweepSummary[]) | null = null;
+
+export function registerSimulationSweepReader(
+  reader: () => SavedSimulationSweepSummary[]
+): void {
+  simulationSweepReader = reader;
+}
+
+/**
+ * Returns the latest persisted Simulation Lab sweep summary (newest by saved_at).
+ * Intended for report builders (Phase 7) and summary endpoints without circular imports.
+ */
+export function getLatestSimulationLabSummary(
+  savedSweeps?: SavedSimulationSweepSummary[]
+): SavedSimulationSweepSummary | null {
+  const list = savedSweeps ?? simulationSweepReader?.() ?? [];
+  if (list.length === 0) return null;
+  const sorted = [...list].sort((a, b) => b.saved_at.localeCompare(a.saved_at));
+  return sorted[0] ?? null;
+}
+
+export function runSimulationSweep(input: {
+  corpusScenarios?: ScenarioRecord[];
+  corpusSignals?: SignalRecord[];
+  source_mode?: SweepSourceMode;
+  target_metric?: SweepTargetMetric;
+  condition_target?: SweepConditionTarget;
+  sample_size?: number;
+  morris_trajectories?: number;
+  seed?: number;
+  replicates?: number;
+  scan_parameter?: string;
+  heatmap_x_param?: string;
+  heatmap_y_param?: string;
+  heatmap_resolution?: number;
+  heatmap_metric?: HeatmapOutcomeMetric;
+  include_method_comparison?: boolean;
+}): SweepAnalysisResult {
+  const sourceMode: SweepSourceMode =
+    input.source_mode === "corpus" || input.source_mode === "synthetic"
+      ? input.source_mode
+      : "hybrid";
+  const targetMetric: SweepTargetMetric =
+    input.target_metric === "peak_flashpoint_risk" ||
+    input.target_metric === "horizon_years" ||
+    input.target_metric === "deception_risk"
+      ? input.target_metric
+      : "max_alignment_lag";
+  const conditionTarget: SweepConditionTarget =
+    input.condition_target === "emergence_mode" ||
+    input.condition_target === "takeoff_speed" ||
+    input.condition_target === "high_flashpoint_risk"
+      ? input.condition_target
+      : "transition_regime";
+
+  const seed = Number.isFinite(input.seed) ? Math.trunc(input.seed!) : 2026;
+  const replicates = CLAMP(
+    Math.trunc(input.replicates ?? DEFAULT_REPLICATES),
+    1,
+    MAX_REPLICATES
+  );
+  const sampleSize = CLAMP(Math.trunc(input.sample_size ?? 80), 20, 200);
+  const morrisTrajectories = CLAMP(Math.trunc(input.morris_trajectories ?? 12), 6, 24);
+  const corpus = input.corpusScenarios ?? [];
+  const signals = input.corpusSignals ?? [];
+
+  const replicateSeeds = Array.from({ length: replicates }, (_, r) => seed + r * 7919);
+
+  // Primary ensemble (replicate 0) preserves exact single-seed backwards compatibility
+  const primary = buildEnsembleForSeed({
+    corpus,
+    sourceMode,
+    sampleSize,
+    seed: replicateSeeds[0],
+    replicateIndex: 0,
+  });
+  const ensemble = primary.ensemble;
+  const corpusUsed = primary.corpusUsed;
+  const synthUsed = primary.synthUsed;
+
+  // Run all coupled analyses from the primary deterministic ensemble
   const attractors = discoverAttractors(ensemble);
   const sensitivity = runMorrisSensitivity(seed, morrisTrajectories, targetMetric);
-  const robustness = runRobustnessAndAblation(
-    ensemble,
-    seed,
-    targetMetric,
-    input.corpusSignals
-  );
+  const robustness = runRobustnessAndAblation(ensemble, seed, targetMetric, signals);
 
   const numericRankings = sensitivity.rankings.filter((r) => r.param_type === "numeric");
   const requestedScan =
@@ -1233,24 +2228,172 @@ export function runSimulationSweep(input: {
   const anchor = ensemble[0]?.parameters ?? generateSpeculativeParameters(seed, true);
   const scans = scanNonlinearTransitions(anchor, topKeys, targetMetric);
 
+  // Multi-seed replication envelope
+  const perReplicate: ReplicateSnapshot[] = [
+    summarizeReplicate(ensemble, 0, replicateSeeds[0], targetMetric, attractors),
+  ];
+  for (let r = 1; r < replicates; r += 1) {
+    const repCohort = buildEnsembleForSeed({
+      corpus,
+      sourceMode,
+      sampleSize,
+      seed: replicateSeeds[r],
+      replicateIndex: r,
+    });
+    perReplicate.push(summarizeReplicate(repCohort.ensemble, r, replicateSeeds[r], targetMetric));
+  }
+  const bootstrapResamples = 400;
+  const replication: ReplicationEnvelope = {
+    replicates,
+    seeds: replicateSeeds,
+    bootstrap_resamples: bootstrapResamples,
+    metrics: {
+      target_mean: computeDistributionStats(
+        perReplicate.map((r) => r.target_mean),
+        seed + 9101,
+        bootstrapResamples
+      ),
+      max_alignment_lag: computeDistributionStats(
+        perReplicate.map((r) => r.max_alignment_lag),
+        seed + 9102,
+        bootstrapResamples
+      ),
+      peak_flashpoint_risk: computeDistributionStats(
+        perReplicate.map((r) => r.peak_flashpoint_risk),
+        seed + 9103,
+        bootstrapResamples
+      ),
+      horizon_years: computeDistributionStats(
+        perReplicate.map((r) => r.horizon_years),
+        seed + 9104,
+        bootstrapResamples
+      ),
+      deception_risk: computeDistributionStats(
+        perReplicate.map((r) => r.deception_risk),
+        seed + 9105,
+        bootstrapResamples
+      ),
+      repair_rate_pct: computeDistributionStats(
+        perReplicate.map((r) => r.repair_rate_pct),
+        seed + 9106,
+        bootstrapResamples
+      ),
+      high_flashpoint_share_pct: computeDistributionStats(
+        perReplicate.map((r) => r.high_flashpoint_share_pct),
+        seed + 9107,
+        bootstrapResamples
+      ),
+      mean_pairwise_gower: computeDistributionStats(
+        perReplicate.map((r) => r.mean_pairwise_gower),
+        seed + 9108,
+        bootstrapResamples
+      ),
+      silhouette_score: computeDistributionStats(
+        perReplicate.map((r) => r.silhouette_score),
+        seed + 9109,
+        bootstrapResamples
+      ),
+    },
+    per_replicate: perReplicate,
+  };
+
+  // 2D Parameter Interaction Heatmap / Phase-Slice Scanner
+  const basinMedoids = attractors.basins.map((b) => ({
+    cluster_id: b.cluster_id,
+    label: b.label,
+    medoid_params: ensemble.find((it) => it.id === b.medoid_id)?.parameters,
+  }));
+  const heatmap = scanParameterInteractionHeatmap({
+    anchor,
+    x_param: input.heatmap_x_param,
+    y_param: input.heatmap_y_param,
+    resolution: input.heatmap_resolution,
+    metric: input.heatmap_metric,
+    basins: basinMedoids,
+  });
+
   const conditions = extractConditionRules(ensemble, conditionTarget);
   const independentModels = compareIndependentModels(ensemble);
 
+  const includeMethodComparison = input.include_method_comparison !== false;
+  const methodComparison = includeMethodComparison
+    ? runMethodNormalizedComparison({
+        seed,
+        sampleSize: Math.min(20, sampleSize),
+        corpusSignals: signals,
+      })
+    : null;
+
+  const generatedAt = new Date().toISOString();
+  const corpusSha256 = computeCorpusSha256(corpus, signals);
+  const paramRanges = buildParamRanges();
+  const configHash = crypto
+    .createHash("sha256")
+    .update(
+      JSON.stringify({
+        engine_version: SIMULATION_ENGINE_VERSION,
+        source_mode: sourceMode,
+        target_metric: targetMetric,
+        condition_target: conditionTarget,
+        seed,
+        replicates,
+        sample_size: sampleSize,
+        morris_trajectories: morrisTrajectories,
+        scan_parameter: requestedScan,
+        heatmap_x_param: heatmap.x_param,
+        heatmap_y_param: heatmap.y_param,
+        heatmap_resolution: heatmap.resolution,
+        heatmap_metric: heatmap.metric,
+        include_method_comparison: includeMethodComparison,
+        corpus_sha256: corpusSha256,
+      })
+    )
+    .digest("hex");
+
+  const manifest: SweepManifest = {
+    manifest_id: `mf_${configHash.slice(0, 12)}`,
+    seed,
+    replicates,
+    replicate_seeds: replicateSeeds,
+    engine_version: SIMULATION_ENGINE_VERSION,
+    corpus_sha256: corpusSha256,
+    param_ranges: paramRanges,
+    timestamp: generatedAt,
+    method: sourceMode === "corpus" ? "corpus_replay" : "deterministic_sweep",
+    source_mode: sourceMode,
+    target_metric: targetMetric,
+    condition_target: conditionTarget,
+    sample_size: ensemble.length,
+    corpus_count_used: corpusUsed,
+    synthetic_count_used: synthUsed,
+    morris_trajectories: morrisTrajectories,
+    scan_parameter: requestedScan,
+    heatmap_x_param: heatmap.x_param,
+    heatmap_y_param: heatmap.y_param,
+    heatmap_resolution: heatmap.resolution,
+    heatmap_metric: heatmap.metric,
+    git_commit: detectGitCommit(),
+    config_hash: configHash,
+  };
+
   return {
-    generated_at: new Date().toISOString(),
+    generated_at: generatedAt,
     disclosure:
-      "All sweep, sensitivity, attractor, transition, decision-rule, and independent baseline outputs characterize properties of the OASIOS parameter schema, cross-field rules, and stylized analytical models — not confirmed real-world frequencies.",
+      "All sweep, sensitivity, attractor, transition, heatmap, decision-rule, and independent baseline outputs characterize properties of the OASIOS parameter schema, cross-field rules, and stylized analytical models — not confirmed real-world frequencies.",
+    manifest,
     config: {
       source_mode: sourceMode,
       target_metric: targetMetric,
       condition_target: conditionTarget,
       seed,
+      replicates,
       sample_size: ensemble.length,
       corpus_count_used: corpusUsed,
       synthetic_count_used: synthUsed,
       morris_trajectories: morrisTrajectories,
       scan_parameter: requestedScan,
     },
+    replication,
     attractors,
     sensitivity,
     robustness,
@@ -1258,7 +2401,9 @@ export function runSimulationSweep(input: {
       target_metric: targetMetric,
       scans,
     },
+    heatmap,
     conditions,
     independent_models: independentModels,
+    method_comparison: methodComparison,
   };
 }

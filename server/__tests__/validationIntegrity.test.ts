@@ -4,11 +4,13 @@ import path from "node:path";
 import test from "node:test";
 import { evaluateDiagnosticGate } from "../diagnosticGate.ts";
 import { getSourceGovernance, normalizeSourceSlug } from "../feedConnectors.ts";
-import { generateSpeculativeParameters } from "../parameterEngine.ts";
+import { deriveRegimeTags, generateSpeculativeParameters } from "../parameterEngine.ts";
 import { executeExperimentStateless } from "../pipelineStateless.ts";
 import {
   buildNarrativeVariationGuidance,
   computeScenarioReproducibilityMetadata,
+  indefiniteArticle,
+  readableProliferationPhrase,
   renderNarrativePrompt,
   synthesizeScenarioPayload,
 } from "../scenarioEngine.ts";
@@ -686,3 +688,147 @@ test("LLM re-prompt repairs LOW_WORD_COUNT summary with llm_reprompt source, fal
     globalThis.fetch = originalFetch;
   }
 });
+
+test("Phase 3: deterministic templates avoid missing nouns, doubled words, Deep-Horizon Horizon, repeated polarity clauses, and bad articles", () => {
+  assert.equal(readableProliferationPhrase("uncontrolled"), "uncontrolled proliferation");
+  assert.equal(indefiniteArticle("asymmetric hegemony"), "an");
+  assert.equal(indefiniteArticle("oligopoly pattern"), "an");
+  assert.equal(indefiniteArticle("unipolar order"), "a");
+  assert.equal(indefiniteArticle("hour"), "an");
+
+  for (let seed = 1; seed <= 120; seed += 1) {
+    const p = generateSpeculativeParameters(seed, true);
+    if (seed % 3 === 0) p.geopolitical_competition.espionage_and_proliferation = "uncontrolled";
+    if (seed % 4 === 0) p.economic_transformation.distribution_model = "public_compute_dividends";
+    if (seed % 5 === 0) p.technological_concentration.market_structure = "competitive_ecosystem";
+    if (seed % 7 === 0) {
+      p.ai_capability_progression.horizon_years = 30;
+      p.ai_capability_progression.pace = "gradual";
+    }
+    const payload = synthesizeScenarioPayload(p, `ps-p3-${seed}`, "speculative", seed);
+    const allText = [
+      payload.title,
+      payload.executive_summary,
+      ...Object.values(payload.narrative_arcs),
+      ...Object.values(payload.implications),
+      ...payload.wildcards,
+    ].join(" ");
+
+    assert.doesNotMatch(allText, /\bSpillover through uncontrolled (?!proliferation)\b/i);
+    assert.doesNotMatch(allText, /\bGray-market uncontrolled (?!proliferation)\b/i);
+    assert.doesNotMatch(allText, /\becosystem ecosystem\b/i);
+    assert.doesNotMatch(allText, /\bdividends dividends\b/i);
+    assert.doesNotMatch(payload.title, /Deep-Horizon Horizon/i);
+    assert.doesNotMatch(payload.title, /\bHorizon\b.*\bHorizon\b/i);
+
+    const sem = runSemanticValidation(payload as unknown as Record<string, unknown>, undefined, undefined, undefined, {
+      parameters: p,
+    });
+    assert.equal(
+      sem.warnings.filter((w) => w.code === "DOUBLED_WORD").length,
+      0,
+      `Unexpected DOUBLED_WORD on seed ${seed}: ${JSON.stringify(sem.warnings)}`
+    );
+    assert.equal(
+      sem.warnings.filter((w) => w.code === "ARTICLE_MISMATCH").length,
+      0,
+      `Unexpected ARTICLE_MISMATCH on seed ${seed}: ${JSON.stringify(sem.warnings)}`
+    );
+    assert.equal(
+      sem.warnings.filter((w) => w.code === "INVENTED_ENTITY_NAME").length,
+      0,
+      `Unexpected INVENTED_ENTITY_NAME on seed ${seed}: ${JSON.stringify(sem.warnings)}`
+    );
+
+    const polarityMentions =
+      payload.executive_summary.match(/bipolar|multipolar|unipolar|non-state/gi) ?? [];
+    assert.ok(
+      polarityMentions.length <= 1,
+      `Repeated polarity clause in executive_summary on seed ${seed}: ${payload.executive_summary}`
+    );
+  }
+});
+
+test("Phase 3: deriveRegimeTags only assigns fast_takeoff_regime when takeoff_speed and horizon jointly justify it", () => {
+  const base = generateSpeculativeParameters(321, true);
+
+  const softLong = structuredClone(base);
+  softLong.ai_capability_progression.pace = "rapid";
+  softLong.ai_capability_progression.horizon_years = 41;
+  softLong.asi_emergence.takeoff_speed = "soft_multi_decade";
+  assert.ok(deriveRegimeTags(softLong).includes("gradual_transition_regime"));
+  assert.ok(!deriveRegimeTags(softLong).includes("fast_takeoff_regime"));
+
+  const softMid = structuredClone(base);
+  softMid.ai_capability_progression.pace = "rapid";
+  softMid.ai_capability_progression.horizon_years = 15;
+  softMid.asi_emergence.takeoff_speed = "soft_multi_decade";
+  assert.ok(deriveRegimeTags(softMid).includes("gradual_transition_regime"));
+  assert.ok(!deriveRegimeTags(softMid).includes("fast_takeoff_regime"));
+
+  const hardLong = structuredClone(base);
+  hardLong.ai_capability_progression.pace = "rapid";
+  hardLong.ai_capability_progression.horizon_years = 41;
+  hardLong.asi_emergence.takeoff_speed = "hard_months";
+  assert.ok(deriveRegimeTags(hardLong).includes("gradual_transition_regime"));
+  assert.ok(!deriveRegimeTags(hardLong).includes("fast_takeoff_regime"));
+
+  const hardNear = structuredClone(base);
+  hardNear.ai_capability_progression.pace = "rapid";
+  hardNear.ai_capability_progression.horizon_years = 12;
+  hardNear.asi_emergence.takeoff_speed = "hard_months";
+  assert.ok(deriveRegimeTags(hardNear).includes("fast_takeoff_regime"));
+  assert.ok(!deriveRegimeTags(hardNear).includes("gradual_transition_regime"));
+});
+
+test("Phase 3: SemanticValidator catches DOUBLED_WORD, ARTICLE_MISMATCH, and INVENTED_ENTITY_NAME without false positives on legitimate prose", () => {
+  const params = generateSpeculativeParameters(411, true);
+  const clean = synthesizeScenarioPayload(params, "ps-p3-sem", "speculative", 411);
+  const dirty = structuredClone(clean);
+  dirty.implications.economic =
+    "Treasury stabilizers had had plans for a oligopoly pattern and public compute dividends dividends inside a unipolar market while Chronos and Echo routed autonomous workloads across frontier compute clusters.";
+
+  const sem = runSemanticValidation(dirty as unknown as Record<string, unknown>, undefined, undefined, undefined, {
+    parameters: params,
+    allowedProperNouns: ["Prometheus"],
+  });
+
+  const doubled = sem.warnings.filter((w) => w.code === "DOUBLED_WORD");
+  assert.equal(doubled.length, 1);
+  assert.match(doubled[0].message, /dividends dividends/i);
+
+  const articles = sem.warnings.filter((w) => w.code === "ARTICLE_MISMATCH");
+  assert.equal(articles.length, 1);
+  assert.match(articles[0].message, /a oligopoly/i);
+
+  const invented = sem.warnings
+    .filter((w) => w.code === "INVENTED_ENTITY_NAME")
+    .map((w) => w.message);
+  assert.ok(invented.some((m) => m.includes("Chronos")));
+  assert.ok(invented.some((m) => m.includes("Echo")));
+
+  // Allowed actor name should NOT trigger warning
+  const allowedCheck = structuredClone(clean);
+  allowedCheck.implications.economic =
+    "Frontier operators coordinated with Prometheus to distribute compute throughput efficiently across autonomous market participants.";
+  const allowedSem = runSemanticValidation(
+    allowedCheck as unknown as Record<string, unknown>,
+    undefined,
+    undefined,
+    undefined,
+    { parameters: params, allowedProperNouns: ["Prometheus"] }
+  );
+  assert.equal(
+    allowedSem.warnings.filter((w) => w.code === "INVENTED_ENTITY_NAME").length,
+    0
+  );
+
+  // Prompt includes entity discipline and tone consistency instructions
+  const promptText = renderNarrativePrompt(
+    "Sample context.",
+    buildNarrativeVariationGuidance(params, "speculative", 411).guidanceText
+  );
+  assert.match(promptText, /Chronos/);
+  assert.match(promptText, /tone/i);
+});
+

@@ -10,11 +10,16 @@ import {
   reprocessSignalRecord,
 } from "../signalEngine.ts";
 import {
+  MAX_SAVED_SWEEP_SUMMARIES,
   runSimulationSweep,
+  scanParameterInteractionHeatmap,
+  type HeatmapOutcomeMetric,
+  type SweepAnalysisResult,
   type SweepConditionTarget,
   type SweepSourceMode,
   type SweepTargetMetric,
 } from "../simulationSweepEngine.ts";
+import { generateSpeculativeParameters } from "../parameterEngine.ts";
 import {
   ALL_SOURCE_REVIEW_STATUSES,
   getBuiltinSourceGovernanceRegistry,
@@ -22,8 +27,15 @@ import {
   isValidSourceReviewStatus,
   type FeedCategory,
 } from "../feedConnectors.ts";
+import {
+  buildSignalTimeSeries,
+  computeEmpiricalCrossCorrelation,
+  detectSignalChangepoints,
+  type RollingWindowDays,
+  type TimeSeriesBucket,
+} from "../timeSeriesEngine.ts";
 import { store } from "../store.ts";
-import type { ScorecardStatus } from "../types.ts";
+import type { ObservationDataOrigin, ScorecardStatus } from "../types.ts";
 
 export function registerSignalsAndAnalysisRoutes(
   router: express.Router
@@ -418,10 +430,20 @@ export function registerSignalsAndAnalysisRoutes(
     if (!body.source_name?.trim()) {
       return res.status(400).json({ error: "source_name is required." });
     }
+    const dataOrigin =
+      body.data_origin === "illustrative_seed"
+        ? "illustrative_seed"
+        : "verified_external";
     let cleanUrl: string | null = null;
-    if (body.source_url && body.source_url.trim()) {
+    const rawUrl = typeof body.source_url === "string" ? body.source_url.trim() : "";
+    if (!rawUrl && dataOrigin === "verified_external") {
+      return res.status(400).json({
+        error: "source_url is required for verified_external observations.",
+      });
+    }
+    if (rawUrl) {
       try {
-        const parsed = new URL(body.source_url.trim());
+        const parsed = new URL(rawUrl);
         if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
           return res
             .status(400)
@@ -432,10 +454,6 @@ export function registerSignalsAndAnalysisRoutes(
         return res.status(400).json({ error: "Invalid source_url." });
       }
     }
-    const dataOrigin =
-      body.data_origin === "illustrative_seed"
-        ? "illustrative_seed"
-        : "verified_external";
     const created = store.addQuantitativeObservation({
       indicator_id: body.indicator_id,
       observed_date: body.observed_date,
@@ -747,7 +765,7 @@ export function registerSignalsAndAnalysisRoutes(
     res.json(suite);
   });
 
-  // Unified Parameter Sweep, Attractors, Morris Sensitivity, Robustness, Transitions & Condition Rules
+  // Unified Parameter Sweep, Replication Envelope, Manifest, Attractors, Morris Sensitivity, Robustness, Transitions, 2D Heatmap, Condition Rules & Method-Normalized Comparison
   router.post("/analysis/sweep", (req, res) => {
     const body = (req.body ?? {}) as {
       source_mode?: SweepSourceMode;
@@ -756,7 +774,15 @@ export function registerSignalsAndAnalysisRoutes(
       sample_size?: number;
       morris_trajectories?: number;
       seed?: number;
+      replicates?: number;
       scan_parameter?: string;
+      heatmap_x_param?: string;
+      heatmap_y_param?: string;
+      heatmap_resolution?: number;
+      heatmap_metric?: HeatmapOutcomeMetric;
+      include_method_comparison?: boolean;
+      save_summary?: boolean;
+      label?: string;
     };
     try {
       const result = runSimulationSweep({
@@ -768,13 +794,208 @@ export function registerSignalsAndAnalysisRoutes(
         sample_size: body.sample_size,
         morris_trajectories: body.morris_trajectories,
         seed: body.seed,
+        replicates: body.replicates,
         scan_parameter: body.scan_parameter,
+        heatmap_x_param: body.heatmap_x_param,
+        heatmap_y_param: body.heatmap_y_param,
+        heatmap_resolution: body.heatmap_resolution,
+        heatmap_metric: body.heatmap_metric,
+        include_method_comparison: body.include_method_comparison,
       });
-      res.json(result);
+      const saved_summary = body.save_summary
+        ? store.saveSimulationSweep(result, body.label)
+        : null;
+      res.json(saved_summary ? { ...result, saved_summary } : result);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to run simulation sweep.";
       res.status(500).json({ error: msg });
     }
+  });
+
+  // Fast 2D Parameter Interaction Heatmap / Phase-Slice rescan without re-running Morris/k-medoids
+  router.post("/analysis/sweep/heatmap", (req, res) => {
+    const body = (req.body ?? {}) as {
+      seed?: number;
+      x_param?: string;
+      y_param?: string;
+      resolution?: number;
+      metric?: HeatmapOutcomeMetric;
+      source_mode?: SweepSourceMode;
+    };
+    try {
+      const seed = Number.isFinite(body.seed) ? Math.trunc(body.seed!) : 2026;
+      const firstCorpus =
+        body.source_mode !== "synthetic"
+          ? [...store.scenarios.values()][0]?.structured_data
+          : undefined;
+      const anchor = firstCorpus ?? generateSpeculativeParameters(seed, true);
+      const heatmap = scanParameterInteractionHeatmap({
+        anchor,
+        x_param: body.x_param,
+        y_param: body.y_param,
+        resolution: body.resolution,
+        metric: body.metric,
+      });
+      res.json({ heatmap });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to scan 2D parameter heatmap.";
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  // Saved Simulation Lab Sweep Summaries (size-bounded in oasios_store.json)
+  router.get("/analysis/sweeps", (_req, res) => {
+    const sweeps = store.getSimulationSweeps();
+    res.json({
+      sweeps,
+      latest: store.getLatestSimulationLabSummary(),
+      max_saved: MAX_SAVED_SWEEP_SUMMARIES,
+    });
+  });
+
+  router.get("/analysis/sweeps/latest", (_req, res) => {
+    res.json({
+      summary: store.getLatestSimulationLabSummary(),
+    });
+  });
+
+  router.post("/analysis/sweeps", (req, res) => {
+    const body = (req.body ?? {}) as {
+      result?: SweepAnalysisResult;
+      label?: string;
+    };
+    if (!body?.result || !body.result.manifest || !body.result.replication) {
+      return res.status(400).json({
+        error: "A valid sweep result containing manifest and replication data is required.",
+      });
+    }
+    try {
+      const summary = store.saveSimulationSweep(body.result, body.label);
+      return res.status(201).json({
+        summary,
+        sweeps: store.getSimulationSweeps(),
+        max_saved: MAX_SAVED_SWEEP_SUMMARIES,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to save sweep summary.";
+      return res.status(500).json({ error: msg });
+    }
+  });
+
+  router.delete("/analysis/sweeps/:id", (req, res) => {
+    const deleted = store.deleteSimulationSweep(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "Saved sweep summary not found." });
+    }
+    return res.json({
+      deleted: true,
+      sweeps: store.getSimulationSweeps(),
+    });
+  });
+
+  // Phase 5: Time-Series Research Tools
+  router.get("/signals/time-series", (req, res) => {
+    const rawBucket = String(req.query.bucket ?? "week");
+    const bucket: TimeSeriesBucket =
+      rawBucket === "day" || rawBucket === "month" ? rawBucket : "week";
+    const rawWin = Number(req.query.window ?? 14);
+    const windowDays: RollingWindowDays =
+      rawWin === 7 || rawWin === 30 ? rawWin : 14;
+    const domain =
+      typeof req.query.domain === "string" && req.query.domain.trim()
+        ? req.query.domain.trim()
+        : null;
+    const includeResidual =
+      String(req.query.includeResidual ?? "true").toLowerCase() !== "false";
+    const excludeUnverified =
+      String(req.query.excludeUnverified ?? "false").toLowerCase() === "true";
+
+    const result = buildSignalTimeSeries({
+      signals: [...store.signals.values()],
+      feeds: [...store.feeds.values()],
+      bucket,
+      windowDays,
+      domain,
+      includeResidual,
+      excludeUnverified,
+    });
+    res.json(result);
+  });
+
+  router.get("/signals/changepoints", (req, res) => {
+    const rawBucket = String(req.query.bucket ?? "week");
+    const bucket: TimeSeriesBucket =
+      rawBucket === "day" || rawBucket === "month" ? rawBucket : "week";
+    const rawWin = Number(req.query.window ?? 14);
+    const windowDays: RollingWindowDays =
+      rawWin === 7 || rawWin === 30 ? rawWin : 14;
+    const domain =
+      typeof req.query.domain === "string" && req.query.domain.trim()
+        ? req.query.domain.trim()
+        : null;
+    const includeResidual =
+      String(req.query.includeResidual ?? "true").toLowerCase() !== "false";
+    const excludeUnverified =
+      String(req.query.excludeUnverified ?? "false").toLowerCase() === "true";
+    const zThreshold =
+      req.query.zThreshold !== undefined ? Number(req.query.zThreshold) : undefined;
+    const cusumThreshold =
+      req.query.cusumThreshold !== undefined
+        ? Number(req.query.cusumThreshold)
+        : undefined;
+
+    const result = detectSignalChangepoints({
+      signals: [...store.signals.values()],
+      feeds: [...store.feeds.values()],
+      bucket,
+      windowDays,
+      domain,
+      includeResidual,
+      excludeUnverified,
+      zThreshold,
+      cusumThreshold,
+    });
+    res.json(result);
+  });
+
+  router.get("/empirical/cross-correlation", (req, res) => {
+    const indicatorId =
+      typeof req.query.indicator_id === "string" && req.query.indicator_id.trim()
+        ? req.query.indicator_id.trim()
+        : null;
+    const domain =
+      typeof req.query.domain === "string" && req.query.domain.trim()
+        ? req.query.domain.trim()
+        : null;
+    const rawOrigin = String(req.query.data_origin ?? "verified_external");
+    const dataOrigin: ObservationDataOrigin =
+      rawOrigin === "illustrative_seed" ? "illustrative_seed" : "verified_external";
+    const bucket: "day" | "week" =
+      String(req.query.bucket ?? "week") === "day" ? "day" : "week";
+    const maxLagDays =
+      req.query.max_lag_days !== undefined ? Number(req.query.max_lag_days) : undefined;
+    const lagStepDays =
+      req.query.lag_step_days !== undefined
+        ? Number(req.query.lag_step_days)
+        : undefined;
+    const minOverlap =
+      req.query.min_overlap !== undefined ? Number(req.query.min_overlap) : undefined;
+    const excludeUnverified =
+      String(req.query.excludeUnverified ?? "false").toLowerCase() === "true";
+
+    const result = computeEmpiricalCrossCorrelation({
+      signals: [...store.signals.values()],
+      observations: [...store.quantitativeObservations],
+      indicatorId,
+      domain,
+      dataOrigin,
+      bucket,
+      maxLagDays,
+      lagStepDays,
+      minOverlap,
+      excludeUnverified,
+    });
+    res.json(result);
   });
 
   // Comprehensive Report Data Aggregation for PDF Report Generator
@@ -790,6 +1011,7 @@ export function registerSignalsAndAnalysisRoutes(
       calibrationReports: store.getCalibrationReports(),
       quantitativeObservations: [...store.quantitativeObservations],
       foresightScorecards: [...store.foresightScorecards.values()],
+      simulationLabSummary: store.getLatestSimulationLabSummary(),
     });
     res.json(payload);
   });

@@ -154,6 +154,7 @@ export function App() {
   const [comparative, setComparative] = useState<Parameters<typeof AnalysisTab>[0]["comparative"]>(null);
   const [analysisSuite, setAnalysisSuite] = useState<AnalysisSuiteData | null>(null);
   const [reportData, setReportData] = useState<ReportDataPayload | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
   const [sourceGovernanceOverrides, setSourceGovernanceOverrides] = useState<
     import("./types").SourceGovernanceOverride[]
   >([]);
@@ -199,6 +200,7 @@ export function App() {
 
   const refreshAll = useCallback(async () => {
     setWorkspaceError(null);
+    setReportError(null);
     const activeUser = auth.currentUser;
 
     // Fetch static schemas if not loaded
@@ -276,13 +278,24 @@ export function App() {
         }
         if (reportRes.ok) {
           setReportData((await reportRes.json()) as ReportDataPayload);
+          setReportError(null);
+        } else {
+          let detail = `HTTP ${reportRes.status}`;
+          try {
+            const errJson = (await reportRes.json()) as { error?: string };
+            if (errJson?.error) detail = `${detail}: ${errJson.error}`;
+          } catch {
+            // Keep HTTP status fallback
+          }
+          setReportError(detail);
         }
       } catch (err) {
-        setWorkspaceError(
+        const message =
           err instanceof Error
             ? err.message
-            : "Unable to load your persistent Firestore workspace."
-        );
+            : "Unable to load your persistent Firestore workspace.";
+        setWorkspaceError(message);
+        setReportError(message);
       } finally {
         setWorkspaceSyncing(false);
       }
@@ -342,6 +355,16 @@ export function App() {
     }
     if (reportRes.ok) {
       setReportData(await reportRes.json());
+      setReportError(null);
+    } else {
+      let detail = `HTTP ${reportRes.status}`;
+      try {
+        const errJson = (await reportRes.json()) as { error?: string };
+        if (errJson?.error) detail = `${detail}: ${errJson.error}`;
+      } catch {
+        // Keep HTTP status fallback
+      }
+      setReportError(detail);
     }
   }, [schemas]);
 
@@ -614,6 +637,7 @@ export function App() {
         {activeTab === "pdf-reports" && (
           <PdfReportTab
             initialData={reportData}
+            loadError={reportError}
             customPhaseSpace={customPhaseSpace}
             onCustomPhaseSpaceChange={setCustomPhaseSpace}
             onRefreshWorkspace={refreshAll}

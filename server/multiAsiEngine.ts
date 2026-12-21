@@ -1351,7 +1351,7 @@ export async function runMultiAsiPipeline(
     name: input.experiment_name?.trim() || `Multi-ASI ${now.slice(0, 19).replace("T", " ")}`,
     description:
       input.description?.trim() ||
-      `Multi-ASI ecosystem combining ${instances.length} interacting superintelligences across ${metrics.distinct_substrates} substrates and ${metrics.distinct_sponsors} sponsors.`,
+      `Multi-ASI ecosystem combining ${instances.length} interacting ${pluralize(instances.length, "superintelligence")} across ${metrics.distinct_substrates} ${pluralize(metrics.distinct_substrates, "substrate")} and ${metrics.distinct_sponsors} ${pluralize(metrics.distinct_sponsors, "sponsor")}.`,
     generation_method: "multi_asi",
     status: "completed",
     configuration: {

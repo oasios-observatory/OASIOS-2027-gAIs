@@ -136,6 +136,55 @@ function validExperimentPayload(id: string, ownerId: string, status: "pending" |
   };
 }
 
+function validScorecardPayload(
+  id: string,
+  ownerId: string,
+  overrides: Record<string, unknown> = {}
+) {
+  return {
+    id,
+    ownerId,
+    question: "Will a benchmark frontier model exceed 90% on ARC-AGI before 2028?",
+    domain: "technical",
+    issued_date: "2026-12-01",
+    target_date: "2027-12-31",
+    forecast_prob: 0.42,
+    status: "open",
+    resolution_note: "",
+    entered_at: "2026-12-01T12:00:00.000Z",
+    forecast_origin: "prospective",
+    evidence_ref: "https://example.org/evidence/arc-agi",
+    brier_score: null,
+    created_at: "2026-12-01T12:00:00.000Z",
+    updated_at: "2026-12-01T12:00:00.000Z",
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
+function validObservationPayload(
+  id: string,
+  ownerId: string,
+  overrides: Record<string, unknown> = {}
+) {
+  return {
+    id,
+    ownerId,
+    indicator_id: "ind_compute_elasticity",
+    observed_date: "2026-12-01",
+    value: 17.4,
+    unit: "log10 FLOP / USD-yr",
+    source_name: "Epoch AI Registry",
+    source_url: "https://epoch.ai/data",
+    note: "Verified external empirical observation.",
+    data_origin: "verified_external",
+    created_at: "2026-12-01T12:00:00.000Z",
+    createdAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
 if (emulatorRunning) {
   let testEnv: RulesTestEnvironment;
 
@@ -306,5 +355,135 @@ if (emulatorRunning) {
       .authenticatedContext("uid_b", { email_verified: true })
       .firestore();
     await assertFails(getDocs(collection(db, "users", "uid_a", "experiments")));
+  });
+
+  test("13_scorecard_accepts_new_fields_on_create", async () => {
+    const db = testEnv
+      .authenticatedContext("uid_a", { email_verified: true })
+      .firestore();
+    const ref = doc(db, "users", "uid_a", "scorecards", "sc_new_fields");
+    await assertSucceeds(setDoc(ref, validScorecardPayload("sc_new_fields", "uid_a")));
+    await assertSucceeds(getDoc(ref));
+  });
+
+  test("14_scorecard_rejects_unknown_key_on_create", async () => {
+    const db = testEnv
+      .authenticatedContext("uid_a", { email_verified: true })
+      .firestore();
+    await assertFails(
+      setDoc(
+        doc(db, "users", "uid_a", "scorecards", "sc_unknown"),
+        validScorecardPayload("sc_unknown", "uid_a", { unexpectedField: "nope" })
+      )
+    );
+  });
+
+  test("15_scorecard_rejects_invalid_forecast_origin", async () => {
+    const db = testEnv
+      .authenticatedContext("uid_a", { email_verified: true })
+      .firestore();
+    await assertFails(
+      setDoc(
+        doc(db, "users", "uid_a", "scorecards", "sc_bad_origin"),
+        validScorecardPayload("sc_bad_origin", "uid_a", { forecast_origin: "speculated" })
+      )
+    );
+  });
+
+  test("16_scorecard_freezes_forecast_fields_and_allows_resolution_updates", async () => {
+    const db = testEnv
+      .authenticatedContext("uid_a", { email_verified: true })
+      .firestore();
+    const ref = doc(db, "users", "uid_a", "scorecards", "sc_update");
+    await assertSucceeds(setDoc(ref, validScorecardPayload("sc_update", "uid_a")));
+
+    await assertFails(
+      updateDoc(ref, {
+        forecast_prob: 0.75,
+        updated_at: "2026-12-02T00:00:00.000Z",
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      updateDoc(ref, {
+        forecast_origin: "retrospective",
+        updated_at: "2026-12-02T00:00:00.000Z",
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      updateDoc(ref, {
+        entered_at: "2026-12-02T00:00:00.000Z",
+        updated_at: "2026-12-02T00:00:00.000Z",
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    await assertSucceeds(
+      updateDoc(ref, {
+        status: "resolved_yes",
+        resolution_note: "Threshold met on official evaluation.",
+        brier_score: 0.3364,
+        updated_at: "2026-12-03T00:00:00.000Z",
+        updatedAt: serverTimestamp(),
+      })
+    );
+  });
+
+  test("17_scorecard_rejects_client_createdAt_not_equal_request_time", async () => {
+    const db = testEnv
+      .authenticatedContext("uid_a", { email_verified: true })
+      .firestore();
+    await assertFails(
+      setDoc(
+        doc(db, "users", "uid_a", "scorecards", "sc_bad_ts"),
+        validScorecardPayload("sc_bad_ts", "uid_a", {
+          createdAt: new Date("2020-01-01T00:00:00.000Z"),
+        })
+      )
+    );
+  });
+
+  test("18_observation_accepts_valid_data_origin_and_round_trips", async () => {
+    const db = testEnv
+      .authenticatedContext("uid_a", { email_verified: true })
+      .firestore();
+    const verifiedRef = doc(db, "users", "uid_a", "empiricalObservations", "obs_verified");
+    const seedRef = doc(db, "users", "uid_a", "empiricalObservations", "obs_seed");
+    const legacyRef = doc(db, "users", "uid_a", "empiricalObservations", "obs_legacy");
+
+    await assertSucceeds(
+      setDoc(verifiedRef, validObservationPayload("obs_verified", "uid_a", { data_origin: "verified_external" }))
+    );
+    await assertSucceeds(
+      setDoc(seedRef, validObservationPayload("obs_seed", "uid_a", { data_origin: "illustrative_seed" }))
+    );
+
+    const legacyPayload = validObservationPayload("obs_legacy", "uid_a") as Record<string, unknown>;
+    delete legacyPayload.data_origin;
+    await assertSucceeds(setDoc(legacyRef, legacyPayload));
+
+    const verifiedSnap = await assertSucceeds(getDoc(verifiedRef));
+    const seedSnap = await assertSucceeds(getDoc(seedRef));
+    if (verifiedSnap.data()?.data_origin !== "verified_external") {
+      throw new Error("Expected verified_external data_origin to round-trip.");
+    }
+    if (seedSnap.data()?.data_origin !== "illustrative_seed") {
+      throw new Error("Expected illustrative_seed data_origin to round-trip.");
+    }
+  });
+
+  test("19_observation_rejects_invalid_data_origin", async () => {
+    const db = testEnv
+      .authenticatedContext("uid_a", { email_verified: true })
+      .firestore();
+    await assertFails(
+      setDoc(
+        doc(db, "users", "uid_a", "empiricalObservations", "obs_bad_origin"),
+        validObservationPayload("obs_bad_origin", "uid_a", {
+          data_origin: "unverified_guess",
+        })
+      )
+    );
   });
 }

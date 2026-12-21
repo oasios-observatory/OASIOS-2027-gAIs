@@ -588,12 +588,32 @@ export interface SignalItem {
   source_name: string;
   source_url: string | null;
   publication_date: string | null;
+  collection_date?: string;
+  created_at?: string;
   signal_type: string;
   classification: string;
+  classifications?: string[];
+  domain_scores?: Record<string, number>;
   relevance_score: number;
   confidence_score: number;
   content: string;
   content_hash?: string;
+  direction_profile?: {
+    overall_polarity: "positive" | "negative" | "neutral";
+    rationale: string;
+    dimensions: Record<
+      string,
+      {
+        dimension: string;
+        section: string;
+        direction: "positive" | "negative" | "neutral";
+        strength: number;
+        rationale: string;
+        matched_cues: string[];
+      }
+    >;
+    extracted_at_version: string;
+  };
   canonical_identifiers?: string[];
   research_question_ids?: string[];
   ontology_status?: "mapped" | "quarantined";
@@ -1133,6 +1153,7 @@ export interface AnalysisSuiteData {
       confidence_score: number;
       publication_date: string | null;
       linked_scenarios: number;
+      linked_scenario_ids?: string[];
     }>;
     source_breakdown: Array<{
       source_name: string;

@@ -1232,12 +1232,15 @@ export function deriveRegimeTags(parameters: ParameterConfig): string[] {
   const conc = parameters.technological_concentration;
   const emg = parameters.asi_emergence;
 
-  if (
-    cap.pace === "rapid" ||
-    cap.pace === "discontinuous" ||
-    emg.takeoff_speed === "hard_months" ||
-    emg.takeoff_speed === "acute_days"
-  ) {
+  const isFastTakeoffSpeed =
+    emg.takeoff_speed === "hard_months" || emg.takeoff_speed === "acute_days";
+  const isRapidPace = cap.pace === "rapid" || cap.pace === "discontinuous";
+  const isFastTakeoffRegime =
+    emg.takeoff_speed !== "soft_multi_decade" &&
+    ((isFastTakeoffSpeed && cap.horizon_years <= 25) ||
+      (isRapidPace && cap.horizon_years <= 20));
+
+  if (isFastTakeoffRegime) {
     tags.push("fast_takeoff_regime");
   } else {
     tags.push("gradual_transition_regime");

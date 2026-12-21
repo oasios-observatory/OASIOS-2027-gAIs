@@ -215,6 +215,10 @@ function buildFeedDoc(uid: string, feed: FeedSourceItem) {
 }
 
 function buildObservationDoc(uid: string, obs: QuantitativeObservation) {
+  const dataOrigin =
+    obs.data_origin === "illustrative_seed"
+      ? "illustrative_seed"
+      : "verified_external";
   return {
     id: sanitizeId(obs.id),
     ownerId: uid,
@@ -225,6 +229,7 @@ function buildObservationDoc(uid: string, obs: QuantitativeObservation) {
     source_name: trimStr(obs.source_name, 200, "Manual Entry") || "Manual Entry",
     source_url: trimStr(obs.source_url ?? "", 1000),
     note: trimStr(obs.note ?? "", 600),
+    data_origin: dataOrigin,
     created_at: trimStr(obs.created_at, 64, new Date().toISOString()),
     createdAt: serverTimestamp(),
   };

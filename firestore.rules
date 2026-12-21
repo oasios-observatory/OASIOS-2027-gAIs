@@ -425,6 +425,7 @@ service cloud.firestore {
           'source_name',
           'source_url',
           'note',
+          'data_origin',
           'created_at',
           'createdAt'
         ]) &&
@@ -442,6 +443,7 @@ service cloud.firestore {
         data.source_name is string && data.source_name.size() >= 1 && data.source_name.size() <= 200 &&
         data.source_url is string && data.source_url.size() <= 1000 &&
         data.note is string && data.note.size() <= 600 &&
+        (!('data_origin' in data) || data.data_origin in ['verified_external', 'illustrative_seed']) &&
         data.created_at is string && data.created_at.size() <= 64 &&
         data.createdAt == request.time;
     }

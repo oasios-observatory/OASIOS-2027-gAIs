@@ -1,12 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  FIGURE_3A_X_AXIS,
+  FIGURE_3A_Y_AXIS,
   buildCrossMethodInsight,
   buildLimitationsGuide,
   buildObservatoryHealth,
   buildPhasedScenarioBriefings,
   buildReportExplanations,
   computeTrajectoryUncertaintySummary,
+  formatOptimizerFormula,
   selectExemplarScenarios,
   type EnrichedScenarioItem,
   type ReportDataPayload,
@@ -641,4 +644,44 @@ test("Executive Synthesis separates horizon from deception risk, uses ASCII rho,
   const explOver100 = buildReportExplanations(payload, scenarios, [], "all");
   assert.match(explOver100.signalTable, /sum to 118\.4% \(>100%\)/);
 });
+
+test("Phase 2 regressions: Figure 3A commentary matches actual axes, executiveSynthesis splits into 3 paragraphs, and optimizer formulas stay distinct", () => {
+  const scenarios = [
+    makeScenario("s1", "speculative"),
+    makeScenario("s2", "evidence_based"),
+    makeScenario("s3", "genetic"),
+  ];
+  const payload = makeReportPayload(scenarios);
+  const expl = buildReportExplanations(payload, scenarios, [], "all");
+
+  // Figure 3A axis labels & commentary stay coupled
+  assert.ok(
+    expl.phaseSpaceAndRegimeGraph.includes(`${FIGURE_3A_X_AXIS} vs. ${FIGURE_3A_Y_AXIS}`),
+    `Expected Figure 3A explanation to include "${FIGURE_3A_X_AXIS} vs. ${FIGURE_3A_Y_AXIS}"`,
+  );
+  assert.doesNotMatch(expl.phaseSpaceAndRegimeGraph, /Target Horizon vs\. Alignment Maturity/);
+
+  // Executive synthesis broken into 2-3 concise paragraphs
+  const paragraphs = expl.executiveSynthesis.split(/\n{2,}/).filter((p) => p.trim().length > 0);
+  assert.ok(paragraphs.length >= 2 && paragraphs.length <= 3, `Expected 2-3 paragraphs, got ${paragraphs.length}`);
+
+  // Table 5C optimizer formula distinguishes balanced vs max_novelty even when significance_formula matches
+  const sharedSig = "0.5*|horizon-mean| + 0.5*risk";
+  const balancedFormula = formatOptimizerFormula({
+    weights: { novelty: 0.3, diversity: 0.25, consistency: 0.25, significance: 0.2 },
+    significance_formula: sharedSig,
+    selection_bias_note: "Balanced frontier weighting.",
+  });
+  const maxNoveltyFormula = formatOptimizerFormula({
+    weights: { novelty: 0.48, diversity: 0.27, consistency: 0.15, significance: 0.1 },
+    significance_formula: sharedSig,
+    selection_bias_note: "Novelty-heavy exploration.",
+  });
+  assert.notEqual(balancedFormula, maxNoveltyFormula);
+  assert.match(balancedFormula, /0\.30\*Nov \+ 0\.25\*Div \+ 0\.25\*Con \+ 0\.20\*Sig/);
+  assert.match(maxNoveltyFormula, /0\.48\*Nov \+ 0\.27\*Div \+ 0\.15\*Con \+ 0\.10\*Sig/);
+  assert.match(balancedFormula, /Balanced frontier weighting\./);
+  assert.match(maxNoveltyFormula, /Novelty-heavy exploration\./);
+});
+
 

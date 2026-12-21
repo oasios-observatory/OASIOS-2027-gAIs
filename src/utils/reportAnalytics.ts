@@ -20,6 +20,25 @@ import type {
   TrendValidationSummary,
 } from "../types";
 
+export const FIGURE_3A_X_AXIS = "Alignment Maturity";
+export const FIGURE_3A_Y_AXIS = "Deception Risk";
+
+export function formatOptimizerFormula(opt: {
+  weights: {
+    novelty: number;
+    diversity: number;
+    consistency: number;
+    significance: number;
+  };
+  significance_formula: string;
+  selection_bias_note?: string;
+}): string {
+  const w = opt.weights;
+  const composite = `Composite = ${w.novelty.toFixed(2)}*Nov + ${w.diversity.toFixed(2)}*Div + ${w.consistency.toFixed(2)}*Con + ${w.significance.toFixed(2)}*Sig`;
+  const bias = opt.selection_bias_note ? ` | Bias: ${opt.selection_bias_note}` : "";
+  return `${composite} | Sig = ${opt.significance_formula}${bias}`;
+}
+
 export interface SignalClassificationStat {
   classification: string;
   is_residual?: boolean;
@@ -181,8 +200,169 @@ export interface ReportDataPayload {
   external_validity?: ExternalValiditySummary;
   research_question_balance?: ResearchQuestionBalanceSummary;
   trajectory_uncertainty_summary?: TrajectoryUncertaintyReportSummary;
+  simulation_lab_summary?: ReportSimulationLabSummary | null;
+  time_series_dynamics?: ReportTimeSeriesDynamics | null;
   exemplar_scenarios: ExemplarScenarioItem[];
   scenarios: EnrichedScenarioItem[];
+}
+
+export interface ReportSimulationLabSummary {
+  id: string;
+  label: string;
+  saved_at: string;
+  manifest: {
+    manifest_id: string;
+    seed: number;
+    replicates: number;
+    engine_version: string;
+    corpus_sha256: string;
+    config_hash: string;
+    git_commit: string | null;
+    timestamp: string;
+    source_mode: string;
+    target_metric: string;
+    condition_target: string;
+    sample_size: number;
+    corpus_count_used: number;
+    synthetic_count_used: number;
+    heatmap_x_param: string;
+    heatmap_y_param: string;
+    heatmap_resolution: number;
+    heatmap_metric: string;
+  };
+  replication_headline: {
+    replicates: number;
+    target_metric: string;
+    target_mean: { mean: number; median: number; iqr_low: number; iqr_high: number; ci95_low: number; ci95_high: number };
+    max_alignment_lag: { mean: number; median: number; ci95_low: number; ci95_high: number };
+    peak_flashpoint_risk: { mean: number; median: number; ci95_low: number; ci95_high: number };
+    horizon_years: { mean: number; median: number; ci95_low: number; ci95_high: number };
+    deception_risk: { mean: number; median: number; ci95_low: number; ci95_high: number };
+    repair_rate_pct: { mean: number; median: number; ci95_low: number; ci95_high: number };
+  };
+  attractors_summary: {
+    selected_k: number;
+    silhouette_score: number;
+    mean_pairwise_gower: number;
+    basins: Array<{
+      cluster_id: number;
+      label: string;
+      share_pct: number;
+      mean_horizon_years: number;
+      mean_peak_flashpoint: number;
+      dominant_transition_regime: string;
+    }>;
+  };
+  top_sensitivity: Array<{
+    key: string;
+    label: string;
+    param_type: string;
+    mu_star: number;
+    sigma: number;
+    normalized_importance: number;
+  }>;
+  heatmap_summary: {
+    x_label: string;
+    y_label: string;
+    resolution: number;
+    metric: string;
+    min_value: number;
+    max_value: number;
+    repair_cell_count: number;
+    ridge_summary: string;
+    top_tipping_edges: Array<{
+      from_x: number;
+      from_y: number;
+      to_x: number;
+      to_y: number;
+      delta: number;
+      regime_changed: boolean;
+      from_regime?: string;
+      to_regime?: string;
+    }>;
+    basin_counts: Array<{ label: string; count: number; share_pct: number }>;
+  };
+  method_comparison?: Array<{
+    method: string;
+    n: number;
+    mean_horizon_years: number;
+    mean_alignment_maturity: number;
+    mean_deception_risk: number;
+    mean_peak_flashpoint_risk: number;
+    repair_rate_pct: number;
+  }>;
+  disclosure: string;
+}
+
+export interface ReportTimeSeriesDynamics {
+  parameters: {
+    bucket: string;
+    window_days: number;
+    rolling_window_bins: number;
+    include_residual: boolean;
+    exclude_unverified: boolean;
+    z_threshold: number;
+    cusum_threshold: number;
+    max_lag_days: number;
+    lag_step_days: number;
+    min_overlap: number;
+    data_origin_scope: "verified_external";
+  };
+  date_range: { start: string | null; end: string | null };
+  summary: {
+    total_raw_signals: number;
+    total_deduplicated_signals: number;
+    total_duplicates_excluded: number;
+    total_buckets: number;
+    non_empty_buckets: number;
+    mean_count_per_bucket: number;
+    mean_diversity_adjusted_per_bucket: number;
+    distinct_sources: number;
+    distinct_independence_groups: number;
+    unverified_share_pct: number;
+    velocity_count: { slope_per_bucket: number; slope_per_day: number; r_squared: number; direction: string };
+    velocity_diversity_adjusted: { slope_per_bucket: number; slope_per_day: number; r_squared: number; direction: string };
+  };
+  series: Array<{
+    bucket: string;
+    count: number;
+    raw_count: number;
+    diversity_adjusted_count: number;
+    rolling_count: number;
+    bias_flags: string[];
+  }>;
+  feed_coverage_bias: Array<{
+    bucket: string;
+    flags: string[];
+    count: number;
+    top_source: string | null;
+    top_source_share_pct: number;
+    note: string;
+  }>;
+  changepoints: Array<{
+    bucket: string;
+    direction: "up" | "down";
+    kind: string;
+    count: number;
+    diversity_adjusted_count: number;
+    z_score: number;
+    cusum_score: number;
+    top_domains: Array<{ domain: string; count: number; share_pct: number }>;
+    top_signals: Array<{ title: string; source_name: string }>;
+  }>;
+  cross_correlations: Array<{
+    status: "ok" | "insufficient_data";
+    reason: string | null;
+    indicator_id: string | null;
+    data_origin: string;
+    max_overlap_n: number;
+    min_overlap: number;
+    best_lag_days: number | null;
+    best_spearman_rho: number | null;
+    best_pearson_r: number | null;
+  }>;
+  illustrative_seed_excluded_count: number;
+  methodology_note: string;
 }
 
 export function computeTrajectoryUncertaintySummary(
@@ -858,15 +1038,18 @@ export function buildReportExplanations(
   const reconciliationNote = buildHistoricalReconciliationNote(data);
   const executiveSynthesis = [
     `This dossier synthesizes ${summary.scenarios} structured scenario runs (similarity-adjusted n_eff=${formatNum(summary.n_eff_total ?? summary.scenarios, 1)}) across ${summary.experiments} experiments (raw first-pass: ${rawFirstPassCount}/${summary.scenarios} [${rawFirstPassRate}%], post-repair pass: ${wellFormedCount}/${summary.scenarios} [${wellFormedRate}%], unresolved failures: ${summary.rejected_scenarios} [${rejectionRate}%]; ${summary.total_repairs_applied} repairs${repairBreakdownText}) alongside ${summary.signals} external weak signals from ${summary.active_sources} sources (${summary.independence_groups ?? "?"} independence groups) and ${summary.provenance_links} provenance links.`,
-    genModelSummary.detailText,
-    crossMethod.insightNarrative,
-    leadingDomainClass
-      ? `Among substantive domain classes, ${leadingDomainClass.classification} leads (${leadingDomainClass.count} signals, ${leadingDomainClass.share}% share, mean relevance ${formatNum(leadingDomainClass.mean_relevance, 3)}), while ${residualClass?.count ?? 0} non-domain or unclassified residual items fall into general_weak_signal (${residualClass?.share ?? 0}%) and are excluded from substantive anchoring in ${methodFilter === "all" ? "prior generation" : methodLabel}.`
-      : "",
-    reconciliationNote,
+    [genModelSummary.detailText, crossMethod.insightNarrative].filter(Boolean).join(" "),
+    [
+      leadingDomainClass
+        ? `Among substantive domain classes, ${leadingDomainClass.classification} leads (${leadingDomainClass.count} signals, ${leadingDomainClass.share}% share, mean relevance ${formatNum(leadingDomainClass.mean_relevance, 3)}), while ${residualClass?.count ?? 0} non-domain or unclassified residual items fall into general_weak_signal (${residualClass?.share ?? 0}%) and are excluded from substantive anchoring in ${methodFilter === "all" ? "prior generation" : methodLabel}.`
+        : "",
+      reconciliationNote,
+    ]
+      .filter(Boolean)
+      .join(" "),
   ]
     .filter(Boolean)
-    .join(" ");
+    .join("\n\n");
 
   const benchmark = sig.classifier_benchmark;
   const gateFnrText =
@@ -967,7 +1150,7 @@ export function buildReportExplanations(
     .join(" ");
 
   const phaseSpaceAndRegimeGraph = [
-    `Figure 3A projects ${sc.phase_space_points.length} generated trajectories onto Target Horizon vs. Alignment Maturity; Figures 3B and 3C break down emergence modes, takeoff speeds, and deterministically mapped regime tags.`,
+    `Figure 3A projects ${sc.phase_space_points.length} generated trajectories onto ${FIGURE_3A_X_AXIS} vs. ${FIGURE_3A_Y_AXIS}; Figures 3B and 3C break down emergence modes, takeoff speeds, and deterministically mapped regime tags.`,
     topEmergence && topTakeoff
       ? `Modal emergence mode is ${topEmergence.category} (${topEmergence.total} scenarios, ${topEmergence.share}%); modal takeoff speed is ${topTakeoff.category} (${topTakeoff.total}, ${topTakeoff.share}%).`
       : "",

@@ -15,6 +15,14 @@ import {
   type GenerationMetric,
 } from "./evolutionEngine.ts";
 import {
+  MAX_SAVED_SWEEP_SUMMARIES,
+  getLatestSimulationLabSummary as pickLatestSweepSummary,
+  registerSimulationSweepReader,
+  summarizeSweepForStorage,
+  type SavedSimulationSweepSummary,
+  type SweepAnalysisResult,
+} from "./simulationSweepEngine.ts";
+import {
   assertSafePublicUrl,
   createBuiltinFeedCatalog,
   fetchFeedItems,
@@ -107,6 +115,7 @@ interface PersistedStoreSnapshot {
   foresightScorecards?: ForesightScorecard[];
   deletedBuiltinFeedIds?: string[];
   sourceGovernanceOverrides?: SourceGovernanceOverride[];
+  simulationSweeps?: SavedSimulationSweepSummary[];
 }
 
 const STORE_FILE_PATH = path.resolve(
@@ -154,6 +163,7 @@ export class OasiosStore {
   readonly validationResults: ValidationRecord[] = [];
   readonly quantitativeObservations: QuantitativeObservation[] = [];
   readonly foresightScorecards = new Map<string, ForesightScorecard>();
+  readonly simulationSweeps: SavedSimulationSweepSummary[] = [];
   private readonly storeFilePath: string;
   private readonly seedFilePath: string | null;
   private seeded = false;
@@ -382,6 +392,15 @@ export class OasiosStore {
         this.foresightScorecards.set(sc.id, sc);
       }
 
+      this.simulationSweeps.length = 0;
+      if (Array.isArray(parsed.simulationSweeps)) {
+        const sortedSweeps = [...parsed.simulationSweeps]
+          .filter((sw): sw is SavedSimulationSweepSummary => Boolean(sw && typeof sw.id === "string" && sw.manifest))
+          .sort((a, b) => (b.saved_at ?? "").localeCompare(a.saved_at ?? ""))
+          .slice(0, MAX_SAVED_SWEEP_SUMMARIES);
+        this.simulationSweeps.push(...sortedSweeps);
+      }
+
       if (legacyMigrated) {
         this.saveToDisk();
       }
@@ -440,8 +459,9 @@ export class OasiosStore {
         foresightScorecards: [...this.foresightScorecards.values()],
         deletedBuiltinFeedIds: [...this.deletedBuiltinFeedIds],
         sourceGovernanceOverrides: [...this.sourceGovernanceOverrides.values()],
+        simulationSweeps: this.simulationSweeps.slice(0, MAX_SAVED_SWEEP_SUMMARIES),
       };
-      const tmpPath = `${this.storeFilePath}.tmp`;
+      const tmpPath = `${this.storeFilePath}.${process.pid}.${Date.now()}.tmp`;
       fs.writeFileSync(tmpPath, JSON.stringify(snapshot, null, 2), "utf-8");
       fs.renameSync(tmpPath, this.storeFilePath);
     } catch (err) {
@@ -2348,6 +2368,39 @@ export class OasiosStore {
       isNewExperiment: true,
     };
   }
+
+  getSimulationSweeps(): SavedSimulationSweepSummary[] {
+    return [...this.simulationSweeps]
+      .sort((a, b) => b.saved_at.localeCompare(a.saved_at))
+      .slice(0, MAX_SAVED_SWEEP_SUMMARIES);
+  }
+
+  getLatestSimulationLabSummary(): SavedSimulationSweepSummary | null {
+    return pickLatestSweepSummary(this.simulationSweeps);
+  }
+
+  saveSimulationSweep(
+    result: SweepAnalysisResult,
+    label?: string
+  ): SavedSimulationSweepSummary {
+    const summary = summarizeSweepForStorage(result, label);
+    this.simulationSweeps.unshift(summary);
+    this.simulationSweeps.sort((a, b) => b.saved_at.localeCompare(a.saved_at));
+    if (this.simulationSweeps.length > MAX_SAVED_SWEEP_SUMMARIES) {
+      this.simulationSweeps.length = MAX_SAVED_SWEEP_SUMMARIES;
+    }
+    this.saveToDisk();
+    return summary;
+  }
+
+  deleteSimulationSweep(id: string): boolean {
+    const idx = this.simulationSweeps.findIndex((s) => s.id === id);
+    if (idx < 0) return false;
+    this.simulationSweeps.splice(idx, 1);
+    this.saveToDisk();
+    return true;
+  }
 }
 
 export const store = new OasiosStore();
+registerSimulationSweepReader(() => store.getSimulationSweeps());

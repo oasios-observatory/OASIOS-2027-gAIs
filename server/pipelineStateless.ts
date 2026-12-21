@@ -37,6 +37,16 @@ import {
   reprocessSignalRecord,
 } from "./signalEngine.ts";
 import {
+  getLatestSimulationLabSummary,
+  type SavedSimulationSweepSummary,
+} from "./simulationSweepEngine.ts";
+import {
+  buildSignalTimeSeries,
+  computeEmpiricalCrossCorrelation,
+  detectSignalChangepoints,
+  type CrossCorrelationResult,
+} from "./timeSeriesEngine.ts";
+import {
   ensureScenarioTemporalAndUncertainty,
   summarizeCorpusTrajectoryAndUncertainty,
 } from "./trajectoryEngine.ts";
@@ -1035,6 +1045,7 @@ export function buildReportDataPayload(input: {
   calibrationReports: Array<Record<string, unknown> & { filename: string }>;
   quantitativeObservations?: QuantitativeObservation[];
   foresightScorecards?: ForesightScorecard[];
+  simulationLabSummary?: SavedSimulationSweepSummary | null;
 }) {
   const experiments = input.experiments;
   const scenarios = [...input.scenarios]
@@ -1299,6 +1310,74 @@ export function buildReportDataPayload(input: {
     research_question_balance: suite.research_question_balance,
     trajectory_uncertainty_summary:
       summarizeCorpusTrajectoryAndUncertainty(scenarios),
+    simulation_lab_summary:
+      input.simulationLabSummary !== undefined
+        ? input.simulationLabSummary
+        : getLatestSimulationLabSummary(),
+    time_series_dynamics: (() => {
+      const obsList = input.quantitativeObservations ?? [];
+      const ts = buildSignalTimeSeries({
+        signals,
+        bucket: "week",
+        windowDays: 14,
+        includeResidual: true,
+        excludeUnverified: false,
+      });
+      const cp = detectSignalChangepoints({
+        signals,
+        bucket: "week",
+        windowDays: 14,
+        includeResidual: true,
+        excludeUnverified: false,
+        zThreshold: 2.0,
+        cusumThreshold: 3.0,
+      });
+      const distinctIndicators = [
+        ...new Set(obsList.map((o) => o.indicator_id).filter(Boolean)),
+      ]
+        .sort()
+        .slice(0, 6);
+      const crossCorrelations: CrossCorrelationResult[] = distinctIndicators.map(
+        (indicatorId) =>
+          computeEmpiricalCrossCorrelation({
+            signals,
+            observations: obsList,
+            indicatorId,
+            dataOrigin: "verified_external",
+            bucket: "week",
+            maxLagDays: 60,
+            lagStepDays: 7,
+            minOverlap: 6,
+            excludeUnverified: false,
+          })
+      );
+      const illustrativeSeedExcludedCount = obsList.filter(
+        (o) => o.data_origin === "illustrative_seed"
+      ).length;
+      return {
+        parameters: {
+          bucket: ts.bucket,
+          window_days: ts.window_days,
+          rolling_window_bins: ts.rolling_window_bins,
+          include_residual: ts.include_residual,
+          exclude_unverified: ts.exclude_unverified,
+          z_threshold: cp.z_threshold,
+          cusum_threshold: cp.cusum_threshold,
+          max_lag_days: 60,
+          lag_step_days: 7,
+          min_overlap: 6,
+          data_origin_scope: "verified_external" as const,
+        },
+        date_range: ts.date_range,
+        summary: ts.summary,
+        series: ts.series.slice(-36),
+        feed_coverage_bias: ts.feed_coverage_bias.slice(-12),
+        changepoints: cp.changepoints.slice(-12),
+        cross_correlations: crossCorrelations,
+        illustrative_seed_excluded_count: illustrativeSeedExcludedCount,
+        methodology_note: `${ts.methodology_note} Cross-correlations strictly use verified_external observations only (${illustrativeSeedExcludedCount} illustrative_seed rows excluded).`,
+      };
+    })(),
     exemplar_scenarios: exemplarScenarios,
     scenarios: enrichedScenarios,
   };

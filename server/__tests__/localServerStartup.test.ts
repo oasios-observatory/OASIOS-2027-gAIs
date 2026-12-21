@@ -4,7 +4,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { createOasiosApp, loadDotEnvFile, resolveHost } from "../../server.ts";
+import { createOasiosApp, loadDotEnvFile, resolveHost, resolvePort } from "../../server.ts";
 import { renderNarrativePrompt } from "../scenarioEngine.ts";
 import {
   isStartupFeedSyncEnabled,
@@ -115,17 +115,70 @@ test("loadDotEnvFile loads .env keys without overwriting explicit process.env ov
   }
 });
 
-test("resolveHost respects HOST env var while keeping 0.0.0.0 container default", () => {
-  const prevHost = process.env.HOST;
-  try {
-    delete process.env.HOST;
-    assert.equal(resolveHost(), "0.0.0.0");
+test("resolveHost defaults to 127.0.0.1 and keeps 0.0.0.0 opt-in via HOST or --host", () => {
+  assert.equal(resolveHost([], {}), "127.0.0.1");
+  assert.equal(resolveHost([], { HOST: "0.0.0.0" }), "0.0.0.0");
+  assert.equal(resolveHost([], { HOST: "192.0.2.10" }), "192.0.2.10");
+  assert.equal(resolveHost(["--host", "0.0.0.0"], { HOST: "127.0.0.1" }), "0.0.0.0");
+});
 
-    process.env.HOST = "127.0.0.1";
-    assert.equal(resolveHost(), "127.0.0.1");
+test("resolvePort logs a warning when overriding port 8080 to 3000", () => {
+  const warnings: string[] = [];
+  assert.equal(resolvePort(["--port", "8080"], {}, (m) => warnings.push(m)), 3000);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /8080/);
+
+  warnings.length = 0;
+  assert.equal(resolvePort([], { PORT: "8080" }, (m) => warnings.push(m)), 3000);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /8080/);
+
+  warnings.length = 0;
+  assert.equal(resolvePort([], { PORT: "3005" }, (m) => warnings.push(m)), 3005);
+  assert.equal(warnings.length, 0);
+});
+
+test("JSON body parser enforces 2mb default while permitting >2mb on database transfer endpoints", async () => {
+  const app = createOasiosApp({ isProd: true, distDir: os.tmpdir() });
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+  try {
+    const addr = server.address();
+    assert.ok(addr && typeof addr !== "string");
+    const base = `http://127.0.0.1:${addr.port}`;
+    const oversized = JSON.stringify({ pad: "a".repeat(2.2 * 1024 * 1024) });
+
+    const normalRes = await fetch(`${base}/api/experiments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: oversized,
+    });
+    assert.equal(normalRes.status, 413);
+    assert.match(((await normalRes.json()) as { error: string }).error, /2MB/);
+
+    const transferRes = await fetch(`${base}/api/database/import`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: oversized,
+    });
+    // Reaches route handler and fails bundle schema validation (400), not 413
+    assert.equal(transferRes.status, 400);
+
+    const reportRes = await fetch(`${base}/api/pipeline/report-data`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: oversized,
+    });
+    assert.notEqual(reportRes.status, 413);
+
+    const suiteRes = await fetch(`${base}/api/pipeline/analysis-suite`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: oversized,
+    });
+    assert.notEqual(suiteRes.status, 413);
   } finally {
-    if (prevHost === undefined) delete process.env.HOST;
-    else process.env.HOST = prevHost;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
 

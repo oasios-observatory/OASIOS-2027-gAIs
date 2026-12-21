@@ -38,6 +38,14 @@ test("isPrivateOrReservedIp blocks all private, special-use, documentation, benc
     "::ffff:7f00:1",
     "::ffff:c000:0201",
     "::ffff:c612:0001",
+    "::127.0.0.1",
+    "::8.8.8.8",
+    "::c0a8:0101",
+    "2002:7f00:0001::1",
+    "2002:0a00:0001::",
+    "2001:0000:4136:e378:8000:63bf:3fff:fdd2",
+    "64:ff9b::127.0.0.1",
+    "64:ff9b::93.184.216.34",
   ];
   for (const ip of blocked) {
     assert.equal(isPrivateOrReservedIp(ip), true, `Expected ${ip} to be blocked`);
@@ -77,6 +85,17 @@ test("hostname resolving to a private or reserved address is refused", async () 
       ]),
     /restricted network address/
   );
+  for (const host of [
+    "http://localhost./feed",
+    "http://sub.localhost../feed",
+    "https://printer.local./rss",
+    "https://metadata.internal./latest",
+  ]) {
+    await assert.rejects(
+      () => assertSafePublicUrl(host, async () => [{ address: "93.184.216.34", family: 4 }]),
+      /Local or internal hostnames are not permitted/
+    );
+  }
 });
 
 test("DNS-rebinding resolver returning public then private IP pins connection to the first vetted IP", async () => {
