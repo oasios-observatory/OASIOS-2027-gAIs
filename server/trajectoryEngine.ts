@@ -832,7 +832,9 @@ export function ensureScenarioTemporalAndUncertainty(
 export function summarizeCorpusTrajectoryAndUncertainty(
   rawScenarios: ScenarioRecord[]
 ): TrajectoryUncertaintyReportSummary {
-  const scenarios = rawScenarios.map(ensureScenarioTemporalAndUncertainty);
+  const scenarios = rawScenarios
+    .filter((s) => s.generation_method !== "controlled")
+    .map(ensureScenarioTemporalAndUncertainty);
   const n = scenarios.length;
 
   const epistemicCounts: Record<EpistemicSource, number> = {

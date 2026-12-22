@@ -428,6 +428,7 @@ export function ScenarioPhaseSpaceScatter({
     includeInReport: false,
   });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showControlled, setShowControlled] = useState(true);
 
   const activeConfig = customConfig ?? localConfig;
   const updateConfig = (patch: Partial<CustomPhaseSpaceConfig>) => {
@@ -439,6 +440,19 @@ export function ScenarioPhaseSpaceScatter({
     }
   };
 
+  const controlledCount = useMemo(
+    () => points.filter((p) => p.generation_method === "controlled").length,
+    [points]
+  );
+
+  const visiblePoints = useMemo(
+    () =>
+      showControlled
+        ? points
+        : points.filter((p) => p.generation_method !== "controlled"),
+    [points, showControlled]
+  );
+
   const activePreset = PHASE_PRESETS.find(
     (p) =>
       p.xKey === activeConfig.xKey &&
@@ -448,17 +462,59 @@ export function ScenarioPhaseSpaceScatter({
 
   const layout = useMemo(
     () =>
-      computePhaseSpaceLayout(points, activeConfig.xKey, activeConfig.yKey),
-    [points, activeConfig.xKey, activeConfig.yKey]
+      computePhaseSpaceLayout(
+        visiblePoints,
+        activeConfig.xKey,
+        activeConfig.yKey
+      ),
+    [visiblePoints, activeConfig.xKey, activeConfig.yKey]
   );
 
   const sizeScale = useMemo(
-    () => buildPhaseSpaceSizeScale(points, activeConfig.sizeKey),
-    [points, activeConfig.sizeKey]
+    () => buildPhaseSpaceSizeScale(visiblePoints, activeConfig.sizeKey),
+    [visiblePoints, activeConfig.sizeKey]
   );
 
   const activePoint =
-    points.find((p) => p.id === selectedId) ?? points[0] ?? null;
+    visiblePoints.find((p) => p.id === selectedId) ?? visiblePoints[0] ?? null;
+
+  const interpolationTracks = useMemo(() => {
+    if (!showControlled) return [];
+    const groups = new Map<
+      string,
+      Array<{
+        xNorm: number;
+        yNorm: number;
+        stepIndex: number;
+        t: number;
+        point: PhaseSpacePoint;
+      }>
+    >();
+    for (const pos of layout.positioned) {
+      const pt = pos.point;
+      if (pt.generation_method !== "controlled") continue;
+      const meta = pt.controlled_metadata;
+      if (!meta || meta.configuration_mode !== "interpolation_sweep") continue;
+      const interp = meta.interpolation;
+      if (!interp) continue;
+      const groupKey = `${pt.experiment_name}::${interp.anchor_a_id}::${interp.anchor_b_id}`;
+      const list = groups.get(groupKey) ?? [];
+      list.push({
+        xNorm: pos.xNorm,
+        yNorm: pos.yNorm,
+        stepIndex: interp.step_index,
+        t: interp.t,
+        point: pt,
+      });
+      groups.set(groupKey, list);
+    }
+    return [...groups.entries()]
+      .map(([key, items]) => ({
+        key,
+        items: items.sort((a, b) => a.stepIndex - b.stepIndex || a.t - b.t),
+      }))
+      .filter((g) => g.items.length >= 2);
+  }, [layout.positioned, showControlled]);
 
   if (points.length === 0) {
     return (
@@ -697,6 +753,29 @@ export function ScenarioPhaseSpaceScatter({
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-violet-600" />
             multi_asi
           </span>
+          {controlledCount > 0 && (
+            <span className="inline-flex items-center gap-1.5 text-teal-800">
+              <span className="inline-block h-2.5 w-2.5 rotate-45 border border-slate-900 bg-teal-600" />
+              controlled ({controlledCount}, landmark)
+            </span>
+          )}
+          {interpolationTracks.length > 0 && (
+            <span className="inline-flex items-center gap-1.5 text-teal-800">
+              <span className="inline-block w-4 border-t-2 border-dashed border-teal-700" />
+              A-&gt;B sweep
+            </span>
+          )}
+          {interactive && controlledCount > 0 && (
+            <label className="ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded border border-teal-200 bg-teal-50/70 px-2 py-0.5 font-sans text-[11px] font-medium text-teal-900 hover:bg-teal-50">
+              <input
+                type="checkbox"
+                checked={showControlled}
+                onChange={(e) => setShowControlled(e.target.checked)}
+                className="h-3 w-3 rounded border-teal-300 text-teal-700 focus:ring-teal-500"
+              />
+              <span>Show controlled landmarks</span>
+            </label>
+          )}
         </div>
 
         {sizeScale.enabled && sizeScale.meta && (
@@ -915,12 +994,58 @@ export function ScenarioPhaseSpaceScatter({
             {layout.yMeta.unit ? ` (${layout.yMeta.unit})` : ""}
           </text>
 
-          {/* Scenario Dots */}
+          {/* Controlled A->B Interpolation Sweep Polylines */}
+          {interpolationTracks.map((track) => {
+            const ptsStr = track.items
+              .map(
+                (it) =>
+                  `${toSvgX(it.xNorm).toFixed(1)},${toSvgY(it.yNorm).toFixed(1)}`
+              )
+              .join(" ");
+            const first = track.items[0];
+            const last = track.items[track.items.length - 1];
+            return (
+              <g key={`interp-${track.key}`}>
+                <polyline
+                  points={ptsStr}
+                  fill="none"
+                  stroke="#0f766e"
+                  strokeWidth="1.6"
+                  strokeDasharray="4 3"
+                  strokeOpacity="0.85"
+                />
+                {first && (
+                  <text
+                    x={toSvgX(first.xNorm)}
+                    y={toSvgY(first.yNorm) - 10}
+                    textAnchor="middle"
+                    className="fill-teal-800 font-mono text-[8.5px] font-semibold"
+                  >
+                    t=0
+                  </text>
+                )}
+                {last && (
+                  <text
+                    x={toSvgX(last.xNorm)}
+                    y={toSvgY(last.yNorm) - 10}
+                    textAnchor="middle"
+                    className="fill-teal-800 font-mono text-[8.5px] font-semibold"
+                  >
+                    t=1
+                  </text>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Scenario Dots & Controlled Landmarks */}
           {sortedPositioned.map(({ point: pt, xNorm, yNorm }) => {
             const cx = toSvgX(xNorm);
             const cy = toSvgY(yNorm);
-            const fillColor =
-              pt.generation_method === "evidence_based"
+            const isControlled = pt.generation_method === "controlled";
+            const fillColor = isControlled
+              ? "#0d9488"
+              : pt.generation_method === "evidence_based"
                 ? "#4f46e5"
                 : pt.generation_method === "genetic"
                   ? "#d97706"
@@ -932,6 +1057,42 @@ export function ScenarioPhaseSpaceScatter({
               ? sizeScale.radiusFor(pt, 3.6, 11.5)
               : 5.2;
             const r = active ? baseR + 1.5 : baseR;
+
+            if (isControlled) {
+              const d = r + 1.6;
+              const diamondPts = `${cx},${cy - d} ${cx + d},${cy} ${cx},${cy + d} ${cx - d},${cy}`;
+              const isPreset =
+                pt.controlled_metadata?.configuration_mode === "extreme_preset";
+              return (
+                <g
+                  key={pt.id}
+                  className="cursor-pointer"
+                  onMouseEnter={() => setSelectedId(pt.id)}
+                  onClick={() => setSelectedId(pt.id)}
+                >
+                  {isPreset && (
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={d + 2.8}
+                      fill="none"
+                      stroke="#0f766e"
+                      strokeWidth="0.9"
+                      strokeDasharray="2 2"
+                      strokeOpacity="0.7"
+                    />
+                  )}
+                  <polygon
+                    points={diamondPts}
+                    fill={fillColor}
+                    fillOpacity={active ? 1 : 0.92}
+                    stroke="#0f172a"
+                    strokeWidth={active ? 2 : 1.2}
+                  />
+                </g>
+              );
+            }
+
             return (
               <circle
                 key={pt.id}
@@ -954,10 +1115,51 @@ export function ScenarioPhaseSpaceScatter({
       {activePoint && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
           <div>
-            <div className="font-semibold text-slate-900">{activePoint.title}</div>
+            <div className="flex flex-wrap items-center gap-2 font-semibold text-slate-900">
+              <span>{activePoint.title}</span>
+              {activePoint.generation_method === "controlled" && (
+                <span className="rounded bg-teal-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-teal-800 ring-1 ring-teal-200">
+                  controlled landmark · non-empirical (0% coverage)
+                </span>
+              )}
+            </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] tabular-nums text-slate-600">
               <span>{activePoint.experiment_name}</span>
               <span>· {activePoint.generation_method}</span>
+              {activePoint.generation_method === "controlled" &&
+                activePoint.controlled_metadata && (
+                  <>
+                    <span>
+                      · mode={activePoint.controlled_metadata.configuration_mode}
+                    </span>
+                    {activePoint.controlled_metadata.preset_id && (
+                      <span>
+                        · preset={activePoint.controlled_metadata.preset_id}
+                      </span>
+                    )}
+                    {activePoint.controlled_metadata.interpolation && (
+                      <span>
+                        · t=
+                        {activePoint.controlled_metadata.interpolation.t.toFixed(
+                          2
+                        )}{" "}
+                        (step{" "}
+                        {activePoint.controlled_metadata.interpolation
+                          .step_index + 1}
+                        /
+                        {
+                          activePoint.controlled_metadata.interpolation
+                            .steps_total
+                        }
+                        )
+                      </span>
+                    )}
+                    <span>
+                      · locked=
+                      {String(activePoint.controlled_metadata.parameters_locked)}
+                    </span>
+                  </>
+                )}
               <span>· seed={activePoint.seed ?? "—"}</span>
               <span>
                 · {layout.xMeta.shortLabel}=

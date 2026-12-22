@@ -3,9 +3,11 @@ import {
   ControlledValidationError,
   generateControlledScenarioStateless,
   interpolateControlledScenariosStateless,
+  runOneFactorLadderStateless,
   validateControlledParameters,
 } from "../controlledEngine.ts";
 import { CONTROLLED_PRESETS } from "../controlledPresets.ts";
+import { PARAMETER_IMPACT_MAP } from "../parameterImpactMap.ts";
 import { evaluateDiagnosticGate } from "../diagnosticGate.ts";
 import {
   resolveExperimentDefaults,
@@ -434,7 +436,10 @@ export function registerExperimentsAndScenariosRoutes(
 
   // Researcher-Controlled Scenarios API
   router.get("/controlled/presets", (_req, res) => {
-    return res.json({ presets: CONTROLLED_PRESETS });
+    return res.json({
+      presets: CONTROLLED_PRESETS,
+      parameter_impact_map: PARAMETER_IMPACT_MAP,
+    });
   });
 
   router.post("/controlled/validate", (req, res) => {
@@ -572,6 +577,44 @@ export function registerExperimentsAndScenariosRoutes(
         });
       }
       const msg = err instanceof Error ? err.message : "Failed to interpolate controlled scenarios.";
+      return res.status(500).json({ error: msg });
+    }
+  });
+
+  router.post("/controlled/ladder", (req, res) => {
+    const body = (req.body ?? {}) as {
+      base_parameters?: ParameterConfig;
+      parameter_path?: string;
+      steps?: number;
+      apply_auto_repair?: boolean;
+    };
+
+    if (!body?.base_parameters || !body?.parameter_path) {
+      return res.status(400).json({
+        error: "base_parameters and parameter_path are required.",
+      });
+    }
+
+    try {
+      const output = runOneFactorLadderStateless({
+        base_parameters: body.base_parameters,
+        parameter_path: body.parameter_path,
+        steps: body.steps,
+        apply_auto_repair: Boolean(body.apply_auto_repair),
+      });
+      return res.json(output);
+    } catch (err) {
+      if (err instanceof ControlledValidationError) {
+        return res.status(400).json({
+          error: err.message,
+          conflicts: err.conflicts,
+          schema_issues: err.schema_issues,
+          cross_field_issues: err.cross_field_issues,
+          repaired_parameters: err.repaired_parameters,
+          diff: err.diff,
+        });
+      }
+      const msg = err instanceof Error ? err.message : "Failed to run one-factor ladder.";
       return res.status(500).json({ error: msg });
     }
   });

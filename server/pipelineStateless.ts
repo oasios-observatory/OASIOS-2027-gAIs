@@ -1310,6 +1310,8 @@ export function buildReportDataPayload(input: {
       optimizer_specs: suite.scenario_analysis.optimizer_specs,
       observed_bounds: suite.scenario_analysis.observed_bounds,
       cohort_tiers: suite.scenario_analysis.cohort_tiers,
+      controlled_count: suite.scenario_analysis.controlled_reference?.count ?? 0,
+      controlled_reference: suite.scenario_analysis.controlled_reference,
     },
     empirical_layer: suite.empirical_layer,
     quantitative_observations: suite.quantitative_observations,

@@ -410,7 +410,7 @@ export function EvolutionTab({
 
         setLatestRun(data as EvolutionRunResult);
         setFeedback(
-          `Saved evolution '${effectiveName}' to cloud database: ${data.scenarios.length} offspring (${data.validated} validated, ${data.rejected} rejected).`
+          `Saved evolution '${effectiveName}' to workspace: ${data.scenarios.length} offspring (${data.validated} validated, ${data.rejected} rejected).`
         );
         setExperimentName(formatEvolutionName());
         await onRefresh();

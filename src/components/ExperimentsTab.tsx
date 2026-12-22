@@ -362,7 +362,7 @@ export function ExperimentsTab({
           }
 
           setFeedback(
-            `Saved evolution '${effectiveName}' to cloud database: ${evoJson.validated} validated, ${evoJson.rejected} rejected.${formatGateFeedbackSuffix(evoJson.diagnostic_gate)}`
+            `Saved evolution '${effectiveName}' to workspace: ${evoJson.validated} validated, ${evoJson.rejected} rejected.${formatGateFeedbackSuffix(evoJson.diagnostic_gate)}`
           );
           setName("");
           setDescription("");
@@ -411,7 +411,7 @@ export function ExperimentsTab({
         }
 
         setFeedback(
-          `Saved '${effectiveName}' to cloud database: ${runJson.validated} validated, ${runJson.rejected} rejected.${formatGateFeedbackSuffix(runJson.diagnostic_gate)}`
+          `Saved '${effectiveName}' to workspace: ${runJson.validated} validated, ${runJson.rejected} rejected.${formatGateFeedbackSuffix(runJson.diagnostic_gate)}`
         );
         setName("");
         setDescription("");

@@ -1,7 +1,11 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { getControlledPresetById } from "./controlledPresets.ts";
 import { evaluateDiagnosticGate } from "./diagnosticGate.ts";
 import { resolveOllamaConfig } from "./ollamaClient.ts";
+import { deriveRegimeTags } from "./parameterEngine.ts";
+import { getParameterImpact } from "./parameterImpactMap.ts";
 import {
   repairCrossFieldRules,
   validateParametersDetailed,
@@ -13,12 +17,17 @@ import {
   resolveExperimentDefaults,
 } from "./pipelineShared.ts";
 import { generateNarrativeWithOptionalOllama } from "./scenarioEngine.ts";
+import {
+  buildScenarioTrajectory,
+  buildUncertaintyQuantification,
+} from "./trajectoryEngine.ts";
 import type {
   ControlledConfigurationMode,
   ControlledExperimentalRole,
   ControlledGenerationMetadata,
   ExperimentRecord,
   ParameterConfig,
+  ParameterImpactClass,
   ParameterSetRecord,
   ScenarioRecord,
   SignalRecord,
@@ -186,18 +195,23 @@ function resolveEffectiveParameters(input: {
   applyAutoRepair: boolean;
   contextLabel?: string;
 }): {
+  requestedParameters: ParameterConfig;
   effectiveParameters: ParameterConfig;
   autoRepaired: boolean;
   repairedRules: string[];
+  diff: ParameterDiffEntry[];
 } {
   const prefix = input.contextLabel ? `${input.contextLabel}: ` : "";
-  const validation = validateControlledParameters(input.parameters);
+  const requestedClone = cloneJson(input.parameters as ParameterConfig);
+  const validation = validateControlledParameters(requestedClone);
 
   if (validation.valid) {
     return {
-      effectiveParameters: cloneJson(input.parameters as ParameterConfig),
+      requestedParameters: requestedClone,
+      effectiveParameters: cloneJson(requestedClone),
       autoRepaired: false,
       repairedRules: [],
+      diff: [],
     };
   }
 
@@ -251,9 +265,11 @@ function resolveEffectiveParameters(input: {
   }
 
   return {
-    effectiveParameters: validation.repaired_parameters,
+    requestedParameters: requestedClone,
+    effectiveParameters: cloneJson(validation.repaired_parameters),
     autoRepaired: validation.repaired_rules.length > 0,
     repairedRules: validation.repaired_rules,
+    diff: validation.diff,
   };
 }
 
@@ -294,9 +310,15 @@ export async function generateControlledScenarioStateless(
   const parameterSetId = crypto.randomUUID();
   const scenarioId = crypto.randomUUID();
 
+  const presetMeta = input.preset_id
+    ? getControlledPresetById(input.preset_id) ?? null
+    : null;
   const generationMetadata: ControlledGenerationMetadata = {
     configuration_mode: configurationMode,
     preset_id: input.preset_id ?? null,
+    preset_version: presetMeta?.version ?? null,
+    preset_class: presetMeta?.preset_class ?? null,
+    preset_content_hash: presetMeta?.content_hash ?? null,
     parameter_source: "researcher_defined",
     parameters_locked: parametersLocked,
     experimental_role: experimentalRole,
@@ -304,11 +326,12 @@ export async function generateControlledScenarioStateless(
     interpolation: input.interpolation ?? null,
     auto_repaired: resolved.autoRepaired,
     repaired_rules: resolved.repairedRules,
+    requested_parameters: cloneJson(resolved.requestedParameters),
+    applied_parameters: cloneJson(effectiveParams),
+    repair_diff: resolved.diff,
   };
 
-  const presetLabel = input.preset_id
-    ? getControlledPresetById(input.preset_id)?.label ?? input.preset_id
-    : null;
+  const presetLabel = presetMeta?.label ?? input.preset_id ?? null;
   const defaultExpName =
     input.experiment_name?.trim() ||
     (presetLabel
@@ -582,6 +605,9 @@ export async function interpolateControlledScenariosStateless(
     const generationMetadata: ControlledGenerationMetadata = {
       configuration_mode: "interpolation_sweep",
       preset_id: null,
+      preset_version: null,
+      preset_class: null,
+      preset_content_hash: null,
       parameter_source: "researcher_defined",
       parameters_locked: !applyAutoRepair,
       experimental_role: "interpolation_point",
@@ -595,6 +621,9 @@ export async function interpolateControlledScenariosStateless(
       },
       auto_repaired: pointResolved.autoRepaired,
       repaired_rules: pointResolved.repairedRules,
+      requested_parameters: cloneJson(pointResolved.requestedParameters),
+      applied_parameters: cloneJson(pointResolved.effectiveParameters),
+      repair_diff: pointResolved.diff,
     };
 
     // Interpolation always runs deterministically by default (no LLM call overhead)
@@ -741,3 +770,174 @@ export async function interpolateControlledScenariosStateless(
     steps,
   };
 }
+
+interface RawSchemaProperty {
+  type?: string;
+  enum?: string[];
+  minimum?: number;
+  maximum?: number;
+}
+
+interface RawParameterSchema {
+  properties?: Record<string, { properties?: Record<string, RawSchemaProperty> }>;
+}
+
+let cachedParamSchema: RawParameterSchema | null = null;
+function loadParameterSchema(): RawParameterSchema {
+  if (!cachedParamSchema) {
+    const schemaPath = path.resolve(
+      process.cwd(),
+      "config",
+      "schemas",
+      "parameter_schema.json"
+    );
+    cachedParamSchema = JSON.parse(
+      fs.readFileSync(schemaPath, "utf8")
+    ) as RawParameterSchema;
+  }
+  return cachedParamSchema;
+}
+
+export interface OneFactorLadderInput {
+  base_parameters: ParameterConfig;
+  parameter_path: string;
+  steps?: number;
+  apply_auto_repair?: boolean;
+}
+
+export interface OneFactorLadderPoint {
+  step_index: number;
+  value: string | number;
+  valid: boolean;
+  auto_repaired: boolean;
+  repaired_rules: string[];
+  target_horizon_years: number;
+  max_alignment_lag: number;
+  peak_flashpoint_risk: number;
+  transition_regime: string;
+  regime_tags: string[];
+}
+
+export interface OneFactorLadderOutput {
+  parameter_path: string;
+  parameter_type: "numeric" | "categorical";
+  impact_class: ParameterImpactClass;
+  steps_count: number;
+  excluded_from_pooled_stats: true;
+  label: "counterfactual / stress test under chosen inputs";
+  points: OneFactorLadderPoint[];
+}
+
+export function runOneFactorLadderStateless(
+  input: OneFactorLadderInput
+): OneFactorLadderOutput {
+  const parts = String(input.parameter_path || "").split(".");
+  if (parts.length !== 2) {
+    throw new ControlledValidationError(
+      `Invalid parameter_path "${String(input.parameter_path)}". Expected "section.field".`,
+      { conflicts: ["parameter_path must match section.field"] }
+    );
+  }
+  const [section, field] = parts;
+  const schema = loadParameterSchema();
+  const prop = schema.properties?.[section]?.properties?.[field];
+  if (!prop) {
+    throw new ControlledValidationError(
+      `Unknown parameter_path "${input.parameter_path}".`,
+      { conflicts: [`${input.parameter_path} is not defined in parameter_schema.json`] }
+    );
+  }
+
+  const baseCheck = validateControlledParameters(input.base_parameters);
+  if (!baseCheck.valid && !input.apply_auto_repair) {
+    throw new ControlledValidationError(
+      "Base parameters must pass validation before running a One-Factor Ladder.",
+      {
+        conflicts: baseCheck.errors,
+        schema_issues: baseCheck.schema_issues,
+        cross_field_issues: baseCheck.cross_field_issues,
+        repaired_parameters: baseCheck.repaired_parameters,
+        diff: baseCheck.diff,
+      }
+    );
+  }
+  const baseSafe = baseCheck.valid
+    ? cloneJson(input.base_parameters)
+    : cloneJson(baseCheck.repaired_parameters ?? input.base_parameters);
+
+  let values: Array<string | number>;
+  let parameterType: "numeric" | "categorical";
+
+  if (Array.isArray(prop.enum) && prop.enum.length > 0) {
+    parameterType = "categorical";
+    values = [...prop.enum];
+  } else {
+    parameterType = "numeric";
+    const min = typeof prop.minimum === "number" ? prop.minimum : 0;
+    const max = typeof prop.maximum === "number" ? prop.maximum : 1;
+    const rawSteps = Number(input.steps ?? 7);
+    const stepsCount = Number.isFinite(rawSteps)
+      ? Math.max(2, Math.min(21, Math.trunc(rawSteps)))
+      : 7;
+    const seen = new Set<number>();
+    values = [];
+    for (let i = 0; i < stepsCount; i += 1) {
+      const raw = min + ((max - min) * i) / (stepsCount - 1);
+      const val =
+        prop.type === "integer"
+          ? Math.round(raw)
+          : TWO_DECIMAL_FIELDS.has(input.parameter_path)
+            ? Math.round(raw * 100) / 100
+            : Math.round(raw * 1000) / 1000;
+      if (!seen.has(val)) {
+        seen.add(val);
+        values.push(val);
+      }
+    }
+  }
+
+  const points: OneFactorLadderPoint[] = values.map((val, idx) => {
+    const candidate = cloneJson(baseSafe);
+    (candidate[section as keyof ParameterConfig] as Record<string, unknown>)[field] = val;
+    const preview = validateControlledParameters(candidate);
+    const effective =
+      preview.valid || !input.apply_auto_repair || !preview.repaired_parameters
+        ? candidate
+        : preview.repaired_parameters;
+
+    const uq = buildUncertaintyQuantification({
+      parameters: effective,
+      method: "controlled",
+    });
+    const traj = buildScenarioTrajectory({
+      parameters: effective,
+      uncertainty: uq,
+    });
+    const regimeTags = deriveRegimeTags(effective);
+
+    return {
+      step_index: idx,
+      value: val,
+      valid: preview.valid,
+      auto_repaired: !preview.valid && Boolean(input.apply_auto_repair) && preview.repaired_rules.length > 0,
+      repaired_rules:
+        !preview.valid && Boolean(input.apply_auto_repair) ? preview.repaired_rules : [],
+      target_horizon_years: effective.ai_capability_progression.horizon_years,
+      max_alignment_lag: traj.max_alignment_lag,
+      peak_flashpoint_risk: traj.peak_flashpoint_risk,
+      transition_regime: traj.transition_regime,
+      regime_tags: regimeTags,
+    };
+  });
+
+  return {
+    parameter_path: input.parameter_path,
+    parameter_type: parameterType,
+    impact_class: getParameterImpact(input.parameter_path),
+    steps_count: points.length,
+    excluded_from_pooled_stats: true,
+    label: "counterfactual / stress test under chosen inputs",
+    points,
+  };
+}
+

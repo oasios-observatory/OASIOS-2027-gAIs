@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { User } from "firebase/auth";
 import {
   Activity,
@@ -88,6 +88,8 @@ export function AnalysisTab({
   onRefresh,
   onSelectScenario,
   onOpenDocs,
+  initialView,
+  initialViewNonce,
 }: {
   user?: User | null;
   comparative: ComparativeStats | null;
@@ -100,8 +102,16 @@ export function AnalysisTab({
   onRefresh?: () => Promise<void>;
   onSelectScenario?: (scenarioId: string) => void;
   onOpenDocs?: (section: DocSectionId, anchor?: string) => void;
+  initialView?: AnalysisView;
+  initialViewNonce?: number;
 }) {
-  const [view, setView] = useState<AnalysisView>("synthesis");
+  const [view, setView] = useState<AnalysisView>(initialView ?? "synthesis");
+
+  useEffect(() => {
+    if (initialView && initialViewNonce) {
+      setView(initialView);
+    }
+  }, [initialView, initialViewNonce]);
 
   // Quantitative observation form state
   const [obsIndicatorId, setObsIndicatorId] = useState<string>("ind_compute_elasticity");

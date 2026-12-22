@@ -364,6 +364,7 @@ export function PdfReportTab({
   const evMethod = data.scenario_analysis.method_summary.evidence_based;
   const genMethod = data.scenario_analysis.method_summary.genetic;
   const multiAsiMethod = data.scenario_analysis.method_summary.multi_asi;
+  const controlledRef = data.scenario_analysis.controlled_reference;
   const multiAsiCount = data.scenario_analysis.multi_asi_count ?? 0;
   const wellFormedCount =
     data.summary.well_formed_scenarios ?? data.summary.validated_scenarios;
@@ -1127,43 +1128,59 @@ export function PdfReportTab({
                   </div>
                 </div>
 
-                {data.scenario_analysis.cohort_tiers && (
-                  <div className="rounded border border-slate-200 bg-white p-4 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-xs font-semibold text-slate-900">
-                        Central Tendency vs. Optimizer Stress-Test Frontier Separation
-                      </div>
-                      <span className="font-mono text-[11px] text-slate-500">
-                        Table 1S · Separates neutral priors from fitness-optimized frontier extremes
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
-                      {[
-                        data.scenario_analysis.cohort_tiers.central_tendency,
-                        data.scenario_analysis.cohort_tiers.stress_test_frontier,
-                      ].map((tier) => (
-                        <div
-                          key={tier.label}
-                          className="rounded border border-slate-200 bg-slate-50 p-3 font-mono tabular-nums"
-                        >
-                          <div className="font-sans font-semibold text-slate-900">
-                            {tier.label}
-                          </div>
-                          <div className="mt-1 text-[11px] text-slate-700">
-                            n={tier.count} · n_eff={tier.n_eff.toFixed(1)} · div=
-                            {tier.diversity_ratio.toFixed(2)}
-                          </div>
-                          <div className="mt-1 text-[11px] text-slate-600">
-                            horizon={tier.avg_horizon.toFixed(1)}y · align=
-                            {tier.avg_alignment_maturity.toFixed(2)} · decep=
-                            {tier.avg_deception_risk.toFixed(2)} · decis=
-                            {tier.avg_decisiveness.toFixed(2)}
-                          </div>
+                {data.scenario_analysis.cohort_tiers && (() => {
+                  const ct = data.scenario_analysis.cohort_tiers;
+                  const tiers = [
+                    ct.central_tendency,
+                    ct.stress_test_frontier,
+                    ...(ct.controlled_reference && ct.controlled_reference.count > 0
+                      ? [ct.controlled_reference]
+                      : []),
+                  ];
+                  return (
+                    <div className="rounded border border-slate-200 bg-white p-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs font-semibold text-slate-900">
+                          Central Tendency vs. Optimizer Frontier{tiers.length === 3 ? " vs. Controlled Reference" : ""}
                         </div>
-                      ))}
+                        <span className="font-mono text-[11px] text-slate-500">
+                          Table 1S · Separates neutral priors, optimizer extremes{tiers.length === 3 ? ", and non-empirical controlled probes" : ""}
+                        </span>
+                      </div>
+                      <div className={`grid grid-cols-1 gap-3 text-xs ${tiers.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+                        {tiers.map((tier) => (
+                          <div
+                            key={tier.label}
+                            className={`rounded border p-3 font-mono tabular-nums ${
+                              tier.empirical_coverage_ratio === 0
+                                ? "border-teal-200 bg-teal-50/50"
+                                : "border-slate-200 bg-slate-50"
+                            }`}
+                          >
+                            <div className="font-sans font-semibold text-slate-900">
+                              {tier.label}
+                            </div>
+                            {tier.empirical_coverage_ratio === 0 && (
+                              <div className="mt-0.5 text-[10px] font-semibold text-teal-800">
+                                0% empirical coverage · researcher-controlled / non-empirical
+                              </div>
+                            )}
+                            <div className="mt-1 text-[11px] text-slate-700">
+                              n={tier.count} · n_eff={tier.n_eff.toFixed(1)} · div=
+                              {tier.diversity_ratio.toFixed(2)}
+                            </div>
+                            <div className="mt-1 text-[11px] text-slate-600">
+                              horizon={tier.avg_horizon.toFixed(1)}y · align=
+                              {tier.avg_alignment_maturity.toFixed(2)} · decep=
+                              {tier.avg_deception_risk.toFixed(2)} · decis=
+                              {tier.avg_decisiveness.toFixed(2)}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </section>
             )}
 
@@ -2245,13 +2262,23 @@ export function PdfReportTab({
                             ...(multiAsiMethod
                               ? ([["multi_asi", multiAsiMethod, "text-violet-700"]] as const)
                               : []),
+                            ...(controlledRef && controlledRef.count > 0
+                              ? ([["controlled*", controlledRef.summary, "text-teal-800"]] as const)
+                              : []),
                           ] as const
                         ).map(([method, stats, cls]) => {
                           const empty = stats.count === 0;
                           const nEff = stats.n_eff ?? stats.count;
                           const lowSample = stats.low_sample_warning ?? (!empty && nEff < 10);
                           return (
-                            <tr key={method} className="hover:bg-slate-50">
+                            <tr
+                              key={method}
+                              className={
+                                method === "controlled*"
+                                  ? "bg-teal-50/40 hover:bg-teal-50/70"
+                                  : "hover:bg-slate-50"
+                              }
+                            >
                               <td className={`px-3 py-2 font-semibold ${cls}`}>
                                 {method}
                               </td>
@@ -2301,6 +2328,11 @@ export function PdfReportTab({
                       </tbody>
                     </table>
                   </div>
+                  {controlledRef && controlledRef.count > 0 && (
+                    <p className="font-mono text-[11px] text-teal-800">
+                      * controlled: 0% empirical coverage · researcher-controlled / non-empirical — excluded from pooled means, n_eff, correlation matrices, and empirical diagnostic gates.
+                    </p>
+                  )}
                 </div>
 
                 {/* Table 2B: Parameter Comparison */}

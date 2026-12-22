@@ -4,6 +4,7 @@ import type {
   CalibrationReport,
   CentralVsFrontierSummary,
   ClassifierBenchmarkSummary,
+  ControlledReferenceSummary,
   CustomPhaseSpaceConfig,
   DiagnosticGateAssessment,
   DistributionStat,
@@ -194,6 +195,8 @@ export interface ReportDataPayload {
     optimizer_specs?: AnalysisSuiteData["scenario_analysis"]["optimizer_specs"];
     observed_bounds?: AnalysisSuiteData["scenario_analysis"]["observed_bounds"];
     cohort_tiers?: CentralVsFrontierSummary;
+    controlled_count?: number;
+    controlled_reference?: ControlledReferenceSummary;
   };
   empirical_layer?: EmpiricalLayerData;
   quantitative_observations?: QuantitativeObservation[];
@@ -2123,8 +2126,10 @@ export function buildLimitationsGuide(data: ReportDataPayload): LimitationsGuide
   const prodGenMin = sc.observed_bounds?.productivity_multiplier.generator_min ?? 1.1;
   const prodGenMax = sc.observed_bounds?.productivity_multiplier.generator_max ?? 20.0;
 
+  const controlledC = sc.controlled_count ?? sc.controlled_reference?.count ?? 0;
+
   return {
-    scopeNote: `Interpretive guardrails derived dynamically from the active snapshot (${summary.scenarios} scenarios, n_eff=${formatNum(summary.n_eff_total ?? summary.scenarios, 1)}: S=${specC} [n_eff=${specNEff.toFixed(1)}], E=${evC} [n_eff=${evNEff.toFixed(1)}], G=${genC} [n_eff=${genNEff.toFixed(1)}]${multiAsiC > 0 ? `, M=${multiAsiC} [n_eff=${multiAsiNEff.toFixed(1)}]` : ""}; ${sig.summary.total_signals} signals across ${sig.summary.active_sources} feeds; ${sc.calibration_summary?.non_mock_runs ?? sc.calibration_reports.length} non-mock calibration runs).`,
+    scopeNote: `Interpretive guardrails derived dynamically from the active snapshot (${summary.scenarios} scenarios, n_eff=${formatNum(summary.n_eff_total ?? summary.scenarios, 1)}: S=${specC} [n_eff=${specNEff.toFixed(1)}], E=${evC} [n_eff=${evNEff.toFixed(1)}], G=${genC} [n_eff=${genNEff.toFixed(1)}]${multiAsiC > 0 ? `, M=${multiAsiC} [n_eff=${multiAsiNEff.toFixed(1)}]` : ""}${controlledC > 0 ? `; plus ${controlledC} controlled reference landmark${controlledC === 1 ? "" : "s"} excluded from pooled stats` : ""}; ${sig.summary.total_signals} signals across ${sig.summary.active_sources} feeds; ${sc.calibration_summary?.non_mock_runs ?? sc.calibration_reports.length} non-mock calibration runs).`,
     items: [
       {
         category: "Replicates & Effective Sample Size (n_eff < 10)",
@@ -2138,6 +2143,16 @@ export function buildLimitationsGuide(data: ReportDataPayload): LimitationsGuide
         interpretationRule:
           "Interpret Genetic extremes as boundary stress-test solutions conditioned on active fitness weights (Section 01 / Table 5C), never as predictions of likely trajectories.",
       },
+      ...(controlledC > 0
+        ? [
+            {
+              category: "Researcher-Controlled Reference Scenarios (0% Empirical Coverage)",
+              limitation: `Controlled scenarios (n=${controlledC}: extreme presets, manual probes, and A -> B interpolation sweeps) are researcher-defined boundary stress tests with locked parameters and zero empirical coverage ('researcher-controlled / non-empirical'). They are excluded from pooled means, n_eff, correlation matrices, regime distributions, and empirical diagnostic gates.`,
+              interpretationRule:
+                "Read controlled diamond landmarks in Figures 3A/3D and Table 1S/2A strictly as sensitivity reference probes, never as evidence-grounded forecasts or empirical samples.",
+            },
+          ]
+        : []),
       {
         category: "Dynamic Scale Bounds & Generator Constraints",
         limitation: `Eight core axes lie in [0.00, 1.00]; Target Horizon observes ${formatNum(horMin, 0)}–${formatNum(horMax, 0)} years (generator range ${horGenMin}–${horGenMax}y) and Productivity Multiplier observes ${formatNum(prodMin, 2)}x–${formatNum(prodMax, 2)}x (generator range ${prodGenMin}–${prodGenMax}x). Figure 4A reports generated parameter correlations (pooled and within-method).`,

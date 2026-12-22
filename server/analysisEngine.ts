@@ -15,6 +15,7 @@ import {
 import type {
   CentralVsFrontierSummary,
   CohortTierSummary,
+  ControlledGenerationMetadata,
   ExperimentRecord,
   ExternalValiditySummary,
   ForesightScorecard,
@@ -366,19 +367,32 @@ export function buildAnalysisSuite(input: {
 
   const expNameById = new Map(experiments.map((e) => [e.id, e.name]));
 
+  const controlledGroup = scenarios.filter((s) => s.generation_method === "controlled");
+  const analyticalScenarios = scenarios.filter(
+    (s) => s.generation_method !== "controlled"
+  );
+  const controlledScenarioIds = new Set(controlledGroup.map((s) => s.id));
+  const analyticalScenarioIds = new Set(analyticalScenarios.map((s) => s.id));
+  const controlledParamSetIds = new Set(
+    controlledGroup.map((s) => s.parameter_set_id)
+  );
+
   // Derive effective provenance from explicit link tables or embedded scenario.linked_signals
+  // Strictly exclude controlled scenarios so they cannot alter empirical signal link counts or concentration.
   const existingScenarioLinkIds = new Set(scenarioSignals.map((l) => l.scenario_id));
   const effectiveScenarioSignals: Array<{
     scenario_id: string;
     signal_id: string;
     relationship_description: string;
-  }> = [...scenarioSignals];
+  }> = scenarioSignals.filter((l) => !controlledScenarioIds.has(l.scenario_id));
   const effectiveParamSignals: Array<{
     signal_id: string;
     influence_weight: number;
-  }> = [...parameterSetSignals];
+  }> = parameterSetSignals.filter(
+    (l) => !controlledParamSetIds.has(l.parameter_set_id)
+  );
 
-  for (const sc of scenarios) {
+  for (const sc of analyticalScenarios) {
     if (!existingScenarioLinkIds.has(sc.id) && Array.isArray(sc.linked_signals)) {
       for (const ls of sc.linked_signals) {
         effectiveScenarioSignals.push({
@@ -652,16 +666,18 @@ export function buildAnalysisSuite(input: {
   };
 
   // 6. Scenario Parameter Profiles, Dispersion, and Similarity-Adjusted Effective Sample Size (n_eff)
-  const specGroup = scenarios.filter((s) => s.generation_method === "speculative");
-  const evGroup = scenarios.filter((s) => s.generation_method === "evidence_based");
-  const genGroup = scenarios.filter((s) => s.generation_method === "genetic");
-  const multiAsiGroup = scenarios.filter((s) => s.generation_method === "multi_asi");
+  // Controlled scenarios are strictly separated from pooled empirical/generative cohorts.
+  const specGroup = analyticalScenarios.filter((s) => s.generation_method === "speculative");
+  const evGroup = analyticalScenarios.filter((s) => s.generation_method === "evidence_based");
+  const genGroup = analyticalScenarios.filter((s) => s.generation_method === "genetic");
+  const multiAsiGroup = analyticalScenarios.filter((s) => s.generation_method === "multi_asi");
 
-  const nEffAll = computeEffectiveSampleSize(scenarios);
-  const nEffSpec = computeEffectiveSampleSize(specGroup, scenarios);
-  const nEffEv = computeEffectiveSampleSize(evGroup, scenarios);
-  const nEffGen = computeEffectiveSampleSize(genGroup, scenarios);
-  const nEffMultiAsi = computeEffectiveSampleSize(multiAsiGroup, scenarios);
+  const nEffAll = computeEffectiveSampleSize(analyticalScenarios);
+  const nEffSpec = computeEffectiveSampleSize(specGroup, analyticalScenarios);
+  const nEffEv = computeEffectiveSampleSize(evGroup, analyticalScenarios);
+  const nEffGen = computeEffectiveSampleSize(genGroup, analyticalScenarios);
+  const nEffMultiAsi = computeEffectiveSampleSize(multiAsiGroup, analyticalScenarios);
+  const nEffControlled = computeEffectiveSampleSize(controlledGroup);
 
   const dimensions: Array<{
     key: string;
@@ -762,7 +778,7 @@ export function buildAnalysisSuite(input: {
     short_label: d.shortLabel,
     unit: d.unit,
     normalized: d.normalized,
-    all: computeDistribution(scenarios.map(d.extract), nEffAll, `all:${d.key}`),
+    all: computeDistribution(analyticalScenarios.map(d.extract), nEffAll, `all:${d.key}`),
     speculative: computeDistribution(specGroup.map(d.extract), nEffSpec, `spec:${d.key}`),
     evidence_based: computeDistribution(evGroup.map(d.extract), nEffEv, `ev:${d.key}`),
     genetic: computeDistribution(genGroup.map(d.extract), nEffGen, `gen:${d.key}`),
@@ -824,7 +840,7 @@ export function buildAnalysisSuite(input: {
     };
   };
 
-  const pooledCorr = buildCorrelationBlock(scenarios, "pooled");
+  const pooledCorr = buildCorrelationBlock(analyticalScenarios, "pooled");
   const correlationMatrices = {
     pooled: pooledCorr,
     speculative: buildCorrelationBlock(specGroup, "speculative"),
@@ -832,7 +848,7 @@ export function buildAnalysisSuite(input: {
     genetic: buildCorrelationBlock(genGroup, "genetic"),
     multi_asi: buildCorrelationBlock(multiAsiGroup, "multi_asi"),
     generator_constraint_note:
-      "Generated parameter correlations reflect structural generator coupling rules, coherence repairs, and evolutionary selection rather than empirical real-world causal laws.",
+      "Generated parameter correlations reflect structural generator coupling rules, coherence repairs, and evolutionary selection rather than empirical real-world causal laws. Researcher-controlled scenarios are excluded from all pooled and method correlation matrices.",
   };
 
   // 8. 2D Phase Space Points per Scenario (all 30 Scenario ParameterConfig axes)
@@ -895,6 +911,13 @@ export function buildAnalysisSuite(input: {
         d.asi_emergence.emergence_mode ??
         s.assembled_data.scenario.emergence_profile.mode,
       regime_tags: s.assembled_data.scenario.regime_tags,
+      ...(s.generation_method === "controlled"
+        ? {
+            controlled_metadata:
+              ((s.assembled_data?.provenance as Record<string, unknown> | undefined)
+                ?.controlled as ControlledGenerationMetadata | undefined) ?? null,
+          }
+        : {}),
     };
   });
 
@@ -912,7 +935,7 @@ export function buildAnalysisSuite(input: {
         multi_asi: number;
       }
     >();
-    for (const s of scenarios) {
+    for (const s of analyticalScenarios) {
       const key = extractor(s);
       const cur = map.get(key) ?? {
         total: 0,
@@ -928,7 +951,7 @@ export function buildAnalysisSuite(input: {
       if (s.generation_method === "multi_asi") cur.multi_asi += 1;
       map.set(key, cur);
     }
-    const denom = Math.max(1, scenarios.length);
+    const denom = Math.max(1, analyticalScenarios.length);
     return [...map.entries()]
       .map(([category, v]) => ({
         category,
@@ -959,7 +982,7 @@ export function buildAnalysisSuite(input: {
       multi_asi: number;
     }
   >();
-  for (const s of scenarios) {
+  for (const s of analyticalScenarios) {
     for (const tag of s.assembled_data.scenario.regime_tags) {
       const cur = regimeMap.get(tag) ?? {
         total: 0,
@@ -976,7 +999,7 @@ export function buildAnalysisSuite(input: {
       regimeMap.set(tag, cur);
     }
   }
-  const totalScenariosDenom = Math.max(1, scenarios.length);
+  const totalScenariosDenom = Math.max(1, analyticalScenarios.length);
   const regimeTags = [...regimeMap.entries()]
     .map(([tag, v]) => ({
       tag,
@@ -991,7 +1014,7 @@ export function buildAnalysisSuite(input: {
 
   // 10. Signal-to-Scenario Provenance Impact & Concentration Diagnostics
   const signalMap = new Map(signals.map((s) => [s.id, s]));
-  const scenarioMap = new Map(scenarios.map((s) => [s.id, s]));
+  const scenarioMap = new Map(analyticalScenarios.map((s) => [s.id, s]));
   const provByClass = new Map<
     string,
     {
@@ -1098,11 +1121,14 @@ export function buildAnalysisSuite(input: {
   };
 
   // 11. Validation Stage Stats, Schema Conformance Rate & Capability Disclosure
+  const analyticalValidationResults = validationResults.filter((vr) =>
+    analyticalScenarioIds.has(vr.scenario_id)
+  );
   const stageMap = new Map<
     string,
     { checks: number; passed: number; errors: number; warnings: number }
   >();
-  for (const vr of validationResults) {
+  for (const vr of analyticalValidationResults) {
     const cur = stageMap.get(vr.validation_stage) ?? {
       checks: 0,
       passed: 0,
@@ -1138,7 +1164,7 @@ export function buildAnalysisSuite(input: {
     "regime_tags",
   ]);
   const iter0ByScenario = new Map<string, ValidationRecord[]>();
-  for (const vr of validationResults) {
+  for (const vr of analyticalValidationResults) {
     if ((vr.correction_iteration ?? 0) === 0) {
       const list = iter0ByScenario.get(vr.scenario_id) ?? [];
       list.push(vr);
@@ -1151,7 +1177,7 @@ export function buildAnalysisSuite(input: {
   let metadataRepairsTotal = 0;
   let substantiveRepairsTotal = 0;
   let rejectedCollidingRepairsTotal = 0;
-  for (const s of scenarios) {
+  for (const s of analyticalScenarios) {
     const valMeta = (s.assembled_data?.validation ?? {}) as {
       raw_first_pass_passed?: boolean;
       repairs_applied?: number;
@@ -1194,26 +1220,27 @@ export function buildAnalysisSuite(input: {
     rejectedCollidingRepairsTotal += Number(valMeta.rejected_colliding_repairs ?? 0);
   }
 
-  const wellFormedCount = scenarios.filter((s) => s.status === "validated").length;
-  const rejectedCount = scenarios.filter((s) => s.status === "rejected").length;
+  const wellFormedCount = analyticalScenarios.filter((s) => s.status === "validated").length;
+  const rejectedCount = analyticalScenarios.filter((s) => s.status === "rejected").length;
+  const analyticalCount = analyticalScenarios.length;
   const validationDisclosure = {
     checks_enforced: VALIDATOR_CAPABILITY_DISCLOSURE.can_catch,
     blind_spots: VALIDATOR_CAPABILITY_DISCLOSURE.cannot_catch,
     ...VALIDATOR_CAPABILITY_DISCLOSURE,
     raw_first_pass_scenarios: rawFirstPassCount,
     raw_first_pass_rate_pct:
-      scenarios.length > 0 ? ROUND1((rawFirstPassCount / scenarios.length) * 100) : 0,
+      analyticalCount > 0 ? ROUND1((rawFirstPassCount / analyticalCount) * 100) : 0,
     repaired_to_pass_scenarios: repairedToPassCount,
     well_formed_scenarios: wellFormedCount,
     post_repair_pass_scenarios: wellFormedCount,
     post_repair_pass_rate_pct:
-      scenarios.length > 0 ? ROUND1((wellFormedCount / scenarios.length) * 100) : 0,
+      analyticalCount > 0 ? ROUND1((wellFormedCount / analyticalCount) * 100) : 0,
     rejected_scenarios: rejectedCount,
     unresolved_failures: rejectedCount,
     well_formed_rate_pct:
-      scenarios.length > 0 ? ROUND1((wellFormedCount / scenarios.length) * 100) : 0,
+      analyticalCount > 0 ? ROUND1((wellFormedCount / analyticalCount) * 100) : 0,
     rejection_rate_pct:
-      scenarios.length > 0 ? ROUND1((rejectedCount / scenarios.length) * 100) : 0,
+      analyticalCount > 0 ? ROUND1((rejectedCount / analyticalCount) * 100) : 0,
     metadata_repairs_applied: metadataRepairsTotal,
     substantive_repairs_applied: substantiveRepairsTotal,
     rejected_colliding_repairs: rejectedCollidingRepairsTotal,
@@ -1722,17 +1749,17 @@ export function buildAnalysisSuite(input: {
     scorecards: sortedScorecards,
   };
 
-  // 15. Observed Bounds (to keep Limitations always synchronized with corpus tables)
+  // 15. Observed Bounds (to keep Limitations always synchronized with pooled analytical corpus)
   const horizonAll = computeDistribution(
-    scenarios.map((s) => s.structured_data.ai_capability_progression.horizon_years),
+    analyticalScenarios.map((s) => s.structured_data.ai_capability_progression.horizon_years),
     nEffAll
   );
   const prodAll = computeDistribution(
-    scenarios.map((s) => s.structured_data.economic_transformation.productivity_multiplier),
+    analyticalScenarios.map((s) => s.structured_data.economic_transformation.productivity_multiplier),
     nEffAll
   );
   const actorsAll = computeDistribution(
-    scenarios.map((s) => s.structured_data.technological_concentration.frontier_actor_count),
+    analyticalScenarios.map((s) => s.structured_data.technological_concentration.frontier_actor_count),
     nEffAll
   );
   const observedBounds = {
@@ -1873,6 +1900,40 @@ export function buildAnalysisSuite(input: {
       `Verify signal corpus SHA-256 prefix ${corpusSha256.slice(0, 12)} and config/ollama.json (model=${modelConfig.default_model}).`,
       `Replay experiments via POST /api/experiments + POST /api/experiments/:id/run using recorded random_seed values, or export JSON snapshot from GET /api/report-data.`,
     ],
+    ...(() => {
+      const manifestMap = new Map<
+        string,
+        {
+          preset_id: string;
+          preset_version: string | null;
+          preset_class: "coherent_extreme" | "boundary_corner" | null;
+          preset_content_hash: string | null;
+          count: number;
+        }
+      >();
+      for (const s of scenarios) {
+        if (s.generation_method !== "controlled") continue;
+        const meta = (s.assembled_data?.provenance as Record<string, unknown> | undefined)
+          ?.controlled as ControlledGenerationMetadata | undefined;
+        if (!meta?.preset_id) continue;
+        const key = `${meta.preset_id}::${meta.preset_version ?? ""}::${meta.preset_content_hash ?? ""}`;
+        const existing = manifestMap.get(key);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          manifestMap.set(key, {
+            preset_id: meta.preset_id,
+            preset_version: meta.preset_version ?? null,
+            preset_class: meta.preset_class ?? null,
+            preset_content_hash: meta.preset_content_hash ?? null,
+            count: 1,
+          });
+        }
+      }
+      return manifestMap.size > 0
+        ? { controlled_preset_manifest: [...manifestMap.values()] }
+        : {};
+    })(),
     attribution: {
       author: "Mikhail Bukhtoyarov",
       license: "MIT License",
@@ -2007,7 +2068,7 @@ export function buildAnalysisSuite(input: {
         avg_productivity: 0,
       };
     }
-    const effN = computeEffectiveSampleSize(group, scenarios);
+    const effN = computeEffectiveSampleSize(group, analyticalScenarios);
     const isPilot = count < 10 || effN < 5;
     const meanOf = (fn: (s: ScenarioRecord) => number) =>
       ROUND3(group.reduce((acc, s) => acc + fn(s), 0) / count);
@@ -2026,6 +2087,82 @@ export function buildAnalysisSuite(input: {
       is_pilot: isPilot,
       comparative_eligible: !isPilot,
     };
+  };
+
+  const buildControlledTierSummary = (group: ScenarioRecord[]): CohortTierSummary => {
+    const count = group.length;
+    if (count === 0) {
+      return {
+        label: "Controlled Reference (Non-Empirical, Excluded)",
+        methods: ["controlled"],
+        count: 0,
+        n_eff: 0,
+        diversity_ratio: 0,
+        avg_horizon: 0,
+        avg_alignment_maturity: 0,
+        avg_deception_risk: 0,
+        avg_decisiveness: 0,
+        avg_autonomy: 0,
+        avg_productivity: 0,
+        is_pilot: true,
+        comparative_eligible: false,
+        empirical_coverage_ratio: 0,
+        empirical_coverage_label: "researcher-controlled / non-empirical",
+      };
+    }
+    const meanOf = (fn: (s: ScenarioRecord) => number) =>
+      ROUND3(group.reduce((acc, s) => acc + fn(s), 0) / count);
+    return {
+      label: "Controlled Reference (Non-Empirical, Excluded)",
+      methods: ["controlled"],
+      count,
+      n_eff: ROUND1(nEffControlled),
+      diversity_ratio: ROUND3(nEffControlled / count),
+      avg_horizon: ROUND2(meanOf((s) => s.structured_data.ai_capability_progression.horizon_years)),
+      avg_alignment_maturity: meanOf((s) => s.structured_data.alignment_and_control.alignment_maturity),
+      avg_deception_risk: meanOf((s) => s.structured_data.alignment_and_control.deception_risk),
+      avg_decisiveness: meanOf((s) => s.structured_data.asi_emergence.strategic_decisiveness),
+      avg_autonomy: meanOf((s) => s.structured_data.ai_architecture.agentic_autonomy),
+      avg_productivity: ROUND2(meanOf((s) => s.structured_data.economic_transformation.productivity_multiplier)),
+      is_pilot: true,
+      comparative_eligible: false,
+      empirical_coverage_ratio: 0,
+      empirical_coverage_label: "researcher-controlled / non-empirical",
+    };
+  };
+
+  const controlledPresets: Record<string, number> = {};
+  const controlledModes: Record<string, number> = {};
+  const controlledRoles: Record<string, number> = {};
+  let controlledLockedCount = 0;
+  for (const s of controlledGroup) {
+    const meta = (s.assembled_data?.provenance as Record<string, unknown> | undefined)
+      ?.controlled as ControlledGenerationMetadata | undefined;
+    const mode = meta?.configuration_mode ?? "manual";
+    const role = meta?.experimental_role ?? "controlled_comparison";
+    controlledModes[mode] = (controlledModes[mode] ?? 0) + 1;
+    controlledRoles[role] = (controlledRoles[role] ?? 0) + 1;
+    if (meta?.preset_id) {
+      controlledPresets[meta.preset_id] = (controlledPresets[meta.preset_id] ?? 0) + 1;
+    }
+    if (meta?.parameters_locked) controlledLockedCount += 1;
+  }
+
+  const controlledReference = {
+    count: controlledGroup.length,
+    n_eff: ROUND1(nEffControlled),
+    empirical_coverage_ratio: 0,
+    empirical_coverage_label: "researcher-controlled / non-empirical",
+    excluded_from_pooled_stats: true,
+    note:
+      controlledGroup.length === 0
+        ? "No researcher-controlled scenarios recorded. Controlled runs are excluded from pooled statistics, n_eff, Figure 4A correlation matrices, and empirical diagnostic gates."
+        : `${controlledGroup.length} researcher-controlled scenario(s) excluded from pooled means, n_eff, Figure 4A correlations, Speculative vs Evidence comparisons, and empirical diagnostic gates (empirical coverage: 0%, researcher-controlled / non-empirical).`,
+    summary: buildMethodSummary(controlledGroup, nEffControlled, "controlled_reference"),
+    presets: controlledPresets,
+    modes: controlledModes,
+    experimental_roles: controlledRoles,
+    locked_count: controlledLockedCount,
   };
 
   const centralTendencyGroup = [...specGroup, ...evGroup];
@@ -2052,8 +2189,9 @@ export function buildAnalysisSuite(input: {
       ["multi_asi"],
       multiAsiGroup
     ),
+    controlled_reference: buildControlledTierSummary(controlledGroup),
     selection_disclosure:
-      "Genetic runs optimize fitness objectives and Multi-ASI runs couple interacting superintelligences; keep these stress-test frontier regimes visually separate from Central Tendency envelopes rather than interpreting optimizer extremes as probability mass.",
+      "Genetic runs optimize fitness objectives and Multi-ASI runs couple interacting superintelligences; keep these stress-test frontier regimes visually separate from Central Tendency envelopes. Researcher-controlled scenarios are strictly excluded from pooled means, n_eff, correlations, and empirical diagnostic gates (empirical coverage = 0%).",
   };
 
   const diagnosticGate = evaluateDiagnosticGate({
@@ -2072,7 +2210,8 @@ export function buildAnalysisSuite(input: {
     diagnostic_gate: diagnosticGate,
     totals: {
       experiments: experiments.length,
-      scenarios: scenarios.length,
+      scenarios: analyticalScenarios.length,
+      controlled_scenarios: controlledGroup.length,
       n_eff_total: nEffAll,
       validated_scenarios: wellFormedCount,
       well_formed_scenarios: wellFormedCount,
@@ -2109,6 +2248,7 @@ export function buildAnalysisSuite(input: {
         multi_asi: buildMethodSummary(multiAsiGroup, nEffMultiAsi, "multi_asi"),
       },
       cohort_tiers: cohortTiers,
+      controlled_reference: controlledReference,
       parameter_profiles: parameterProfiles,
       correlation_matrix: pooledCorr,
       correlation_matrices: correlationMatrices,
@@ -2128,6 +2268,6 @@ export function buildAnalysisSuite(input: {
     empirical_layer: empiricalLayer,
     quantitative_observations: quantitativeObservations,
     external_validity: externalValidity,
-    research_question_balance: computeResearchQuestionBalance(signals, scenarios),
+    research_question_balance: computeResearchQuestionBalance(signals, analyticalScenarios),
   };
 }

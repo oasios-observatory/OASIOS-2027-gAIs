@@ -957,6 +957,17 @@ function drawFigure3APhaseSpaceScatter(
   doc.circle(margin + 128, c.y + 5.2, 1.8, "S");
   doc.text("Exemplar Scenario", margin + 132, c.y + 6);
 
+  const hasControlled = points.some((p) => p.generation_method === "controlled");
+  if (hasControlled) {
+    doc.setFillColor(13, 148, 136);
+    doc.setDrawColor(15, 23, 42);
+    doc.setLineWidth(0.25);
+    const lx = margin + 157;
+    const ly = c.y + 5.2;
+    doc.lines([[1.4, 1.4], [-1.4, 1.4], [-1.4, -1.4]], lx, ly - 1.4, [1, 1], "FD", true);
+    doc.text("Controlled", lx + 3, c.y + 6);
+  }
+
   const padL = 19;
   const padR = 8;
   const padT = 10;
@@ -981,10 +992,49 @@ function drawFigure3APhaseSpaceScatter(
     doc.text(t.toFixed(2), xPos(t), plotY + plotH + 4, { align: "center" });
   }
 
+  // Draw dashed interpolation sweep polylines beneath markers
+  if (hasControlled) {
+    const groups = new Map<string, Array<{ x: number; y: number; step: number }>>();
+    for (const pt of points) {
+      if (pt.generation_method !== "controlled") continue;
+      const meta = pt.controlled_metadata;
+      if (!meta || meta.configuration_mode !== "interpolation_sweep" || !meta.interpolation) {
+        continue;
+      }
+      const key = `${pt.experiment_name}::${meta.interpolation.anchor_a_id}::${meta.interpolation.anchor_b_id}`;
+      const list = groups.get(key) ?? [];
+      list.push({
+        x: xPos(pt.alignment_maturity),
+        y: yPos(pt.deception_risk),
+        step: meta.interpolation.step_index,
+      });
+      groups.set(key, list);
+    }
+    doc.setDrawColor(15, 118, 110);
+    doc.setLineWidth(0.45);
+    doc.setLineDashPattern([1.5, 1.0], 0);
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      const ordered = list.sort((a, b) => a.step - b.step);
+      for (let i = 1; i < ordered.length; i += 1) {
+        doc.line(ordered[i - 1].x, ordered[i - 1].y, ordered[i].x, ordered[i].y);
+      }
+    }
+    doc.setLineDashPattern([], 0);
+  }
+
   for (const pt of points) {
     const px = xPos(pt.alignment_maturity);
     const py = yPos(pt.deception_risk);
     const isEx = exemplarIds.has(pt.id);
+    if (pt.generation_method === "controlled") {
+      doc.setFillColor(13, 148, 136);
+      doc.setDrawColor(15, 23, 42);
+      doc.setLineWidth(0.3);
+      const d = isEx ? 2.1 : 1.65;
+      doc.lines([[d, d], [-d, d], [-d, -d]], px, py - d, [1, 1], "FD", true);
+      continue;
+    }
     if (pt.generation_method === "evidence_based") {
       doc.setFillColor(79, 70, 229);
     } else if (pt.generation_method === "genetic") {
@@ -1077,6 +1127,15 @@ function drawFigure3DCustomPhaseSpace(
   doc.setLineWidth(0.3);
   doc.circle(margin + 65, c.y + 5.0, 1.5, "S");
   doc.text("Exemplar", margin + 67.8, c.y + 5.8);
+
+  const hasControlled3D = points.some((p) => p.generation_method === "controlled");
+  if (hasControlled3D) {
+    doc.setFillColor(13, 148, 136);
+    doc.setDrawColor(15, 23, 42);
+    doc.setLineWidth(0.25);
+    doc.lines([[1.3, 1.3], [-1.3, 1.3], [-1.3, -1.3]], margin + 84, c.y + 3.7, [1, 1], "FD", true);
+    doc.text("Ctrl", margin + 86.5, c.y + 5.8);
+  }
 
   if (sizeScale.enabled && sizeScale.meta) {
     const k = sizeScale.key as NumericScenarioParameterKey;
@@ -1213,10 +1272,50 @@ function drawFigure3DCustomPhaseSpace(
     return rB - rA;
   });
 
+  // Draw dashed interpolation sweep polylines beneath markers
+  if (hasControlled3D) {
+    const groups = new Map<string, Array<{ x: number; y: number; step: number }>>();
+    for (const { point: pt, xNorm, yNorm } of layout.positioned) {
+      if (pt.generation_method !== "controlled") continue;
+      const meta = pt.controlled_metadata;
+      if (!meta || meta.configuration_mode !== "interpolation_sweep" || !meta.interpolation) {
+        continue;
+      }
+      const key = `${pt.experiment_name}::${meta.interpolation.anchor_a_id}::${meta.interpolation.anchor_b_id}`;
+      const list = groups.get(key) ?? [];
+      list.push({ x: toPdfX(xNorm), y: toPdfY(yNorm), step: meta.interpolation.step_index });
+      groups.set(key, list);
+    }
+    doc.setDrawColor(15, 118, 110);
+    doc.setLineWidth(0.45);
+    doc.setLineDashPattern([1.5, 1.0], 0);
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      const ordered = list.sort((a, b) => a.step - b.step);
+      for (let i = 1; i < ordered.length; i += 1) {
+        doc.line(ordered[i - 1].x, ordered[i - 1].y, ordered[i].x, ordered[i].y);
+      }
+    }
+    doc.setLineDashPattern([], 0);
+  }
+
   for (const { point: pt, xNorm, yNorm } of sortedPositioned) {
     const px = toPdfX(xNorm);
     const py = toPdfY(yNorm);
     const isEx = exemplarIds.has(pt.id);
+    const radius = sizeScale.enabled
+      ? sizeScale.radiusFor(pt, 0.85, 2.55)
+      : isEx
+        ? 1.55
+        : 1.05;
+    if (pt.generation_method === "controlled") {
+      doc.setFillColor(13, 148, 136);
+      doc.setDrawColor(15, 23, 42);
+      doc.setLineWidth(0.3);
+      const d = radius + 0.55;
+      doc.lines([[d, d], [-d, d], [-d, -d]], px, py - d, [1, 1], "FD", true);
+      continue;
+    }
     if (pt.generation_method === "evidence_based") {
       doc.setFillColor(79, 70, 229);
     } else if (pt.generation_method === "genetic") {
@@ -1226,11 +1325,6 @@ function drawFigure3DCustomPhaseSpace(
     } else {
       doc.setFillColor(71, 85, 105);
     }
-    const radius = sizeScale.enabled
-      ? sizeScale.radiusFor(pt, 0.85, 2.55)
-      : isEx
-        ? 1.55
-        : 1.05;
     doc.setDrawColor(255, 255, 255);
     doc.setLineWidth(0.2);
     doc.circle(px, py, radius, "FD");
@@ -2957,7 +3051,7 @@ export function generateOasiosPdfReport(input: {
       [
         "Experiments / Sets",
         `${data.summary.experiments} / ${data.summary.parameter_sets}`,
-        `S=${data.scenario_analysis.speculative_count} E=${data.scenario_analysis.evidence_count} G=${data.scenario_analysis.genetic_count} M=${data.scenario_analysis.multi_asi_count ?? 0} (n_eff=${(data.summary.n_eff_total ?? data.summary.scenarios).toFixed(1)})`,
+        `S=${data.scenario_analysis.speculative_count} E=${data.scenario_analysis.evidence_count} G=${data.scenario_analysis.genetic_count} M=${data.scenario_analysis.multi_asi_count ?? 0}${(data.scenario_analysis.controlled_count ?? 0) > 0 ? ` C=${data.scenario_analysis.controlled_count}*` : ""} (n_eff=${(data.summary.n_eff_total ?? data.summary.scenarios).toFixed(1)})`,
       ],
       [
         "Raw / Post-Repair",
@@ -2984,9 +3078,16 @@ export function generateOasiosPdfReport(input: {
     drawCrossMethodTradeOffBox(c, crossMethod);
     if (data.scenario_analysis.cohort_tiers) {
       const ct = data.scenario_analysis.cohort_tiers;
+      const tiers = [
+        ct.central_tendency,
+        ct.stress_test_frontier,
+        ...(ct.controlled_reference && ct.controlled_reference.count > 0
+          ? [ct.controlled_reference]
+          : []),
+      ];
       drawTable(
         c,
-        "Table 1S: Central Tendency vs. Optimizer Stress-Test Frontier",
+        "Table 1S: Central Tendency vs. Optimizer Frontier vs. Controlled Reference",
         [
           { header: "Cohort Tier", width: 58 },
           { header: "n (n_eff | div)", width: 42, align: "right", mono: true },
@@ -2995,8 +3096,10 @@ export function generateOasiosPdfReport(input: {
           { header: "Decep.", width: 20, align: "right", mono: true },
           { header: "Decis.", width: 20, align: "right", mono: true },
         ],
-        [ct.central_tendency, ct.stress_test_frontier].map((tier) => [
-          tier.label,
+        tiers.map((tier) => [
+          tier.empirical_coverage_ratio === 0
+            ? `${tier.label} (0% emp.)`
+            : tier.label,
           `${tier.count} (${tier.n_eff.toFixed(1)} | d=${tier.diversity_ratio.toFixed(2)})`,
           `${tier.avg_horizon.toFixed(1)}y`,
           tier.avg_alignment_maturity.toFixed(2),
@@ -3245,9 +3348,12 @@ export function generateOasiosPdfReport(input: {
     );
 
     const ms = data.scenario_analysis.method_summary;
+    const ctrlRef = data.scenario_analysis.controlled_reference;
     drawTable(
       c,
-      "Table 2A: Comparative Method Summary (Raw n, Effective n_eff & Well-Formedness)",
+      ctrlRef && ctrlRef.count > 0
+        ? "Table 2A: Comparative Method Summary (controlled = 0% emp. coverage, excl. pooled)"
+        : "Table 2A: Comparative Method Summary (Raw n, Effective n_eff & Well-Formedness)",
       [
         { header: "Method", width: 25.5, mono: true },
         { header: "n (n_eff)", width: 32.0, align: "right", mono: true },
@@ -3266,6 +3372,9 @@ export function generateOasiosPdfReport(input: {
           ["evidence_based", ms.evidence_based],
           ["genetic", ms.genetic],
           ...(ms.multi_asi ? ([["multi_asi", ms.multi_asi]] as const) : []),
+          ...(ctrlRef && ctrlRef.count > 0
+            ? ([["controlled*", ctrlRef.summary]] as const)
+            : []),
         ] as const
       ).map(([method, st]) => {
         const empty = st.count === 0;

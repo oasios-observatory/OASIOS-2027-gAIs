@@ -318,7 +318,15 @@ export function evaluateDiagnosticGate(input: {
   const valSettings = loadValidationSettings();
   const batchDuplicateThreshold = valSettings.semantic.batch_duplicate_threshold;
 
-  const scenarios = input.scenarios ?? [];
+  const rawScenarios = input.scenarios ?? [];
+  const controlledScenarios = rawScenarios.filter(
+    (s) => s.generation_method === "controlled"
+  );
+  const scenarios = rawScenarios.filter(
+    (s) => s.generation_method !== "controlled"
+  );
+  const isPureControlledBatch =
+    rawScenarios.length > 0 && controlledScenarios.length === rawScenarios.length;
   const totalScenarios = scenarios.length;
   const validatedSet = new Set(
     scenarios.filter((s) => s.status === "validated").map((s) => s.id)
@@ -576,7 +584,10 @@ export function evaluateDiagnosticGate(input: {
   ];
   const byMethod = {} as Record<GenerationMethod, BoilerplateMethodBreakdown>;
   for (const method of methods) {
-    const subset = scenarios.filter((s) => s.generation_method === method);
+    const subset =
+      method === "controlled"
+        ? controlledScenarios
+        : scenarios.filter((s) => s.generation_method === method);
     const total = subset.length;
     const bp = subset.filter((s) => boilerplateScenarioIds.has(s.id)).length;
     const padded = subset.filter((s) => templatePaddedScenarioIds.has(s.id)).length;
@@ -833,6 +844,12 @@ export function evaluateDiagnosticGate(input: {
       unverified_source_share_pct: unverifiedSourceSharePct,
       top1_unverified_source: top1UnverifiedSource,
       top1_unverified_source_share_pct: top1UnverifiedSourceSharePct,
+      ...(controlledScenarios.length > 0
+        ? { controlled_scenarios_excluded: controlledScenarios.length }
+        : {}),
+      ...(isPureControlledBatch
+        ? { empirical_coverage_label: "researcher-controlled / non-empirical" }
+        : {}),
     },
     blocking_reasons: blockingReasons,
     flag_reasons: flagReasons,

@@ -385,7 +385,7 @@ export function SignalsTab({
         await upsertSyncedFeeds(user.uid, json.updated_feeds ?? [], existingFeedIds);
 
         setFeedMessage(
-          `Synced active feeds to cloud database: ${ingested.length} new signals saved, ${duplicates} duplicates skipped.`
+          `Synced active feeds to workspace: ${ingested.length} new signals saved, ${duplicates} duplicates skipped.`
         );
         await onRefresh();
         return;
@@ -451,7 +451,7 @@ export function SignalsTab({
           setFeedError(first.error || "Feed sync failed");
         } else {
           setFeedMessage(
-            `Synced '${first?.name ?? feedId}': ${ingested.length} saved to cloud, ${duplicates} duplicates.`
+            `Synced '${first?.name ?? feedId}': ${ingested.length} saved to workspace, ${duplicates} duplicates.`
           );
         }
         await onRefresh();
@@ -817,8 +817,8 @@ export function SignalsTab({
         const { ingested } = await saveNewSignals(user.uid, [json.signal], signals);
         setStatusMsg(
           ingested.length === 0
-            ? "Duplicate signal detected via content hash; existing cloud record retained."
-            : `Saved signal to cloud under '${json.signal.classification}' (relevance=${json.signal.relevance_score}).`
+            ? "Duplicate signal detected via content hash; existing workspace record retained."
+            : `Saved signal to workspace under '${json.signal.classification}' (relevance=${json.signal.relevance_score}).`
         );
         setTitle("");
         setContent("");

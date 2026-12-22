@@ -10,6 +10,25 @@ export type ControlledExperimentalRole =
   | "controlled_comparison"
   | "interpolation_point";
 
+export type PresetClass = "coherent_extreme" | "boundary_corner";
+
+export type ParameterImpactClass = "trajectory" | "regime_narrative" | "inert";
+
+export interface ParameterImpactEntry {
+  path: string;
+  section: string;
+  field: string;
+  impact: ParameterImpactClass;
+  reads_in: string[];
+  note: string;
+}
+
+export interface ParameterDiffRecord {
+  path: string;
+  before: unknown;
+  after: unknown;
+}
+
 export interface ControlledInterpolationMeta {
   anchor_a_id: string;
   anchor_b_id: string;
@@ -21,6 +40,9 @@ export interface ControlledInterpolationMeta {
 export interface ControlledGenerationMetadata {
   configuration_mode: ControlledConfigurationMode;
   preset_id: string | null;
+  preset_version?: string | null;
+  preset_class?: PresetClass | null;
+  preset_content_hash?: string | null;
   parameter_source: "researcher_defined";
   parameters_locked: boolean;
   experimental_role: ControlledExperimentalRole;
@@ -28,6 +50,9 @@ export interface ControlledGenerationMetadata {
   interpolation?: ControlledInterpolationMeta | null;
   auto_repaired: boolean;
   repaired_rules: string[];
+  requested_parameters?: Record<string, Record<string, string | number>>;
+  applied_parameters?: Record<string, Record<string, string | number>>;
+  repair_diff?: ParameterDiffRecord[];
 }
 
 export type AsiOriginType =
@@ -385,6 +410,8 @@ export interface DiagnosticGateAssessment {
     unverified_source_share_pct?: number;
     top1_unverified_source?: string | null;
     top1_unverified_source_share_pct?: number;
+    controlled_scenarios_excluded?: number;
+    empirical_coverage_label?: string;
   };
   blocking_reasons: DiagnosticGateReason[];
   flag_reasons: DiagnosticGateReason[];
@@ -1009,6 +1036,8 @@ export interface CohortTierSummary {
   avg_productivity: number;
   is_pilot?: boolean;
   comparative_eligible?: boolean;
+  empirical_coverage_ratio?: number;
+  empirical_coverage_label?: string;
 }
 
 export interface CentralVsFrontierSummary {
@@ -1016,7 +1045,22 @@ export interface CentralVsFrontierSummary {
   stress_test_frontier: CohortTierSummary;
   genetic_frontier: CohortTierSummary;
   multi_asi_frontier: CohortTierSummary;
+  controlled_reference?: CohortTierSummary;
   selection_disclosure: string;
+}
+
+export interface ControlledReferenceSummary {
+  count: number;
+  n_eff: number;
+  empirical_coverage_ratio: number;
+  empirical_coverage_label: string;
+  excluded_from_pooled_stats: boolean;
+  note: string;
+  summary: MethodSummaryCohort;
+  presets: Record<string, number>;
+  modes: Record<string, number>;
+  experimental_roles: Record<string, number>;
+  locked_count: number;
 }
 
 export interface ExternalValiditySummary {
@@ -1122,6 +1166,13 @@ export interface ReportProvenanceManifest {
   scenario_date_range: { min: string; max: string };
   seeds_recorded: number[];
   reproduction_steps: string[];
+  controlled_preset_manifest?: Array<{
+    preset_id: string;
+    preset_version: string | null;
+    preset_class: PresetClass | null;
+    preset_content_hash: string | null;
+    count: number;
+  }>;
   attribution: { author: string; license: string };
 }
 
@@ -1132,6 +1183,7 @@ export interface AnalysisSuiteData {
   totals: {
     experiments: number;
     scenarios: number;
+    controlled_scenarios?: number;
     n_eff_total?: number;
     validated_scenarios: number;
     well_formed_scenarios?: number;
@@ -1384,6 +1436,7 @@ export interface AnalysisSuiteData {
       unit_axes: { min: number; max: number };
     };
     cohort_tiers?: CentralVsFrontierSummary;
+    controlled_reference?: ControlledReferenceSummary;
   };
   empirical_layer?: EmpiricalLayerData;
   quantitative_observations?: QuantitativeObservation[];
@@ -1496,6 +1549,7 @@ export interface PhaseSpacePoint {
   takeoff_speed: string;
   emergence_mode: string;
   regime_tags: string[];
+  controlled_metadata?: ControlledGenerationMetadata | null;
 }
 
 export interface CustomPhaseSpaceConfig {

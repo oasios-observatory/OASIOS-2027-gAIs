@@ -67,6 +67,7 @@ const SECTIONS: DocSectionMeta[] = [
       "evidence_based",
       "genetic",
       "multi_asi",
+      "controlled",
       "multi-asi",
       "seed",
       "prng",
@@ -581,6 +582,26 @@ export function DocumentationTab({
                   Assigns valid randomized defaults on actor creation (plus 2-decimal share normalization
                   to 100%), computes pairwise interaction edges, capability concentration (HHI), and
                   ecosystem regimes, and promotes or combines existing scenarios into unified rosters.
+                </p>
+              </div>
+
+              <div className="rounded border border-teal-200 bg-teal-50/40 p-4 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-900">5. Controlled Scenario Exploration</span>
+                  <span className="rounded bg-teal-100 px-2 py-0.5 font-mono text-[11px] text-teal-800">
+                    controlled
+                  </span>
+                </div>
+                <p className="mt-1.5 leading-relaxed text-slate-600">
+                  Researcher-controlled boundary testing across three modes: <strong>Manual</strong> (all 30
+                  schema parameters), <strong>6 Extreme Presets</strong> (boundary stress tests), and{" "}
+                  <strong>A → B Linear Interpolation</strong> sweeps (step-indexed <code>t = 0 → 1</code>).
+                  When <code>parameters_locked: true</code>, downstream validators flag cross-field
+                  conflicts explicitly instead of silently mutating values. Controlled runs carry{" "}
+                  <strong>0% empirical coverage</strong> (<code>researcher-controlled / non-empirical</code>),
+                  are excluded from pooled means, <code>n_eff</code>, correlations, and empirical diagnostic
+                  gates, and render as teal diamond landmarks (dashed polylines for sweeps) in the Phase
+                  Space Explorer, Figures 3A/3D, and Tables 1S/2A.
                 </p>
               </div>
             </div>
@@ -1433,6 +1454,9 @@ export function DocumentationTab({
                     ["POST /api/evolution/run & /api/pipeline/evolve", "Execute NSGA-II genetic cross-breeding & mutation pipeline"],
                     ["GET /api/multi-asi/presets", "List curated Multi-ASI roster templates and domain option catalogs"],
                     ["POST /api/multi-asi/run & /api/pipeline/multi-asi", "Synthesize 2–12 actor Multi-ASI ecosystems from rosters or combined scenarios"],
+                    ["GET /api/controlled/presets", "List the 6 curated extreme boundary stress-test presets"],
+                    ["POST /api/controlled/validate", "Validate researcher-defined parameters (never mutates locked params) with optional auto-repair diff"],
+                    ["POST /api/controlled/generate & /interpolate", "Generate single locked controlled scenarios or A → B linear interpolation sweeps"],
                     ["GET /api/ollama/models", "Check local Ollama runtime availability and list installed models"],
                   ].map(([endpoint, desc]) => (
                     <tr key={endpoint}>
@@ -1450,7 +1474,7 @@ export function DocumentationTab({
               </div>
               <div className="space-y-1.5 text-slate-600">
                 <p>
-                  Run locally on Linux, macOS, or Windows with <strong>Node.js 22.18+</strong> (<code>24.12+</code> if running <code>npm run test:rules</code>). Local state persists zero-config in <code>data/processed/oasios_store.json</code> (seeded from <code>data/seed/oasios_store.json</code> on first start, with optional Firebase Firestore sync when signed in and cross-machine JSON export/import merge in the <strong>Scenarios</strong> and <strong>Signals</strong> tabs). Without Ollama running, OASIOS executes deterministically via <code>oasios-deterministic-template-v2</code>.
+                  Run locally on Linux, macOS, or Windows with <strong>Node.js 22.18+</strong> (<code>24.12+</code> if running <code>npm run test:rules</code>). Signed-in workspaces default to a <strong>Local-First</strong> browser policy (IndexedDB with <code>localStorage</code> fallback) for zero automatic Firestore quota usage, with an optional <strong>Cloud Sync</strong> toggle and explicit idempotent <strong>Push / Pull</strong> actions in the header. Signed-out preview state persists in <code>data/processed/oasios_store.json</code> (seeded from <code>data/seed/oasios_store.json</code>), with cross-machine JSON export/import merge in the <strong>Scenarios</strong> and <strong>Signals</strong> tabs. Without Ollama running, OASIOS executes deterministically via <code>oasios-deterministic-template-v2</code>.
                 </p>
                 <pre className="overflow-x-auto rounded border border-slate-200 bg-white p-2.5 font-mono text-[11px] text-slate-800">{`# Cross-platform guided setup & health check (Linux / macOS / Windows):
 npm run setup

@@ -4,17 +4,23 @@ import {
   BarChart3,
   BookOpen,
   Cloud,
+  CloudDownload,
+  CloudUpload,
   Compass,
   FileText,
   FlaskConical,
   GitBranch,
+  HardDrive,
   Layers,
   LogIn,
   LogOut,
   Network,
   Radio,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { AnalysisTab } from "./components/AnalysisTab";
+import { ControlledScenarioTab } from "./components/ControlledScenarioTab";
 import { DocumentationTab, type DocSectionId } from "./components/DocumentationTab";
 import { EvolutionTab } from "./components/EvolutionTab";
 import { ExperimentsTab } from "./components/ExperimentsTab";
@@ -25,10 +31,22 @@ import { ScenariosTab } from "./components/ScenariosTab";
 import { SignalsTab } from "./components/SignalsTab";
 import { auth, signInWithGoogle, signOutUser } from "./firebase";
 import {
+  isFirestoreQuotaError,
   loadOrBootstrapWorkspace,
+  syncPullCloudToLocal,
+  syncPushLocalToCloud,
   type ParameterSetDoc,
   type WorkspaceSnapshot,
 } from "./services/firestoreOasios";
+import {
+  emitStorageNotice,
+  getCachedLocalWorkspaceMeta,
+  getStorageMode,
+  setStorageMode,
+  subscribeStorageNotice,
+  type StorageMode,
+  type StorageNotice,
+} from "./services/localWorkspaceStore";
 import type {
   AnalysisSuiteData,
   CalibrationReport,
@@ -54,6 +72,7 @@ type TabKey =
   | "experiments"
   | "scenarios"
   | "multi-asi"
+  | "controlled"
   | "signals"
   | "analysis"
   | "pdf-reports"
@@ -65,6 +84,7 @@ const TAB_DOC_MAP: Record<Exclude<TabKey, "docs">, { section: DocSectionId; labe
   experiments: { section: "methodology", label: "2. Generation Methodology" },
   evolution: { section: "methodology", label: "2. Genetic Evolution Methodology" },
   "multi-asi": { section: "methodology", label: "2. Multi-ASI Methodology" },
+  controlled: { section: "methodology", label: "2. Controlled Scenario Exploration" },
   scenarios: { section: "validation", label: "5. Validation, Repair & Schema" },
   signals: { section: "signals", label: "6. Signal Intelligence" },
   analysis: { section: "simulation-lab", label: "7. Simulation Lab & Baselines" },
@@ -83,6 +103,7 @@ function buildOverviewFromSnapshot(
     evidence_based: 0,
     genetic: 0,
     multi_asi: 0,
+    controlled: 0,
   };
   const tagCounts = new Map<string, number>();
   let provenanceLinks = 0;
@@ -136,6 +157,12 @@ export function App() {
   const [authBusy, setAuthBusy] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [workspaceSyncing, setWorkspaceSyncing] = useState(false);
+  const [storageMode, setStorageModeState] = useState<StorageMode>(() =>
+    getStorageMode()
+  );
+  const [pendingCloudSync, setPendingCloudSync] = useState(false);
+  const [cloudSyncBusy, setCloudSyncBusy] = useState<"push" | "pull" | null>(null);
+  const [storageNotice, setStorageNotice] = useState<StorageNotice | null>(null);
 
   const [overview, setOverview] = useState<null | Parameters<typeof OverviewTab>[0]["data"]>(null);
   const [experiments, setExperiments] = useState<ExperimentSummary[]>([]);
@@ -169,6 +196,18 @@ export function App() {
   const [customPhaseSpace, setCustomPhaseSpace] = useState<CustomPhaseSpaceConfig>(
     () => loadStoredCustomPhaseSpaceConfig()
   );
+  const [analysisViewRequest, setAnalysisViewRequest] = useState<{
+    view: "phase-space" | "simulation-lab";
+    nonce: number;
+  } | null>(null);
+
+  const openAnalysisSubView = useCallback(
+    (view: "phase-space" | "simulation-lab") => {
+      setAnalysisViewRequest({ view, nonce: Date.now() });
+      setActiveTab("analysis");
+    },
+    []
+  );
 
   const openDocs = useCallback((section: DocSectionId, anchor?: string) => {
     setDocTarget({ section, anchor });
@@ -198,6 +237,13 @@ export function App() {
     return () => unsub();
   }, []);
 
+  useEffect(() => {
+    return subscribeStorageNotice((notice) => {
+      setStorageNotice(notice);
+      setStorageModeState(getStorageMode());
+    });
+  }, []);
+
   const refreshAll = useCallback(async () => {
     setWorkspaceError(null);
     setReportError(null);
@@ -217,6 +263,9 @@ export function App() {
       setWorkspaceSyncing(true);
       try {
         const snapshot = await loadOrBootstrapWorkspace(activeUser.uid);
+        const localMeta = getCachedLocalWorkspaceMeta(activeUser.uid);
+        setPendingCloudSync(Boolean(localMeta?.pendingCloudSync));
+        setStorageModeState(getStorageMode());
         const obsList = snapshot.quantitativeObservations ?? [];
         const scCards = snapshot.foresightScorecards ?? [];
         const govOverrides = snapshot.sourceGovernanceOverrides ?? [];
@@ -397,8 +446,69 @@ export function App() {
       setQuantitativeObservations([]);
       setForesightScorecards([]);
       setSourceGovernanceOverrides([]);
+      setPendingCloudSync(false);
     } finally {
       setAuthBusy(false);
+    }
+  }
+
+  function handleToggleStorageMode(next: StorageMode) {
+    setStorageMode(next);
+    setStorageModeState(next);
+    emitStorageNotice({
+      level: "info",
+      message:
+        next === "local"
+          ? "Local-First mode enabled: all reads and writes stay in this browser with zero Firestore calls."
+          : "Cloud Sync mode enabled: changes save locally first and mirror to Firestore. Use Local-First whenever you want to preserve quota.",
+    });
+  }
+
+  async function handlePushToCloud() {
+    if (!user || cloudSyncBusy) return;
+    setCloudSyncBusy("push");
+    setWorkspaceError(null);
+    try {
+      await syncPushLocalToCloud(user.uid);
+      const localMeta = getCachedLocalWorkspaceMeta(user.uid);
+      setPendingCloudSync(Boolean(localMeta?.pendingCloudSync));
+    } catch (err) {
+      if (!isFirestoreQuotaError(err)) {
+        emitStorageNotice({
+          level: "error",
+          message:
+            err instanceof Error
+              ? `Cloud push failed: ${err.message}`
+              : "Cloud push failed. Your local workspace is unchanged.",
+        });
+      }
+    } finally {
+      setCloudSyncBusy(null);
+      setStorageModeState(getStorageMode());
+    }
+  }
+
+  async function handlePullFromCloud() {
+    if (!user || cloudSyncBusy) return;
+    setCloudSyncBusy("pull");
+    setWorkspaceError(null);
+    try {
+      await syncPullCloudToLocal(user.uid);
+      setPendingCloudSync(false);
+      await refreshAll();
+    } catch (err) {
+      if (!isFirestoreQuotaError(err)) {
+        emitStorageNotice({
+          level: "error",
+          message:
+            err instanceof Error
+              ? `Cloud pull failed: ${err.message}`
+              : "Cloud pull failed. Your local workspace is unchanged.",
+        });
+      }
+    } finally {
+      setCloudSyncBusy(null);
+      setStorageModeState(getStorageMode());
     }
   }
 
@@ -407,6 +517,7 @@ export function App() {
     { key: "experiments", label: "Experiments", icon: FlaskConical },
     { key: "evolution", label: "Evolution", icon: GitBranch },
     { key: "multi-asi", label: "Multi-ASI", icon: Network },
+    { key: "controlled", label: "Controlled Lab", icon: SlidersHorizontal },
     { key: "scenarios", label: "Scenarios & Validation", icon: Layers },
     { key: "signals", label: "Signal Intelligence", icon: Radio },
     { key: "analysis", label: "Calibration & Analysis", icon: BarChart3 },
@@ -442,21 +553,75 @@ export function App() {
           <div className="flex flex-wrap items-center gap-2">
             {authReady && (
               user ? (
-                <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs">
-                  <Cloud className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                  <span className="max-w-[160px] truncate font-medium text-slate-700 whitespace-nowrap">
-                    {user.displayName || user.email || "Cloud Workspace"}
-                  </span>
+                <>
+                  <div
+                    className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 text-[11px]"
+                    title="Choose Local-First (zero Firestore usage) or write-through Cloud Sync"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStorageMode("local")}
+                      className={`inline-flex items-center gap-1 rounded px-2 py-1 font-medium whitespace-nowrap shrink-0 transition ${
+                        storageMode === "local"
+                          ? "bg-white text-emerald-700 shadow-xs"
+                          : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      <HardDrive className="h-3 w-3" />
+                      Local-First
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStorageMode("cloud")}
+                      className={`inline-flex items-center gap-1 rounded px-2 py-1 font-medium whitespace-nowrap shrink-0 transition ${
+                        storageMode === "cloud"
+                          ? "bg-white text-indigo-700 shadow-xs"
+                          : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      <Cloud className="h-3 w-3" />
+                      Cloud Sync
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    disabled={authBusy}
-                    onClick={() => void handleSignOut()}
-                    className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0"
+                    disabled={cloudSyncBusy !== null}
+                    onClick={() => void handlePushToCloud()}
+                    title="Upload new local records to Firestore (skips existing docs to save quota)"
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
                   >
-                    <LogOut className="h-3 w-3" />
-                    Sign Out
+                    <CloudUpload className="h-3.5 w-3.5 text-slate-500" />
+                    {cloudSyncBusy === "push"
+                      ? "Pushing..."
+                      : pendingCloudSync
+                        ? "Push*"
+                        : "Push"}
                   </button>
-                </div>
+                  <button
+                    type="button"
+                    disabled={cloudSyncBusy !== null}
+                    onClick={() => void handlePullFromCloud()}
+                    title="Replace local browser workspace with latest Firestore records"
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
+                  >
+                    <CloudDownload className="h-3.5 w-3.5 text-slate-500" />
+                    {cloudSyncBusy === "pull" ? "Pulling..." : "Pull"}
+                  </button>
+                  <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs">
+                    <span className="max-w-[140px] truncate font-medium text-slate-700 whitespace-nowrap">
+                      {user.displayName || user.email || "Workspace"}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={() => void handleSignOut()}
+                      className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0"
+                    >
+                      <LogOut className="h-3 w-3" />
+                      Sign Out
+                    </button>
+                  </div>
+                </>
               ) : (
                 <button
                   type="button"
@@ -509,7 +674,7 @@ export function App() {
           <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-950">
             <div>
               <span className="font-semibold">Ephemeral Preview Mode:</span>{" "}
-              Sign in with Google to save experiments, scenarios, weak signals, and RSS feeds to your durable Firestore cloud database across server restarts.
+              Sign in with Google to enable durable browser Local-First storage (IndexedDB) across reloads, with optional manual Cloud backup to Firestore.
             </div>
             <button
               type="button"
@@ -518,7 +683,41 @@ export function App() {
               className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               <LogIn className="h-3.5 w-3.5" />
-              Enable Cloud Persistence
+              Enable Local-First Workspace
+            </button>
+          </div>
+        )}
+
+        {storageNotice && (
+          <div
+            className={`no-print mb-5 flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-xs ${
+              storageNotice.level === "error"
+                ? "border-rose-200 bg-rose-50 text-rose-800"
+                : storageNotice.level === "warning"
+                  ? "border-amber-200 bg-amber-50 text-amber-900"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-900"
+            }`}
+          >
+            <div className="space-y-1">
+              <p>{storageNotice.message}</p>
+              {storageNotice.upgradeUrl && (
+                <a
+                  href={storageNotice.upgradeUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-block font-medium underline hover:opacity-80"
+                >
+                  Open Firestore Database Quota Settings
+                </a>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setStorageNotice(null)}
+              aria-label="Dismiss notice"
+              className="shrink-0 rounded p-0.5 hover:bg-black/5"
+            >
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
         )}
@@ -602,6 +801,25 @@ export function App() {
           />
         )}
 
+        {activeTab === "controlled" && (
+          <ControlledScenarioTab
+            user={user}
+            scenarios={scenarios}
+            parameterSchema={
+              (schemas?.parameter_schema as Parameters<
+                typeof ControlledScenarioTab
+              >[0]["parameterSchema"]) ?? null
+            }
+            onRefresh={refreshAll}
+            onSelectScenario={(id) => {
+              setSelectedScenarioId(id);
+              setActiveTab("scenarios");
+            }}
+            onOpenPhaseSpace={() => openAnalysisSubView("phase-space")}
+            onOpenSimulationLab={() => openAnalysisSubView("simulation-lab")}
+          />
+        )}
+
         {activeTab === "signals" && (
           <SignalsTab
             user={user}
@@ -631,6 +849,8 @@ export function App() {
               setActiveTab("scenarios");
             }}
             onOpenDocs={openDocs}
+            initialView={analysisViewRequest?.view}
+            initialViewNonce={analysisViewRequest?.nonce}
           />
         )}
 
