@@ -572,6 +572,7 @@ export function evaluateDiagnosticGate(input: {
     "evidence_based",
     "genetic",
     "multi_asi",
+    "controlled",
   ];
   const byMethod = {} as Record<GenerationMethod, BoilerplateMethodBreakdown>;
   for (const method of methods) {

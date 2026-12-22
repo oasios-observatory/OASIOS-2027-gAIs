@@ -41,7 +41,11 @@ export interface PdfSectionHelpers {
       mono?: boolean;
     }>,
     rows: string[][],
-    options?: { compact?: boolean }
+    options?: {
+      compact?: boolean;
+      badgeColumn?: number;
+      noUnderscoreBreak?: boolean;
+    }
   ) => void;
 }
 

@@ -269,6 +269,12 @@ export async function executeExperimentStateless(input: {
     };
   }
 
+  if (input.generation_method === "controlled") {
+    throw new Error(
+      "Controlled scenarios require researcher-defined parameters. Use POST /api/controlled/generate or POST /api/controlled/interpolate."
+    );
+  }
+
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
   const shortStamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
@@ -286,6 +292,7 @@ export async function executeExperimentStateless(input: {
     evidence_based: "Evidence-Based",
     genetic: "Genetic",
     multi_asi: "Multi-ASI",
+    controlled: "Controlled",
   };
   const defaultName = `${methodLabels[input.generation_method]} Batch · Seed ${baseSeed} · ${shortStamp}`;
   const existingCount = Math.max(0, Math.trunc(input.existing_parameter_count ?? 0));

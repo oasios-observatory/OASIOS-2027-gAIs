@@ -348,7 +348,7 @@ export interface ReportTimeSeriesDynamics {
     z_score: number;
     cusum_score: number;
     top_domains: Array<{ domain: string; count: number; share_pct: number }>;
-    top_signals: Array<{ title: string; source_name: string }>;
+    top_signals: Array<{ title: string; source_name: string; classification?: string }>;
   }>;
   cross_correlations: Array<{
     status: "ok" | "insufficient_data";
@@ -1110,7 +1110,7 @@ export function buildReportExplanations(
     strongestSig
       ? `Top composite signal: "${strongestSig.title}" (${strongestSig.classification}, rel=${formatNum(strongestSig.relevance_score, 3)}, conf=${formatNum(strongestSig.confidence_score, 2)}).`
       : "",
-    `Table 1B lists ${sig.trends.length} recurring themes across ${sig.trend_validation.ontology_concepts_checked} ontology concepts (${sig.trend_validation.rejected_candidate_count} candidates rejected, ${sig.trend_validation.filtered_noise_terms_count} non-domain tokens filtered)${topTrend ? `, led by "${topTrend.topic}" (${topTrend.signal_count} signals, ${Math.round(topTrend.share * 100)}%)` : ""}.${themeOverlapNote}`,
+    `Table 1B lists ${sig.trends.length} recurring themes across ${sig.trend_validation.ontology_concepts_checked} ontology concepts (${sig.trend_validation.rejected_candidate_count} ${sig.trend_validation.rejected_candidate_count === 1 ? "candidate" : "candidates"} rejected, ${sig.trend_validation.filtered_noise_terms_count} non-domain tokens filtered)${topTrend ? `, led by "${topTrend.topic}" (${topTrend.signal_count} signals, ${Math.round(topTrend.share * 100)}%)` : ""}.${themeOverlapNote}`,
   ]
     .filter(Boolean)
     .join(" ");

@@ -327,6 +327,8 @@ export function buildNarrativeVariationGuidance(
       ? 2017
       : generationMethod === "multi_asi"
       ? 3023
+      : generationMethod === "controlled"
+      ? 4049
       : 0;
   const rng = new SeededRandom((randomSeed ?? 42) + methodOffset + 547);
   const persona = rng.choice(NARRATIVE_ANALYST_PERSONAS);
@@ -1587,6 +1589,8 @@ export function synthesizeScenarioPayload(
       ? 20011
       : generationMethod === "genetic"
       ? 30011
+      : generationMethod === "controlled"
+      ? 40013
       : 0;
   const rng = new SeededRandom((randomSeed ?? 42) + methodOffset);
   const tech = parameters.technological_development;

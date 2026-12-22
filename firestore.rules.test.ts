@@ -486,4 +486,128 @@ if (emulatorRunning) {
       )
     );
   });
+
+  test("20_controlled_generation_method_allowed_across_experiment_parameterset_scenario", async () => {
+    const db = testEnv
+      .authenticatedContext("uid_a", { email_verified: true })
+      .firestore();
+    const expRef = doc(db, "users", "uid_a", "experiments", "exp_ctrl");
+    const psRef = doc(db, "users", "uid_a", "parameterSets", "ps_ctrl");
+    const scRef = doc(db, "users", "uid_a", "scenarios", "sc_ctrl");
+
+    await assertSucceeds(
+      setDoc(expRef, {
+        ...validExperimentPayload("exp_ctrl", "uid_a"),
+        generation_method: "controlled",
+      })
+    );
+    await assertSucceeds(
+      setDoc(psRef, {
+        id: "ps_ctrl",
+        ownerId: "uid_a",
+        experiment_id: "exp_ctrl",
+        generation_method: "controlled",
+        random_seed: 42,
+        parameters: { ai_capability_progression: { pace: "rapid", recursive_self_improvement_rate: 0.9, horizon_years: 4 } },
+        generation_metadata: {
+          configuration_mode: "extreme_preset",
+          preset_id: "maximum_acceleration",
+          parameter_source: "researcher_defined",
+          parameters_locked: true,
+          experimental_role: "boundary_stress_test",
+          cloned_from_scenario_id: null,
+          auto_repaired: false,
+          repaired_rules: [],
+        },
+        created_at: "2026-12-22T00:00:00.000Z",
+        createdAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(
+      setDoc(scRef, {
+        id: "sc_ctrl",
+        ownerId: "uid_a",
+        experiment_id: "exp_ctrl",
+        parameter_set_id: "ps_ctrl",
+        title: "Controlled Stress Test Scenario",
+        summary: "Researcher-authored boundary scenario.",
+        narrative: "Full narrative text for controlled scenario.",
+        generation_method: "controlled",
+        model_name: "deterministic-local-engine",
+        prompt_version: "v2",
+        random_seed: 42,
+        status: "validated",
+        structured_data: { ai_capability_progression: { pace: "rapid" } },
+        assembled_data: { scenario: { title: "Controlled Stress Test Scenario" } },
+        linked_signals: [],
+        created_at: "2026-12-22T00:00:00.000Z",
+        createdAt: serverTimestamp(),
+      })
+    );
+  });
+
+  test("21_invalid_generation_method_rejected_across_experiment_parameterset_scenario", async () => {
+    const db = testEnv
+      .authenticatedContext("uid_a", { email_verified: true })
+      .firestore();
+    await assertFails(
+      setDoc(doc(db, "users", "uid_a", "experiments", "exp_bad_method"), {
+        ...validExperimentPayload("exp_bad_method", "uid_a"),
+        generation_method: "manual_override",
+      })
+    );
+    await assertSucceeds(
+      setDoc(doc(db, "users", "uid_a", "experiments", "exp_ctrl_adv"), {
+        ...validExperimentPayload("exp_ctrl_adv", "uid_a"),
+        generation_method: "controlled",
+      })
+    );
+    await assertFails(
+      setDoc(doc(db, "users", "uid_a", "parameterSets", "ps_bad_method"), {
+        id: "ps_bad_method",
+        ownerId: "uid_a",
+        experiment_id: "exp_ctrl_adv",
+        generation_method: "manual_override",
+        random_seed: 42,
+        parameters: {},
+        generation_metadata: {},
+        created_at: "2026-12-22T00:00:00.000Z",
+        createdAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(
+      setDoc(doc(db, "users", "uid_a", "parameterSets", "ps_ctrl_adv"), {
+        id: "ps_ctrl_adv",
+        ownerId: "uid_a",
+        experiment_id: "exp_ctrl_adv",
+        generation_method: "controlled",
+        random_seed: 42,
+        parameters: {},
+        generation_metadata: {},
+        created_at: "2026-12-22T00:00:00.000Z",
+        createdAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      setDoc(doc(db, "users", "uid_a", "scenarios", "sc_bad_method"), {
+        id: "sc_bad_method",
+        ownerId: "uid_a",
+        experiment_id: "exp_ctrl_adv",
+        parameter_set_id: "ps_ctrl_adv",
+        title: "Invalid Method Scenario",
+        summary: "Should fail rules check.",
+        narrative: "Should be denied.",
+        generation_method: "manual_override",
+        model_name: "deterministic-local-engine",
+        prompt_version: "v2",
+        random_seed: 42,
+        status: "validated",
+        structured_data: {},
+        assembled_data: {},
+        linked_signals: [],
+        created_at: "2026-12-22T00:00:00.000Z",
+        createdAt: serverTimestamp(),
+      })
+    );
+  });
 }

@@ -16,6 +16,7 @@ import {
   scanParameterInteractionHeatmap,
 } from "../simulationSweepEngine.ts";
 import { OasiosStore } from "../store.ts";
+import type { ScenarioRecord } from "../types.ts";
 
 test("runSimulationSweep discovers valid Gower k-medoids attractor basins covering the entire sample", () => {
   const res = runSimulationSweep({
@@ -184,6 +185,7 @@ test("replication envelope and manifest are deterministic across identical seeds
   assert.equal(runA.manifest.seed, 1337);
   assert.equal(runA.manifest.replicates, 4);
   assert.equal(runA.manifest.replicate_seeds.length, 4);
+  assert.equal(new Set(runA.manifest.replicate_seeds).size, 4);
   assert.match(runA.manifest.corpus_sha256, /^[0-9a-f]{64}$/);
   assert.match(runA.manifest.config_hash, /^[0-9a-f]{64}$/);
   assert.equal(runA.manifest.config_hash, runB.manifest.config_hash);
@@ -241,6 +243,10 @@ test("2D parameter interaction heatmap matches requested resolution, handles bas
     "expected alignment vs deception slice to trigger at least one cross-field repair"
   );
   assert.ok(numericSlice.ridge_summary.length > 0);
+  assert.ok(
+    !/[^\x20-\x7E]/.test(numericSlice.ridge_summary),
+    `expected ASCII-only ridge_summary, got: ${numericSlice.ridge_summary}`
+  );
 
   // Basin classification slice returns categorical labels & coverage summing to ~100%
   const basinSlice = scanParameterInteractionHeatmap({
@@ -255,6 +261,57 @@ test("2D parameter interaction heatmap matches requested resolution, handles bas
   assert.equal(basinSlice.cells[0].length, 5);
   const shareSum = basinSlice.basin_counts.reduce((acc, b) => acc + b.share_pct, 0);
   assert.ok(shareSum >= 99 && shareSum <= 101, `expected basin shares ~100%, got ${shareSum}`);
+});
+
+test("hybrid mode bootstrap-resamples corpus replicates when corpus fills sample_size so CI reflects real variance", () => {
+  // Build 20 distinct synthetic ScenarioRecord-like entries matching sample_size=20 so neededSynth === 0
+  const fakeCorpus = Array.from({ length: 20 }, (_, i) => {
+    const base = createBaseParameters();
+    base.alignment_and_control.alignment_maturity = 0.1 + (i / 19) * 0.8;
+    base.alignment_and_control.deception_risk = 0.8 - (i / 19) * 0.6;
+    base.geopolitical_competition.race_intensity = 0.2 + (i / 19) * 0.7;
+    base.ai_capability_progression.horizon_years = 5 + i * 2;
+    return {
+      id: `corp-${i}`,
+      experiment_id: "exp-hybrid-ci",
+      title: `Corpus Scenario ${i + 1}`,
+      summary: "Synthetic test scenario for hybrid bootstrap CI verification.",
+      narrative: "Test narrative.",
+      generation_method: "speculative" as const,
+      random_seed: 8080 + i,
+      structured_data: base,
+      metadata: {},
+      created_at: "2026-01-01T00:00:00.000Z",
+      updated_at: "2026-01-01T00:00:00.000Z",
+    } as unknown as ScenarioRecord;
+  });
+
+  const hybridRes = runSimulationSweep({
+    corpusScenarios: fakeCorpus,
+    source_mode: "hybrid",
+    sample_size: 20,
+    morris_trajectories: 6,
+    seed: 2026,
+    replicates: 5,
+    heatmap_resolution: 4,
+    include_method_comparison: false,
+  });
+
+  assert.equal(hybridRes.manifest.corpus_count_used, 20);
+  assert.equal(hybridRes.manifest.synthetic_count_used, 0);
+  assert.equal(new Set(hybridRes.manifest.replicate_seeds).size, 5);
+
+  const lagStats = hybridRes.replication.metrics.max_alignment_lag;
+  assert.ok(lagStats.ci95_low <= lagStats.mean && lagStats.mean <= lagStats.ci95_high);
+  assert.ok(lagStats.min <= lagStats.median && lagStats.median <= lagStats.max);
+  assert.ok(
+    lagStats.max > lagStats.min,
+    `expected non-zero inter-replicate spread in hybrid mode when corpus varies, got min=${lagStats.min} max=${lagStats.max}`
+  );
+  assert.ok(
+    !/[^\x20-\x7E]/.test(hybridRes.heatmap.ridge_summary),
+    `expected ASCII-only heatmap ridge_summary, got: ${hybridRes.heatmap.ridge_summary}`
+  );
 });
 
 test("method-normalized comparison runs all 4 methods deterministically and handles empty signal corpus honestly", () => {

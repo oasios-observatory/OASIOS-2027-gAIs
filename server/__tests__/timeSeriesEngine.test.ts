@@ -258,7 +258,80 @@ describe("timeSeriesEngine", () => {
     assert.equal(hit.kind, "burst");
     assert.equal(hit.count, 7);
     assert.equal(hit.top_signals[0].title, "Major Breakthrough Report");
+    assert.equal(hit.top_signals[0].classification, "compute_and_hardware");
     assert.equal(hit.top_domains[0].domain, "compute_and_hardware");
+  });
+
+  it("preserves each top signal's real classification even when general_weak_signal dominates the burst bucket", () => {
+    const mondays = [
+      "2026-01-05",
+      "2026-01-12",
+      "2026-01-19",
+      "2026-01-26",
+      "2026-02-02",
+      "2026-02-09",
+    ];
+    const signals: SignalRecord[] = [];
+    let idx = 0;
+
+    mondays.forEach((monday, w) => {
+      if (w === 4) {
+        signals.push(
+          makeSignal({
+            id: "anchor-compute",
+            title: "Gigawatt-Scale AI Data Center Clusters Face Electrical Grid and HBM Bottlenecks",
+            date: monday,
+            source_name: "semi_analysis",
+            classification: "compute_and_hardware",
+            relevance_score: 0.94,
+          })
+        );
+        for (let i = 0; i < 6; i += 1) {
+          idx += 1;
+          signals.push(
+            makeSignal({
+              id: `weak-${idx}`,
+              title: `General Commentary ${idx}`,
+              date: monday,
+              source_name: `indep_feed_${i}`,
+              classification: "general_weak_signal",
+              relevance_score: 0.45,
+            })
+          );
+        }
+      } else {
+        idx += 1;
+        signals.push(
+          makeSignal({
+            id: `base-${idx}`,
+            title: `Baseline ${idx}`,
+            date: monday,
+            source_name: "arxiv",
+            classification: "ai_capability",
+            relevance_score: 0.55,
+          })
+        );
+      }
+    });
+
+    const cp = detectSignalChangepoints({
+      signals,
+      bucket: "week",
+      windowDays: 14,
+      zThreshold: 2.0,
+      cusumThreshold: 3.0,
+    });
+    const hit = cp.changepoints.find((c) => c.bucket === "2026-02-02");
+    assert.ok(hit, "Expected burst changepoint on 2026-02-02");
+    assert.equal(hit.top_domains[0].domain, "general_weak_signal");
+    assert.equal(
+      hit.top_signals[0].title,
+      "Gigawatt-Scale AI Data Center Clusters Face Electrical Grid and HBM Bottlenecks"
+    );
+    assert.equal(hit.top_signals[0].classification, "compute_and_hardware");
+    for (const sig of hit.top_signals.slice(1)) {
+      assert.equal(sig.classification, "general_weak_signal");
+    }
   });
 
   it("identifies a known +14d lead lag in empirical cross-correlation", () => {

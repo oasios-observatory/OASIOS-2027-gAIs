@@ -351,8 +351,20 @@ export class OasiosStore {
         if (check.valid) {
           this.ingestScenario(ensureScenarioTemporalAndUncertainty(sc));
         } else {
+          const controlledMeta = (
+            sc.assembled_data?.provenance as
+              | { controlled?: { parameters_locked?: boolean } }
+              | undefined
+          )?.controlled;
+          const isLockedControlled =
+            sc.generation_method === "controlled" &&
+            controlledMeta?.parameters_locked === true;
           const paramCheck = validateParametersDetailed(sc.structured_data);
-          if (paramCheck.schemaIssues.length === 0 && paramCheck.crossFieldIssues.length > 0) {
+          if (
+            !isLockedControlled &&
+            paramCheck.schemaIssues.length === 0 &&
+            paramCheck.crossFieldIssues.length > 0
+          ) {
             const repairedParams = JSON.parse(JSON.stringify(sc.structured_data)) as ScenarioRecord["structured_data"];
             repairCrossFieldRules(repairedParams);
             const revalidated = validateScenarioWithRepair(
@@ -1190,6 +1202,12 @@ export class OasiosStore {
       }
     }
 
+    if (exp.generation_method === "controlled") {
+      throw new Error(
+        "Controlled experiments must be executed via POST /api/controlled/generate or POST /api/controlled/interpolate with explicit researcher parameters."
+      );
+    }
+
     if (exp.generation_method === "multi_asi") {
       const startTime = new Date().toISOString();
       exp.status = "running";
@@ -1616,6 +1634,25 @@ export class OasiosStore {
       rejected: finalOut.rejected,
       diagnostic_gate: enrichedGate,
     };
+  }
+
+  persistControlledBundle(input: {
+    experiment: ExperimentRecord;
+    parameterSets: ParameterSetRecord[];
+    scenarios: ScenarioRecord[];
+    validationRecords: ValidationRecord[];
+  }): void {
+    this.experiments.set(input.experiment.id, input.experiment);
+    for (const ps of input.parameterSets) {
+      this.ingestParameterSet(ps);
+    }
+    for (const sc of input.scenarios) {
+      this.ingestScenario(sc);
+    }
+    for (const vr of input.validationRecords) {
+      this.validationResults.push(vr);
+    }
+    this.saveToDisk();
   }
 
   private persistScenarioAndValidate(input: {

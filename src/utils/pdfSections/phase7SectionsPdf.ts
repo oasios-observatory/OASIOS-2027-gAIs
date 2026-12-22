@@ -265,7 +265,7 @@ export function drawSimulationLabSection(
         r.param_type,
         r.mu_star.toFixed(4),
         r.sigma.toFixed(4),
-        `${Math.round(r.normalized_importance * 100)}%`,
+        `${r.normalized_importance.toFixed(1)}%`,
       ])
     );
   }
@@ -568,7 +568,7 @@ export function drawTimeSeriesDynamicsSection(
         cp.kind,
         `${cp.count}/${cp.diversity_adjusted_count.toFixed(1)}`,
         `${cp.z_score.toFixed(1)}/${cp.cusum_score.toFixed(1)}`,
-        `${cp.top_signals[0]?.title ?? "--"} (${cp.top_domains[0]?.domain ?? "general"})`,
+        `${cp.top_signals[0]?.title ?? "--"} (${cp.top_signals[0]?.classification ?? cp.top_domains[0]?.domain ?? "general"})`,
       ]),
       { compact: true }
     );
@@ -579,22 +579,22 @@ export function drawTimeSeriesDynamicsSection(
       c,
       `Table 12B: Empirical Indicator Lag Cross-Correlation (verified_external only; ${ts.illustrative_seed_excluded_count} seed rows excluded)`,
       [
-        { header: "Indicator", width: 48, mono: true },
-        { header: "Status", width: 28, mono: true },
-        { header: "Overlap", width: 20, align: "right", mono: true },
+        { header: "Indicator", width: 46, mono: true },
+        { header: "Status", width: 34, align: "right" },
+        { header: "Overlap", width: 18, align: "right", mono: true },
         { header: "Best Lag", width: 20, align: "right", mono: true },
         { header: "Spearman rho", width: 28, align: "right", mono: true },
-        { header: "Pearson r", width: 34, align: "right", mono: true },
+        { header: "Pearson r", width: 32, align: "right", mono: true },
       ],
       ts.cross_correlations.map((cc) => [
         cc.indicator_id ?? "--",
-        cc.status,
+        cc.status === "insufficient_data" ? "insufficient data" : cc.status,
         `${cc.max_overlap_n}/${cc.min_overlap}`,
         cc.best_lag_days !== null ? `${cc.best_lag_days}d` : "--",
         cc.best_spearman_rho !== null ? cc.best_spearman_rho.toFixed(3) : "--",
         cc.best_pearson_r !== null ? cc.best_pearson_r.toFixed(3) : "--",
       ]),
-      { compact: true }
+      { compact: true, badgeColumn: 1, noUnderscoreBreak: true }
     );
   } else {
     drawExplanationBox(

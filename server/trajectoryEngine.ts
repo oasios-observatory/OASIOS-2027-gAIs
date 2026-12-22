@@ -246,7 +246,9 @@ export function buildUncertaintyQuantification(input: {
         ? "evolutionary_hybrid"
         : method === "multi_asi"
           ? "multi_asi_composed"
-          : "speculative_prior";
+          : method === "controlled"
+            ? "researcher_controlled"
+            : "speculative_prior";
 
   const breakdown: Record<EpistemicSource, number> = {
     empirical_signal: 0,
@@ -376,10 +378,13 @@ export function buildUncertaintyQuantification(input: {
   const overallConfidence = CLAMP01(
     entries.reduce((acc, e) => acc + e.confidence_score, 0) / Math.max(1, entries.length)
   );
-  const empiricalCoverageRatio = ROUND3(
-    (breakdown.empirical_signal + breakdown.ecosystem_derived * 0.7) /
-      Math.max(1, entries.length)
-  );
+  const empiricalCoverageRatio =
+    method === "controlled"
+      ? 0
+      : ROUND3(
+          (breakdown.empirical_signal + breakdown.ecosystem_derived * 0.7) /
+            Math.max(1, entries.length)
+        );
 
   return {
     schema_version: "uq-v1.0",

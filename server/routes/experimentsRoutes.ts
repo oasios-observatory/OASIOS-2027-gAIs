@@ -1,4 +1,11 @@
 import type express from "express";
+import {
+  ControlledValidationError,
+  generateControlledScenarioStateless,
+  interpolateControlledScenariosStateless,
+  validateControlledParameters,
+} from "../controlledEngine.ts";
+import { CONTROLLED_PRESETS } from "../controlledPresets.ts";
 import { evaluateDiagnosticGate } from "../diagnosticGate.ts";
 import {
   resolveExperimentDefaults,
@@ -9,7 +16,13 @@ import {
 import { discoverInstalledOllamaModels } from "../ollamaClient.ts";
 import { store } from "../store.ts";
 import { ensureScenarioTemporalAndUncertainty } from "../trajectoryEngine.ts";
-import type { GenerationMethod, ScenarioPayload } from "../types.ts";
+import type {
+  ControlledConfigurationMode,
+  ControlledExperimentalRole,
+  GenerationMethod,
+  ParameterConfig,
+  ScenarioPayload,
+} from "../types.ts";
 import { validateScenarioWithRepair } from "../validationEngine.ts";
 
 export function registerExperimentsAndScenariosRoutes(
@@ -46,6 +59,7 @@ export function registerExperimentsAndScenariosRoutes(
       evidence_based: 0,
       genetic: 0,
       multi_asi: 0,
+      controlled: 0,
     };
     const tagCounts = new Map<string, number>();
 
@@ -145,7 +159,7 @@ export function registerExperimentsAndScenariosRoutes(
     };
 
     const method = body?.generation_method ?? "speculative";
-    if (!["speculative", "evidence_based", "genetic", "multi_asi"].includes(method)) {
+    if (!["speculative", "evidence_based", "genetic", "multi_asi", "controlled"].includes(method)) {
       return res.status(400).json({ error: "Invalid generation_method." });
     }
 
@@ -162,6 +176,7 @@ export function registerExperimentsAndScenariosRoutes(
       evidence_based: "Evidence-Based",
       genetic: "Genetic",
       multi_asi: "Multi-ASI",
+      controlled: "Controlled",
     };
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, "0");
@@ -415,5 +430,149 @@ export function registerExperimentsAndScenariosRoutes(
       }
     );
     return res.json(result);
+  });
+
+  // Researcher-Controlled Scenarios API
+  router.get("/controlled/presets", (_req, res) => {
+    return res.json({ presets: CONTROLLED_PRESETS });
+  });
+
+  router.post("/controlled/validate", (req, res) => {
+    const body = (req.body ?? {}) as { parameters?: unknown };
+    if (!body || body.parameters === undefined) {
+      return res.status(400).json({ error: "parameters object is required." });
+    }
+    const result = validateControlledParameters(body.parameters);
+    return res.json(result);
+  });
+
+  router.post("/controlled/generate", async (req, res) => {
+    const body = (req.body ?? {}) as {
+      experiment_name?: string;
+      title_hint?: string | null;
+      configuration_mode?: ControlledConfigurationMode;
+      preset_id?: string | null;
+      cloned_from_scenario_id?: string | null;
+      experimental_role?: ControlledExperimentalRole;
+      parameters?: ParameterConfig;
+      parameters_locked?: boolean;
+      apply_auto_repair?: boolean;
+      use_ollama?: boolean;
+      ollama_model?: string | null;
+      temperature?: number | null;
+      random_seed?: number | null;
+      persist?: boolean;
+    };
+
+    if (!body || !body.parameters || typeof body.parameters !== "object") {
+      return res.status(400).json({ error: "parameters object is required." });
+    }
+
+    try {
+      const output = await generateControlledScenarioStateless({
+        experiment_name: body.experiment_name,
+        title_hint: body.title_hint,
+        configuration_mode: body.configuration_mode ?? "manual",
+        preset_id: body.preset_id ?? null,
+        cloned_from_scenario_id: body.cloned_from_scenario_id ?? null,
+        experimental_role: body.experimental_role,
+        parameters: body.parameters,
+        parameters_locked: body.parameters_locked ?? true,
+        apply_auto_repair: Boolean(body.apply_auto_repair),
+        use_ollama: Boolean(body.use_ollama),
+        ollama_model: body.ollama_model ?? null,
+        temperature: body.temperature ?? null,
+        random_seed: body.random_seed ?? null,
+        signals: [...store.signals.values()],
+      });
+
+      if (body.persist !== false) {
+        store.persistControlledBundle({
+          experiment: output.experiment,
+          parameterSets: [output.parameterSet],
+          scenarios: [output.scenario],
+          validationRecords: output.validationRecords,
+        });
+      }
+
+      return res.status(201).json(output);
+    } catch (err) {
+      if (err instanceof ControlledValidationError) {
+        return res.status(400).json({
+          error: err.message,
+          conflicts: err.conflicts,
+          schema_issues: err.schema_issues,
+          cross_field_issues: err.cross_field_issues,
+          repaired_parameters: err.repaired_parameters,
+          diff: err.diff,
+        });
+      }
+      const msg = err instanceof Error ? err.message : "Failed to generate controlled scenario.";
+      return res.status(500).json({ error: msg });
+    }
+  });
+
+  router.post("/controlled/interpolate", async (req, res) => {
+    const body = (req.body ?? {}) as {
+      anchor_a_parameters?: ParameterConfig;
+      anchor_b_parameters?: ParameterConfig;
+      anchor_a_id?: string | null;
+      anchor_b_id?: string | null;
+      anchor_a_label?: string | null;
+      anchor_b_label?: string | null;
+      steps?: number;
+      categorical_switch_at?: number;
+      apply_auto_repair?: boolean;
+      experiment_name?: string;
+      random_seed?: number | null;
+      persist?: boolean;
+    };
+
+    if (!body?.anchor_a_parameters || !body?.anchor_b_parameters) {
+      return res.status(400).json({
+        error: "anchor_a_parameters and anchor_b_parameters are required.",
+      });
+    }
+
+    try {
+      const output = await interpolateControlledScenariosStateless({
+        anchor_a_parameters: body.anchor_a_parameters,
+        anchor_b_parameters: body.anchor_b_parameters,
+        anchor_a_id: body.anchor_a_id ?? null,
+        anchor_b_id: body.anchor_b_id ?? null,
+        anchor_a_label: body.anchor_a_label ?? null,
+        anchor_b_label: body.anchor_b_label ?? null,
+        steps: body.steps,
+        categorical_switch_at: body.categorical_switch_at,
+        apply_auto_repair: Boolean(body.apply_auto_repair),
+        experiment_name: body.experiment_name,
+        random_seed: body.random_seed ?? null,
+        signals: [...store.signals.values()],
+      });
+
+      if (body.persist !== false) {
+        store.persistControlledBundle({
+          experiment: output.experiment,
+          parameterSets: output.parameterSets,
+          scenarios: output.scenarios,
+          validationRecords: output.validationRecords,
+        });
+      }
+
+      return res.status(201).json(output);
+    } catch (err) {
+      if (err instanceof ControlledValidationError) {
+        return res.status(400).json({
+          error: err.message,
+          conflicts: err.conflicts,
+          schema_issues: err.schema_issues,
+          cross_field_issues: err.cross_field_issues,
+          repaired_parameters: err.repaired_parameters,
+          diff: err.diff,
+        });
+      }
+      const msg = err instanceof Error ? err.message : "Failed to interpolate controlled scenarios.";
+      return res.status(500).json({ error: msg });
+    }
   });
 }

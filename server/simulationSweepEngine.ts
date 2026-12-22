@@ -1539,9 +1539,11 @@ function buildEnsembleForSeed(input: {
     const corpusSlice = corpus.slice(0, sampleSize);
     for (let idx = 0; idx < corpusSlice.length; idx += 1) {
       const sc = corpusSlice[idx];
-      // Replicate 0 uses exact corpus records; replicates >= 1 apply deterministic bootstrap resampling when corpus-only
+      // Replicate 0 uses exact corpus records; replicates >= 1 apply deterministic bootstrap resampling for corpus/hybrid modes
       const chosen =
-        replicateIndex > 0 && sourceMode === "corpus" && corpusSlice.length > 1
+        replicateIndex > 0 &&
+        (sourceMode === "corpus" || sourceMode === "hybrid") &&
+        corpusSlice.length > 1
           ? corpusSlice[
               Math.floor(
                 createMulberry32(seed + replicateIndex * 97 + idx * 13)() *
@@ -1806,9 +1808,9 @@ export function scanParameterInteractionHeatmap(input: {
   const steepest = topEdges[0];
   const ridgeSummary = steepest
     ? steepest.regime_changed
-      ? `Regime flip between (${steepest.from_x}, ${steepest.from_y}) and (${steepest.to_x}, ${steepest.to_y}): ${steepest.from_regime.replace(/_/g, " ")} → ${steepest.to_regime.replace(/_/g, " ")} (Δ=${steepest.delta.toFixed(3)}).`
-      : `Steepest interaction gradient (Δ=${steepest.delta.toFixed(3)}) between (${steepest.from_x}, ${steepest.from_y}) and (${steepest.to_x}, ${steepest.to_y}).`
-    : `Smooth surface across ${resolution}×${resolution} slice (no abrupt regime flip detected).`;
+      ? `Regime flip between (${steepest.from_x}, ${steepest.from_y}) and (${steepest.to_x}, ${steepest.to_y}): ${steepest.from_regime.replace(/_/g, " ")} -> ${steepest.to_regime.replace(/_/g, " ")} (delta=${steepest.delta.toFixed(3)}).`
+      : `Steepest interaction gradient (delta=${steepest.delta.toFixed(3)}) between (${steepest.from_x}, ${steepest.from_y}) and (${steepest.to_x}, ${steepest.to_y}).`
+    : `Smooth surface across ${resolution}x${resolution} slice (no abrupt regime flip detected).`;
 
   return {
     x_param: xDesc.key,

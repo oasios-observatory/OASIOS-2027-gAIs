@@ -22,6 +22,7 @@ const METHOD_LABELS: Record<GenerationMethod, string> = {
   evidence_based: "Evidence-Based",
   genetic: "Genetic",
   multi_asi: "Multi-ASI",
+  controlled: "Controlled",
 };
 
 const TIMESTAMP_ONLY_NAME_RE =

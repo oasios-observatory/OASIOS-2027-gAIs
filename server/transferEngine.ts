@@ -123,6 +123,7 @@ const VALID_METHODS = new Set<GenerationMethod>([
   "evidence_based",
   "genetic",
   "multi_asi",
+  "controlled",
 ]);
 
 const MAX_BUNDLE_SIGNALS = 10000;

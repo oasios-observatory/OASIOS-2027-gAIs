@@ -1,4 +1,34 @@
-export type GenerationMethod = "speculative" | "evidence_based" | "genetic" | "multi_asi";
+export type GenerationMethod = "speculative" | "evidence_based" | "genetic" | "multi_asi" | "controlled";
+
+export type ControlledConfigurationMode =
+  | "manual"
+  | "extreme_preset"
+  | "interpolation_sweep";
+
+export type ControlledExperimentalRole =
+  | "boundary_stress_test"
+  | "controlled_comparison"
+  | "interpolation_point";
+
+export interface ControlledInterpolationMeta {
+  anchor_a_id: string;
+  anchor_b_id: string;
+  step_index: number;
+  steps_total: number;
+  t: number;
+}
+
+export interface ControlledGenerationMetadata {
+  configuration_mode: ControlledConfigurationMode;
+  preset_id: string | null;
+  parameter_source: "researcher_defined";
+  parameters_locked: boolean;
+  experimental_role: ControlledExperimentalRole;
+  cloned_from_scenario_id: string | null;
+  interpolation?: ControlledInterpolationMeta | null;
+  auto_repaired: boolean;
+  repaired_rules: string[];
+}
 
 export type AsiOriginType =
   | "engineered"
@@ -424,6 +454,7 @@ export interface ScenarioUncertaintyQuantification {
     | "evidence_anchored"
     | "evolutionary_hybrid"
     | "multi_asi_composed"
+    | "researcher_controlled"
     | "speculative_prior";
   overall_confidence: number;
   mean_interval_width: number;

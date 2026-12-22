@@ -152,7 +152,7 @@ export function registerPipelineAndTransferRoutes(
     };
 
     const method = body?.generation_method ?? "speculative";
-    if (!["speculative", "evidence_based", "genetic", "multi_asi"].includes(method)) {
+    if (!["speculative", "evidence_based", "genetic", "multi_asi", "controlled"].includes(method)) {
       return res.status(400).json({ error: "Invalid generation_method." });
     }
 

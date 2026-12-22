@@ -70,7 +70,7 @@ service cloud.firestore {
         data.ownerId == userId &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
         data.description is string && data.description.size() <= 2000 &&
-        data.generation_method in ['speculative', 'evidence_based', 'genetic', 'multi_asi'] &&
+        data.generation_method in ['speculative', 'evidence_based', 'genetic', 'multi_asi', 'controlled'] &&
         data.status in ['pending', 'running', 'completed', 'failed'] &&
         data.random_seed is number &&
         data.created_at is string && data.created_at.size() <= 64 &&
@@ -105,7 +105,7 @@ service cloud.firestore {
         data.id == parameterSetId &&
         data.ownerId == userId &&
         isValidId(data.experiment_id) &&
-        data.generation_method in ['speculative', 'evidence_based', 'genetic', 'multi_asi'] &&
+        data.generation_method in ['speculative', 'evidence_based', 'genetic', 'multi_asi', 'controlled'] &&
         data.random_seed is number &&
         data.parameters is map &&
         data.generation_metadata is map &&
@@ -165,7 +165,7 @@ service cloud.firestore {
         data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
         data.summary is string && data.summary.size() <= 4000 &&
         data.narrative is string && data.narrative.size() <= 20000 &&
-        data.generation_method in ['speculative', 'evidence_based', 'genetic', 'multi_asi'] &&
+        data.generation_method in ['speculative', 'evidence_based', 'genetic', 'multi_asi', 'controlled'] &&
         data.model_name is string && data.model_name.size() <= 128 &&
         data.prompt_version is string && data.prompt_version.size() <= 32 &&
         data.random_seed is number &&

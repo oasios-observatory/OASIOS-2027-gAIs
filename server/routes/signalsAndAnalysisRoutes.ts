@@ -323,6 +323,7 @@ export function registerSignalsAndAnalysisRoutes(
       "evidence_based",
       "genetic",
       "multi_asi",
+      "controlled",
     ] as const) {
       const group = scenarios.filter((s) => s.generation_method === method);
       const count = group.length;
