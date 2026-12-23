@@ -7,6 +7,10 @@ test("each configured alias finds the mapped English term",()=>{
 });
 test("script detection and Boolean exclusions",()=>{
  assert.equal(language("半導体の研究"),"ja");
+ assert.equal(language("再帰的自己改善"),"ja");
+ assert.equal(language("AI安全性"),"ja");
+ assert.equal(language("半導体"),"ja");
+ assert.equal(language("半导体"),"zh");
  assert.equal(language("数据中心"),"zh");
  assert.ok(matches(d("自主智能体"),'("autonomous agent" OR robots) AND confidence:>0.7'));
  assert.ok(!matches(d("自主智能体 marketing"),'"autonomous agent" NOT marketing'));

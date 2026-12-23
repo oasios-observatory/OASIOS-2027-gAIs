@@ -130,12 +130,27 @@ export function language(s: string) {
   for (const [re, l] of [
     [/[ぁ-ヿ]/u, "ja"],
     [/[가-힣]/u, "ko"],
-    [/\p{Script=Han}/u, "zh"],
     [/[а-яё]/iu, "ru"],
     [/[\u0600-\u06ff]/u, "ar"],
     [/[\u0900-\u097f]/u, "hi"],
   ] as const)
     if (re.test(s)) return l;
+  if (/\p{Script=Han}/u.test(s)) {
+    const normalized = norm(s);
+    const cjkHints = ["zh", "ja"].filter((code) => {
+      const idx = languages.indexOf(code);
+      return (
+        idx >= 0 &&
+        packs.some((p) =>
+          norm(p[idx + 1])
+            .split("|")
+            .some((v) => normalized.includes(v)),
+        )
+      );
+    });
+    if (cjkHints.length === 1) return cjkHints[0];
+    return "zh";
+  }
   const hints = languages.filter((_, i) =>
     packs.some((p) =>
       norm(p[i + 1])

@@ -1,6 +1,24 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { CONTROLLED_PRESETS } from "./controlledPresets.ts";
+
+const PACKAGE_JSON_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "package.json",
+);
+
+async function readEngineVersion(): Promise<string> {
+  try {
+    const pkg = JSON.parse(await fs.readFile(PACKAGE_JSON_PATH, "utf8")) as {
+      version?: unknown;
+    };
+    return typeof pkg.version === "string" && pkg.version ? pkg.version : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
 
 export async function latestCanonical(dir = path.resolve("reports")) {
   const manifest = CONTROLLED_PRESETS.map(
@@ -14,7 +32,7 @@ export async function latestCanonical(dir = path.resolve("reports")) {
     }),
   );
   const files = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
-  const engine = JSON.parse(await fs.readFile("package.json", "utf8")).version;
+  const engine = await readEngineVersion();
   let latest = -Infinity;
   let snapshot = null;
   for (const entry of files) {
@@ -42,6 +60,9 @@ export async function latestCanonical(dir = path.resolve("reports")) {
           validator_valid,
           scenario_status,
           target_horizon_years,
+          max_alignment_lag,
+          peak_flashpoint_risk,
+          transition_regime,
         } = r;
         if (
           typeof preset_id !== "string" ||
@@ -63,15 +84,26 @@ export async function latestCanonical(dir = path.resolve("reports")) {
           validator_valid,
           scenario_status,
           target_horizon_years,
+          ...(typeof max_alignment_lag === "number" && Number.isFinite(max_alignment_lag)
+            ? { max_alignment_lag }
+            : {}),
+          ...(typeof peak_flashpoint_risk === "number" && Number.isFinite(peak_flashpoint_risk)
+            ? { peak_flashpoint_risk }
+            : {}),
+          ...(typeof transition_regime === "string" && transition_regime
+            ? { transition_regime }
+            : {}),
         };
       });
       latest = stamp;
       snapshot = {
         generated_at: v.generated_at,
         engine_version: v.engine_version,
+        all_valid: results.every((r: { validator_valid: boolean }) => r.validator_valid),
         results,
         compatible:
           v.engine_version === engine &&
+          results.every((r: { validator_valid: boolean }) => r.validator_valid) &&
           manifest.length === ids.size &&
           manifest.every((p) =>
             results.some(
