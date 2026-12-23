@@ -200,6 +200,7 @@ export function App() {
   const [user, setUser] = useState<User | null>(auth.currentUser);
   const [authReady, setAuthReady] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
+  const [isEphemeralPreview, setIsEphemeralPreview] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [workspaceSyncing, setWorkspaceSyncing] = useState(false);
   const [storageMode, setStorageModeState] = useState<StorageMode>(() => getStorageMode());
@@ -269,6 +270,21 @@ export function App() {
       setAuthReady(true);
     });
     return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/health")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { runtime?: { ephemeral?: boolean } } | null) => {
+        if (!cancelled && typeof json?.runtime?.ephemeral === "boolean") {
+          setIsEphemeralPreview(json.runtime.ephemeral);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -672,7 +688,7 @@ export function App() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        {authReady && !user && (
+        {authReady && !user && isEphemeralPreview && (
           <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-950">
             <div>
               <span className="font-semibold">Ephemeral Preview Mode:</span> Sign in with Google to enable

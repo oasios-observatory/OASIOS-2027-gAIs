@@ -40,6 +40,9 @@ export function registerExperimentsAndScenariosRoutes(
         scenarios: store.scenarios.size,
         signals: store.signals.size,
       },
+      runtime: {
+        ephemeral: Boolean(process.env.K_SERVICE),
+      },
     });
   });
 

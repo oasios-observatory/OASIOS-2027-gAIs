@@ -32,8 +32,12 @@ test("Express 5 production mode boots without wildcard crash and serves /api/hea
 
       const healthRes = await fetch(`${base}/api/health`);
       assert.equal(healthRes.status, 200);
-      const healthJson = (await healthRes.json()) as { status: string };
+      const healthJson = (await healthRes.json()) as {
+        status: string;
+        runtime?: { ephemeral?: boolean };
+      };
       assert.equal(healthJson.status, "ok");
+      assert.equal(healthJson.runtime?.ephemeral, Boolean(process.env.K_SERVICE));
 
       const rootRes = await fetch(`${base}/`);
       assert.equal(rootRes.status, 200);
