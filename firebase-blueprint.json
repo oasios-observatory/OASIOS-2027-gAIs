@@ -294,6 +294,10 @@
         "correction_iteration": {
           "type": "number"
         },
+        "execution_metadata": {
+          "type": "object",
+          "description": "Optional validation and repair provenance metadata (including repair_sources)."
+        },
         "created_at": {
           "type": "string",
           "maxLength": 64
@@ -435,6 +439,7 @@
             "Research Labs",
             "Tech & AI News",
             "Academic & Preprints",
+            "All Rights Reserved",
             "Custom Feeds"
           ]
         },
@@ -561,6 +566,13 @@
           "type": "string",
           "maxLength": 600
         },
+        "data_origin": {
+          "type": "string",
+          "enum": [
+            "verified_external",
+            "illustrative_seed"
+          ]
+        },
         "created_at": {
           "type": "string",
           "maxLength": 64
@@ -632,6 +644,18 @@
           "type": "string",
           "maxLength": 600
         },
+        "entered_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "forecast_origin": {
+          "type": "string",
+          "enum": ["prospective", "retrospective", "imported"]
+        },
+        "evidence_ref": {
+          "type": ["string", "null"],
+          "maxLength": 500
+        },
         "brier_score": {
           "type": ["number", "null"]
         },
@@ -666,6 +690,80 @@
         "created_at",
         "updated_at",
         "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SourceGovernanceOverride": {
+      "title": "SourceGovernanceOverride",
+      "description": "User-verified source governance status and metadata overrides applied during evidence weighting and diagnostic gate evaluation.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "description": "Normalized source slug identifier matching document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this governance override."
+        },
+        "review_status": {
+          "type": "string",
+          "enum": [
+            "peer_reviewed_journal",
+            "government_regulatory_agency",
+            "standards_body_publication",
+            "independent_think_tank",
+            "benchmark_evaluation_org",
+            "verified_dataset_registry",
+            "editorial_journalism",
+            "expert_moderated_forum",
+            "analyst_curated_newsletter",
+            "academic_lab_blog",
+            "preprint_unreviewed",
+            "community_curated",
+            "open_source_maintainer_release",
+            "technical_documentation",
+            "vendor_primary_disclosure",
+            "vendor_research_blog",
+            "regulatory_filing_or_earnings",
+            "crowd_submitted_unverified",
+            "prediction_market_signal",
+            "unreviewed_code_artifact",
+            "social_media_unverified",
+            "unverified_external"
+          ],
+          "description": "Operator-assigned verification tier for the source."
+        },
+        "display_name": {
+          "type": "string",
+          "description": "Optional display label override."
+        },
+        "license_terms": {
+          "type": "string",
+          "description": "Verified license or terms-of-service note."
+        },
+        "independence_group": {
+          "type": "string",
+          "description": "Optional corporate/publisher independence group slug."
+        },
+        "editorial_note": {
+          "type": "string",
+          "description": "Optional verification rationale or audit note."
+        },
+        "verified_at": {
+          "type": "string",
+          "description": "ISO timestamp when status was last saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of last update."
+        }
+      },
+      "required": [
+        "slug",
+        "ownerId",
+        "review_status",
         "updatedAt"
       ]
     }
@@ -706,6 +804,10 @@
     "/users/{userId}/scorecards/{scorecardId}": {
       "schema": { "$ref": "#/entities/ForesightScorecard" },
       "description": "External validity foresight scorecards with probability forecasts and Brier calibration."
+    },
+    "/users/{userId}/sourceGovernance/{slug}": {
+      "schema": { "$ref": "#/entities/SourceGovernanceOverride" },
+      "description": "Operator-verified source review statuses and governance overrides."
     }
   }
 }

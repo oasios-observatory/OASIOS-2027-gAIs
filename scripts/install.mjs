@@ -33,7 +33,7 @@ function parseArgs(argv) {
     noBuild: false,
     yes: false,
     port: null,
-    model: "qwen2.5:3b",
+    model: "Gemma3:4b",
     help: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -59,12 +59,12 @@ function parseArgs(argv) {
 
 function readOllamaDefaultModel() {
   const cfgPath = path.join(ROOT_DIR, "config", "ollama.json");
-  if (!fs.existsSync(cfgPath)) return "qwen2.5:3b";
+  if (!fs.existsSync(cfgPath)) return "Gemma3:4b";
   try {
     const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8"));
-    return parsed?.models?.pipeline_default || "qwen2.5:3b";
+    return parsed?.model || parsed?.default_model || parsed?.models?.pipeline_default || "Gemma3:4b";
   } catch {
-    return "qwen2.5:3b";
+    return "Gemma3:4b";
   }
 }
 
@@ -122,7 +122,7 @@ ${c.cyan}3. Optional Local LLM (Ollama — offline deterministic fallback works 
   console.log(`
 ${c.cyan}4. Why Previous Local Startups May Have Failed (Fixed in this Setup)${c.reset}
   - Express 5 production route compatibility: fixed wildcard route crash in server.ts.
-  - Node 20 / early Node 22 TypeScript execution: 'npm run start:local' & 'npm run dev'
+  - Node 24 TypeScript execution: 'npm run start:local' & 'npm run dev'
     invoke local tsx explicitly instead of relying on unflagged node TS stripping.
   - Missing .env or dist/: 'npm run setup' creates .env and verifies dist/index.html.
 ${c.bold}====================================================================${c.reset}
@@ -232,6 +232,7 @@ async function smokeTestProductionServer() {
       env: {
         ...process.env,
         NODE_ENV: "production",
+        HOST: "127.0.0.1",
         PORT: String(probePort),
       },
       stdio: ["ignore", "pipe", "pipe"],
@@ -311,11 +312,11 @@ async function runDoctor() {
   info("Running OASIOS local environment diagnostics...");
   let hasIssues = false;
 
-  const major = Number(process.versions.node.split(".")[0] || 0);
-  if (major >= 20) {
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  if (major > 24 || (major === 24 && minor >= 12)) {
     ok(`Node.js v${process.versions.node}`);
   } else {
-    fail(`Node.js v${process.versions.node} is below v20. Upgrade to Node.js 22 LTS.`);
+    fail(`Node.js v${process.versions.node} is below v24.12. Upgrade to Node.js 24 LTS.`);
     hasIssues = true;
   }
 
@@ -415,12 +416,12 @@ Options:
 
   info("Starting OASIOS Observatory cross-platform local setup...");
 
-  const major = Number(process.versions.node.split(".")[0] || 0);
-  if (major < 20) {
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  if (major < 24 || (major === 24 && minor < 12)) {
     fail(
-      `Found Node.js v${process.versions.node}, but Node.js >= 20 (v22 LTS recommended) is required.`
+      `Found Node.js v${process.versions.node}, but Node.js >= 24.12 (v24 LTS recommended) is required.`
     );
-    console.error("Download Node.js 22 LTS at: https://nodejs.org/");
+    console.error("Download Node.js 24 LTS at: https://nodejs.org/");
     process.exit(1);
   }
   ok(`Node.js v${process.versions.node} detected`);

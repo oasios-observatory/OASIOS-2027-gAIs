@@ -1,7 +1,17 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import type { User } from "firebase/auth";
+import { TimeSeriesResearchPanel } from "./TimeSeriesResearchPanel.tsx";
 import {
   BarChart3,
+  Download,
   ExternalLink,
   Plus,
   Radio,
@@ -11,26 +21,56 @@ import {
   ShieldCheck,
   Trash2,
   TrendingUp,
+  Upload,
 } from "lucide-react";
 import {
   deleteCustomFeedDoc,
   saveNewSignals,
+  updateFeedCategoryDoc,
   updateFeedEnabledDoc,
   upsertSyncedFeeds,
 } from "../services/firestoreOasios";
 import type {
   AnalysisSuiteData,
+  FeedCategory,
   FeedSourceItem,
   SignalItem,
   SignalTrend,
+  SourceGovernanceOverride,
   TrendValidationSummary,
 } from "../types";
+import { STATUS_META_BY_VALUE } from "../constants/sourceGovernance";
+import { SourceGovernancePanel } from "./SourceGovernancePanel";
 import {
+  ClusterSyndicationViewer,
+  DirectionalPolarityChart,
+  ResidualTriagePanel,
   SignalClassificationChart,
+  SignalPhaseSpaceChart,
   SignalQuadrantScatter,
   SignalSourceTimelineChart,
   SignalTrendsChart,
+  SourceIndependenceMatrixChart,
 } from "./charts/SignalVisualizations";
+import { enrichSignalsForPhaseSpace } from "../utils/signalPhaseSpaceCatalog.ts";
+
+const FEED_CATEGORY_ORDER: FeedCategory[] = [
+  "Tech Company Blogs",
+  "Research Labs",
+  "Tech & AI News",
+  "Academic & Preprints",
+  "All Rights Reserved",
+  "Custom Feeds",
+];
+
+const DEFAULT_MANUAL_SOURCE_SUGGESTIONS = [
+  "arxiv",
+  "github",
+  "huggingface",
+  "alignment_forum",
+  "hackernews",
+  "manual_feed",
+];
 
 function isSafeExternalUrl(url: string | null): url is string {
   if (!url) return false;
@@ -42,6 +82,73 @@ function isSafeExternalUrl(url: string | null): url is string {
   }
 }
 
+interface CustomFeedBackupEntry {
+  name: string;
+  url: string;
+  description?: string;
+  category?: FeedCategory;
+  enabled?: boolean;
+}
+
+function normalizeFeedUrl(raw: string): string {
+  try {
+    const parsed = new URL(raw.trim());
+    parsed.hash = "";
+    const normalizedPath = parsed.pathname.replace(/\/+$/, "") || "/";
+    return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}${normalizedPath}${parsed.search}`;
+  } catch {
+    return raw.trim().toLowerCase().replace(/\/+$/, "");
+  }
+}
+
+function parseCustomFeedsBackup(rawText: string): {
+  entries: CustomFeedBackupEntry[];
+  invalidCount: number;
+} {
+  const parsed = JSON.parse(rawText) as unknown;
+  const list = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === "object" && Array.isArray((parsed as { feeds?: unknown }).feeds)
+      ? ((parsed as { feeds: unknown[] }).feeds)
+      : null;
+
+  if (!list) {
+    throw new Error(
+      "Invalid backup file: expected an OASIOS custom feeds backup JSON object or an array of feeds."
+    );
+  }
+
+  const entries: CustomFeedBackupEntry[] = [];
+  let invalidCount = 0;
+
+  for (const item of list) {
+    if (!item || typeof item !== "object") {
+      invalidCount += 1;
+      continue;
+    }
+    const rec = item as Record<string, unknown>;
+    const name = typeof rec.name === "string" ? rec.name.trim() : "";
+    const url = typeof rec.url === "string" ? rec.url.trim() : "";
+    if (!name || !isSafeExternalUrl(url)) {
+      invalidCount += 1;
+      continue;
+    }
+    const description =
+      typeof rec.description === "string" && rec.description.trim()
+        ? rec.description.trim()
+        : undefined;
+    const category =
+      typeof rec.category === "string" &&
+      (FEED_CATEGORY_ORDER as string[]).includes(rec.category)
+        ? (rec.category as FeedCategory)
+        : undefined;
+    const enabled = typeof rec.enabled === "boolean" ? rec.enabled : true;
+    entries.push({ name, url, description, category, enabled });
+  }
+
+  return { entries, invalidCount };
+}
+
 export function SignalsTab({
   user,
   signals,
@@ -49,6 +156,7 @@ export function SignalsTab({
   trends,
   trendValidation,
   signalAnalysis,
+  sourceGovernanceOverrides = [],
   onRefresh,
 }: {
   user: User | null;
@@ -57,6 +165,7 @@ export function SignalsTab({
   trends: SignalTrend[];
   trendValidation: TrendValidationSummary | null;
   signalAnalysis?: AnalysisSuiteData["signal_analysis"] | null;
+  sourceGovernanceOverrides?: SourceGovernanceOverride[];
   onRefresh: () => Promise<void>;
 }) {
   const [filter, setFilter] = useState("all");
@@ -64,9 +173,19 @@ export function SignalsTab({
   const [governanceFilter, setGovernanceFilter] = useState<
     "all" | "editorial_or_curated" | "preprints" | "exclude_unverified"
   >("all");
+  const [governancePanelOpen, setGovernancePanelOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [vizTab, setVizTab] = useState<
-    "classifications" | "quadrant" | "trends" | "sources"
+    | "classifications"
+    | "quadrant"
+    | "phase-space"
+    | "source-matrix"
+    | "polarity"
+    | "clusters"
+    | "residual-triage"
+    | "trends"
+    | "sources"
+    | "time-series"
   >("classifications");
 
   // Live feeds state
@@ -83,7 +202,13 @@ export function SignalsTab({
   const [showAddFeed, setShowAddFeed] = useState(false);
   const [customFeedName, setCustomFeedName] = useState("");
   const [customFeedUrl, setCustomFeedUrl] = useState("");
+  const [customFeedCategory, setCustomFeedCategory] =
+    useState<FeedCategory>("Custom Feeds");
   const [addingFeed, setAddingFeed] = useState(false);
+  const [importingFeeds, setImportingFeeds] = useState(false);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  const customFeeds = useMemo(() => feeds.filter((f) => !f.builtin), [feeds]);
 
   // Manual ingest state
   const [title, setTitle] = useState("");
@@ -123,42 +248,80 @@ export function SignalsTab({
     return [...set].sort();
   }, [signals]);
 
-  const feedCategories = useMemo(() => {
-    const order = [
-      "Tech Company Blogs",
-      "Research Labs",
-      "Tech & AI News",
-      "Academic & Preprints",
-      "Custom Feeds",
-    ];
-    return order.filter((cat) => feeds.some((f) => f.category === cat));
-  }, [feeds]);
+  const manualSourceSuggestions = useMemo(() => {
+    const set = new Set<string>([
+      ...DEFAULT_MANUAL_SOURCE_SUGGESTIONS,
+      ...distinctSources,
+    ]);
+    return [...set].sort();
+  }, [distinctSources]);
+
+  const feedCategories = useMemo(
+    () => FEED_CATEGORY_ORDER.filter((cat) => feeds.some((f) => f.category === cat)),
+    [feeds]
+  );
 
   const visibleFeeds = useMemo(() => {
     if (feedCategoryFilter === "all") return feeds;
     return feeds.filter((f) => f.category === feedCategoryFilter);
   }, [feeds, feedCategoryFilter]);
 
-  const getSourceGovernanceTier = (src: string) => {
-    const s = src.toLowerCase();
-    if (
-      s.includes("github") ||
-      s.includes("hackernews") ||
-      s === "hn" ||
-      s === "custom"
-    ) {
-      return "unverified";
+  const governanceStatusBySource = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const entry of signalAnalysis?.source_governance?.sources ?? []) {
+      map.set(entry.source_name.toLowerCase(), entry.review_status);
     }
-    if (s.includes("arxiv") || s.includes("huggingface") || s.includes("alignment")) {
-      return "preprint_or_community";
+    for (const ov of sourceGovernanceOverrides) {
+      map.set(ov.slug.toLowerCase(), ov.review_status);
     }
-    return "editorial_or_vendor";
-  };
+    return map;
+  }, [signalAnalysis, sourceGovernanceOverrides]);
+
+  const phaseSpaceData = useMemo(
+    () =>
+      enrichSignalsForPhaseSpace({
+        signals,
+        signalAnalysis,
+        sourceGovernanceOverrides,
+      }),
+    [signals, signalAnalysis, sourceGovernanceOverrides]
+  );
+
+  const getSourceGovernanceTier = useCallback(
+    (src: string) => {
+      const s = src.toLowerCase();
+      const effectiveStatus = governanceStatusBySource.get(s);
+      if (effectiveStatus) {
+        const meta = STATUS_META_BY_VALUE.get(effectiveStatus);
+        if (meta?.unverified) {
+          return "unverified";
+        }
+        if (meta?.group === "preprint_technical_and_community") {
+          return "preprint_or_community";
+        }
+        return "editorial_or_vendor";
+      }
+      if (
+        s.includes("github") ||
+        s.includes("hackernews") ||
+        s === "hn" ||
+        s === "custom"
+      ) {
+        return "unverified";
+      }
+      if (s.includes("arxiv") || s.includes("huggingface") || s.includes("alignment")) {
+        return "preprint_or_community";
+      }
+      return "editorial_or_vendor";
+    },
+    [governanceStatusBySource]
+  );
 
   const isCommercialRssFeed = (feed: FeedSourceItem) =>
-    feed.kind === "rss_atom" &&
-    (feed.category === "Tech & AI News" ||
-      /mit|ars|wired|venturebeat|reuters|bloomberg|ft/i.test(feed.name));
+    feed.category === "All Rights Reserved" ||
+    (feed.kind === "rss_atom" &&
+      (feed.category === "Tech & AI News" ||
+        /mit|ars|wired|venturebeat|reuters|bloomberg|ft/i.test(feed.name)));
 
   const visibleSignals = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -185,7 +348,7 @@ export function SignalsTab({
       }
       return true;
     });
-  }, [signals, filter, sourceFilter, governanceFilter, searchQuery]);
+  }, [signals, filter, sourceFilter, governanceFilter, searchQuery, getSourceGovernanceTier]);
 
   async function handleSyncAll() {
     setSyncingAll(true);
@@ -222,7 +385,7 @@ export function SignalsTab({
         await upsertSyncedFeeds(user.uid, json.updated_feeds ?? [], existingFeedIds);
 
         setFeedMessage(
-          `Synced active feeds to cloud database: ${ingested.length} new signals saved, ${duplicates} duplicates skipped.`
+          `Synced active feeds to workspace: ${ingested.length} new signals saved, ${duplicates} duplicates skipped.`
         );
         await onRefresh();
         return;
@@ -288,7 +451,7 @@ export function SignalsTab({
           setFeedError(first.error || "Feed sync failed");
         } else {
           setFeedMessage(
-            `Synced '${first?.name ?? feedId}': ${ingested.length} saved to cloud, ${duplicates} duplicates.`
+            `Synced '${first?.name ?? feedId}': ${ingested.length} saved to workspace, ${duplicates} duplicates.`
           );
         }
         await onRefresh();
@@ -343,6 +506,43 @@ export function SignalsTab({
     }
   }
 
+  async function handleChangeFeedCategory(
+    feed: FeedSourceItem,
+    nextCategory: FeedCategory
+  ) {
+    if (feed.category === nextCategory) return;
+    setFeedError(null);
+    setFeedMessage(null);
+    try {
+      if (user) {
+        await updateFeedCategoryDoc(user.uid, feed.id, nextCategory);
+        setFeeds((prev) =>
+          prev.map((f) =>
+            f.id === feed.id ? { ...f, category: nextCategory } : f
+          )
+        );
+        setFeedMessage(`Moved '${feed.name}' to ${nextCategory}.`);
+        return;
+      }
+
+      const res = await fetch(`/api/signals/feeds/${feed.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category: nextCategory }),
+      });
+      const json = (await res.json()) as { error?: string; feed?: FeedSourceItem };
+      if (!res.ok || !json.feed) {
+        throw new Error(json.error || "Failed to move feed category.");
+      }
+      setFeeds((prev) => prev.map((f) => (f.id === feed.id ? json.feed! : f)));
+      setFeedMessage(`Moved '${feed.name}' to ${nextCategory}.`);
+    } catch (err) {
+      setFeedError(
+        err instanceof Error ? err.message : "Failed to update feed category."
+      );
+    }
+  }
+
   async function handleAddCustomFeed(e: FormEvent) {
     e.preventDefault();
     if (!customFeedName.trim() || !customFeedUrl.trim()) return;
@@ -357,6 +557,7 @@ export function SignalsTab({
           body: JSON.stringify({
             name: customFeedName.trim(),
             url: customFeedUrl.trim(),
+            category: customFeedCategory,
             sync_now: true,
             limit: Number(feedLimit) || 6,
           }),
@@ -378,9 +579,10 @@ export function SignalsTab({
 
         setCustomFeedName("");
         setCustomFeedUrl("");
+        setCustomFeedCategory("Custom Feeds");
         setShowAddFeed(false);
         setFeedMessage(
-          `Added & synced '${json.feed.name}' to cloud database: ${ingested.length} new signals saved.`
+          `Added & synced '${json.feed.name}' under ${json.feed.category}: ${ingested.length} new signals saved.`
         );
         await onRefresh();
         return;
@@ -392,6 +594,7 @@ export function SignalsTab({
         body: JSON.stringify({
           name: customFeedName.trim(),
           url: customFeedUrl.trim(),
+          category: customFeedCategory,
           sync_now: true,
         }),
       });
@@ -399,9 +602,10 @@ export function SignalsTab({
       if (!res.ok) throw new Error(json.error || "Failed to add feed");
       setCustomFeedName("");
       setCustomFeedUrl("");
+      setCustomFeedCategory("Custom Feeds");
       setShowAddFeed(false);
       setFeedMessage(
-        `Added and synced '${json.feed.name}': ${json.sync?.ingested ?? 0} signals ingested.`
+        `Added and synced '${json.feed.name}' under ${json.feed.category}: ${json.sync?.ingested ?? 0} signals ingested.`
       );
       await Promise.all([loadFeeds(), onRefresh()]);
     } catch (err) {
@@ -411,19 +615,182 @@ export function SignalsTab({
     }
   }
 
-  async function handleDeleteFeed(feedId: string) {
+  async function handleDeleteFeed(feed: FeedSourceItem) {
+    setFeedError(null);
+    setFeedMessage(null);
     try {
       if (user) {
-        await deleteCustomFeedDoc(user.uid, feedId);
-        setFeeds((prev) => prev.filter((f) => f.id !== feedId));
+        await deleteCustomFeedDoc(user.uid, feed.id);
+        setFeeds((prev) => prev.filter((f) => f.id !== feed.id));
+        setFeedMessage(`Removed feed '${feed.name}'.`);
         return;
       }
 
-      const res = await fetch(`/api/signals/feeds/${feedId}`, { method: "DELETE" });
-      if (!res.ok) return;
-      setFeeds((prev) => prev.filter((f) => f.id !== feedId));
-    } catch {
-      // Ignore delete error
+      const res = await fetch(`/api/signals/feeds/${feed.id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(json.error || "Failed to delete feed.");
+      }
+      setFeeds((prev) => prev.filter((f) => f.id !== feed.id));
+      setFeedMessage(`Removed feed '${feed.name}'.`);
+    } catch (err) {
+      setFeedError(err instanceof Error ? err.message : "Failed to delete feed.");
+    }
+  }
+
+  function handleExportCustomFeeds() {
+    setFeedError(null);
+    if (customFeeds.length === 0) {
+      setFeedError("No custom RSS/Atom feeds to export yet.");
+      return;
+    }
+    const payload = {
+      format: "oasios-custom-feeds-backup",
+      version: 1,
+      exported_at: new Date().toISOString(),
+      feeds: customFeeds.map((f) => ({
+        name: f.name,
+        url: f.url,
+        category: f.category,
+        ...(f.description ? { description: f.description } : {}),
+        enabled: f.enabled,
+      })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objectUrl;
+    a.download = `oasios-custom-feeds-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(objectUrl);
+    setFeedMessage(
+      `Exported ${customFeeds.length} custom RSS/Atom feed${customFeeds.length === 1 ? "" : "s"} to JSON backup.`
+    );
+  }
+
+  async function handleImportCustomFeeds(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setImportingFeeds(true);
+    setFeedMessage(null);
+    setFeedError(null);
+
+    try {
+      const text = await file.text();
+      const { entries, invalidCount } = parseCustomFeedsBackup(text);
+      if (entries.length === 0) {
+        throw new Error(
+          invalidCount > 0
+            ? `No valid custom feed entries found (${invalidCount} invalid).`
+            : "Backup file contains no custom feeds."
+        );
+      }
+
+      const seenUrls = new Set(feeds.map((f) => normalizeFeedUrl(f.url)));
+      let duplicates = 0;
+      let failed = 0;
+      const addedCloudFeeds: FeedSourceItem[] = [];
+      let importedCount = 0;
+
+      for (const entry of entries) {
+        const key = normalizeFeedUrl(entry.url);
+        if (seenUrls.has(key)) {
+          duplicates += 1;
+          continue;
+        }
+        seenUrls.add(key);
+
+        try {
+          if (user) {
+            const res = await fetch("/api/pipeline/register-feed", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name: entry.name,
+                url: entry.url,
+                description: entry.description,
+                category: entry.category,
+                sync_now: false,
+              }),
+            });
+            const json = (await res.json()) as { error?: string; feed?: FeedSourceItem };
+            if (!res.ok || !json.feed) {
+              failed += 1;
+              continue;
+            }
+            addedCloudFeeds.push({
+              ...json.feed,
+              enabled: entry.enabled !== false,
+            });
+            importedCount += 1;
+          } else {
+            const res = await fetch("/api/signals/feeds", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name: entry.name,
+                url: entry.url,
+                description: entry.description,
+                category: entry.category,
+                sync_now: false,
+              }),
+            });
+            const json = (await res.json()) as { error?: string; feed?: FeedSourceItem };
+            if (!res.ok || !json.feed) {
+              failed += 1;
+              continue;
+            }
+            if (entry.enabled === false) {
+              await fetch(`/api/signals/feeds/${json.feed.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ enabled: false }),
+              });
+            }
+            importedCount += 1;
+          }
+        } catch {
+          failed += 1;
+        }
+      }
+
+      if (user && addedCloudFeeds.length > 0) {
+        const existingIds = new Set(feeds.map((f) => f.id));
+        await upsertSyncedFeeds(user.uid, addedCloudFeeds, existingIds);
+        setFeeds((prev) => {
+          const existing = new Set(prev.map((f) => f.id));
+          return [...prev, ...addedCloudFeeds.filter((f) => !existing.has(f.id))];
+        });
+      } else if (!user && importedCount > 0) {
+        await loadFeeds();
+      }
+
+      const details = [
+        `${duplicates} duplicate${duplicates === 1 ? "" : "s"} skipped`,
+        invalidCount > 0 ? `${invalidCount} invalid` : null,
+        failed > 0 ? `${failed} failed` : null,
+      ]
+        .filter(Boolean)
+        .join(", ");
+
+      setFeedMessage(
+        `Imported ${importedCount} custom RSS/Atom feed${importedCount === 1 ? "" : "s"}${details ? ` (${details})` : ""}.`
+      );
+      if (importedCount > 0) {
+        await onRefresh();
+      }
+    } catch (err) {
+      setFeedError(
+        err instanceof Error ? err.message : "Failed to import custom feeds backup."
+      );
+    } finally {
+      setImportingFeeds(false);
     }
   }
 
@@ -440,7 +807,7 @@ export function SignalsTab({
           body: JSON.stringify({
             title: title.trim(),
             content: content.trim(),
-            source_name: sourceName,
+            source_name: sourceName.trim() || "manual_feed",
             source_url: sourceUrl.trim() || null,
           }),
         });
@@ -450,8 +817,8 @@ export function SignalsTab({
         const { ingested } = await saveNewSignals(user.uid, [json.signal], signals);
         setStatusMsg(
           ingested.length === 0
-            ? "Duplicate signal detected via content hash; existing cloud record retained."
-            : `Saved signal to cloud under '${json.signal.classification}' (relevance=${json.signal.relevance_score}).`
+            ? "Duplicate signal detected via content hash; existing workspace record retained."
+            : `Saved signal to workspace under '${json.signal.classification}' (relevance=${json.signal.relevance_score}).`
         );
         setTitle("");
         setContent("");
@@ -466,7 +833,7 @@ export function SignalsTab({
         body: JSON.stringify({
           title: title.trim(),
           content: content.trim(),
-          source_name: sourceName,
+          source_name: sourceName.trim() || "manual_feed",
           source_url: sourceUrl.trim() || null,
         }),
       });
@@ -504,6 +871,37 @@ export function SignalsTab({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleImportCustomFeeds}
+              className="hidden"
+              aria-label="Import custom RSS/Atom feeds JSON backup"
+            />
+            <button
+              type="button"
+              onClick={handleExportCustomFeeds}
+              disabled={customFeeds.length === 0}
+              title={
+                customFeeds.length === 0
+                  ? "No custom feeds to export"
+                  : `Export ${customFeeds.length} custom feed(s) as JSON`
+              }
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export Custom ({customFeeds.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => importInputRef.current?.click()}
+              disabled={importingFeeds}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              {importingFeeds ? "Importing..." : "Import Custom"}
+            </button>
             <button
               type="button"
               onClick={() => setShowAddFeed((v) => !v)}
@@ -559,7 +957,7 @@ export function SignalsTab({
             onSubmit={handleAddCustomFeed}
             className="mt-4 grid grid-cols-1 gap-3 rounded-md border border-slate-200 bg-slate-50 p-4 md:grid-cols-12"
           >
-            <div className="md:col-span-4">
+            <div className="md:col-span-3">
               <label className="mb-1 block text-xs font-medium text-slate-700">
                 Feed Name
               </label>
@@ -572,7 +970,7 @@ export function SignalsTab({
                 className="w-full rounded border border-slate-300 bg-white px-3 py-1.5 text-xs"
               />
             </div>
-            <div className="md:col-span-6">
+            <div className="md:col-span-4">
               <label className="mb-1 block text-xs font-medium text-slate-700">
                 Public RSS / Atom Feed URL
               </label>
@@ -584,6 +982,22 @@ export function SignalsTab({
                 placeholder="https://example.org/feed.xml"
                 className="w-full rounded border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs"
               />
+            </div>
+            <div className="md:col-span-3">
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                Category
+              </label>
+              <select
+                value={customFeedCategory}
+                onChange={(e) => setCustomFeedCategory(e.target.value as FeedCategory)}
+                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              >
+                {FEED_CATEGORY_ORDER.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="flex items-end md:col-span-2">
               <button
@@ -674,7 +1088,23 @@ export function SignalsTab({
                     <div className="text-[11px] text-slate-500">{feed.description}</div>
                   </td>
                   <td className="px-3 py-2.5 text-[11px] text-slate-600 whitespace-nowrap">
-                    <div>{feed.category}</div>
+                    <select
+                      value={feed.category}
+                      onChange={(e) =>
+                        void handleChangeFeedCategory(
+                          feed,
+                          e.target.value as FeedCategory
+                        )
+                      }
+                      aria-label={`Category for ${feed.name}`}
+                      className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:border-slate-300 focus:border-indigo-500 focus:outline-none"
+                    >
+                      {FEED_CATEGORY_ORDER.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
                     <div className="mt-0.5 font-mono text-[10px]">
                       {isCommercialRssFeed(feed) ? (
                         <span className="text-amber-700 font-semibold">
@@ -720,16 +1150,15 @@ export function SignalsTab({
                       >
                         {syncingFeedId === feed.id ? "Syncing..." : "Sync"}
                       </button>
-                      {!feed.builtin && (
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteFeed(feed.id)}
-                          className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                          title="Remove custom feed"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteFeed(feed)}
+                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        title={feed.builtin ? "Delete preset feed" : "Delete custom feed"}
+                        aria-label={`Delete ${feed.name}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -766,18 +1195,20 @@ export function SignalsTab({
             <label className="mb-1 block text-xs font-medium text-slate-700">
               Source
             </label>
-            <select
+            <input
+              type="text"
+              required
+              list="manual-signal-source-options"
               value={sourceName}
               onChange={(e) => setSourceName(e.target.value)}
-              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm"
-            >
-              <option value="arxiv">arxiv</option>
-              <option value="github">github</option>
-              <option value="huggingface">huggingface</option>
-              <option value="alignment_forum">alignment_forum</option>
-              <option value="hackernews">hackernews</option>
-              <option value="manual_feed">manual_feed</option>
-            </select>
+              placeholder="e.g., arxiv, openai, custom_report"
+              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+            <datalist id="manual-signal-source-options">
+              {manualSourceSuggestions.map((src) => (
+                <option key={src} value={src} />
+              ))}
+            </datalist>
           </div>
         </div>
         <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -844,8 +1275,14 @@ export function SignalsTab({
                 [
                   ["classifications", "Classification Quality"],
                   ["quadrant", "Relevance × Confidence"],
+                  ["phase-space", "Signal Phase Space"],
+                  ["source-matrix", "Source Matrix"],
+                  ["polarity", "Directional Polarity"],
+                  ["clusters", "Event Clusters"],
+                  ["residual-triage", "Residual Triage"],
                   ["trends", "Validated Trends"],
                   ["sources", "Sources & Timeline"],
+                  ["time-series", "Time-Series Research"],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -879,14 +1316,23 @@ export function SignalsTab({
                 </div>
               )}
               {signalAnalysis.source_governance && (
-                <div className="rounded border border-slate-200 bg-slate-50 px-3 py-2 font-mono tabular-nums text-slate-700">
-                  <span className="font-sans font-semibold text-slate-900">
-                    Source Governance:{" "}
-                  </span>
-                  {signalAnalysis.source_governance.independence_group_count} groups ·{" "}
-                  {signalAnalysis.source_governance.reviewed_or_editorial_signals} editorial ·{" "}
-                  {signalAnalysis.source_governance.preprint_or_community_signals} preprint ·{" "}
-                  {signalAnalysis.source_governance.unverified_or_crowd_signals} crowd
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 bg-slate-50 px-3 py-2 font-mono tabular-nums text-slate-700">
+                  <div>
+                    <span className="font-sans font-semibold text-slate-900">
+                      Source Governance:{" "}
+                    </span>
+                    {signalAnalysis.source_governance.independence_group_count} groups ·{" "}
+                    {signalAnalysis.source_governance.reviewed_or_editorial_signals} editorial ·{" "}
+                    {signalAnalysis.source_governance.preprint_or_community_signals} preprint ·{" "}
+                    {signalAnalysis.source_governance.unverified_or_crowd_signals} crowd
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setGovernancePanelOpen(true)}
+                    className="font-sans text-[11px] font-medium text-indigo-700 hover:underline"
+                  >
+                    Verify sources
+                  </button>
                 </div>
               )}
             </div>
@@ -899,6 +1345,24 @@ export function SignalsTab({
           )}
           {vizTab === "quadrant" && (
             <SignalQuadrantScatter points={signalAnalysis.scatter_points} />
+          )}
+          {vizTab === "phase-space" && (
+            <SignalPhaseSpaceChart data={phaseSpaceData} />
+          )}
+          {vizTab === "source-matrix" && (
+            <SourceIndependenceMatrixChart data={phaseSpaceData} />
+          )}
+          {vizTab === "polarity" && (
+            <DirectionalPolarityChart data={phaseSpaceData} />
+          )}
+          {vizTab === "clusters" && (
+            <ClusterSyndicationViewer
+              data={phaseSpaceData}
+              clusteringSummary={signalAnalysis.event_clustering}
+            />
+          )}
+          {vizTab === "residual-triage" && (
+            <ResidualTriagePanel data={phaseSpaceData} />
           )}
           {vizTab === "trends" && (
             <div className="space-y-2">
@@ -916,8 +1380,21 @@ export function SignalsTab({
               timeline={signalAnalysis.timeline}
             />
           )}
+          {vizTab === "time-series" && <TimeSeriesResearchPanel />}
         </div>
       )}
+
+      {/* Source Verification & Governance Tool */}
+      <SourceGovernancePanel
+        user={user}
+        signals={signals}
+        feeds={feeds}
+        overrides={sourceGovernanceOverrides}
+        signalAnalysis={signalAnalysis}
+        onRefresh={onRefresh}
+        expanded={governancePanelOpen}
+        onToggleExpanded={() => setGovernancePanelOpen((prev) => !prev)}
+      />
 
       {/* Signal Corpus & Trends */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

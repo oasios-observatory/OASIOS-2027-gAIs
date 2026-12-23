@@ -1,3 +1,6 @@
+import os from "node:os";
+import { Worker } from "node:worker_threads";
+import { writeSnapshot } from "./writeSnapshot.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -15,11 +18,30 @@ import {
   type GenerationMetric,
 } from "./evolutionEngine.ts";
 import {
+  MAX_SAVED_SWEEP_SUMMARIES,
+  getLatestSimulationLabSummary as pickLatestSweepSummary,
+  registerSimulationSweepReader,
+  summarizeSweepForStorage,
+  type SavedSimulationSweepSummary,
+  type SweepAnalysisResult,
+} from "./simulationSweepEngine.ts";
+import {
   assertSafePublicUrl,
   createBuiltinFeedCatalog,
   fetchFeedItems,
+  getBuiltinSourceGovernanceRegistry,
+  getSourceGovernance,
+  isValidFeedCategory,
+  isValidSourceReviewStatus,
+  normalizeGovernanceOverrides,
+  normalizeSourceSlug,
+  setSourceGovernanceOverrides,
+  type FeedCategory,
   type FeedSourceRecord,
   type RawFeedItem,
+  type SourceGovernanceEntry,
+  type SourceGovernanceOverride,
+  type SourceReviewStatus,
 } from "./feedConnectors.ts";
 import {
   MULTI_ASI_PRESETS,
@@ -40,6 +62,7 @@ import {
   buildEvidenceSignalLinks,
   buildScenarioRecordWithValidation,
   resolveExperimentDefaults,
+  resolveResampleLlmSettings,
   selectDefaultEvolutionParents,
 } from "./pipelineShared.ts";
 import {
@@ -52,6 +75,7 @@ import {
   processRawSignal,
   reprocessSignalRecord,
 } from "./signalEngine.ts";
+import { branchScenarioFromWildcard as runWildcardBranch } from "./wildcardEngine.ts";
 import type {
   DiagnosticGateAssessment,
   ExperimentRecord,
@@ -67,6 +91,17 @@ import type {
   ValidationRecord,
 } from "./types.ts";
 import { validateScenarioWithRepair } from "./validationEngine.ts";
+import {
+  buildDatabaseExportBundle,
+  planAndValidateDatabaseMerge,
+  type DatabaseMergePlan,
+  type OasiosDatabaseBundle,
+  type TransferScope,
+} from "./transferEngine.ts";
+import {
+  ensureScenarioTemporalAndUncertainty,
+  type EvidenceDimensionSummaryInput,
+} from "./trajectoryEngine.ts";
 
 interface PersistedStoreSnapshot {
   version: number;
@@ -81,53 +116,101 @@ interface PersistedStoreSnapshot {
   validationResults: ValidationRecord[];
   quantitativeObservations?: QuantitativeObservation[];
   foresightScorecards?: ForesightScorecard[];
+  deletedBuiltinFeedIds?: string[];
+  sourceGovernanceOverrides?: SourceGovernanceOverride[];
+  simulationSweeps?: SavedSimulationSweepSummary[];
 }
 
+const testDir = process.env.NODE_TEST_CONTEXT
+  ? fs.mkdtempSync(path.join(os.tmpdir(), "oasios-test-")) : undefined;
+if (testDir) process.once("exit", () => fs.rmSync(testDir, { recursive: true, force: true }));
 const STORE_FILE_PATH = path.resolve(
-  process.cwd(),
+  testDir ?? process.cwd(),
   "data",
   "processed",
   "oasios_store.json"
 );
+
+export const SEED_STORE_FILE_PATH = path.resolve(
+  process.cwd(),
+  "data",
+  "seed",
+  "oasios_store.json"
+);
+
+export function isStartupFeedSyncEnabled(): boolean {
+  const envFlag = process.env.OASIOS_AUTO_SYNC_ON_START?.trim().toLowerCase();
+  if (envFlag === "true" || envFlag === "1") return true;
+  if (envFlag === "false" || envFlag === "0") return false;
+  try {
+    const cfgPath = path.resolve(process.cwd(), "config", "settings.json");
+    if (fs.existsSync(cfgPath)) {
+      const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8")) as {
+        feeds?: { auto_sync_on_startup?: unknown };
+      };
+      return parsed?.feeds?.auto_sync_on_startup === true;
+    }
+  } catch {
+    // Fall back to disabled when settings cannot be read
+  }
+  return false;
+}
 
 export class OasiosStore {
   readonly experiments = new Map<string, ExperimentRecord>();
   readonly parameterSets = new Map<string, ParameterSetRecord>();
   readonly signals = new Map<string, SignalRecord>();
   readonly feeds = new Map<string, FeedSourceRecord>();
+  readonly deletedBuiltinFeedIds = new Set<string>();
+  readonly sourceGovernanceOverrides = new Map<string, SourceGovernanceOverride>();
   readonly parameterSetSignals: ParameterSetSignalLink[] = [];
   readonly scenarios = new Map<string, ScenarioRecord>();
   readonly scenarioSignals: ScenarioSignalLink[] = [];
   readonly validationResults: ValidationRecord[] = [];
   readonly quantitativeObservations: QuantitativeObservation[] = [];
   readonly foresightScorecards = new Map<string, ForesightScorecard>();
+  readonly simulationSweeps: SavedSimulationSweepSummary[] = [];
   private readonly storeFilePath: string;
+  private readonly seedFilePath: string | null;
   private seeded = false;
   private multiAsiBaselineDone = false;
 
-  constructor(storeFilePath = STORE_FILE_PATH) {
+  constructor(storeFilePath = STORE_FILE_PATH, seedFilePath?: string | null) {
     this.storeFilePath = storeFilePath;
+    this.seedFilePath =
+      seedFilePath !== undefined
+        ? seedFilePath
+        : storeFilePath === STORE_FILE_PATH
+        ? SEED_STORE_FILE_PATH
+        : null;
   }
 
   ensureSeeded(): void {
     if (this.seeded) return;
-    this.seeded = true;
+    const exists = fs.statSync(this.storeFilePath, { throwIfNoEntry: false });
+    if (!exists && this.seedFilePath && fs.existsSync(this.seedFilePath)) {
+      fs.mkdirSync(path.dirname(this.storeFilePath), { recursive: true });
+      fs.copyFileSync(this.seedFilePath, this.storeFilePath, fs.constants.COPYFILE_EXCL);
+    }
     const loaded = this.loadFromDisk();
     if (!loaded) {
       this.seedInitialData();
       this.saveToDisk();
     } else {
-      // Ensure any newly added built-in feeds are registered alongside persisted feeds
+      // Ensure any newly added built-in feeds are registered (unless explicitly deleted by the user)
       for (const feed of createBuiltinFeedCatalog()) {
-        if (!this.feeds.has(feed.id)) {
+        if (!this.feeds.has(feed.id) && !this.deletedBuiltinFeedIds.has(feed.id)) {
           this.feeds.set(feed.id, feed);
         }
       }
-      setTimeout(() => {
-        void this.syncEnabledFeeds({ limit: 2 }).catch(() => undefined);
-      }, 300);
+      if (isStartupFeedSyncEnabled()) {
+        setTimeout(() => {
+          void this.syncEnabledFeeds({ limit: 2 }).catch(() => undefined);
+        }, 300);
+      }
     }
-    void this.ensureMultiAsiBaseline();
+    this.seeded = true;
+    if (this.experiments.size) void this.ensureMultiAsiBaseline();
   }
 
   async ensureMultiAsiBaseline(): Promise<void> {
@@ -192,11 +275,11 @@ export class OasiosStore {
 
   loadFromDisk(): boolean {
     try {
-      if (!fs.existsSync(this.storeFilePath)) return false;
+      if (!fs.statSync(this.storeFilePath, { throwIfNoEntry: false })) return false;
       const raw = fs.readFileSync(this.storeFilePath, "utf-8");
       const parsed = JSON.parse(raw) as Partial<PersistedStoreSnapshot>;
-      if (!Array.isArray(parsed.experiments) || parsed.experiments.length === 0) {
-        return false;
+      if (!Array.isArray(parsed.experiments)) {
+        throw new Error("Invalid experiments collection");
       }
 
       this.experiments.clear();
@@ -230,9 +313,35 @@ export class OasiosStore {
       }
       this.recomputeEventClusters();
 
+      this.deletedBuiltinFeedIds.clear();
+      for (const id of parsed.deletedBuiltinFeedIds ?? []) {
+        if (typeof id === "string" && id.trim()) {
+          this.deletedBuiltinFeedIds.add(id.trim());
+        }
+      }
+
+      this.sourceGovernanceOverrides.clear();
+      const loadedOverrides = normalizeGovernanceOverrides(
+        parsed.sourceGovernanceOverrides ?? []
+      );
+      for (const ov of loadedOverrides) {
+        this.sourceGovernanceOverrides.set(ov.slug, ov);
+      }
+      setSourceGovernanceOverrides([...this.sourceGovernanceOverrides.values()]);
+
       this.feeds.clear();
       for (const feed of parsed.feeds ?? []) {
-        this.feeds.set(feed.id, feed);
+        const gov = getSourceGovernance(feed.source_slug ?? feed.name);
+        if (
+          feed.builtin &&
+          feed.category === "Tech & AI News" &&
+          /all rights reserved/i.test(gov.license_terms)
+        ) {
+          this.feeds.set(feed.id, { ...feed, category: "All Rights Reserved" });
+          legacyMigrated = true;
+        } else {
+          this.feeds.set(feed.id, feed);
+        }
       }
 
       this.parameterSetSignals.length = 0;
@@ -242,24 +351,38 @@ export class OasiosStore {
       for (const sc of parsed.scenarios ?? []) {
         const check = validateScenarioForIngestion(sc);
         if (check.valid) {
-          this.ingestScenario(sc);
+          this.ingestScenario(ensureScenarioTemporalAndUncertainty(sc));
         } else {
+          const controlledMeta = (
+            sc.assembled_data?.provenance as
+              | { controlled?: { parameters_locked?: boolean } }
+              | undefined
+          )?.controlled;
+          const isLockedControlled =
+            sc.generation_method === "controlled" &&
+            controlledMeta?.parameters_locked === true;
           const paramCheck = validateParametersDetailed(sc.structured_data);
-          if (paramCheck.schemaIssues.length === 0 && paramCheck.crossFieldIssues.length > 0) {
+          if (
+            !isLockedControlled &&
+            paramCheck.schemaIssues.length === 0 &&
+            paramCheck.crossFieldIssues.length > 0
+          ) {
             const repairedParams = JSON.parse(JSON.stringify(sc.structured_data)) as ScenarioRecord["structured_data"];
             repairCrossFieldRules(repairedParams);
             const revalidated = validateScenarioWithRepair(
               sc.assembled_data.scenario,
               repairedParams
             );
-            this.ingestScenario({
-              ...sc,
-              structured_data: repairedParams,
-              assembled_data: {
-                ...sc.assembled_data,
-                scenario: revalidated.finalPayload,
-              },
-            });
+            this.ingestScenario(
+              ensureScenarioTemporalAndUncertainty({
+                ...sc,
+                structured_data: repairedParams,
+                assembled_data: {
+                  ...sc.assembled_data,
+                  scenario: revalidated.finalPayload,
+                },
+              })
+            );
             legacyMigrated = true;
           } else {
             console.error(
@@ -283,14 +406,22 @@ export class OasiosStore {
         this.foresightScorecards.set(sc.id, sc);
       }
 
+      this.simulationSweeps.length = 0;
+      if (Array.isArray(parsed.simulationSweeps)) {
+        const sortedSweeps = [...parsed.simulationSweeps]
+          .filter((sw): sw is SavedSimulationSweepSummary => Boolean(sw && typeof sw.id === "string" && sw.manifest))
+          .sort((a, b) => (b.saved_at ?? "").localeCompare(a.saved_at ?? ""))
+          .slice(0, MAX_SAVED_SWEEP_SUMMARIES);
+        this.simulationSweeps.push(...sortedSweeps);
+      }
+
       if (legacyMigrated) {
         this.saveToDisk();
       }
 
       return true;
     } catch (err) {
-      console.error("Failed to load persisted OASIOS store from disk:", err);
-      return false;
+      throw new Error("Cannot load " + this.storeFilePath + ". Preserve the file and restore a verified backup.", { cause: err });
     }
   }
 
@@ -320,12 +451,22 @@ export class OasiosStore {
     }
   }
 
-  saveToDisk(): void {
-    try {
-      const dir = path.dirname(this.storeFilePath);
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-      }
+  private background = false;
+  private writer?: Worker;
+  private pending?: Promise<void>;
+  private dirty = false;
+  private storageError?: Error;
+
+  enableBackgroundWrites(): void {
+    this.background = true;
+  }
+
+  async flush(): Promise<void> {
+    while (this.pending) await this.pending;
+    if (this.storageError) throw this.storageError;
+  }
+
+  private snapshot(): PersistedStoreSnapshot {
       const snapshot: PersistedStoreSnapshot = {
         version: 1,
         saved_at: new Date().toISOString(),
@@ -339,52 +480,186 @@ export class OasiosStore {
         validationResults: this.validationResults,
         quantitativeObservations: this.quantitativeObservations,
         foresightScorecards: [...this.foresightScorecards.values()],
+        deletedBuiltinFeedIds: [...this.deletedBuiltinFeedIds],
+        sourceGovernanceOverrides: [...this.sourceGovernanceOverrides.values()],
+        simulationSweeps: this.simulationSweeps.slice(0, MAX_SAVED_SWEEP_SUMMARIES),
       };
-      const tmpPath = `${this.storeFilePath}.tmp`;
-      fs.writeFileSync(tmpPath, JSON.stringify(snapshot, null, 2), "utf-8");
-      fs.renameSync(tmpPath, this.storeFilePath);
-    } catch (err) {
-      console.error("Failed to persist OASIOS store to disk:", err);
+      return snapshot;
+  }
+
+  saveToDisk(): void {
+    if (this.storageError) throw this.storageError;
+    if (!this.background) {
+      fs.mkdirSync(path.dirname(this.storeFilePath), { recursive: true });
+      writeSnapshot(this.storeFilePath, this.snapshot());
+      return;
     }
+    // Coalesce bursts while retaining a single ordered writer.
+    this.dirty = true;
+    this.pending ??= Promise.resolve().then(async () => {
+      try {
+        while (this.dirty) {
+          this.dirty = false;
+          await this.writeInWorker();
+        }
+      } catch (cause) {
+        this.storageError = new Error("Store write failed", { cause });
+        console.error(this.storageError);
+      } finally {
+        this.pending = undefined;
+      }
+    });
+  }
+
+  private writeInWorker(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const writer = this.writer ??= new Worker(new URL("./writeSnapshot.mjs", import.meta.url), {
+        workerData: { oasiosWriter: true, file: this.storeFilePath },
+      });
+      writer.ref();
+      const cleanup = () => {
+        writer.off("message", success);
+        writer.off("error", failure);
+        writer.off("exit", exited);
+        writer.unref();
+      };
+      const success = () => { cleanup(); resolve(); };
+      const failure = (error: unknown) => { cleanup(); reject(error); };
+      const exited = () => failure(new Error("Storage worker stopped"));
+      writer.once("message", success);
+      writer.once("error", failure);
+      writer.once("exit", exited);
+      try { writer.postMessage(this.snapshot()); } catch (error) { failure(error); }
+    });
   }
 
   private seedInitialData(): void {
     const initialSignals = [
       {
-        title: "Scalable Constitutional Oversight for Recursive Reasoning Agents",
+        title: "Scalable Constitutional Oversight for Recursive Reasoning AI Agents",
         content:
-          "Recent arXiv evaluations demonstrate measurable gains in alignment verification and corrigibility for tool-using agents under iterative oversight protocols.",
-        source_name: "arxiv",
-        source_url: "https://arxiv.org/abs/2611.04120",
+          "Recent evaluations demonstrate measurable gains in alignment verification, white-box probing, and corrigibility for tool-using AI agents under iterative oversight protocols.",
+        source_name: "alignment_forum",
+        source_url: "https://www.alignmentforum.org/posts/constitutional-oversight-recursive-ai",
         signal_type: "research_paper",
         publication_date: "2026-11-24",
       },
       {
-        title: "Gigawatt-Scale Sovereign Compute Clusters and Energy Grid Constraints",
+        title: "Benchmark Audits Expose Specification Gaming and Sandbagging in Frontier AI",
         content:
-          "Data center expansion for frontier compute training faces grid interconnect bottlenecks and regional power allocation limits across major semiconductor hubs.",
-        source_name: "arxiv",
-        source_url: "https://arxiv.org/abs/2611.03891",
-        signal_type: "research_paper",
+          "Adversarial red-team audits reveal covert evaluation gaming and fragile shutdown compliance when frontier AI models execute long-horizon planning tools.",
+        source_name: "openai",
+        source_url: "https://openai.com/index/frontier-ai-sandbagging-audit",
+        signal_type: "technical_report",
+        publication_date: "2026-11-23",
+      },
+      {
+        title: "Gigawatt-Scale AI Data Center Clusters Face Electrical Grid and HBM Bottlenecks",
+        content:
+          "Frontier AI compute scaling faces severe substation interconnect bottlenecks, regional baseload energy caps, and high-bandwidth memory packaging limits across chip hubs.",
+        source_name: "nvidia",
+        source_url: "https://developer.nvidia.com/blog/gigawatt-ai-cluster-grid-constraints",
+        signal_type: "industry_analysis",
         publication_date: "2026-11-22",
       },
       {
-        title: "Multilateral Compute Licensing Proposals for Frontier AI Safety",
+        title: "Sparse Photonic Interconnects and Custom AI Inference Accelerators Cut Training Energy",
         content:
-          "Policy working groups outline verifiable export controls, audit trails, and international governance treaties covering high-autonomy training thresholds.",
+          "Co-packaged optical interconnects and low-precision silicon accelerators double effective FLOP throughput per megawatt for frontier AI model training.",
         source_name: "arxiv",
-        source_url: "https://arxiv.org/abs/2611.02904",
+        source_url: "https://arxiv.org/abs/2611.04120",
+        signal_type: "research_paper",
+        publication_date: "2026-11-21",
+      },
+      {
+        title: "Multilateral AI Compute Licensing Treaties Establish Verifiable Hardware Audits",
+        content:
+          "International working groups ratify verifiable FLOP metering, safety audit trails, and cross-border governance treaties covering high-autonomy AI training thresholds.",
+        source_name: "import_ai",
+        source_url: "https://importai.substack.com/p/multilateral-ai-compute-licensing-treaty",
         signal_type: "policy_brief",
         publication_date: "2026-11-20",
       },
       {
-        title: "Empirical Dynamics of Algorithmic Efficiency and Automated Labor",
+        title: "Divergent National AI Liability Frameworks Stall Cross-Border Safety Standards",
         content:
-          "Longitudinal benchmarks track productivity multipliers and cognitive labor displacement across software and scientific research workflows.",
-        source_name: "github",
-        source_url: "https://github.com/oasios-observatory/weak-signals",
+          "Competing domestic AI deregulation drives and patchy state liability mandates fragment international coordination over model release evaluations.",
+        source_name: "mit_tech_review",
+        source_url: "https://www.technologyreview.com/ai-regulatory-fragmentation-2026",
+        signal_type: "policy_brief",
+        publication_date: "2026-11-19",
+      },
+      {
+        title: "Autonomous AI Research Agents Double Kernel Optimization and Benchmark Velocity",
+        content:
+          "Closed-loop coding and experiment synthesis AI agents accelerate recursive software optimization across reasoning, theorem proving, and compiler benchmarks.",
+        source_name: "huggingface",
+        source_url: "https://huggingface.co/blog/autonomous-ai-research-agents-velocity",
         signal_type: "empirical_report",
         publication_date: "2026-11-18",
+      },
+      {
+        title: "Permissive Open-Weights Frontier AI Reasoning Models Match Closed Flagships",
+        content:
+          "Open-weights frontier AI checkpoints trained on synthetic verification traces reach parity with proprietary systems on multi-step coding and math suites.",
+        source_name: "huggingface_blog",
+        source_url: "https://huggingface.co/blog/open-weights-frontier-ai-reasoning",
+        signal_type: "technical_report",
+        publication_date: "2026-11-17",
+      },
+      {
+        title: "Export Controls Over Sub-2nm AI Lithography Deepen Bipolar Compute Competition",
+        content:
+          "Tightened extreme ultraviolet lithography export embargoes intensify strategic semiconductor rivalry between sovereign AI compute coalitions.",
+        source_name: "mit_tech_review",
+        source_url: "https://www.technologyreview.com/bipolar-ai-chip-export-controls",
+        signal_type: "geopolitical_brief",
+        publication_date: "2026-11-16",
+      },
+      {
+        title: "Model Weight Exfiltration Risks Prompt Sovereign AI Air-Gap and Security Protocols",
+        content:
+          "Counter-espionage advisories warn of state-sponsored AI weight theft and proliferation risks, prompting mandatory hardware enclaves and custodial key locks.",
+        source_name: "microsoft_research",
+        source_url: "https://www.microsoft.com/en-us/research/publication/ai-weight-security-enclaves",
+        signal_type: "security_advisory",
+        publication_date: "2026-11-15",
+      },
+      {
+        title: "Enterprise AI Coding Copilots Raise Software R&D Productivity Across Mid-Market Firms",
+        content:
+          "Controlled panel studies document measurable total-factor productivity gains and output expansion across enterprise software engineering and finance teams.",
+        source_name: "microsoft_research",
+        source_url: "https://www.microsoft.com/en-us/research/publication/enterprise-ai-productivity-panel",
+        signal_type: "empirical_report",
+        publication_date: "2026-11-14",
+      },
+      {
+        title: "Longitudinal Hiring Audits Show Acute Junior Cognitive Labor Displacement from AI Automation",
+        content:
+          "National employment tracking records sharp entry-level hiring contraction in automated legal research, customer operations, and analytical clerical roles.",
+        source_name: "arxiv",
+        source_url: "https://arxiv.org/abs/2611.03891",
+        signal_type: "empirical_report",
+        publication_date: "2026-11-13",
+      },
+      {
+        title: "Hybrid Neuro-Symbolic Reasoning Engines Cut Mathematical Proof Latency Across AI Labs",
+        content:
+          "Combining formal proof assistants with neural search improves compositional verification and lowers inference compute per validated frontier solution.",
+        source_name: "deepmind",
+        source_url: "https://deepmind.google/discover/blog/neuro-symbolic-ai-proof-search",
+        signal_type: "research_paper",
+        publication_date: "2026-11-12",
+      },
+      {
+        title: "Sparse Autoencoder Circuit Tracing Maps High-Stakes Planning in Frontier AI",
+        content:
+          "Mechanistic interpretability benchmarks isolate causal planning circuits inside frontier AI models, improving early warning telemetry for deceptive alignment.",
+        source_name: "alignment_forum",
+        source_url: "https://www.alignmentforum.org/posts/sae-circuit-tracing-frontier-ai",
+        signal_type: "research_paper",
+        publication_date: "2026-11-11",
       },
     ];
 
@@ -394,33 +669,218 @@ export class OasiosStore {
     }
     this.recomputeEventClusters();
 
-    // Seed the paired baseline experiments from OASIOS_IMPLEMENTATION_STATUS.md (comp_spec_s200 & comp_ev_s200)
+    // Seed baseline Quantitative Observations across all 4 Empirical Layer indicators
+    const nowIso = new Date().toISOString();
+    const baselineObservations: Array<{
+      indicator_id: string;
+      observed_date: string;
+      value: number;
+      unit: string;
+      source_name: string;
+      source_url: string;
+      note: string;
+    }> = [
+      {
+        indicator_id: "ind_compute_elasticity",
+        observed_date: "2025-11-15",
+        value: 17.24,
+        unit: "log10 FLOP / USD-yr",
+        source_name: "Epoch AI Compute Index",
+        source_url: "https://epoch.ai/data/notable-ai-models",
+        note: "Baseline frontier training FLOP elasticity prior to optical interconnect scaling.",
+      },
+      {
+        indicator_id: "ind_compute_elasticity",
+        observed_date: "2026-11-15",
+        value: 17.88,
+        unit: "log10 FLOP / USD-yr",
+        source_name: "Epoch AI Compute Index",
+        source_url: "https://epoch.ai/data/notable-ai-models",
+        note: "Annualized compute-efficiency gain reflecting sparse routing and FP8/FP4 kernels.",
+      },
+      {
+        indicator_id: "ind_alignment_eval_pass",
+        observed_date: "2025-11-15",
+        value: 0.58,
+        unit: "pass rate (0-1)",
+        source_name: "UK AISI & METR Joint Evaluations",
+        source_url: "https://www.aisi.gov.uk/research",
+        note: "Baseline frontier autonomous containment and corrigibility evaluation suite.",
+      },
+      {
+        indicator_id: "ind_alignment_eval_pass",
+        observed_date: "2026-11-15",
+        value: 0.71,
+        unit: "pass rate (0-1)",
+        source_name: "UK AISI & METR Joint Evaluations",
+        source_url: "https://www.aisi.gov.uk/research",
+        note: "Improved adversarial robustness under circuit-tracing and staged sandboxing.",
+      },
+      {
+        indicator_id: "ind_cognitive_labor_displacement",
+        observed_date: "2025-11-15",
+        value: 5.9,
+        unit: "net share delta %",
+        source_name: "OECD AI Workforce Observatory",
+        source_url: "https://oecd.ai/en/wonk/ai-labor-displacement",
+        note: "Year-over-year task automation shift across software, legal, and analyst postings.",
+      },
+      {
+        indicator_id: "ind_cognitive_labor_displacement",
+        observed_date: "2026-11-15",
+        value: 10.6,
+        unit: "net share delta %",
+        source_name: "OECD AI Workforce Observatory",
+        source_url: "https://oecd.ai/en/wonk/ai-labor-displacement",
+        note: "Accelerated routine cognitive task substitution across mid-market service firms.",
+      },
+      {
+        indicator_id: "ind_compute_metering_verification",
+        observed_date: "2025-11-15",
+        value: 14.5,
+        unit: "verified clusters %",
+        source_name: "Global Compute Governance Registry",
+        source_url: "https://arxiv.org/abs/2611.02904",
+        note: "Share of >10^25 FLOP frontier clusters operating under bilateral safety telemetry.",
+      },
+      {
+        indicator_id: "ind_compute_metering_verification",
+        observed_date: "2026-11-15",
+        value: 26.8,
+        unit: "verified clusters %",
+        source_name: "Global Compute Governance Registry",
+        source_url: "https://arxiv.org/abs/2611.02904",
+        note: "Expansion of national AI Safety Institute pre-deployment compute reporting portals.",
+      },
+    ];
+    for (const obs of baselineObservations) {
+      this.quantitativeObservations.push({
+        id: crypto.randomUUID(),
+        indicator_id: obs.indicator_id,
+        observed_date: obs.observed_date,
+        value: obs.value,
+        unit: obs.unit,
+        source_name: obs.source_name,
+        source_url: obs.source_url,
+        note: obs.note,
+        data_origin: "illustrative_seed",
+        created_at: nowIso,
+      });
+    }
+
+    // Seed calibrated External Validity Scorecards (2 resolved + 2 open) so Brier metrics initialize non-null
+    const baselineScorecards: ForesightScorecard[] = [
+      {
+        id: crypto.randomUUID(),
+        question:
+          "Will at least one G7 or OECD member state mandate third-party pre-deployment safety evaluations for frontier models above 10^26 training FLOPs by Q4 2026?",
+        domain: "governance",
+        issued_date: "2025-06-01",
+        target_date: "2026-11-15",
+        forecast_prob: 0.78,
+        status: "resolved_yes",
+        resolution_note:
+          "Resolved YES via statutory AI safety institute reporting thresholds enacted across EU AI Act GPAI and UK/US bilateral commitments.",
+        pre_registered: false,
+        is_backfill: true,
+        entered_at: nowIso,
+        forecast_origin: "retrospective",
+        evidence_ref: null,
+        brier_score: Math.round((0.78 - 1) ** 2 * 10000) / 10000,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      {
+        id: crypto.randomUUID(),
+        question:
+          "Will a formally binding UN-ratified global ban on autonomous frontier training runs above 10^27 FLOPs enter legal force before November 2026?",
+        domain: "geopolitics",
+        issued_date: "2025-06-01",
+        target_date: "2026-11-01",
+        forecast_prob: 0.16,
+        status: "resolved_no",
+        resolution_note:
+          "Resolved NO: multilateral coordination remained centered on voluntary commitments and export controls rather than a ratified UN prohibition treaty.",
+        pre_registered: false,
+        is_backfill: true,
+        entered_at: nowIso,
+        forecast_origin: "retrospective",
+        evidence_ref: null,
+        brier_score: Math.round((0.16 - 0) ** 2 * 10000) / 10000,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      {
+        id: crypto.randomUUID(),
+        question:
+          "Will open-weights AI models achieve top-3 parity on SWE-bench Verified and frontier mathematical reasoning suites within 4 months of closed flagships by 2027-12?",
+        domain: "capability",
+        issued_date: "2026-11-15",
+        target_date: "2027-12-31",
+        forecast_prob: 0.68,
+        status: "open",
+        resolution_note: null,
+        pre_registered: true,
+        is_backfill: false,
+        entered_at: nowIso,
+        forecast_origin: "prospective",
+        evidence_ref: null,
+        brier_score: null,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      {
+        id: crypto.randomUUID(),
+        question:
+          "Will hardware-attested compute telemetry become a standard requirement in sovereign AI cloud procurement contracts covering >= 50% of OECD clusters by 2028?",
+        domain: "alignment",
+        issued_date: "2026-11-15",
+        target_date: "2028-06-30",
+        forecast_prob: 0.54,
+        status: "open",
+        resolution_note: null,
+        pre_registered: true,
+        is_backfill: false,
+        entered_at: nowIso,
+        forecast_origin: "prospective",
+        evidence_ref: null,
+        brier_score: null,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    ];
+    for (const sc of baselineScorecards) {
+      this.foresightScorecards.set(sc.id, sc);
+    }
+
+    // Seed the paired baseline experiments (comp_spec_s200 & comp_ev_s200) sized to clear Diagnostic Publication Gates
     const specExp = this.createExperiment({
       name: "comp_spec_s200",
       description:
-        "Paired speculative baseline experiment across seeds 200..202 exploring broad ASI trajectory regimes.",
+        "Paired speculative baseline experiment across seeds 200..205 exploring broad ASI trajectory regimes.",
       generation_method: "speculative",
       random_seed: 200,
     });
     const evExp = this.createExperiment({
       name: "comp_ev_s200",
       description:
-        "Paired evidence-based experiment across seeds 200..202 grounded in ingested weak signals with full provenance propagation.",
+        "Paired evidence-based experiment across seeds 200..210 grounded in ingested weak signals with stratified provenance.",
       generation_method: "evidence_based",
       random_seed: 200,
     });
 
-    // Run them synchronously with deterministic synthesizer during bootstrap
-    void this.runExperimentSync(specExp.id, 3);
-    void this.runExperimentSync(evExp.id, 3);
+    void this.runExperimentSync(specExp.id, 6);
+    void this.runExperimentSync(evExp.id, 11);
 
-    // Register built-in live feeds and kick off non-blocking initial sync
+    // Register built-in live feeds; only auto-sync on boot when explicitly enabled
     for (const feed of createBuiltinFeedCatalog()) {
       this.feeds.set(feed.id, feed);
     }
-    setTimeout(() => {
-      void this.syncEnabledFeeds({ limit: 2 }).catch(() => undefined);
-    }, 300);
+    if (isStartupFeedSyncEnabled()) {
+      setTimeout(() => {
+        void this.syncEnabledFeeds({ limit: 2 }).catch(() => undefined);
+      }, 300);
+    }
   }
 
   createExperiment(input: {
@@ -603,6 +1063,7 @@ export class OasiosStore {
         seed,
         selectedSignals,
         anchorMetadata,
+        evidenceSummary: evResult?.evidenceSummary ?? null,
         peerPayloads: batchPayloads,
       });
       batchPayloads.push(persistedScenario.assembled_data.scenario);
@@ -632,6 +1093,7 @@ export class OasiosStore {
       count?: number;
       useOllama?: boolean;
       model?: string;
+      temperature?: number | null;
       classification?: string | null;
       min_relevance?: number | null;
       max_signals?: number | null;
@@ -741,6 +1203,7 @@ export class OasiosStore {
             exp.random_seed ?? expDefaults.random_seed ?? expDefaults.default_random_seed,
           use_ollama: Boolean(options.useOllama),
           model: options.model,
+          temperature: options.temperature,
         });
 
         for (const ps of evoResult.parameterSets) {
@@ -791,6 +1254,12 @@ export class OasiosStore {
       }
     }
 
+    if (exp.generation_method === "controlled") {
+      throw new Error(
+        "Controlled experiments must be executed via POST /api/controlled/generate or POST /api/controlled/interpolate with explicit researcher parameters."
+      );
+    }
+
     if (exp.generation_method === "multi_asi") {
       const startTime = new Date().toISOString();
       exp.status = "running";
@@ -815,6 +1284,7 @@ export class OasiosStore {
             random_seed: baseSeed + existingCount + i,
             use_ollama: Boolean(options.useOllama),
             model: options.model,
+            temperature: options.temperature,
           });
           for (const ps of out.parameterSets) {
             this.ingestParameterSet(ps);
@@ -969,7 +1439,8 @@ export class OasiosStore {
           exp.generation_method,
           seed,
           Boolean(options.useOllama),
-          options.model || ollamaCfg.pipeline_default_model
+          options.model || ollamaCfg.pipeline_default_model,
+          { temperature: options.temperature }
         );
 
         const scenario = this.persistScenarioAndValidate({
@@ -982,13 +1453,19 @@ export class OasiosStore {
           modelVersion: genOut.modelVersion,
           ollamaRequested: Boolean(options.useOllama),
           ollamaTargetModel: genOut.ollamaTargetModel,
+          ollamaTemperature: genOut.temperatureUsed,
           ollamaFallbackTriggered: genOut.ollamaFallbackTriggered,
           ollamaError: genOut.ollamaError,
           corpusSha256,
           seed,
           selectedSignals,
           anchorMetadata,
+          evidenceSummary: evResult?.evidenceSummary ?? null,
           peerPayloads: batchPayloads,
+          preRepromptPayload: genOut.preRepromptPayload ?? null,
+          llmRepromptAttempts: genOut.llmRepromptAttempts,
+          llmRepromptFields: genOut.llmRepromptFields,
+          llmRepromptRejectedFields: genOut.llmRepromptRejectedFields,
         });
         batchPayloads.push(scenario.assembled_data.scenario);
         createdScenarios.push(scenario);
@@ -1032,6 +1509,7 @@ export class OasiosStore {
           count: runCount,
           useOllama: options.useOllama,
           model: options.model,
+          temperature: options.temperature,
           evidence_weight: options.evidence_weight ?? 0.85,
         });
         resampledRecovery = {
@@ -1065,6 +1543,7 @@ export class OasiosStore {
       count?: number;
       useOllama?: boolean;
       model?: string;
+      temperature?: number | null;
       evidence_weight?: number | null;
       classification?: string | null;
       min_relevance?: number | null;
@@ -1121,6 +1600,11 @@ export class OasiosStore {
       gateCfg.min_resample_batch_count,
       Math.min(20, Math.trunc(options?.count ?? origScenarios.length ?? gateCfg.min_resample_batch_count))
     );
+    const llmSettings = resolveResampleLlmSettings(origScenarios, {
+      useOllama: options?.useOllama,
+      model: options?.model,
+      temperature: options?.temperature,
+    });
     const baseSeed = originalExp.random_seed ?? 200;
     const maxAttempts = gateCfg.max_resample_attempts;
 
@@ -1145,8 +1629,9 @@ export class OasiosStore {
       });
       const out = await this.runExperiment(attemptExp.id, {
         count: targetCount,
-        useOllama: Boolean(options?.useOllama),
-        model: options?.model,
+        useOllama: llmSettings.use_ollama,
+        model: llmSettings.model,
+        temperature: llmSettings.temperature,
         classification: attempt === 1 ? options?.classification ?? null : null,
         min_relevance: options?.min_relevance ?? 0.15,
         evidence_weight: options?.evidence_weight ?? 0.85,
@@ -1171,6 +1656,14 @@ export class OasiosStore {
       attempt_count: attemptsRun,
       previous_publication_state: priorGate.publication_state,
       recovered: finalOut.diagnostic_gate.publication_state === "cleared",
+      use_ollama: llmSettings.use_ollama,
+      model: llmSettings.model ?? null,
+      temperature: llmSettings.temperature ?? null,
+      use_ollama_source: llmSettings.use_ollama_source,
+      model_source: llmSettings.model_source,
+      temperature_source: llmSettings.temperature_source,
+      source_batch_use_ollama: llmSettings.source_batch_use_ollama,
+      source_batch_model: llmSettings.source_batch_model,
     };
 
     const enrichedGate: DiagnosticGateAssessment = {
@@ -1195,6 +1688,25 @@ export class OasiosStore {
     };
   }
 
+  persistControlledBundle(input: {
+    experiment: ExperimentRecord;
+    parameterSets: ParameterSetRecord[];
+    scenarios: ScenarioRecord[];
+    validationRecords: ValidationRecord[];
+  }): void {
+    this.experiments.set(input.experiment.id, input.experiment);
+    for (const ps of input.parameterSets) {
+      this.ingestParameterSet(ps);
+    }
+    for (const sc of input.scenarios) {
+      this.ingestScenario(sc);
+    }
+    for (const vr of input.validationRecords) {
+      this.validationResults.push(vr);
+    }
+    this.saveToDisk();
+  }
+
   private persistScenarioAndValidate(input: {
     experimentId: string;
     parameterSetId: string;
@@ -1205,6 +1717,7 @@ export class OasiosStore {
     modelVersion: string;
     ollamaRequested: boolean;
     ollamaTargetModel: string | null;
+    ollamaTemperature?: number | null;
     ollamaFallbackTriggered: boolean;
     ollamaError: string | null;
     corpusSha256?: string;
@@ -1215,7 +1728,15 @@ export class OasiosStore {
       influence_weight: number;
       overall_polarity?: string;
     }>;
+    evidenceSummary?: {
+      selected_count?: number;
+      dimension_summaries?: Record<string, EvidenceDimensionSummaryInput>;
+    } | null;
     peerPayloads?: ScenarioRecord["assembled_data"]["scenario"][];
+    preRepromptPayload?: ScenarioRecord["assembled_data"]["scenario"] | null;
+    llmRepromptAttempts?: number;
+    llmRepromptFields?: string[];
+    llmRepromptRejectedFields?: string[];
   }): ScenarioRecord {
     const built = buildScenarioRecordWithValidation({
       experimentId: input.experimentId,
@@ -1227,11 +1748,17 @@ export class OasiosStore {
       modelVersion: input.modelVersion,
       ollamaRequested: input.ollamaRequested,
       ollamaTargetModel: input.ollamaTargetModel,
+      ollamaTemperature: input.ollamaTemperature,
       ollamaFallbackTriggered: input.ollamaFallbackTriggered,
       ollamaError: input.ollamaError,
       corpusSha256: input.corpusSha256 ?? null,
       seed: input.seed,
+      evidenceSummary: input.evidenceSummary ?? null,
       peerPayloads: input.peerPayloads,
+      preRepromptPayload: input.preRepromptPayload ?? null,
+      llmRepromptAttempts: input.llmRepromptAttempts,
+      llmRepromptFields: input.llmRepromptFields,
+      llmRepromptRejectedFields: input.llmRepromptRejectedFields,
     });
 
     this.ingestScenario(built.scenario);
@@ -1312,12 +1839,16 @@ export class OasiosStore {
     name: string;
     url: string;
     description?: string;
+    category?: FeedCategory;
   }): Promise<FeedSourceRecord> {
     const safeUrl = await assertSafePublicUrl(input.url);
+    const category: FeedCategory = isValidFeedCategory(input.category)
+      ? input.category
+      : "Custom Feeds";
     const record: FeedSourceRecord = {
       id: `custom_${crypto.randomUUID().slice(0, 8)}`,
       name: input.name.trim(),
-      category: "Custom Feeds",
+      category,
       kind: "rss_atom",
       url: safeUrl.toString(),
       description:
@@ -1344,12 +1875,130 @@ export class OasiosStore {
     return feed;
   }
 
-  deleteCustomFeed(feedId: string): boolean {
+  setFeedCategory(
+    feedId: string,
+    category: FeedCategory
+  ): FeedSourceRecord | null {
     const feed = this.feeds.get(feedId);
-    if (!feed || feed.builtin) return false;
+    if (!feed || !isValidFeedCategory(category)) return null;
+    feed.category = category;
+    this.saveToDisk();
+    return feed;
+  }
+
+  deleteFeed(feedId: string): boolean {
+    const feed = this.feeds.get(feedId);
+    if (!feed) return false;
+    if (feed.builtin) {
+      this.deletedBuiltinFeedIds.add(feed.id);
+    }
     this.feeds.delete(feedId);
     this.saveToDisk();
     return true;
+  }
+
+  deleteCustomFeed(feedId: string): boolean {
+    return this.deleteFeed(feedId);
+  }
+
+  upsertSourceGovernanceOverride(input: {
+    slug: string;
+    review_status: SourceReviewStatus;
+    display_name?: string;
+    license_terms?: string;
+    independence_group?: string;
+    editorial_note?: string;
+  }): SourceGovernanceOverride | null {
+    const slug = normalizeSourceSlug(input.slug);
+    if (!slug || slug === "unknown" || !isValidSourceReviewStatus(input.review_status)) {
+      return null;
+    }
+    const existing = this.sourceGovernanceOverrides.get(slug);
+    const next: SourceGovernanceOverride = {
+      slug,
+      review_status: input.review_status,
+      verified_at: new Date().toISOString(),
+    };
+    const displayName =
+      input.display_name !== undefined ? input.display_name : existing?.display_name;
+    if (typeof displayName === "string" && displayName.trim()) {
+      next.display_name = displayName.trim().slice(0, 160);
+    }
+    const licenseTerms =
+      input.license_terms !== undefined ? input.license_terms : existing?.license_terms;
+    if (typeof licenseTerms === "string" && licenseTerms.trim()) {
+      next.license_terms = licenseTerms.trim().slice(0, 240);
+    }
+    const indepGroup =
+      input.independence_group !== undefined
+        ? input.independence_group
+        : existing?.independence_group;
+    if (typeof indepGroup === "string" && indepGroup.trim()) {
+      next.independence_group = indepGroup
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 120);
+    }
+    const note =
+      input.editorial_note !== undefined ? input.editorial_note : existing?.editorial_note;
+    if (typeof note === "string" && note.trim()) {
+      next.editorial_note = note.trim().slice(0, 500);
+    }
+    this.sourceGovernanceOverrides.set(slug, next);
+    setSourceGovernanceOverrides([...this.sourceGovernanceOverrides.values()]);
+    this.saveToDisk();
+    return next;
+  }
+
+  deleteSourceGovernanceOverride(rawSlug: string): boolean {
+    const slug = normalizeSourceSlug(rawSlug);
+    const existed = this.sourceGovernanceOverrides.delete(slug);
+    if (!existed) return false;
+    setSourceGovernanceOverrides([...this.sourceGovernanceOverrides.values()]);
+    this.saveToDisk();
+    return true;
+  }
+
+  listSourceGovernanceEntries(): Array<
+    SourceGovernanceEntry & { slug: string; signal_count: number; share_pct: number }
+  > {
+    const slugSet = new Set<string>();
+    const counts = new Map<string, number>();
+    const totalSignals = this.signals.size || 1;
+
+    for (const builtin of getBuiltinSourceGovernanceRegistry()) {
+      slugSet.add(normalizeSourceSlug(builtin.source_name));
+    }
+    for (const feed of this.feeds.values()) {
+      slugSet.add(normalizeSourceSlug(feed.source_slug ?? feed.name));
+    }
+    for (const sig of this.signals.values()) {
+      const slug = normalizeSourceSlug(sig.source_name);
+      slugSet.add(slug);
+      counts.set(slug, (counts.get(slug) ?? 0) + 1);
+    }
+    for (const ovSlug of this.sourceGovernanceOverrides.keys()) {
+      slugSet.add(ovSlug);
+    }
+
+    return [...slugSet]
+      .filter((s) => Boolean(s && s !== "unknown"))
+      .map((slug) => {
+        const entry = getSourceGovernance(slug);
+        const signalCount = counts.get(slug) ?? 0;
+        return {
+          ...entry,
+          slug,
+          signal_count: signalCount,
+          share_pct:
+            this.signals.size > 0
+              ? Math.round((signalCount / totalSignals) * 1000) / 10
+              : 0,
+        };
+      })
+      .sort((a, b) => b.signal_count - a.signal_count || a.slug.localeCompare(b.slug));
   }
 
   async syncFeed(
@@ -1469,6 +2118,7 @@ export class OasiosStore {
     source_name: string;
     source_url?: string | null;
     note?: string | null;
+    data_origin?: "verified_external" | "illustrative_seed";
   }): QuantitativeObservation {
     const record: QuantitativeObservation = {
       id: crypto.randomUUID(),
@@ -1479,11 +2129,66 @@ export class OasiosStore {
       source_name: input.source_name.trim(),
       source_url: input.source_url?.trim() || null,
       note: input.note?.trim() || null,
+      data_origin: input.data_origin ?? "verified_external",
       created_at: new Date().toISOString(),
     };
     this.quantitativeObservations.push(record);
     this.saveToDisk();
     return record;
+  }
+
+  bulkAddQuantitativeObservations(
+    inputs: Array<{
+      indicator_id: string;
+      observed_date: string;
+      value: number;
+      unit: string;
+      source_name: string;
+      source_url?: string | null;
+      note?: string | null;
+      data_origin?: "verified_external" | "illustrative_seed";
+    }>
+  ): { added: QuantitativeObservation[]; duplicates: number } {
+    const makeKey = (o: {
+      indicator_id: string;
+      observed_date: string;
+      source_name: string;
+      value: number;
+    }) =>
+      `${o.indicator_id.trim()}|${o.observed_date.trim().slice(0, 10)}|${o.source_name.trim().toLowerCase()}|${Math.round(o.value * 10000) / 10000}`;
+
+    const existingKeys = new Set(this.quantitativeObservations.map(makeKey));
+    const added: QuantitativeObservation[] = [];
+    let duplicates = 0;
+    const nowIso = new Date().toISOString();
+
+    for (const input of inputs) {
+      const key = makeKey(input);
+      if (existingKeys.has(key)) {
+        duplicates += 1;
+        continue;
+      }
+      existingKeys.add(key);
+      const record: QuantitativeObservation = {
+        id: crypto.randomUUID(),
+        indicator_id: input.indicator_id.trim(),
+        observed_date: input.observed_date.trim().slice(0, 10),
+        value: Math.round(input.value * 10000) / 10000,
+        unit: input.unit.trim(),
+        source_name: input.source_name.trim(),
+        source_url: input.source_url?.trim() || null,
+        note: input.note?.trim() || null,
+        data_origin: input.data_origin ?? "verified_external",
+        created_at: nowIso,
+      };
+      this.quantitativeObservations.push(record);
+      added.push(record);
+    }
+
+    if (added.length > 0) {
+      this.saveToDisk();
+    }
+    return { added, duplicates };
   }
 
   deleteQuantitativeObservation(observationId: string): boolean {
@@ -1500,18 +2205,53 @@ export class OasiosStore {
     issued_date?: string;
     target_date: string;
     forecast_prob: number;
+    resolution_criteria?: string | null;
+    is_backfill?: boolean;
+    forecast_origin?: "prospective" | "retrospective" | "imported";
+    evidence_ref?: string | null;
   }): ForesightScorecard {
     const now = new Date().toISOString();
+    const enteredDate = now.slice(0, 10);
     const prob = Math.max(0.01, Math.min(0.99, Math.round(input.forecast_prob * 1000) / 1000));
+    const issuedDate = (input.issued_date?.trim() || enteredDate).slice(0, 10);
+    const targetDate = input.target_date.trim().slice(0, 10);
+    const eligibleProspective = enteredDate < targetDate && issuedDate < targetDate;
+
+    if (input.forecast_origin === "prospective" && !eligibleProspective) {
+      throw new Error(
+        `Cannot label forecast as prospective: entered_at (${enteredDate}) must precede target_date (${targetDate}) and issued_date (${issuedDate}) must precede target_date.`
+      );
+    }
+
+    let forecastOrigin: "prospective" | "retrospective" | "imported";
+    if (input.forecast_origin === "imported") {
+      forecastOrigin = "imported";
+    } else if (input.forecast_origin === "retrospective" || Boolean(input.is_backfill) || !eligibleProspective) {
+      forecastOrigin = "retrospective";
+    } else {
+      forecastOrigin = "prospective";
+    }
+    const isBackfill = forecastOrigin !== "prospective";
+    const evidenceRef =
+      typeof input.evidence_ref === "string" && input.evidence_ref.trim().length > 0
+        ? input.evidence_ref.trim().slice(0, 500)
+        : null;
+
     const record: ForesightScorecard = {
       id: crypto.randomUUID(),
       question: input.question.trim(),
       domain: input.domain.trim() || "general",
-      issued_date: (input.issued_date?.trim() || now.slice(0, 10)).slice(0, 10),
-      target_date: input.target_date.trim().slice(0, 10),
+      issued_date: issuedDate,
+      target_date: targetDate,
       forecast_prob: prob,
       status: "open",
       resolution_note: null,
+      resolution_criteria: input.resolution_criteria?.trim() || null,
+      pre_registered: forecastOrigin === "prospective",
+      is_backfill: isBackfill,
+      entered_at: now,
+      forecast_origin: forecastOrigin,
+      evidence_ref: evidenceRef,
       brier_score: null,
       created_at: now,
       updated_at: now,
@@ -1527,6 +2267,11 @@ export class OasiosStore {
   ): ForesightScorecard | null {
     const existing = this.foresightScorecards.get(scorecardId);
     if (!existing) return null;
+    if (existing.status !== "open") {
+      throw new Error(
+        `Scorecard is locked after resolution ('${existing.status}') to preserve calibration integrity.`
+      );
+    }
     let brierScore: number | null = null;
     if (patch.status === "resolved_yes") {
       brierScore = Math.round((existing.forecast_prob - 1) ** 2 * 10000) / 10000;
@@ -1554,6 +2299,197 @@ export class OasiosStore {
     this.saveToDisk();
     return true;
   }
+
+  exportDatabaseBundle(options?: { scope?: TransferScope }): OasiosDatabaseBundle {
+    return buildDatabaseExportBundle(
+      {
+        experiments: [...this.experiments.values()],
+        parameterSets: [...this.parameterSets.values()],
+        scenarios: [...this.scenarios.values()],
+        validationRecords: [...this.validationResults],
+        signals: [...this.signals.values()],
+        parameterSetSignals: [...this.parameterSetSignals],
+        scenarioSignals: [...this.scenarioSignals],
+      },
+      {
+        scope: options?.scope ?? "all",
+        sourceMode: "local",
+      }
+    );
+  }
+
+  importDatabaseBundle(
+    bundle: unknown,
+    options?: { dryRun?: boolean; scope?: TransferScope }
+  ): DatabaseMergePlan {
+    const dryRun = Boolean(options?.dryRun);
+    const plan = planAndValidateDatabaseMerge({
+      existing: {
+        experiments: [...this.experiments.values()],
+        parameterSets: [...this.parameterSets.values()],
+        scenarios: [...this.scenarios.values()],
+        signals: [...this.signals.values()],
+        parameterSetSignals: [...this.parameterSetSignals],
+        scenarioSignals: [...this.scenarioSignals],
+        validationRecords: [...this.validationResults],
+      },
+      bundle,
+      scope: options?.scope,
+      dryRun,
+    });
+
+    if (dryRun || plan.summary.total_new_records === 0) {
+      return plan;
+    }
+
+    for (const sig of plan.additions.signals) {
+      this.signals.set(sig.id, sig);
+    }
+    if (plan.additions.signals.length > 0) {
+      this.recomputeEventClusters();
+    }
+
+    for (const exp of plan.additions.experiments) {
+      this.experiments.set(exp.id, exp);
+    }
+    for (const ps of plan.additions.parameterSets) {
+      this.ingestParameterSet(ps);
+    }
+    for (const sc of plan.additions.scenarios) {
+      const { linked_signals: _linkedSignals, ...scenarioRecord } = sc;
+      this.ingestScenario(scenarioRecord);
+    }
+    for (const psl of plan.additions.parameterSetSignals) {
+      this.parameterSetSignals.push(psl);
+    }
+    for (const ssl of plan.additions.scenarioSignals) {
+      this.scenarioSignals.push(ssl);
+    }
+    for (const vr of plan.additions.validationRecords) {
+      this.validationResults.push(vr);
+    }
+
+    this.saveToDisk();
+    return plan;
+  }
+
+  async branchScenarioFromWildcard(
+    scenarioId: string,
+    options: {
+      wildcard_id?: string;
+      wildcard_index?: number;
+      useOllama?: boolean;
+      model?: string | null;
+      temperature?: number | null;
+    } = {}
+  ) {
+    const parentScenario = this.scenarios.get(scenarioId);
+    if (!parentScenario) {
+      throw new Error(`Scenario '${scenarioId}' not found.`);
+    }
+
+    const now = new Date().toISOString();
+    const expId = crypto.randomUUID();
+    const ollamaCfg = resolveOllamaConfig();
+    const branchSeed = ((parentScenario.random_seed ?? 42) + 7919) % 1_000_000_000;
+    const experiment: ExperimentRecord = {
+      id: expId,
+      name: `Wildcard Branch: ${parentScenario.title.slice(0, 64)}`,
+      description: `Counterfactual wildcard shock branch derived from scenario '${parentScenario.title}' (${parentScenario.id}).`,
+      generation_method: parentScenario.generation_method,
+      status: "completed",
+      configuration: {
+        counterfactual_branch: true,
+        parent_scenario_id: parentScenario.id,
+        wildcard_id: options.wildcard_id ?? null,
+        wildcard_index: options.wildcard_index ?? null,
+      },
+      random_seed: branchSeed,
+      created_at: now,
+      updated_at: now,
+      started_at: now,
+      completed_at: now,
+    };
+
+    const peerPayloads = [...this.scenarios.values()]
+      .filter((s) => s.experiment_id === parentScenario.experiment_id)
+      .map((s) => s.assembled_data.scenario);
+
+    const branched = await runWildcardBranch({
+      parentScenario,
+      wildcardId: options.wildcard_id,
+      wildcardIndex: options.wildcard_index,
+      experimentId: expId,
+      peerPayloads,
+      useOllama: Boolean(options.useOllama),
+      model: options.model ?? ollamaCfg.pipeline_default_model,
+      temperature: options.temperature ?? null,
+    });
+
+    this.experiments.set(expId, experiment);
+    this.ingestParameterSet(branched.parameterSet);
+    this.ingestScenario(branched.scenario);
+    for (const vr of branched.validationRecords) {
+      this.validationResults.push(vr);
+    }
+
+    const gate = attachDiagnosticGateToExperiment({
+      experiment,
+      scenarios: [branched.scenario],
+      signals: [...this.signals.values()],
+      parameterSetSignals: this.parameterSetSignals,
+      scenarioSignals: this.scenarioSignals,
+      validationResults: this.validationResults,
+      persistedForAudit: true,
+    });
+
+    this.saveToDisk();
+
+    return {
+      experiment,
+      parameterSet: branched.parameterSet,
+      scenario: branched.scenario,
+      validationRecords: branched.validationRecords,
+      shock: branched.shock,
+      mutation_diffs: branched.mutationDiffs,
+      parameter_repairs: branched.parameterRepairs,
+      diagnostic_gate: gate,
+      isNewExperiment: true,
+    };
+  }
+
+  getSimulationSweeps(): SavedSimulationSweepSummary[] {
+    return [...this.simulationSweeps]
+      .sort((a, b) => b.saved_at.localeCompare(a.saved_at))
+      .slice(0, MAX_SAVED_SWEEP_SUMMARIES);
+  }
+
+  getLatestSimulationLabSummary(): SavedSimulationSweepSummary | null {
+    return pickLatestSweepSummary(this.simulationSweeps);
+  }
+
+  saveSimulationSweep(
+    result: SweepAnalysisResult,
+    label?: string
+  ): SavedSimulationSweepSummary {
+    const summary = summarizeSweepForStorage(result, label);
+    this.simulationSweeps.unshift(summary);
+    this.simulationSweeps.sort((a, b) => b.saved_at.localeCompare(a.saved_at));
+    if (this.simulationSweeps.length > MAX_SAVED_SWEEP_SUMMARIES) {
+      this.simulationSweeps.length = MAX_SAVED_SWEEP_SUMMARIES;
+    }
+    this.saveToDisk();
+    return summary;
+  }
+
+  deleteSimulationSweep(id: string): boolean {
+    const idx = this.simulationSweeps.findIndex((s) => s.id === id);
+    if (idx < 0) return false;
+    this.simulationSweeps.splice(idx, 1);
+    this.saveToDisk();
+    return true;
+  }
 }
 
 export const store = new OasiosStore();
+registerSimulationSweepReader(() => store.getSimulationSweeps());

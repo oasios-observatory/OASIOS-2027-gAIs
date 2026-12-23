@@ -10,7 +10,7 @@ APP_NAME="OASIOS Observatory"
 DEFAULT_INSTALL_DIR="${HOME}/.local/share/oasios-observatory"
 DEFAULT_BIN_DIR="${HOME}/.local/bin"
 DEFAULT_PORT="3000"
-DEFAULT_MODEL="qwen2.5:3b"
+DEFAULT_MODEL="Gemma3:4b"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -40,8 +40,8 @@ Options:
   --bin-dir <path>    Launcher binary directory (default: ~/.local/bin)
   --port <port>       HTTP port for Express + Vite server (default: 3000)
   --with-ollama       Install Ollama (if missing) and pull the configured LLM
-  --model <name>      Ollama model to pull with --with-ollama (default: qwen2.5:3b)
-  --install-node      Install Node.js 22 LTS via nvm if Node >= 20 is not present
+  --model <name>      Ollama model to pull with --with-ollama (default: Gemma3:4b)
+  --install-node      Install Node.js 24 LTS via nvm if Node >= 24.12 is not present
   --systemd           Create and start a systemd --user service (oasios.service)
   --no-build          Skip production Vite build (npm run build)
   -y, --yes           Non-interactive mode (accept defaults)
@@ -49,7 +49,7 @@ Options:
 
 Examples:
   bash scripts/install-linux.sh
-  bash scripts/install-linux.sh --with-ollama --model qwen2.5:3b --systemd
+  bash scripts/install-linux.sh --with-ollama --model Gemma3:4b --systemd
   bash scripts/install-linux.sh --in-place --port 3000
 EOF
 }
@@ -115,7 +115,7 @@ done
 
 if [[ "$(uname -s)" != "Linux" ]]; then
   log_err "This installer targets Linux. Detected OS: $(uname -s)."
-  log_err "On macOS or Windows, install Node.js >= 20 and run: npm install && npm run build && NODE_ENV=production npm start"
+  log_err "On macOS or Windows, install Node.js >= 24.12 and run: npm install && npm run build && NODE_ENV=production npm start"
   exit 1
 fi
 
@@ -145,9 +145,9 @@ install_node_via_nvm() {
   fi
   # shellcheck disable=SC1091
   source "${NVM_DIR}/nvm.sh"
-  log_info "Installing Node.js 22 LTS via nvm..."
-  nvm install 22
-  nvm use 22
+  log_info "Installing Node.js 24 LTS via nvm..."
+  nvm install 24
+  nvm use 24
 }
 
 check_node() {
@@ -163,8 +163,8 @@ check_node() {
     local node_ver node_major
     node_ver="$(node -v | sed 's/^v//')"
     node_major="${node_ver%%.*}"
-    if (( node_major < 20 )); then
-      log_warn "Found Node.js v${node_ver}, but OASIOS requires Node.js >= 20 (v22+ recommended)."
+    if (( node_major < 24 || (node_major == 24 && $(echo "$node_ver" | cut -d. -f2) < 12) )); then
+      log_warn "Found Node.js v${node_ver}, but OASIOS requires Node.js >= 24.12 (v24+ recommended)."
       need_node=true
     fi
   fi
@@ -173,11 +173,11 @@ check_node() {
     if [[ "${INSTALL_NODE}" == true ]]; then
       install_node_via_nvm
     else
-      log_err "Node.js >= 20 and npm are required."
+      log_err "Node.js >= 24.12 and npm are required."
       echo ""
-      echo "Install Node.js 22 LTS using one of:"
+      echo "Install Node.js 24 LTS using one of:"
       echo "  • nvm (no sudo):   bash scripts/install-linux.sh --install-node"
-      echo "  • Debian/Ubuntu:   curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt-get install -y nodejs"
+      echo "  • Debian/Ubuntu:   curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash - && sudo apt-get install -y nodejs"
       echo "  • Fedora/RHEL:     sudo dnf install -y nodejs npm"
       echo "  • Arch Linux:      sudo pacman -S nodejs npm"
       exit 1
@@ -193,7 +193,7 @@ NPM_BIN="$(command -v npm)"
 NODE_VER_RAW="$(node -v | sed 's/^v//')"
 log_ok "Node.js v${NODE_VER_RAW} (${NODE_BIN}) & npm $(npm -v)"
 
-# Always use local tsx CLI so Node 20 LTS and all Node 22+ versions execute server.ts reliably
+# Always use local tsx CLI so Node 24 LTS and all Node 24+ versions execute server.ts reliably
 USE_NATIVE_TS=false
 
 if [[ "${IN_PLACE}" == false ]]; then
@@ -539,7 +539,7 @@ echo "  oasios logs      # Tail runtime logs"
 echo "  oasios stop      # Stop background server"
 echo ""
 echo "In-repo cross-platform commands (macOS / Linux / Windows):"
-echo "  npm run start:local   # Start server reliably across Node >= 20"
+echo "  npm run start:local   # Start server reliably across Node >= 24.12"
 echo "  npm run doctor        # Diagnose setup & Express boot"
 echo ""
 if [[ "${WITH_OLLAMA}" == false ]]; then

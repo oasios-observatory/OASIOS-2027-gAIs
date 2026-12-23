@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "firebase/auth";
 import { Play, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { OllamaModelSelector } from "./OllamaModelSelector";
@@ -17,11 +17,106 @@ import type {
   ValidationRecord,
 } from "../types";
 
-function formatTimestampName(date = new Date()): string {
+const METHOD_LABELS: Record<GenerationMethod, string> = {
+  speculative: "Speculative",
+  evidence_based: "Evidence-Based",
+  genetic: "Genetic",
+  multi_asi: "Multi-ASI",
+  controlled: "Controlled",
+};
+
+const TIMESTAMP_ONLY_NAME_RE =
+  /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?(\.\d+)?Z?$/;
+
+function formatShortTimestamp(isoOrDate: string | Date): string {
+  const date = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(date.getTime())) return typeof isoOrDate === "string" ? isoOrDate : "";
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
     date.getDate()
-  )} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  )} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function formatDefaultExperimentName(
+  method: GenerationMethod,
+  seed: number | string | null | undefined,
+  date = new Date()
+): string {
+  const label = METHOD_LABELS[method] ?? "Experiment";
+  const seedPart =
+    seed !== null && seed !== undefined && String(seed).trim() !== ""
+      ? ` · Seed ${seed}`
+      : "";
+  return `${label} Batch${seedPart} · ${formatShortTimestamp(date)}`;
+}
+
+function isTimestampOnlyName(rawName: string | null | undefined): boolean {
+  const trimmed = rawName?.trim() ?? "";
+  return !trimmed || TIMESTAMP_ONLY_NAME_RE.test(trimmed);
+}
+
+function resolveExperimentDisplayName(exp: ExperimentSummary): {
+  title: string;
+  autoNamed: boolean;
+} {
+  const raw = exp.name?.trim() ?? "";
+  if (raw && !TIMESTAMP_ONLY_NAME_RE.test(raw)) {
+    return { title: raw, autoNamed: false };
+  }
+  const label = METHOD_LABELS[exp.generation_method] ?? "Experiment";
+  const seedPart =
+    exp.random_seed !== null && exp.random_seed !== undefined
+      ? ` · Seed ${exp.random_seed}`
+      : "";
+  return {
+    title: `${label} Run${seedPart}`,
+    autoNamed: true,
+  };
+}
+
+function formatModelLabel(models: string[]): string {
+  if (models.length === 0) return "—";
+  return models
+    .map((m) =>
+      m === "oasios-deterministic-template-v2" ? "deterministic-v2" : m
+    )
+    .join(", ");
+}
+
+const OLLAMA_PREFS_STORAGE_KEY = "oasios_experiments_ollama_prefs_v1";
+
+interface StoredOllamaPrefs {
+  useOllama: boolean;
+  ollamaModel: string;
+  ollamaTemperature: number;
+}
+
+function loadStoredOllamaPrefs(): StoredOllamaPrefs {
+  const defaults: StoredOllamaPrefs = {
+    useOllama: false,
+    ollamaModel: "Gemma3:4b",
+    ollamaTemperature: 0.85,
+  };
+  try {
+    const raw = window.localStorage.getItem(OLLAMA_PREFS_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<StoredOllamaPrefs>;
+    return {
+      useOllama:
+        typeof parsed.useOllama === "boolean" ? parsed.useOllama : defaults.useOllama,
+      ollamaModel:
+        typeof parsed.ollamaModel === "string" && parsed.ollamaModel.trim()
+          ? parsed.ollamaModel.trim()
+          : defaults.ollamaModel,
+      ollamaTemperature:
+        typeof parsed.ollamaTemperature === "number" &&
+        Number.isFinite(parsed.ollamaTemperature)
+          ? Math.max(0, Math.min(1.5, parsed.ollamaTemperature))
+          : defaults.ollamaTemperature,
+    };
+  } catch {
+    return defaults;
+  }
 }
 
 export function ExperimentsTab({
@@ -43,7 +138,7 @@ export function ExperimentsTab({
   onRefresh: () => Promise<void>;
   onInspectExperimentScenarios: (experimentId: string) => void;
 }) {
-  const [name, setName] = useState(() => formatTimestampName());
+  const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [method, setMethod] = useState<GenerationMethod>("speculative");
   const [seed, setSeed] = useState("300");
@@ -52,8 +147,29 @@ export function ExperimentsTab({
   const [evidenceWeight, setEvidenceWeight] = useState("0.65");
   const [classification, setClassification] = useState("");
   const [excludeUnverifiedSources, setExcludeUnverifiedSources] = useState(true);
-  const [useOllama, setUseOllama] = useState(false);
-  const [ollamaModel, setOllamaModel] = useState("qwen2.5:3b");
+  const [useOllama, setUseOllama] = useState<boolean>(
+    () => loadStoredOllamaPrefs().useOllama
+  );
+  const [ollamaModel, setOllamaModel] = useState<string>(
+    () => loadStoredOllamaPrefs().ollamaModel
+  );
+  const [ollamaTemperature, setOllamaTemperature] = useState<number>(
+    () => loadStoredOllamaPrefs().ollamaTemperature
+  );
+  const [ollamaToggleTouched, setOllamaToggleTouched] = useState(false);
+
+  useEffect(() => {
+    try {
+      const payload: StoredOllamaPrefs = {
+        useOllama,
+        ollamaModel,
+        ollamaTemperature,
+      };
+      window.localStorage.setItem(OLLAMA_PREFS_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota or access errors
+    }
+  }, [useOllama, ollamaModel, ollamaTemperature]);
 
   function computeExistingSignalUsage(): Record<string, number> {
     const counts: Record<string, number> = {};
@@ -72,6 +188,9 @@ export function ExperimentsTab({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedbackLinks, setFeedbackLinks] = useState<
+    Array<{ label: string; experimentId: string }>
+  >([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   function deriveExperimentGate(exp: ExperimentSummary): {
@@ -139,10 +258,10 @@ export function ExperimentsTab({
         fullGate: null,
       };
     }
-    if (top1Pct > 40) {
+    if (top1Pct > 35) {
       return {
         state: "blocked",
-        summary: `Top-1 provenance capture ${top1Pct}% (> 40%)`,
+        summary: `Top-1 provenance capture ${top1Pct}% (> 35%)`,
         canResample: exp.generation_method === "evidence_based",
         fullGate: null,
       };
@@ -158,7 +277,7 @@ export function ExperimentsTab({
     if (evSc.length > 0 && evSc.length < 3) {
       return {
         state: "flagged",
-        summary: `Evidence sample count ${evSc.length} < 3`,
+        summary: `Batch has ${evSc.length} evidence scenario${evSc.length === 1 ? "" : "s"}, below the 3-scenario minimum; n_eff cannot reach 3.0 regardless of scenario quality. Run a larger batch (at least 5 scenarios).`,
         canResample: true,
         fullGate: null,
       };
@@ -185,10 +304,12 @@ export function ExperimentsTab({
 
   async function handleCreateAndRun(e: FormEvent) {
     e.preventDefault();
-    const effectiveName = name.trim() || formatTimestampName();
+    const effectiveName =
+      name.trim() || formatDefaultExperimentName(method, Number(seed) || 200);
     setCreating(true);
     setErrorMsg(null);
     setFeedback(null);
+    setFeedbackLinks([]);
     try {
       if (user) {
         if (method === "genetic") {
@@ -217,6 +338,7 @@ export function ExperimentsTab({
               random_seed: Number(seed) || 200,
               use_ollama: useOllama,
               model: ollamaModel,
+              temperature: useOllama ? ollamaTemperature : undefined,
             }),
           });
           const evoJson = await res.json();
@@ -240,9 +362,9 @@ export function ExperimentsTab({
           }
 
           setFeedback(
-            `Saved evolution '${effectiveName}' to cloud database: ${evoJson.validated} validated, ${evoJson.rejected} rejected.${formatGateFeedbackSuffix(evoJson.diagnostic_gate)}`
+            `Saved evolution '${effectiveName}' to workspace: ${evoJson.validated} validated, ${evoJson.rejected} rejected.${formatGateFeedbackSuffix(evoJson.diagnostic_gate)}`
           );
-          setName(formatTimestampName());
+          setName("");
           setDescription("");
           await onRefresh();
           return;
@@ -260,6 +382,7 @@ export function ExperimentsTab({
             signals,
             use_ollama: useOllama,
             model: ollamaModel,
+            temperature: useOllama ? ollamaTemperature : undefined,
             classification: classification || null,
             min_relevance: Number(minRelevance),
             evidence_weight: Number(evidenceWeight),
@@ -288,9 +411,9 @@ export function ExperimentsTab({
         }
 
         setFeedback(
-          `Saved '${effectiveName}' to cloud database: ${runJson.validated} validated, ${runJson.rejected} rejected.${formatGateFeedbackSuffix(runJson.diagnostic_gate)}`
+          `Saved '${effectiveName}' to workspace: ${runJson.validated} validated, ${runJson.rejected} rejected.${formatGateFeedbackSuffix(runJson.diagnostic_gate)}`
         );
-        setName(formatTimestampName());
+        setName("");
         setDescription("");
         await onRefresh();
         return;
@@ -315,6 +438,7 @@ export function ExperimentsTab({
             random_seed: Number(seed) || 200,
             use_ollama: useOllama,
             model: ollamaModel,
+            temperature: useOllama ? ollamaTemperature : undefined,
           }),
         });
         const evoJson = await res.json();
@@ -324,7 +448,7 @@ export function ExperimentsTab({
         setFeedback(
           `Evolved '${effectiveName}': ${evoJson.validated} validated, ${evoJson.rejected} rejected (preview memory only).${formatGateFeedbackSuffix(evoJson.diagnostic_gate)}`
         );
-        setName(formatTimestampName());
+        setName("");
         setDescription("");
         await onRefresh();
         return;
@@ -354,6 +478,7 @@ export function ExperimentsTab({
           count: Number(runCount) || 3,
           use_ollama: useOllama,
           model: ollamaModel,
+          temperature: useOllama ? ollamaTemperature : undefined,
           classification: classification || null,
           min_relevance: Number(minRelevance),
           evidence_weight: Number(evidenceWeight),
@@ -368,7 +493,7 @@ export function ExperimentsTab({
         `Executed '${effectiveName}': ${runJson.validated} validated, ${runJson.rejected} rejected (preview memory only).${formatGateFeedbackSuffix(runJson.diagnostic_gate)}`
       );
 
-      setName(formatTimestampName());
+      setName("");
       setDescription("");
       await onRefresh();
     } catch (err) {
@@ -411,6 +536,7 @@ export function ExperimentsTab({
               random_seed: (exp.random_seed ?? 400) + existingParamCount * 17,
               use_ollama: useOllama,
               model: ollamaModel,
+              temperature: useOllama ? ollamaTemperature : undefined,
             }),
           });
           const evoJson = await res.json();
@@ -458,6 +584,7 @@ export function ExperimentsTab({
             signals,
             use_ollama: useOllama,
             model: ollamaModel,
+            temperature: useOllama ? ollamaTemperature : undefined,
             exclude_unverified_sources: excludeUnverifiedSources,
             existing_signal_usage: computeExistingSignalUsage(),
           }),
@@ -493,6 +620,7 @@ export function ExperimentsTab({
           count: 2,
           use_ollama: useOllama,
           model: ollamaModel,
+          temperature: useOllama ? ollamaTemperature : undefined,
           exclude_unverified_sources: excludeUnverifiedSources,
         }),
       });
@@ -511,11 +639,69 @@ export function ExperimentsTab({
     }
   }
 
+  function formatResampleLlmFeedback(
+    gate: DiagnosticGateAssessment | null | undefined,
+    generatedScenarios: ScenarioItem[] | undefined
+  ): string {
+    const prov = gate?.resample_provenance;
+    if (!prov) return "";
+    const parts: string[] = [];
+    const inheritedItems: string[] = [];
+    if (prov.use_ollama_source === "inherited") {
+      inheritedItems.push(`use_ollama=${String(prov.use_ollama ?? false)}`);
+    }
+    if (prov.model_source === "inherited" && prov.model) {
+      inheritedItems.push(`model=${prov.model}`);
+    }
+    if (
+      prov.temperature_source === "inherited" &&
+      prov.temperature !== null &&
+      prov.temperature !== undefined
+    ) {
+      inheritedItems.push(`temperature=${prov.temperature}`);
+    }
+    if (inheritedItems.length > 0) {
+      parts.push(`Inherited from source batch: ${inheritedItems.join(", ")}.`);
+    }
+
+    const usedTemplate =
+      Array.isArray(generatedScenarios) && generatedScenarios.length > 0
+        ? generatedScenarios.every(
+            (s) => s.model_name === "oasios-deterministic-template-v2"
+          )
+        : prov.use_ollama === false;
+
+    if (prov.source_batch_use_ollama === true && usedTemplate) {
+      const sourceModel = prov.source_batch_model ?? "an Ollama LLM";
+      if (prov.use_ollama === false) {
+        parts.push(
+          `Warning: Re-sample used the deterministic template generator (Ollama was not requested). Source batch used ${sourceModel}.`
+        );
+      } else {
+        parts.push(
+          `Warning: Re-sample fell back to the deterministic template generator. Source batch used ${sourceModel}.`
+        );
+      }
+    }
+
+    return parts.length > 0 ? ` ${parts.join(" ")}` : "";
+  }
+
   async function handleResampleBlocked(exp: ExperimentSummary, currentGateState: PublicationState | null) {
     setBusyId(exp.id);
     setErrorMsg(null);
     setFeedback(null);
+    setFeedbackLinks([]);
     try {
+      const sourceScenarios = scenarios.filter((s) => s.experiment_id === exp.id);
+      const llmOverrides = ollamaToggleTouched
+        ? {
+            use_ollama: useOllama,
+            model: ollamaModel,
+            temperature: useOllama ? ollamaTemperature : undefined,
+          }
+        : {};
+
       if (user) {
         const res = await fetch("/api/pipeline/resample-experiment", {
           method: "POST",
@@ -527,10 +713,10 @@ export function ExperimentsTab({
             random_seed: exp.random_seed ?? 200,
             count: Math.max(5, exp.counts?.scenarios_total ?? 5),
             signals,
-            use_ollama: useOllama,
-            model: ollamaModel,
+            ...llmOverrides,
             exclude_unverified_sources: excludeUnverifiedSources,
             previous_publication_state: currentGateState ?? "blocked",
+            source_scenarios: sourceScenarios,
           }),
         });
         const json = await res.json();
@@ -551,8 +737,14 @@ export function ExperimentsTab({
           }));
         }
         setFeedback(
-          `Re-sampled '${exp.name}' into recovery batch '${json.experiment.name}' (original kept for audit).${formatGateFeedbackSuffix(json.diagnostic_gate)}`
+          `Re-sampled '${exp.name}' into recovery batch '${json.experiment.name}' (original kept for audit).${formatGateFeedbackSuffix(json.diagnostic_gate)}${formatResampleLlmFeedback(json.diagnostic_gate, json.scenarios)}`
         );
+        setFeedbackLinks([
+          { label: "Audit original batch", experimentId: exp.id },
+          ...(json.experiment?.id
+            ? [{ label: "Inspect new batch", experimentId: json.experiment.id as string }]
+            : []),
+        ]);
         await onRefresh();
         return;
       }
@@ -562,8 +754,7 @@ export function ExperimentsTab({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           count: Math.max(5, exp.counts?.scenarios_total ?? 5),
-          use_ollama: useOllama,
-          model: ollamaModel,
+          ...llmOverrides,
           exclude_unverified_sources: excludeUnverifiedSources,
         }),
       });
@@ -572,8 +763,14 @@ export function ExperimentsTab({
         throw new Error(json.error || `HTTP ${res.status}`);
       }
       setFeedback(
-        `Programmatic re-sampling created '${json.experiment.name}' (original blocked batch preserved for audit).${formatGateFeedbackSuffix(json.diagnostic_gate)}`
+        `Programmatic re-sampling created '${json.experiment.name}' (original blocked batch preserved for audit).${formatGateFeedbackSuffix(json.diagnostic_gate)}${formatResampleLlmFeedback(json.diagnostic_gate, json.scenarios)}`
       );
+      setFeedbackLinks([
+        { label: "Audit original batch", experimentId: exp.id },
+        ...(json.experiment?.id
+          ? [{ label: "Inspect new batch", experimentId: json.experiment.id as string }]
+          : []),
+      ]);
       await onRefresh();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Re-sampling failed");
@@ -638,9 +835,12 @@ export function ExperimentsTab({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="YYYY-MM-DD HH:MM:SS"
-              className="w-full rounded border border-slate-300 px-3 py-1.5 font-mono text-sm focus:border-indigo-500 focus:outline-none"
+              placeholder={formatDefaultExperimentName(method, seed || "200")}
+              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
             />
+            <p className="mt-1 text-[10.5px] text-slate-400">
+              Leave blank to auto-name from method, seed, and timestamp.
+            </p>
           </div>
 
           <div>
@@ -773,9 +973,14 @@ export function ExperimentsTab({
           <div className="min-w-0 flex-1">
             <OllamaModelSelector
               useOllama={useOllama}
-              onToggleUseOllama={setUseOllama}
+              onToggleUseOllama={(next) => {
+                setOllamaToggleTouched(true);
+                setUseOllama(next);
+              }}
               selectedModel={ollamaModel}
               onSelectModel={setOllamaModel}
+              temperature={ollamaTemperature}
+              onChangeTemperature={setOllamaTemperature}
               checkboxLabel="Attempt local Ollama inference (fallback: oasios-deterministic-template-v2)"
               accent="indigo"
             />
@@ -793,7 +998,21 @@ export function ExperimentsTab({
 
         {feedback && (
           <div className="mt-3 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-            {feedback}
+            <div>{feedback}</div>
+            {feedbackLinks.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                {feedbackLinks.map((link) => (
+                  <button
+                    key={`${link.experimentId}-${link.label}`}
+                    type="button"
+                    onClick={() => onInspectExperimentScenarios(link.experimentId)}
+                    className="rounded border border-emerald-300 bg-white px-2 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                  >
+                    {link.label} →
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
         {errorMsg && (
@@ -804,24 +1023,24 @@ export function ExperimentsTab({
       </form>
 
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <div className="border-b border-slate-200 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
           <h2 className="text-sm font-semibold text-slate-900">
             Experiment Registry ({experiments.length})
           </h2>
+          <span className="text-[11px] text-slate-500">
+            Legacy timestamp-only runs are shown with method &amp; seed labels.
+          </span>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+
+        {/* Desktop / tablet compact 4-column table (zero horizontal scroll) */}
+        <div className="hidden md:block">
+          <table className="w-full table-fixed text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
               <tr>
-                <th className="px-4 py-2.5 font-medium">Name</th>
-                <th className="px-4 py-2.5 font-medium">Method</th>
-                <th className="px-4 py-2.5 font-medium">Generator / LLM</th>
-                <th className="px-4 py-2.5 font-medium">Seed</th>
-                <th className="px-4 py-2.5 font-medium">Created</th>
-                <th className="px-4 py-2.5 font-medium">Status</th>
-                <th className="px-4 py-2.5 font-medium">Gate</th>
-                <th className="px-4 py-2.5 font-medium">Scenarios</th>
-                <th className="px-4 py-2.5 font-medium text-right">Actions</th>
+                <th className="w-[39%] px-4 py-2.5 font-medium">Experiment</th>
+                <th className="w-[28%] px-3 py-2.5 font-medium">Status &amp; Gate</th>
+                <th className="w-[13%] px-3 py-2.5 font-medium">Scenarios</th>
+                <th className="w-[20%] px-4 py-2.5 font-medium text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -835,112 +1054,338 @@ export function ExperimentsTab({
                   ),
                 ];
                 const gateInfo = deriveExperimentGate(exp);
+                const display = resolveExperimentDisplayName(exp);
+                const fullCreated = new Date(exp.created_at).toLocaleString();
+                const shortCreated = formatShortTimestamp(exp.created_at);
+                const modelShort = formatModelLabel(expModels);
+                const rawTimestampHint = isTimestampOnlyName(exp.name)
+                  ? `Stored label: ${exp.name}`
+                  : undefined;
+
                 return (
-                <tr
-                  key={exp.id}
-                  className={
-                    gateInfo.state === "blocked"
-                      ? "bg-rose-50/40 hover:bg-rose-50/70"
-                      : "hover:bg-slate-50"
-                  }
-                >
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-slate-900">{exp.name}</div>
-                    {exp.description && (
-                      <div className="mt-0.5 max-w-md truncate text-[11px] text-slate-500">
-                        {exp.description}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-slate-700">
-                    {exp.generation_method}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-slate-600">
-                    {expModels.length > 0 ? expModels.join(", ") : "—"}
-                  </td>
-                  <td className="px-4 py-3 font-mono tabular-nums text-slate-700">
-                    {exp.random_seed ?? "—"}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-[11px] tabular-nums text-slate-500 whitespace-nowrap">
-                    {new Date(exp.created_at).toLocaleString()}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="font-mono text-[11px] font-medium text-slate-700">
-                      {exp.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    {gateInfo.state ? (
-                      <div title={gateInfo.summary} className="space-y-0.5">
-                        <span
-                          className={`inline-block rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide ${
-                            gateInfo.state === "blocked"
-                              ? "border-rose-400 bg-rose-100 text-rose-800"
-                              : gateInfo.state === "flagged"
-                              ? "border-amber-400 bg-amber-100 text-amber-800"
-                              : "border-emerald-300 bg-emerald-50 text-emerald-700"
-                          }`}
-                        >
-                          {gateInfo.state.toUpperCase()}
-                        </span>
-                        {gateInfo.state !== "cleared" && (
-                          <div className="max-w-[180px] truncate text-[10px] text-slate-600">
-                            {gateInfo.summary}
-                          </div>
+                  <tr
+                    key={exp.id}
+                    className={
+                      gateInfo.state === "blocked"
+                        ? "bg-rose-50/40 hover:bg-rose-50/70"
+                        : "hover:bg-slate-50"
+                    }
+                  >
+                    <td className="px-4 py-3 align-top">
+                      <div
+                        className="break-words font-medium text-slate-900"
+                        title={rawTimestampHint}
+                      >
+                        {display.title}
+                        {display.autoNamed && (
+                          <span className="ml-1.5 font-mono text-[10px] font-normal text-slate-400">
+                            (auto)
+                          </span>
                         )}
                       </div>
-                    ) : (
-                      <span className="font-mono text-[11px] text-slate-400">—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 font-mono">
-                    <button
-                      type="button"
-                      onClick={() => onInspectExperimentScenarios(exp.id)}
-                      className="text-indigo-600 hover:underline"
-                    >
-                      {exp.counts?.scenarios_validated ?? 0} valid /{" "}
-                      {exp.counts?.scenarios_total ?? 0} total
-                    </button>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="inline-flex items-center gap-2">
-                      {gateInfo.canResample && (
+                      {exp.description && (
+                        <div
+                          className="mt-0.5 line-clamp-1 text-[11px] text-slate-500"
+                          title={exp.description}
+                        >
+                          {exp.description}
+                        </div>
+                      )}
+                      <div
+                        className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10.5px] text-slate-500"
+                        title={`Created: ${fullCreated}${expModels.length ? ` · Models: ${expModels.join(", ")}` : ""}`}
+                      >
+                        <span className="font-medium text-slate-700">
+                          {exp.generation_method}
+                        </span>
+                        <span>· seed {exp.random_seed ?? "—"}</span>
+                        <span className="tabular-nums">· {shortCreated}</span>
+                        <span className="truncate max-w-[180px]">· {modelShort}</span>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 align-top">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-[11px] font-medium text-slate-700">
+                          {exp.status}
+                        </span>
+                        {gateInfo.state && (
+                          <a href={"#/inspect/gate-collisions?experiment="+encodeURIComponent(exp.id)}
+                            title={gateInfo.summary}
+                            className={`inline-block rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide ${
+                              gateInfo.state === "blocked"
+                                ? "border-rose-400 bg-rose-100 text-rose-800"
+                                : gateInfo.state === "flagged"
+                                ? "border-amber-400 bg-amber-100 text-amber-800"
+                                : "border-emerald-300 bg-emerald-50 text-emerald-700"
+                            }`}
+                          >
+                            {gateInfo.state.toUpperCase()}
+                          </a>
+                        )}
+                      </div>
+                      {gateInfo.state && gateInfo.state !== "cleared" && (
+                        <div className="mt-1 space-y-1">
+                          <div
+                            className="break-words text-[10.5px] leading-snug text-slate-600"
+                            title={gateInfo.summary}
+                          >
+                            {gateInfo.summary}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onInspectExperimentScenarios(exp.id)}
+                            className="text-[10.5px] font-medium text-indigo-600 hover:underline"
+                            title="Open this experiment's scenarios to inspect provenance, validation records, and re-run audit"
+                          >
+                            Audit in Scenarios →
+                          </button>
+                        </div>
+                      )}
+                      {(() => {
+                        const sourceId =
+                          gateInfo.fullGate?.resample_provenance?.resampled_from_experiment_id;
+                        if (!sourceId || !experiments.some((e) => e.id === sourceId)) {
+                          return null;
+                        }
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => onInspectExperimentScenarios(sourceId)}
+                            className="mt-1 block text-[10px] font-medium text-slate-500 hover:text-indigo-600 hover:underline"
+                            title="Open the original source batch's scenarios for audit"
+                          >
+                            Audit source batch →
+                          </button>
+                        );
+                      })()}
+                    </td>
+                    <td className="px-3 py-3 align-top font-mono">
+                      <button
+                        type="button"
+                        onClick={() => onInspectExperimentScenarios(exp.id)}
+                        className="text-left text-[11px] font-medium text-indigo-600 hover:underline tabular-nums"
+                      >
+                        {exp.counts?.scenarios_validated ?? 0} /{" "}
+                        {exp.counts?.scenarios_total ?? 0} valid
+                      </button>
+                    </td>
+                    <td className="px-4 py-3 align-top text-right">
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        {gateInfo.canResample && (() => {
+                          const lowSampleOnly =
+                            gateInfo.state === "flagged" &&
+                            (gateInfo.fullGate
+                              ? gateInfo.fullGate.blocking_reasons.length === 0 &&
+                                gateInfo.fullGate.flag_reasons.length > 0 &&
+                                gateInfo.fullGate.flag_reasons.every(
+                                  (r) =>
+                                    r.reason_class === "sample_size_only" ||
+                                    r.code === "EVIDENCE_LOW_SAMPLE_COUNT"
+                                )
+                              : gateInfo.summary.includes("below the 3-scenario minimum"));
+                          return (
+                            <button
+                              type="button"
+                              disabled={busyId === exp.id}
+                              onClick={() => handleResampleBlocked(exp, gateInfo.state)}
+                              className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium disabled:opacity-50 whitespace-nowrap ${
+                                lowSampleOnly
+                                  ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                                  : "border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
+                              }`}
+                              title={
+                                lowSampleOnly
+                                  ? "The original batch stays flagged for audit in Scenarios (click 'Audit in Scenarios' or its scenario count to inspect validation records and provenance); a new larger experiment is created."
+                                  : "Programmatic recovery: generate a fresh stratified batch while preserving this batch for audit in Scenarios"
+                              }
+                            >
+                              <RotateCcw className="h-3 w-3" />
+                              {lowSampleOnly ? "Run larger batch" : "Re-sample"}
+                            </button>
+                          );
+                        })()}
                         <button
                           type="button"
                           disabled={busyId === exp.id}
-                          onClick={() => handleResampleBlocked(exp, gateInfo.state)}
-                          className="inline-flex items-center gap-1 rounded border border-rose-300 bg-rose-50 px-2 py-1 text-[11px] font-medium text-rose-800 hover:bg-rose-100 disabled:opacity-50"
-                          title="Programmatic recovery: generate a fresh stratified batch while preserving this batch for audit"
+                          onClick={() => handleRunMore(exp)}
+                          className="rounded border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 whitespace-nowrap"
+                          title="Generate 2 more scenarios in this experiment"
                         >
-                          <RotateCcw className="h-3 w-3" />
-                          Re-sample
+                          +2 Runs
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        disabled={busyId === exp.id}
-                        onClick={() => handleRunMore(exp)}
-                        className="rounded border border-slate-300 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                      >
-                        +2 Scenarios
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === exp.id}
-                        onClick={() => handleDelete(exp.id)}
-                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                        title="Delete experiment"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+                        <button
+                          type="button"
+                          disabled={busyId === exp.id}
+                          onClick={() => handleDelete(exp.id)}
+                          className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 shrink-0"
+                          title="Delete experiment"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
                 );
               })}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile stacked list (zero horizontal scroll) */}
+        <div className="divide-y divide-slate-100 md:hidden">
+          {experiments.map((exp) => {
+            const expModels = [
+              ...new Set(
+                scenarios
+                  .filter((s) => s.experiment_id === exp.id)
+                  .map((s) => s.model_name)
+                  .filter(Boolean)
+              ),
+            ];
+            const gateInfo = deriveExperimentGate(exp);
+            const display = resolveExperimentDisplayName(exp);
+            const shortCreated = formatShortTimestamp(exp.created_at);
+            const modelShort = formatModelLabel(expModels);
+
+            return (
+              <div
+                key={exp.id}
+                className={`space-y-2 p-4 text-xs ${
+                  gateInfo.state === "blocked" ? "bg-rose-50/40" : ""
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="break-words font-medium text-slate-900">
+                      {display.title}
+                      {display.autoNamed && (
+                        <span className="ml-1 font-mono text-[10px] font-normal text-slate-400">
+                          (auto)
+                        </span>
+                      )}
+                    </div>
+                    {exp.description && (
+                      <div className="mt-0.5 text-[11px] text-slate-500">
+                        {exp.description}
+                      </div>
+                    )}
+                  </div>
+                  {gateInfo.state && (
+                    <a href={"#/inspect/gate-collisions?experiment="+encodeURIComponent(exp.id)}
+                      className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide ${
+                        gateInfo.state === "blocked"
+                          ? "border-rose-400 bg-rose-100 text-rose-800"
+                          : gateInfo.state === "flagged"
+                          ? "border-amber-400 bg-amber-100 text-amber-800"
+                          : "border-emerald-300 bg-emerald-50 text-emerald-700"
+                      }`}
+                    >
+                      {gateInfo.state.toUpperCase()}
+                    </a>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-[10.5px] text-slate-500">
+                  <span className="font-medium text-slate-700">
+                    {exp.generation_method}
+                  </span>
+                  <span>· seed {exp.random_seed ?? "—"}</span>
+                  <span>· {exp.status}</span>
+                  <span className="tabular-nums">· {shortCreated}</span>
+                  <span>· {modelShort}</span>
+                </div>
+                {gateInfo.state && gateInfo.state !== "cleared" && (
+                  <div className="space-y-1 text-[10.5px] text-slate-600">
+                    <div>{gateInfo.summary}</div>
+                    <button
+                      type="button"
+                      onClick={() => onInspectExperimentScenarios(exp.id)}
+                      className="font-medium text-indigo-600 hover:underline"
+                    >
+                      Audit in Scenarios →
+                    </button>
+                  </div>
+                )}
+                {(() => {
+                  const sourceId =
+                    gateInfo.fullGate?.resample_provenance?.resampled_from_experiment_id;
+                  if (!sourceId || !experiments.some((e) => e.id === sourceId)) {
+                    return null;
+                  }
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => onInspectExperimentScenarios(sourceId)}
+                      className="block text-[10.5px] font-medium text-slate-500 hover:text-indigo-600 hover:underline"
+                    >
+                      Audit source batch →
+                    </button>
+                  );
+                })()}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => onInspectExperimentScenarios(exp.id)}
+                    className="font-mono text-[11px] font-medium text-indigo-600 hover:underline tabular-nums"
+                  >
+                    {exp.counts?.scenarios_validated ?? 0} /{" "}
+                    {exp.counts?.scenarios_total ?? 0} valid
+                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {gateInfo.canResample && (() => {
+                      const lowSampleOnly =
+                        gateInfo.state === "flagged" &&
+                        (gateInfo.fullGate
+                          ? gateInfo.fullGate.blocking_reasons.length === 0 &&
+                            gateInfo.fullGate.flag_reasons.length > 0 &&
+                            gateInfo.fullGate.flag_reasons.every(
+                              (r) =>
+                                r.reason_class === "sample_size_only" ||
+                                r.code === "EVIDENCE_LOW_SAMPLE_COUNT"
+                            )
+                          : gateInfo.summary.includes("below the 3-scenario minimum"));
+                      return (
+                        <button
+                          type="button"
+                          disabled={busyId === exp.id}
+                          onClick={() => handleResampleBlocked(exp, gateInfo.state)}
+                          className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium disabled:opacity-50 ${
+                            lowSampleOnly
+                              ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                              : "border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
+                          }`}
+                          title={
+                            lowSampleOnly
+                              ? "The original batch stays flagged for audit and a new larger experiment is created."
+                              : "Programmatic recovery: generate a fresh stratified batch while preserving this batch for audit"
+                          }
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          {lowSampleOnly ? "Run larger batch" : "Re-sample"}
+                        </button>
+                      );
+                    })()}
+                    <button
+                      type="button"
+                      disabled={busyId === exp.id}
+                      onClick={() => handleRunMore(exp)}
+                      className="rounded border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      +2 Runs
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === exp.id}
+                      onClick={() => handleDelete(exp.id)}
+                      className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      title="Delete experiment"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

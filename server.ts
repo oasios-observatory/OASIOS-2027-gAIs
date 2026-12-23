@@ -31,22 +31,51 @@ export function loadDotEnvFile(envPath = path.resolve(process.cwd(), ".env")): v
   }
 }
 
-export function resolvePort(): number {
-  const portArgIdx = process.argv.indexOf("--port");
-  if (portArgIdx !== -1 && process.argv[portArgIdx + 1]) {
-    const parsed = Number(process.argv[portArgIdx + 1]);
-    if (Number.isInteger(parsed) && parsed > 0 && parsed !== 8080) {
+export function resolvePort(
+  argv: string[] = process.argv,
+  env: NodeJS.ProcessEnv = process.env,
+  warn: (message: string) => void = console.warn
+): number {
+  const portArgIdx = argv.indexOf("--port");
+  if (portArgIdx !== -1 && argv[portArgIdx + 1]) {
+    const parsed = Number(argv[portArgIdx + 1]);
+    if (parsed === 8080) {
+      warn(
+        "[OASIOS] Warning: requested --port 8080 is reserved to avoid preview/proxy conflicts; falling back to port 3000."
+      );
+      return 3000;
+    }
+    if (Number.isInteger(parsed) && parsed > 0) {
       return parsed;
     }
   }
-  const envPort = Number(process.env.PORT);
-  if (Number.isInteger(envPort) && envPort > 0 && envPort !== 8080) {
+  const envPort = Number(env.PORT);
+  if (envPort === 8080) {
+    warn(
+      "[OASIOS] Warning: PORT=8080 is reserved to avoid preview/proxy conflicts; falling back to port 3000."
+    );
+    return 3000;
+  }
+  if (Number.isInteger(envPort) && envPort > 0) {
     return envPort;
   }
   return 3000;
 }
 
-const HOST = "0.0.0.0";
+export function resolveHost(
+  argv: string[] = process.argv,
+  env: NodeJS.ProcessEnv = process.env
+): string {
+  const hostArgIdx = argv.indexOf("--host");
+  if (hostArgIdx !== -1 && argv[hostArgIdx + 1]?.trim()) {
+    return argv[hostArgIdx + 1].trim();
+  }
+  const envHost = env.HOST?.trim();
+  if (envHost) {
+    return envHost;
+  }
+  return "127.0.0.1";
+}
 
 const VITE_CLIENT_NOOP_SHIM = `
 const sheetsMap = new Map();
@@ -91,20 +120,78 @@ export function injectQuery(url, queryToInject) {
 export class ErrorOverlay extends HTMLElement {}
 `;
 
+const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+export function enforceSameOriginForMutations(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+): void {
+  if (!STATE_CHANGING_METHODS.has(req.method.toUpperCase())) {
+    next();
+    return;
+  }
+  const originHeader = req.get("origin");
+  if (!originHeader) {
+    next();
+    return;
+  }
+  let originHost: string;
+  try {
+    const parsed = new URL(originHeader);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      res.status(403).json({ error: "Cross-origin state-changing request rejected." });
+      return;
+    }
+    originHost = parsed.host.toLowerCase();
+  } catch {
+    res.status(403).json({ error: "Cross-origin state-changing request rejected." });
+    return;
+  }
+  const forwardedHost = req.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const expectedHost = (forwardedHost || req.get("host") || "").trim().toLowerCase();
+  if (!expectedHost || originHost !== expectedHost) {
+    res.status(403).json({
+      error: "Cross-origin state-changing request rejected.",
+    });
+    return;
+  }
+  next();
+}
+
+const LARGE_JSON_BODY_PATHS = new Set([
+  "/api/database/export",
+  "/api/database/import",
+  "/api/pipeline/prepare-database-merge",
+  "/api/pipeline/report-data",
+  "/api/pipeline/analysis-suite",
+  "/api/pipeline/execute-experiment",
+  "/api/pipeline/resample-experiment",
+  "/api/pipeline/evolve",
+  "/api/pipeline/multi-asi",
+]);
+
 export function createOasiosApp(options?: {
   isProd?: boolean;
   distDir?: string;
 }): express.Express {
   const app = express();
-  app.use(express.json({ limit: "32mb" }));
-  app.use(express.urlencoded({ limit: "32mb", extended: true }));
+  const defaultJsonParser = express.json({ limit: "2mb" });
+  const largeJsonParser = express.json({ limit: "32mb" });
+  app.use((req, res, next) => {
+    if (LARGE_JSON_BODY_PATHS.has(req.path)) {
+      return largeJsonParser(req, res, next);
+    }
+    return defaultJsonParser(req, res, next);
+  });
+  app.use(enforceSameOriginForMutations);
 
   app.use("/api", createApiRouter());
   app.use(
     "/api",
     (
       err: unknown,
-      _req: express.Request,
+      req: express.Request,
       res: express.Response,
       next: express.NextFunction
     ) => {
@@ -112,8 +199,11 @@ export function createOasiosApp(options?: {
       const anyErr = err as { status?: number; type?: string; message?: string };
       const status = typeof anyErr.status === "number" ? anyErr.status : 500;
       if (anyErr.type === "entity.too.large" || status === 413) {
+        const limitLabel = LARGE_JSON_BODY_PATHS.has(req.originalUrl.split("?")[0])
+          ? "32MB"
+          : "2MB";
         return res.status(413).json({
-          error: "Request payload exceeds the 32MB limit.",
+          error: `Request payload exceeds the ${limitLabel} limit.`,
         });
       }
       if (err instanceof SyntaxError && status === 400) {
@@ -192,12 +282,13 @@ export function createOasiosApp(options?: {
 export function startServer(): void {
   loadDotEnvFile();
   const port = resolvePort();
+  const host = resolveHost();
   const isProd = process.env.NODE_ENV === "production";
   const app = createOasiosApp({ isProd });
 
-  const server = app.listen(port, HOST, () => {
+  const server = app.listen(port, host, () => {
     console.log(
-      `OASIOS Observatory listening on http://localhost:${port} (http://${HOST}:${port}, mode=${isProd ? "prod" : "dev"})`
+      `OASIOS Observatory listening on http://${host === "0.0.0.0" ? "localhost" : host}:${port} (http://${host}:${port}, mode=${isProd ? "prod" : "dev"})`
     );
   });
 

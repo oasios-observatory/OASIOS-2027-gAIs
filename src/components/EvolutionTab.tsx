@@ -1,3 +1,4 @@
+import {getParameterLabel} from "../utils/parameterLabels";
 import { useMemo, useState, type FormEvent } from "react";
 import type { User } from "firebase/auth";
 import {
@@ -265,7 +266,8 @@ export function EvolutionTab({
   const [mutationStrength, setMutationStrength] = useState("0.22");
   const [randomSeed, setRandomSeed] = useState("420");
   const [useOllama, setUseOllama] = useState(false);
-  const [ollamaModel, setOllamaModel] = useState("qwen2.5:3b");
+  const [ollamaModel, setOllamaModel] = useState("Gemma3:4b");
+  const [ollamaTemperature, setOllamaTemperature] = useState(0.85);
 
   const [running, setRunning] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -391,6 +393,7 @@ export function EvolutionTab({
             random_seed: Number(randomSeed) || 420,
             use_ollama: useOllama,
             model: ollamaModel,
+            temperature: useOllama ? ollamaTemperature : undefined,
           }),
         });
         const data = await res.json();
@@ -408,7 +411,7 @@ export function EvolutionTab({
 
         setLatestRun(data as EvolutionRunResult);
         setFeedback(
-          `Saved evolution '${effectiveName}' to cloud database: ${data.scenarios.length} offspring (${data.validated} validated, ${data.rejected} rejected).`
+          `Saved evolution '${effectiveName}' to workspace: ${data.scenarios.length} offspring (${data.validated} validated, ${data.rejected} rejected).`
         );
         setExperimentName(formatEvolutionName());
         await onRefresh();
@@ -433,6 +436,7 @@ export function EvolutionTab({
           random_seed: Number(randomSeed) || 420,
           use_ollama: useOllama,
           model: ollamaModel,
+          temperature: useOllama ? ollamaTemperature : undefined,
         }),
       });
       const data = await res.json();
@@ -780,6 +784,8 @@ export function EvolutionTab({
                   onToggleUseOllama={setUseOllama}
                   selectedModel={ollamaModel}
                   onSelectModel={setOllamaModel}
+                  temperature={ollamaTemperature}
+                  onChangeTemperature={setOllamaTemperature}
                   checkboxLabel="Attempt local Ollama narrative synthesis (fallback: oasios-deterministic-template-v2)"
                   accent="amber"
                 />
@@ -1005,7 +1011,7 @@ export function EvolutionTab({
                             key={`${mut.path}-${idx}`}
                             className="flex items-center justify-between gap-2 text-slate-700"
                           >
-                            <span className="truncate">{mut.path}</span>
+                            <span className="truncate">{getParameterLabel(mut.path)}</span>
                             <span className="whitespace-nowrap shrink-0 text-amber-800">
                               {String(mut.from)} → {String(mut.to)}
                             </span>

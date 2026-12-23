@@ -1,7 +1,9 @@
+import {saveArtifact,readArtifact} from "../utils/artifacts";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { User } from "firebase/auth";
 import {
   ArrowRight,
+  Dices,
   Layers,
   Network,
   Play,
@@ -28,6 +30,8 @@ import type {
   ScenarioItem,
   ValidationRecord,
 } from "../types";
+
+const MAX_MULTI_ASI_ACTORS = 12;
 
 interface MultiAsiPreset {
   id: string;
@@ -99,6 +103,115 @@ const DEFAULT_OPTIONS: MultiAsiOptionsCatalog = {
 
 function readable(token: string): string {
   return token.replace(/_/g, " ");
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function pickRandom<T>(items: readonly T[]): T {
+  return items[Math.floor(Math.random() * items.length)];
+}
+
+/**
+ * Normalizes capability_share values to exact 0.01 steps summing cleanly to 1.00,
+ * respecting the backend bounds [0.04, 0.92].
+ */
+function normalizeRosterShares(list: AsiInstanceSpec[]): AsiInstanceSpec[] {
+  if (list.length === 0) return list;
+  const raw = list.map((a) =>
+    clamp(
+      typeof a.capability_share === "number" && Number.isFinite(a.capability_share) && a.capability_share > 0
+        ? a.capability_share
+        : 1 / list.length,
+      0.04,
+      0.92
+    )
+  );
+  const sum = raw.reduce((acc, v) => acc + v, 0) || 1;
+  // Use integer cents (0..100) so the sum is strictly 1.00 without floating drift
+  const exactCents = raw.map((v) => (v / sum) * 100);
+  const minCents = 4;
+  const maxCents = 92;
+  const cents = exactCents.map((c) => clamp(Math.floor(c), minCents, maxCents));
+  let remainder = 100 - cents.reduce((acc, c) => acc + c, 0);
+
+  if (remainder > 0) {
+    const order = exactCents
+      .map((c, idx) => ({ idx, frac: c - Math.floor(c) }))
+      .sort((a, b) => b.frac - a.frac);
+    let cursor = 0;
+    let guard = 0;
+    while (remainder > 0 && guard < 500) {
+      const targetIdx = order[cursor % order.length].idx;
+      if (cents[targetIdx] < maxCents) {
+        cents[targetIdx] += 1;
+        remainder -= 1;
+      }
+      cursor += 1;
+      guard += 1;
+    }
+  } else if (remainder < 0) {
+    const order = exactCents
+      .map((c, idx) => ({ idx, frac: c - Math.floor(c) }))
+      .sort((a, b) => a.frac - b.frac);
+    let cursor = 0;
+    let guard = 0;
+    while (remainder < 0 && guard < 500) {
+      const targetIdx = order[cursor % order.length].idx;
+      if (cents[targetIdx] > minCents) {
+        cents[targetIdx] -= 1;
+        remainder += 1;
+      }
+      cursor += 1;
+      guard += 1;
+    }
+  }
+
+  return list.map((a, idx) => ({
+    ...a,
+    capability_share: round2(cents[idx] / 100),
+  }));
+}
+
+function sanitizeInstancesForSubmit(list: AsiInstanceSpec[]): AsiInstanceSpec[] {
+  return list.map((inst, idx) => ({
+    ...inst,
+    id: inst.id?.trim() || `asi_${idx + 1}`,
+    codename: inst.codename?.trim() || `ASI-Node-${idx + 1}`,
+    sponsor_name: inst.sponsor_name?.trim() || `Frontier Entity ${idx + 1}`,
+    capability_share: round2(
+      clamp(
+        typeof inst.capability_share === "number" && Number.isFinite(inst.capability_share)
+          ? inst.capability_share
+          : round2(1 / Math.max(2, list.length)),
+        0.04,
+        0.92
+      )
+    ),
+    autonomy_level: round2(
+      clamp(
+        typeof inst.autonomy_level === "number" && Number.isFinite(inst.autonomy_level)
+          ? inst.autonomy_level
+          : 0.65,
+        0.08,
+        1
+      )
+    ),
+    emergence_year: Math.round(
+      clamp(
+        typeof inst.emergence_year === "number" && Number.isFinite(inst.emergence_year)
+          ? inst.emergence_year
+          : 10 + idx,
+        2,
+        40
+      )
+    ),
+  }));
 }
 
 function formatMultiAsiName(date = new Date()): string {
@@ -189,11 +302,11 @@ function promoteScenarioToAsiClient(sc: ScenarioItem, index: number): AsiInstanc
     architecture: String(p.ai_architecture.paradigm) as AsiArchitecture,
     instance_lineage:
       sc.generation_method === "genetic" ? "merged_composite" : "distinct_origin",
-    capability_share: Math.round((0.2 + strategicDecisiveness * 0.4) * 100) / 100,
-    autonomy_level: Math.round(agenticAutonomy * 100) / 100,
+    capability_share: round2(clamp(0.2 + strategicDecisiveness * 0.4, 0.04, 0.92)),
+    autonomy_level: round2(clamp(agenticAutonomy, 0.08, 1)),
     alignment_posture: alignPosture,
     strategic_objective: objective,
-    emergence_year: Math.max(2, Math.min(40, horizonYears)),
+    emergence_year: Math.round(clamp(horizonYears, 2, 40)),
     source_scenario_id: sc.id,
     source_scenario_title: sc.title,
   };
@@ -221,7 +334,8 @@ export function MultiAsiTab({
   );
   const [randomSeed, setRandomSeed] = useState("452");
   const [useOllama, setUseOllama] = useState(false);
-  const [ollamaModel, setOllamaModel] = useState("qwen2.5:3b");
+  const [ollamaModel, setOllamaModel] = useState("Gemma3:4b");
+  const [ollamaTemperature, setOllamaTemperature] = useState(0.85);
 
   const [instances, setInstances] = useState<AsiInstanceSpec[]>([
     {
@@ -277,7 +391,7 @@ export function MultiAsiTab({
   const [running, setRunning] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [latestComposition, setLatestComposition] = useState<MultiAsiComposition | null>(null);
+  const [latestComposition, setLatestComposition] = useState<MultiAsiComposition | null>(()=>readArtifact<MultiAsiComposition>("topology")?.data??null);
   const [latestScenario, setLatestScenario] = useState<ScenarioItem | null>(null);
 
   useEffect(() => {
@@ -338,26 +452,66 @@ export function MultiAsiTab({
   }
 
   function addInstance() {
-    if (instances.length >= 6) return;
+    if (instances.length >= MAX_MULTI_ASI_ACTORS) return;
     const n = instances.length + 1;
+    const origin = pickRandom(options.origin_types);
+    const sponsor = pickRandom(options.sponsor_types);
+    const substrate = pickRandom(options.substrates);
+    const architecture = pickRandom(options.architectures);
+    const lineage = pickRandom(options.instance_lineages);
+    const alignment = pickRandom(options.alignment_postures);
+    const objective = pickRandom(options.strategic_objectives);
+    const baseShare = 1 / Math.max(2, n);
+    const share = round2(clamp(baseShare * (0.75 + Math.random() * 0.5), 0.05, 0.45));
+    const autonomy = round2(clamp(0.35 + Math.random() * 0.6, 0.1, 0.98));
+    const emergenceYear = 4 + Math.floor(Math.random() * 21);
+    const sponsorLabel: Record<AsiSponsorType, string> = {
+      company: `Frontier Lab ${n}`,
+      state: `Sovereign Directorate ${n}`,
+      consortium: `Open Science Accord ${n}`,
+      open_collective: `Commons Mesh ${n}`,
+      autonomous_entity: `Autonomous Node ${n}`,
+    };
+
     setInstances((prev) => [
       ...prev,
       {
         id: `asi_${n}`,
         codename: `Nexus-Node-${n}`,
-        origin_type: n % 2 === 0 ? "emergent" : "engineered",
-        sponsor_type: n % 2 === 0 ? "consortium" : "state",
-        sponsor_name: n % 2 === 0 ? "Open Science Accord" : `Regional Authority ${n}`,
-        substrate: options.substrates[(n - 1) % options.substrates.length],
-        architecture: options.architectures[(n - 1) % options.architectures.length],
-        instance_lineage: "distinct_origin",
-        capability_share: 0.15,
-        autonomy_level: 0.65,
-        alignment_posture: "conditionally_stable",
-        strategic_objective: "scientific_discovery",
-        emergence_year: 10 + n,
+        origin_type: origin,
+        sponsor_type: sponsor,
+        sponsor_name: sponsorLabel[sponsor],
+        substrate,
+        architecture,
+        instance_lineage: lineage,
+        capability_share: share,
+        autonomy_level: autonomy,
+        alignment_posture: alignment,
+        strategic_objective: objective,
+        emergence_year: emergenceYear,
       },
     ]);
+  }
+
+  function randomizeRosterParams() {
+    setInstances((prev) =>
+      normalizeRosterShares(
+        prev.map((inst) => ({
+          ...inst,
+          origin_type: pickRandom(options.origin_types),
+          sponsor_type: pickRandom(options.sponsor_types),
+          substrate: pickRandom(options.substrates),
+          architecture: pickRandom(options.architectures),
+          instance_lineage: pickRandom(options.instance_lineages),
+          alignment_posture: pickRandom(options.alignment_postures),
+          strategic_objective: pickRandom(options.strategic_objectives),
+          capability_share: round2(clamp(0.06 + Math.random() * 0.34, 0.05, 0.5)),
+          autonomy_level: round2(clamp(0.3 + Math.random() * 0.65, 0.1, 0.98)),
+          emergence_year: 4 + Math.floor(Math.random() * 21),
+        }))
+      )
+    );
+    setErrorMsg(null);
   }
 
   function removeInstance(idx: number) {
@@ -370,37 +524,31 @@ export function MultiAsiTab({
   }
 
   function rebalanceShares() {
-    const sum = instances.reduce((acc, a) => acc + (a.capability_share || 0), 0) || 1;
-    setInstances((prev) =>
-      prev.map((a) => ({
-        ...a,
-        capability_share: Math.round((a.capability_share / sum) * 1000) / 1000,
-      }))
-    );
+    setInstances((prev) => normalizeRosterShares(prev));
   }
 
   function toggleSourceScenario(id: string) {
     setSelectedSourceIds((prev) => {
       if (prev.includes(id)) return prev.filter((x) => x !== id);
-      if (prev.length >= 6) return prev;
+      if (prev.length >= MAX_MULTI_ASI_ACTORS) return prev;
       return [...prev, id];
     });
   }
 
   function handlePromoteSelectedToRoster() {
-    const chosen = scenarios.filter((s) => selectedSourceIds.includes(s.id)).slice(0, 6);
+    const chosen = scenarios
+      .filter((s) => selectedSourceIds.includes(s.id))
+      .slice(0, MAX_MULTI_ASI_ACTORS);
     if (chosen.length < 2) {
-      setErrorMsg("Select between 2 and 6 scenarios to promote into an ASI roster.");
+      setErrorMsg(
+        `Select between 2 and ${MAX_MULTI_ASI_ACTORS} scenarios to promote into an ASI roster.`
+      );
       return;
     }
-    const promoted = chosen.map((sc, idx) => promoteScenarioToAsiClient(sc, idx));
-    const total = promoted.reduce((acc, a) => acc + a.capability_share, 0) || 1;
-    setInstances(
-      promoted.map((a) => ({
-        ...a,
-        capability_share: Math.round((a.capability_share / total) * 1000) / 1000,
-      }))
+    const promoted = normalizeRosterShares(
+      chosen.map((sc, idx) => promoteScenarioToAsiClient(sc, idx))
     );
+    setInstances(promoted);
     setEcosystemRegime("auto");
     setBuilderMode("roster");
     setErrorMsg(null);
@@ -423,6 +571,12 @@ export function MultiAsiTab({
       return;
     }
 
+    const preparedInstances =
+      builderMode === "roster" ? sanitizeInstancesForSubmit(instances) : instances;
+    if (builderMode === "roster") {
+      setInstances(preparedInstances);
+    }
+
     setRunning(true);
     try {
       const effectiveName = experimentName.trim() || formatMultiAsiName();
@@ -431,7 +585,9 @@ export function MultiAsiTab({
       if (user) {
         const sourceScenarios =
           builderMode === "combine"
-            ? scenarios.filter((s) => selectedSourceIds.includes(s.id)).slice(0, 6)
+            ? scenarios
+                .filter((s) => selectedSourceIds.includes(s.id))
+                .slice(0, MAX_MULTI_ASI_ACTORS)
             : [];
 
         const res = await fetch("/api/pipeline/multi-asi", {
@@ -440,11 +596,12 @@ export function MultiAsiTab({
           body: JSON.stringify({
             experiment_name: effectiveName,
             ecosystem_regime: ecosystemRegime,
-            asi_instances: builderMode === "roster" ? instances : undefined,
+            asi_instances: builderMode === "roster" ? preparedInstances : undefined,
             source_scenarios: builderMode === "combine" ? sourceScenarios : undefined,
             random_seed: seedNum,
             use_ollama: useOllama,
             model: ollamaModel,
+            temperature: useOllama ? ollamaTemperature : undefined,
           }),
         });
         const data = (await res.json()) as {
@@ -469,7 +626,8 @@ export function MultiAsiTab({
           isNewExperiment: true,
         });
 
-        setLatestComposition(data.composition ?? null);
+        if(data.composition) await saveArtifact("topology",data.composition,data.composition.asi_instances,data.scenarios[0]?.experiment_id,data.scenarios[0]?.random_seed);
+      setLatestComposition(data.composition ?? null);
         setLatestScenario(data.scenarios[0] ?? null);
         setFeedback(
           `Synthesized and saved Multi-ASI scenario '${data.scenarios[0]?.title ?? effectiveName}' (${data.validated ?? 0} validated, ${data.rejected ?? 0} rejected).`
@@ -486,11 +644,12 @@ export function MultiAsiTab({
         body: JSON.stringify({
           experiment_name: effectiveName,
           ecosystem_regime: ecosystemRegime,
-          asi_instances: builderMode === "roster" ? instances : undefined,
+          asi_instances: builderMode === "roster" ? preparedInstances : undefined,
           source_scenario_ids: builderMode === "combine" ? selectedSourceIds : undefined,
           random_seed: seedNum,
           use_ollama: useOllama,
           model: ollamaModel,
+          temperature: useOllama ? ollamaTemperature : undefined,
         }),
       });
       const data = (await res.json()) as {
@@ -504,6 +663,7 @@ export function MultiAsiTab({
         throw new Error(data.error || `HTTP ${res.status}`);
       }
 
+      if(data.composition) await saveArtifact("topology",data.composition,data.composition.asi_instances,data.scenarios[0]?.experiment_id,data.scenarios[0]?.random_seed);
       setLatestComposition(data.composition ?? null);
       setLatestScenario(data.scenarios[0] ?? null);
       setFeedback(
@@ -521,6 +681,7 @@ export function MultiAsiTab({
   return (
     <div className="space-y-6">
       <form
+        noValidate
         onSubmit={handleSynthesize}
         className="rounded-lg border border-slate-200 bg-white p-5"
       >
@@ -531,7 +692,7 @@ export function MultiAsiTab({
               Multi-ASI Coexistence & Interaction Synthesizer
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Model 2–6 interacting superintelligences across distinct instances, forks, corporate/state/open sponsors, hardware substrates, architectures, and engineered vs. emergent origins.
+              Model 2–{MAX_MULTI_ASI_ACTORS} interacting superintelligences across distinct instances, forks, corporate/state/open sponsors, hardware substrates, architectures, and engineered vs. emergent origins.
             </p>
           </div>
 
@@ -645,22 +806,30 @@ export function MultiAsiTab({
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-semibold text-slate-900">
-                Coexisting ASI Entities ({instances.length} of 6 max)
+                Coexisting ASI Entities ({instances.length} of {MAX_MULTI_ASI_ACTORS} max)
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
+                  onClick={randomizeRosterParams}
+                  className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+                >
+                  <Dices className="h-3 w-3" />
+                  Randomize Params
+                </button>
+                <button
+                  type="button"
                   onClick={rebalanceShares}
-                  className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
                 >
                   <Scale className="h-3 w-3" />
                   Normalize Shares to 100%
                 </button>
                 <button
                   type="button"
-                  disabled={instances.length >= 6}
+                  disabled={instances.length >= MAX_MULTI_ASI_ACTORS}
                   onClick={addInstance}
-                  className="inline-flex items-center gap-1 rounded border border-violet-300 bg-violet-50 px-2.5 py-1 text-[11px] font-medium text-violet-800 hover:bg-violet-100 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded border border-violet-300 bg-violet-50 px-2.5 py-1 text-[11px] font-medium text-violet-800 hover:bg-violet-100 disabled:opacity-40 whitespace-nowrap shrink-0"
                 >
                   <Plus className="h-3 w-3" />
                   Add ASI Actor
@@ -871,13 +1040,19 @@ export function MultiAsiTab({
                         </label>
                         <input
                           type="number"
-                          step="0.05"
-                          min="0.05"
-                          max="0.95"
+                          step="0.01"
+                          min="0.04"
+                          max="0.92"
                           value={inst.capability_share}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value);
+                            if (Number.isFinite(val)) {
+                              updateInstance(idx, { capability_share: val });
+                            }
+                          }}
+                          onBlur={() =>
                             updateInstance(idx, {
-                              capability_share: Number(e.target.value) || 0.2,
+                              capability_share: round2(clamp(inst.capability_share || 0.2, 0.04, 0.92)),
                             })
                           }
                           className="w-full rounded border border-slate-300 bg-white px-1.5 py-1 font-mono text-[11px]"
@@ -889,13 +1064,19 @@ export function MultiAsiTab({
                         </label>
                         <input
                           type="number"
-                          step="0.05"
-                          min="0.1"
+                          step="0.01"
+                          min="0.08"
                           max="1"
                           value={inst.autonomy_level}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value);
+                            if (Number.isFinite(val)) {
+                              updateInstance(idx, { autonomy_level: val });
+                            }
+                          }}
+                          onBlur={() =>
                             updateInstance(idx, {
-                              autonomy_level: Number(e.target.value) || 0.5,
+                              autonomy_level: round2(clamp(inst.autonomy_level || 0.5, 0.08, 1)),
                             })
                           }
                           className="w-full rounded border border-slate-300 bg-white px-1.5 py-1 font-mono text-[11px]"
@@ -907,12 +1088,19 @@ export function MultiAsiTab({
                         </label>
                         <input
                           type="number"
+                          step="1"
                           min="2"
                           max="40"
                           value={inst.emergence_year}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value, 10);
+                            if (Number.isFinite(val)) {
+                              updateInstance(idx, { emergence_year: val });
+                            }
+                          }}
+                          onBlur={() =>
                             updateInstance(idx, {
-                              emergence_year: Number(e.target.value) || 10,
+                              emergence_year: Math.round(clamp(inst.emergence_year || 10, 2, 40)),
                             })
                           }
                           className="w-full rounded border border-slate-300 bg-white px-1.5 py-1 font-mono text-[11px]"
@@ -928,7 +1116,7 @@ export function MultiAsiTab({
           <div className="mt-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="text-xs text-slate-600">
-                Select 2–6 single-trajectory scenarios from the OASIOS library to combine as interacting ASIs:
+                Select 2–{MAX_MULTI_ASI_ACTORS} single-trajectory scenarios from the OASIOS library to combine as interacting ASIs:
               </div>
               <div className="flex items-center gap-2">
                 <input
@@ -991,6 +1179,8 @@ export function MultiAsiTab({
               onToggleUseOllama={setUseOllama}
               selectedModel={ollamaModel}
               onSelectModel={setOllamaModel}
+              temperature={ollamaTemperature}
+              onChangeTemperature={setOllamaTemperature}
               checkboxLabel="Use local Ollama LLM for Multi-ASI narrative synthesis (fallback: deterministic synthesizer)"
               accent="violet"
             />

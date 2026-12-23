@@ -1,5 +1,13 @@
+import type { User } from "firebase/auth";
 import { Activity, CheckCircle2, Database, FlaskConical, Radio, ShieldCheck } from "lucide-react";
-import type { ExperimentSummary, ScenarioItem } from "../types";
+import type { ParameterSetDoc } from "../services/firestoreOasios";
+import type {
+  ExperimentSummary,
+  ScenarioItem,
+  SignalItem,
+  ValidationRecord,
+} from "../types";
+
 
 interface OverviewData {
   totals: {
@@ -20,10 +28,18 @@ interface OverviewData {
 
 export function OverviewTab({
   data,
+  experiments,
   onSelectScenario,
   onNavigate,
 }: {
   data: OverviewData | null;
+  user: User | null;
+  experiments: ExperimentSummary[];
+  parameterSets: ParameterSetDoc[];
+  scenarios: ScenarioItem[];
+  signals: SignalItem[];
+  validationRecords: ValidationRecord[];
+  onRefresh: () => Promise<void>;
   onSelectScenario: (id: string) => void;
   onNavigate: (tab: "experiments" | "scenarios" | "signals" | "analysis") => void;
 }) {
@@ -211,6 +227,8 @@ export function OverviewTab({
           ))}
         </div>
       </div>
+
+      <div className="flex flex-wrap gap-2">{experiments.filter(e=>e.diagnostic_gate?.publication_state==="blocked").map(e=><a key={e.id} className="rounded bg-rose-50 p-2 text-xs text-rose-800" href={"#/inspect/gate-collisions?experiment="+encodeURIComponent(e.id)}>Blocked · {e.name}</a>)}<a className="rounded bg-indigo-50 p-2 text-xs text-indigo-700" href="#/home/storage">Database &amp; Storage</a></div>
     </div>
   );
 }

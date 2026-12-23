@@ -12,6 +12,7 @@ import {
   MULTI_ASI_PRESETS,
   runMultiAsiPipeline,
   synthesizeMultiAsiParameters,
+  synthesizeMultiAsiPayload,
 } from "../multiAsiEngine.ts";
 import {
   generateEvidenceParameters,
@@ -379,3 +380,134 @@ test("ScenarioPayload Ajv validator rejects malformed fields even when type-cast
   delete missingReq.executive_summary;
   assert.equal(validateScenarioSchema(missingReq).valid, false);
 });
+
+test("Deterministic narrative templates prevent bottleneck=none leaks, duplicate nouns, a/an errors, and singular/plural mismatches", () => {
+  const assertCleanGrammar = (payload: ScenarioPayload, label: string) => {
+    const blocks = [
+      payload.title,
+      payload.executive_summary,
+      payload.narrative_arcs.catalyst,
+      payload.narrative_arcs.acceleration,
+      payload.narrative_arcs.inflection_point,
+      payload.narrative_arcs.stabilization,
+      payload.implications.economic,
+      payload.implications.geopolitical,
+      payload.implications.societal,
+      payload.implications.alignment,
+      ...payload.wildcards,
+    ];
+    for (const block of blocks) {
+      assert.doesNotMatch(block, /\bnone\b/i, `[${label}] Leaked raw 'none' in: ${block}`);
+      assert.doesNotMatch(
+        block,
+        /\b([a-z]{3,})\s+\1\b/i,
+        `[${label}] Doubled word in: ${block}`
+      );
+      assert.doesNotMatch(
+        block,
+        /\b1\s+(actors|hubs|labs|providers|sites|coalitions|substrates|instances|stacks|networks|clusters|collectives|architectures|systems|entrants|organizations|contenders|teams|groups|operators|participants|players|nodes|facilities|complexes|campuses|laboratories|centers|satellites|regions|nations|allies|conglomerates|supercomputers|forks|shards|agents|couplings|channels|pathways|paths|designs|families|counterparts|entities|clouds|pools)\b/i,
+        `[${label}] Plural noun with count 1 in: ${block}`
+      );
+      assert.doesNotMatch(
+        block,
+        /\ba\s+(oligopoly|unaligned|acute|asymmetric|8-|11-|18-|8x|11x|18x)/i,
+        `[${label}] Wrong indefinite article 'a' before vowel sound in: ${block}`
+      );
+    }
+  };
+
+  const base = generateSpeculativeParameters(901, true);
+  base.technological_development.hardware_bottleneck = "none";
+  base.technological_concentration.market_structure = "oligopoly";
+  base.technological_concentration.frontier_actor_count = 1;
+  base.alignment_and_control.corrigibility = "unaligned";
+  base.alignment_and_control.alignment_maturity = 0.5;
+  base.alignment_and_control.deception_risk = 0.5;
+  base.asi_emergence.emergence_mode = "constrained_oracle_architecture";
+  base.asi_emergence.takeoff_speed = "acute_days";
+  base.ai_architecture.paradigm = "world_model_agents";
+  base.ai_capability_progression.horizon_years = 8;
+  base.economic_transformation.productivity_multiplier = 8;
+
+  for (const bottleneck of ["none", "semiconductor_supply", "energy", "memory_bandwidth"] as const) {
+    for (const polarity of ["unipolar", "bipolar", "multipolar", "non_state_dominated"] as const) {
+      for (let seed = 1; seed <= 12; seed += 1) {
+        const params: ParameterConfig = JSON.parse(JSON.stringify(base));
+        params.technological_development.hardware_bottleneck = bottleneck;
+        params.geopolitical_competition.polarity = polarity;
+        params.alignment_and_control.corrigibility =
+          seed % 3 === 0 ? "verified_corrigible" : seed % 2 === 0 ? "conditionally_stable" : "unaligned";
+        params.alignment_and_control.alignment_maturity = seed % 3 === 0 ? 0.8 : 0.5;
+        params.alignment_and_control.deception_risk = seed % 3 === 0 ? 0.25 : 0.45;
+        const payload = synthesizeScenarioPayload(params, "ps-grammar", "speculative", seed);
+        assertCleanGrammar(payload, `${bottleneck}/${polarity}/${seed}`);
+        const audit = validateScenarioWithRepair(payload, params);
+        assert.equal(audit.passed, true, `Validation failed for ${bottleneck}/${polarity}/${seed}`);
+      }
+    }
+  }
+
+  // Multi-ASI grammar sweep with bottleneck=none & semiconductor_supply + oligopoly + asymmetric_hegemony + acute_days
+  const preset = MULTI_ASI_PRESETS[0];
+  const singleEmergentInstances = preset.asi_instances.map((inst, idx) => ({
+    ...inst,
+    origin_type: idx === 0 ? ("emergent" as const) : ("engineered" as const),
+    lineage: idx === 1 ? ("forked_instance" as const) : ("distinct_origin" as const),
+  }));
+  const multiParams = synthesizeMultiAsiParameters(
+    singleEmergentInstances,
+    [],
+    "asymmetric_hegemony",
+    {
+      asi_count: 3,
+      distinct_sponsors: 3,
+      distinct_substrates: 1,
+      distinct_architectures: 1,
+      engineered_count: 2,
+      emergent_count: 1,
+      forked_instance_count: 1,
+      power_asymmetry_hhi: 0.45,
+      coordination_stability: 0.6,
+      escalatory_flashpoint_risk: 0.35,
+      shared_governance_protocol: "hegemonic_containment",
+    },
+    99
+  );
+  multiParams.technological_development.hardware_bottleneck = "none";
+  multiParams.technological_concentration.market_structure = "oligopoly";
+  multiParams.asi_emergence.takeoff_speed = "acute_days";
+  multiParams.ai_capability_progression.horizon_years = 8;
+
+  for (const bottleneck of ["none", "semiconductor_supply"] as const) {
+    multiParams.technological_development.hardware_bottleneck = bottleneck;
+    for (let seed = 1; seed <= 8; seed += 1) {
+      const payload = synthesizeMultiAsiPayload(
+        multiParams,
+        {
+          ecosystem_regime: "asymmetric_hegemony",
+          asi_instances: singleEmergentInstances,
+          interaction_edges: [],
+          source_scenario_ids: [],
+          ecosystem_metrics: {
+            asi_count: 3,
+            distinct_sponsors: 3,
+            distinct_substrates: 1,
+            distinct_architectures: 1,
+            engineered_count: 2,
+            emergent_count: 1,
+            forked_instance_count: 1,
+            power_asymmetry_hhi: 0.45,
+            coordination_stability: 0.6,
+            escalatory_flashpoint_risk: 0.35,
+            shared_governance_protocol: "hegemonic_containment",
+          },
+        },
+        seed
+      );
+      assertCleanGrammar(payload, `multi/${bottleneck}/${seed}`);
+      const audit = validateScenarioWithRepair(payload, multiParams);
+      assert.equal(audit.passed, true, `Multi-ASI validation failed for ${bottleneck}/${seed}`);
+    }
+  }
+});
+

@@ -1,3 +1,4 @@
+import {getParameterLabel,parameterMeta,formatParameterValue} from "../utils/parameterLabels";
 import { useEffect, useState } from "react";
 import type { User } from "firebase/auth";
 import {
@@ -5,12 +6,26 @@ import {
   CheckCircle2,
   Dna,
   FileSearch,
+  GitBranch,
   Link2,
   Network,
   ShieldCheck,
 } from "lucide-react";
+import {
+  saveExperimentExecution,
+  type ParameterSetDoc,
+} from "../services/firestoreOasios";
 import { MultiAsiTopology } from "./MultiAsiTopology";
-import type { ScenarioItem, SignalItem, ValidationRecord } from "../types";
+import { ScenarioTrajectoryPanel } from "./ScenarioTrajectoryPanel";
+import type {
+  ExperimentSummary,
+  ScenarioItem,
+  ScenarioTrajectory,
+  ScenarioUncertaintyQuantification,
+  SignalItem,
+  StructuredWildcardShock,
+  ValidationRecord,
+} from "../types";
 
 interface ScenarioDetailResponse {
   scenario: ScenarioItem;
@@ -31,6 +46,7 @@ export function ScenariosTab({
   experimentFilter,
   onClearExperimentFilter,
   onSelectScenario,
+  onRefresh,
 }: {
   user: User | null;
   scenarios: ScenarioItem[];
@@ -40,10 +56,20 @@ export function ScenariosTab({
   experimentFilter: string | null;
   onClearExperimentFilter: () => void;
   onSelectScenario: (id: string) => void;
+  onRefresh?: () => Promise<void> | void;
 }) {
   const [methodFilter, setMethodFilter] = useState<string>("all");
   const [detail, setDetail] = useState<ScenarioDetailResponse | null>(null);
   const [auditMessage, setAuditMessage] = useState<string | null>(null);
+  const [branchingKey, setBranchingKey] = useState<string | null>(null);
+  const [branchError, setBranchError] = useState<string | null>(null);
+  const [trajectoryFallback, setTrajectoryFallback] = useState<{
+    scenarioId: string;
+    trajectory?: ScenarioTrajectory;
+    uncertainty?: ScenarioUncertaintyQuantification;
+    structuredWildcards?: StructuredWildcardShock[];
+  } | null>(null);
+  const [trajectoryLoading, setTrajectoryLoading] = useState(false);
 
   const filtered = scenarios.filter((s) => {
     if (experimentFilter && s.experiment_id !== experimentFilter) return false;
@@ -59,6 +85,7 @@ export function ScenariosTab({
   useEffect(() => {
     if (!activeId) {
       setDetail(null);
+      setTrajectoryFallback(null);
       return;
     }
     setAuditMessage(null);
@@ -77,9 +104,51 @@ export function ScenariosTab({
         validation_history: history,
         linked_signals: linked,
       });
+
+      if (
+        !localScenario.assembled_data.trajectory ||
+        !localScenario.assembled_data.uncertainty_quantification ||
+        !localScenario.assembled_data.structured_wildcards
+      ) {
+        let cancelled = false;
+        setTrajectoryLoading(true);
+        fetch("/api/pipeline/scenario-trajectory", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scenario: localScenario }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then(
+            (
+              out: {
+                trajectory?: ScenarioTrajectory;
+                uncertainty_quantification?: ScenarioUncertaintyQuantification;
+                structured_wildcards?: StructuredWildcardShock[];
+              } | null
+            ) => {
+              if (!cancelled && out) {
+                setTrajectoryFallback({
+                  scenarioId: activeId,
+                  trajectory: out.trajectory,
+                  uncertainty: out.uncertainty_quantification,
+                  structuredWildcards: out.structured_wildcards,
+                });
+              }
+            }
+          )
+          .catch(() => undefined)
+          .finally(() => {
+            if (!cancelled) setTrajectoryLoading(false);
+          });
+        return () => {
+          cancelled = true;
+        };
+      }
+      setTrajectoryLoading(false);
       return;
     }
 
+    setTrajectoryLoading(false);
     fetch(`/api/scenarios/${activeId}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data: ScenarioDetailResponse | null) => setDetail(data))
@@ -103,6 +172,85 @@ export function ScenariosTab({
     );
   }
 
+  async function handleBranchWildcard(
+    shock: StructuredWildcardShock | null,
+    wildcardIndex: number
+  ) {
+    if (!detail) return;
+    const opKey = shock?.id ?? `idx_${wildcardIndex}`;
+    setBranchingKey(opKey);
+    setBranchError(null);
+    try {
+      let nextScenarioId: string | null = null;
+      if (user) {
+        const peerPayloads = scenarios
+          .filter((s) => s.experiment_id === detail.scenario.experiment_id)
+          .map((s) => s.assembled_data.scenario);
+        const res = await fetch("/api/pipeline/branch-wildcard", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            parent_scenario: detail.scenario,
+            wildcard_id: shock?.id,
+            wildcard_index: wildcardIndex,
+            peer_payloads: peerPayloads,
+          }),
+        });
+        const payload = (await res.json()) as {
+          error?: string;
+          experiment: ExperimentSummary;
+          parameterSets: ParameterSetDoc[];
+          scenarios: ScenarioItem[];
+          validationRecords: ValidationRecord[];
+          isNewExperiment: boolean;
+        };
+        if (!res.ok || payload.error) {
+          throw new Error(payload.error ?? "Failed to branch counterfactual.");
+        }
+        await saveExperimentExecution(user.uid, {
+          experiment: payload.experiment,
+          parameterSets: payload.parameterSets,
+          scenarios: payload.scenarios,
+          validationRecords: payload.validationRecords,
+          isNewExperiment: payload.isNewExperiment,
+        });
+        nextScenarioId = payload.scenarios[0]?.id ?? null;
+      } else {
+        const res = await fetch(
+          `/api/scenarios/${detail.scenario.id}/branch-wildcard`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              wildcard_id: shock?.id,
+              wildcard_index: wildcardIndex,
+            }),
+          }
+        );
+        const payload = (await res.json()) as {
+          error?: string;
+          scenario?: ScenarioItem;
+        };
+        if (!res.ok || payload.error) {
+          throw new Error(payload.error ?? "Failed to branch counterfactual.");
+        }
+        nextScenarioId = payload.scenario?.id ?? null;
+      }
+      if (onRefresh) {
+        await onRefresh();
+      }
+      if (nextScenarioId) {
+        onSelectScenario(nextScenarioId);
+      }
+    } catch (err) {
+      setBranchError(
+        err instanceof Error ? err.message : "Unable to branch scenario."
+      );
+    } finally {
+      setBranchingKey(null);
+    }
+  }
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       <div className="space-y-3 lg:col-span-4">
@@ -120,9 +268,11 @@ export function ScenariosTab({
               <option value="speculative">speculative</option>
               <option value="evidence_based">evidence_based</option>
               <option value="genetic">genetic</option>
+              <option value="controlled">Controlled Lab</option>
               <option value="multi_asi">multi_asi</option>
             </select>
           </div>
+          <a className="mb-3 block rounded bg-indigo-50 p-2 text-xs text-indigo-800" href={"#/inspect/gate-collisions"+(experimentFilter?"?experiment="+encodeURIComponent(experimentFilter):"")}>Gate &amp; Collisions →</a>
           {experimentFilter && (
             <div className="mb-3 flex items-center justify-between rounded bg-indigo-50 px-2.5 py-1.5 text-xs text-indigo-800">
               <span>Filtered to 1 experiment</span>
@@ -167,7 +317,13 @@ export function ScenariosTab({
                     <span>{sc.generation_method}</span>
                     <span>seed={sc.random_seed ?? "—"}</span>
                     <span>{sc.assembled_data.scenario.target_horizon_years}y</span>
-                    <span className="truncate">{sc.model_name}</span>
+                    <span className="truncate">
+                      {sc.model_name}
+                      {typeof sc.assembled_data.provenance?.llm_temperature === "number" &&
+                      !/deterministic|template|mock|synthesizer/i.test(sc.model_name)
+                        ? ` (T=${Number.isInteger(sc.assembled_data.provenance.llm_temperature * 10) ? sc.assembled_data.provenance.llm_temperature.toFixed(1) : sc.assembled_data.provenance.llm_temperature.toFixed(2)})`
+                        : ""}
+                    </span>
                   </div>
                 </button>
               );
@@ -196,8 +352,21 @@ export function ScenariosTab({
                       {/deterministic|template|mock|synthesizer/i.test(
                         detail.scenario.model_name
                       )
-                        ? " (offline fallback — no LLM)"
-                        : " (Ollama LLM)"}
+                        ? detail.scenario.assembled_data.provenance?.ollama_fallback_triggered
+                          ? " (offline fallback — deterministic template)"
+                          : " (offline fallback — no LLM)"
+                        : ` (Ollama LLM${
+                            typeof detail.scenario.assembled_data.provenance?.llm_temperature ===
+                            "number"
+                              ? `, T=${
+                                  Number.isInteger(
+                                    detail.scenario.assembled_data.provenance.llm_temperature * 10
+                                  )
+                                    ? detail.scenario.assembled_data.provenance.llm_temperature.toFixed(1)
+                                    : detail.scenario.assembled_data.provenance.llm_temperature.toFixed(2)
+                                }`
+                              : ""
+                          })`}
                     </span>
                     <span>•</span>
                     <span>prompt={detail.scenario.prompt_version}</span>
@@ -219,6 +388,62 @@ export function ScenariosTab({
               {auditMessage && (
                 <div className="mt-3 rounded border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-800">
                   {auditMessage}
+                </div>
+              )}
+
+              {detail.scenario.assembled_data.provenance?.counterfactual_branch && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <GitBranch className="h-3.5 w-3.5 text-amber-700" />
+                    <span className="font-semibold">Counterfactual Branch</span>
+                    <span>from</span>
+                    {scenarios.some(
+                      (s) =>
+                        s.id ===
+                        detail.scenario.assembled_data.provenance
+                          ?.counterfactual_branch?.parent_scenario_id
+                    ) ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSelectScenario(
+                            detail.scenario.assembled_data.provenance!
+                              .counterfactual_branch!.parent_scenario_id
+                          )
+                        }
+                        className="font-medium text-indigo-700 hover:underline"
+                      >
+                        {
+                          detail.scenario.assembled_data.provenance
+                            .counterfactual_branch.parent_title
+                        }
+                      </button>
+                    ) : (
+                      <span className="font-medium">
+                        {
+                          detail.scenario.assembled_data.provenance
+                            .counterfactual_branch.parent_title
+                        }
+                      </span>
+                    )}
+                    <span className="font-mono text-[11px] tabular-nums text-amber-800">
+                      (
+                      {
+                        detail.scenario.assembled_data.provenance
+                          .counterfactual_branch.timeline_window
+                      }
+                      , p=
+                      {detail.scenario.assembled_data.provenance.counterfactual_branch.shock_plausibility.toFixed(
+                        2
+                      )}
+                      ,{" "}
+                      {
+                        detail.scenario.assembled_data.provenance
+                          .counterfactual_branch.mutations_applied.length
+                      }{" "}
+                      param deltas)
+                    </span>
+                  </div>
                 </div>
               )}
 
@@ -278,17 +503,118 @@ export function ScenariosTab({
                       <p className="mt-0.5">{text}</p>
                     </div>
                   ))}
-                  <div className="border-t border-slate-100 pt-2">
-                    <div className="font-semibold text-slate-900">Wildcards</div>
-                    <ul className="mt-1 list-disc space-y-1 pl-4">
-                      {detail.scenario.assembled_data.scenario.wildcards.map((w, idx) => (
-                        <li key={idx}>{w}</li>
-                      ))}
-                    </ul>
+                  <div className="border-t border-slate-100 pt-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-semibold text-slate-900">
+                        Structured Wildcards &amp; Counterfactual Shocks
+                      </div>
+                      <span className="font-mono text-[10px] text-slate-500">
+                        Click Branch to simulate parameter deltas
+                      </span>
+                    </div>
+                    {branchError && (
+                      <div className="mt-2 rounded border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-700">
+                        {branchError}
+                      </div>
+                    )}
+                    {(() => {
+                      const activeShocks =
+                        detail.scenario.assembled_data.structured_wildcards ??
+                        (trajectoryFallback?.scenarioId === detail.scenario.id
+                          ? trajectoryFallback.structuredWildcards
+                          : undefined);
+                      if (activeShocks && activeShocks.length > 0) {
+                        return (
+                          <div className="mt-2 divide-y divide-slate-100">
+                            {activeShocks.map((shock, idx) => {
+                              const isBusy = branchingKey === shock.id;
+                              return (
+                                <div key={shock.id} className="py-2.5 first:pt-1 last:pb-0">
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span className="font-semibold text-slate-900">
+                                          {shock.title}
+                                        </span>
+                                        <span className="font-mono text-[10px] tabular-nums text-slate-500">
+                                          {shock.timeline_window} · p={shock.plausibility.toFixed(2)} · {shock.severity}
+                                        </span>
+                                      </div>
+                                      <p className="mt-0.5 text-slate-700">
+                                        {shock.description}
+                                      </p>
+                                      <div className="mt-1 font-mono text-[10px] text-indigo-700">
+                                        Deltas: {shock.deltas.map((d) => d.summary).join(" | ")}
+                                      </div>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      disabled={Boolean(branchingKey)}
+                                      onClick={() =>
+                                        void handleBranchWildcard(shock, idx)
+                                      }
+                                      className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50 whitespace-nowrap shrink-0"
+                                      title="Clone parameters, apply shock deltas, and generate a linked counterfactual scenario"
+                                    >
+                                      <GitBranch className="h-3 w-3" />
+                                      {isBusy ? "Branching..." : "Branch Counterfactual"}
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      }
+                      return (
+                        <ul className="mt-1.5 space-y-2">
+                          {detail.scenario.assembled_data.scenario.wildcards.map(
+                            (w, idx) => {
+                              const isBusy = branchingKey === `idx_${idx}`;
+                              return (
+                                <li
+                                  key={idx}
+                                  className="flex items-start justify-between gap-3 border-t border-slate-100 pt-2 first:border-t-0 first:pt-0"
+                                >
+                                  <span>{w}</span>
+                                  <button
+                                    type="button"
+                                    disabled={Boolean(branchingKey)}
+                                    onClick={() =>
+                                      void handleBranchWildcard(null, idx)
+                                    }
+                                    className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 whitespace-nowrap shrink-0"
+                                  >
+                                    <GitBranch className="h-3 w-3" />
+                                    {isBusy ? "Branching..." : "Branch"}
+                                  </button>
+                                </li>
+                              );
+                            }
+                          )}
+                        </ul>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>
             </div>
+
+            <ScenarioTrajectoryPanel
+              trajectory={
+                detail.scenario.assembled_data.trajectory ??
+                (trajectoryFallback?.scenarioId === detail.scenario.id
+                  ? trajectoryFallback.trajectory
+                  : undefined)
+              }
+              uncertainty={
+                detail.scenario.assembled_data.uncertainty_quantification ??
+                (trajectoryFallback?.scenarioId === detail.scenario.id
+                  ? trajectoryFallback.uncertainty
+                  : undefined)
+              }
+              loading={trajectoryLoading}
+            />
 
             {detail.scenario.generation_method === "genetic" &&
               detail.scenario.assembled_data.provenance && (
@@ -388,7 +714,7 @@ export function ScenariosTab({
                                 key={`${mut.path}-${idx}`}
                                 className="flex items-center justify-between gap-2 text-slate-700"
                               >
-                                <span className="truncate">{mut.path}</span>
+                                <span className="truncate">{getParameterLabel(mut.path)}</span>
                                 <span className="whitespace-nowrap shrink-0 text-amber-800">
                                   {String(mut.from)} → {String(mut.to)}
                                 </span>
@@ -515,14 +841,14 @@ export function ScenariosTab({
                       className="rounded border border-slate-200 bg-slate-50 p-3"
                     >
                       <div className="font-mono text-[11px] font-semibold text-indigo-700">
-                        {section}
+                        {parameterMeta(Object.keys(values)[0])?.group??section}
                       </div>
                       <div className="mt-1.5 space-y-1 text-xs">
                         {Object.entries(values).map(([k, v]) => (
                           <div key={k} className="flex justify-between gap-2">
-                            <span className="text-slate-600">{k}</span>
+                            <span className="text-slate-600">{getParameterLabel(k)}</span>
                             <span className="font-mono font-medium text-slate-900">
-                              {String(v)}
+                              {formatParameterValue(k,v)}
                             </span>
                           </div>
                         ))}

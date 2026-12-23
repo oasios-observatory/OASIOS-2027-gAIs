@@ -1,3 +1,7 @@
+import {extras,resolveReportPreset,titles,type ReportMode} from "../utils/reportPresets";
+import {flushArtifacts,readArtifact} from "../utils/artifacts";
+import {go,useRoute} from "../utils/workflow";
+import type {ResearchData} from "../utils/pdfSections/audience";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
@@ -29,19 +33,28 @@ import {
   buildObservatoryHealth,
   buildPhasedScenarioBriefings,
   buildReportExplanations,
+  computeTrajectoryUncertaintySummary,
+  formatOptimizerFormula,
   selectExemplarScenarios,
   summarizeScenarioGeneratorModels,
   type ReportConfig,
   type ReportDataPayload,
 } from "../utils/reportAnalytics";
+import { BriefingsAndLimitationsSection } from "./pdf/BriefingsAndLimitationsSection";
+import { TrajectoryUncertaintySection } from "./pdf/TrajectoryUncertaintySection";
 
 export function PdfReportTab({
+  experiments,feeds,scenarios,
   initialData,
+  loadError,
   customPhaseSpace,
   onCustomPhaseSpaceChange,
   onRefreshWorkspace,
 }: {
+  experiments?:ResearchData["experiments"];
+  feeds?:ResearchData["feeds"];scenarios?:ResearchData["scenarios"];
   initialData?: ReportDataPayload | null;
+  loadError?: string | null;
   customPhaseSpace?: CustomPhaseSpaceConfig;
   onCustomPhaseSpaceChange?: (next: CustomPhaseSpaceConfig) => void;
   onRefreshWorkspace?: () => Promise<void>;
@@ -67,24 +80,22 @@ export function PdfReportTab({
   };
 
   const [config, setConfig] = useState<ReportConfig>({
-    reportMode: "deep_dive",
+    ...resolveReportPreset("deep_dive"),
     title: "OASIOS Observatory Trajectory & Signal Intelligence Report",
     subtitle:
       "Full-Corpus Statistical Synthesis, Multi-Method Visualizations & Curated Exemplar Dossier",
     author: "Mikhail Bukhtoyarov",
     methodFilter: "all",
     exemplarCount: 6,
-    includeExecutiveSummary: true,
-    includeObservatoryHealth: true,
-    includeSignalAnalysis: true,
-    includeComparativeAnalysis: true,
-    includeRegimeAndMatrix: true,
-    includeCorrelationsAndProvenance: true,
-    includeValidationAndCalibration: true,
-    includeRecentScenarios: true,
-    includeScenarioParameters: true,
-    includeLimitationsGuide: true,
   });
+  const {query}=useRoute();
+  const mode=query.get("mode")??"deep_dive";
+  useEffect(()=>{
+   if(mode && Object.hasOwn(titles,mode)){
+    const key=mode as ReportMode;
+    setConfig(prev=>prev.reportMode===key?prev:{...prev,...resolveReportPreset(key),title:"OASIOS | "+titles[key],subtitle:key==="deep_dive"?"Full analytical archive":"Research and decision support"});
+   }
+  },[mode]);
 
   useEffect(() => {
     if (initialData) {
@@ -171,6 +182,14 @@ export function PdfReportTab({
     return summarizeScenarioGeneratorModels(data, filteredScenarios);
   }, [data, filteredScenarios]);
 
+  const trajectoryUncertaintySummary = useMemo(() => {
+    if (!data) return null;
+    return computeTrajectoryUncertaintySummary(
+      filteredScenarios,
+      data.trajectory_uncertainty_summary
+    );
+  }, [data, filteredScenarios]);
+
   const radarProfiles = useMemo(() => {
     if (!data) return [];
     return data.scenario_analysis.parameter_comparison.map((row) => ({
@@ -212,8 +231,14 @@ export function PdfReportTab({
       } catch {
         logoDataUrl = null;
       }
+      await flushArtifacts();
+      const canonical=config.includeControlledStressTests?await fetch("/api/reports/canonical-presets/latest").then(r=>r.ok?r.json():undefined).catch(()=>undefined):undefined;
+      const research:ResearchData={canonical,experiments,feeds,scenarios,ladder:readArtifact("ladder"),paired:readArtifact("paired"),composition:readArtifact("topology"),controlled:readArtifact("controlled"),interpolation:readArtifact("interpolation"),simulation:readArtifact("simulation")};
+      const sweep=research.simulation?.data.report_summary;
+      const simulation_lab_summary=sweep&&(!data.simulation_lab_summary||sweep.saved_at>data.simulation_lab_summary.saved_at)?sweep:data.simulation_lab_summary;
       const result = generateOasiosPdfReport({
-        data,
+        research,
+        data:{...data,simulation_lab_summary},
         config: { ...config, customPhaseSpace: activeCustomPhaseSpace },
         filteredScenarios,
         exemplarScenarios,
@@ -221,6 +246,8 @@ export function PdfReportTab({
         logoDataUrl,
       });
       setLastExport(result);
+    } catch(err){
+      setError(err instanceof Error?err.message:"PDF export failed.");
     } finally {
       setGeneratingPdf(false);
     }
@@ -247,6 +274,9 @@ export function PdfReportTab({
       empirical_layer: data.empirical_layer,
       quantitative_observations: data.quantitative_observations,
       external_validity: data.external_validity,
+      trajectory_uncertainty_summary: trajectoryUncertaintySummary,
+      simulation_lab_summary: data.simulation_lab_summary ?? null,
+      time_series_dynamics: data.time_series_dynamics ?? null,
       summary: data.summary,
       signal_analysis: {
         summary: data.signal_analysis.summary,
@@ -315,7 +345,7 @@ export function PdfReportTab({
   ) {
     return (
       <div className="rounded-lg border border-rose-200 bg-white p-8 text-center text-sm text-rose-700">
-        <div>Unable to build report data: {error ?? "Unknown error"}</div>
+        <div>Unable to build report data: {error ?? loadError ?? "Unknown error"}</div>
         <button
           type="button"
           onClick={() => void loadReportData()}
@@ -331,13 +361,13 @@ export function PdfReportTab({
   const normalizedComparison = data.scenario_analysis.parameter_comparison.filter(
     (r) => r.normalized
   );
-  const nonMockCalibrations = data.scenario_analysis.calibration_reports
-    .filter((r) => !r.mock)
-    .slice(0, 8);
+  const nonMockCalibrations = data.scenario_analysis.calibration_reports.filter(
+    (r) => !r.mock
+  );
   const visibleCalibrations =
     nonMockCalibrations.length > 0
       ? nonMockCalibrations
-      : data.scenario_analysis.calibration_reports.slice(0, 8);
+      : data.scenario_analysis.calibration_reports;
   const maxProvLinks = Math.max(
     1,
     ...data.scenario_analysis.provenance_impact.map((p) => p.links_count)
@@ -346,11 +376,30 @@ export function PdfReportTab({
   const evMethod = data.scenario_analysis.method_summary.evidence_based;
   const genMethod = data.scenario_analysis.method_summary.genetic;
   const multiAsiMethod = data.scenario_analysis.method_summary.multi_asi;
+  const controlledRef = data.scenario_analysis.controlled_reference;
   const multiAsiCount = data.scenario_analysis.multi_asi_count ?? 0;
   const wellFormedCount =
     data.summary.well_formed_scenarios ?? data.summary.validated_scenarios;
   const wellFormedRate =
     data.summary.well_formed_rate ?? data.summary.validation_pass_rate;
+  const rawFirstPassCount =
+    data.summary.raw_first_pass_scenarios ??
+    data.scenario_analysis.validation_disclosure?.raw_first_pass_scenarios ??
+    wellFormedCount;
+  const rawFirstPassRate =
+    data.summary.raw_first_pass_rate ??
+    data.scenario_analysis.validation_disclosure?.raw_first_pass_rate_pct ??
+    (data.summary.scenarios > 0
+      ? Math.round((rawFirstPassCount / data.summary.scenarios) * 1000) / 10
+      : 0);
+  const metadataRepairs =
+    data.summary.metadata_repairs_applied ??
+    data.scenario_analysis.validation_disclosure?.metadata_repairs_applied ??
+    0;
+  const substantiveRepairs =
+    data.summary.substantive_repairs_applied ??
+    data.scenario_analysis.validation_disclosure?.substantive_repairs_applied ??
+    0;
   const rejectionRate =
     data.summary.rejection_rate ??
     (data.summary.scenarios > 0
@@ -388,28 +437,26 @@ export function PdfReportTab({
                 Report Hierarchy Mode
               </span>
               <div className="grid grid-cols-2 gap-1 rounded-md bg-slate-100 p-1">
-                {(
-                  [
-                    ["executive_brief", "Executive Brief (1–2p)"],
-                    ["deep_dive", "Deep Dive Dossier"],
-                  ] as const
-                ).map(([mode, label]) => (
+                {(Object.keys(titles) as ReportMode[]).map(mode => (
                   <button
                     key={mode}
                     type="button"
                     onClick={() =>
-                      setConfig((prev) => ({ ...prev, reportMode: mode }))
+                      go("pdf-reports","mode="+mode)
                     }
-                    className={`rounded px-2 py-1.5 text-xs font-medium transition whitespace-nowrap shrink-0 ${
+                    className={`rounded px-2 py-1.5 text-xs font-medium transition whitespace-normal ${
                       config.reportMode === mode
                         ? "bg-white text-indigo-700 shadow-sm"
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    {label}
+                    {titles[mode]}
                   </button>
                 ))}
               </div>
+              <fieldset className="mt-4 space-y-2 text-xs"><legend className="mb-1 font-semibold">Independent analytical sections</legend>
+              {(Object.keys(extras) as (keyof typeof extras)[]).map(k=><label key={k} className="flex items-center gap-2"><input type="checkbox" checked={!!config[k]} onChange={e=>setConfig(prev=>({...prev,[k]:e.target.checked}))}/>{extras[k]}</label>)}
+              <p className="text-slate-500">Optional sections can extend the target page count. Research results use the latest saved run in this browser workspace.</p></fieldset>
               {config.reportMode === "executive_brief" && (
                 <p className="mt-1 text-[11px] text-slate-500">
                   Compact decision-maker view: KPIs, Central vs. Stress-Test Frontier, Empirical &amp; Validity readiness, and Priority P1/P2 actions.
@@ -529,7 +576,7 @@ export function PdfReportTab({
           </div>
 
           <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">
-            <div className="text-xs font-medium text-slate-700">
+            {config.reportMode==="deep_dive"&&<> <div className="text-xs font-medium text-slate-700">
               Included Dossier Sections
             </div>
             {(
@@ -559,6 +606,10 @@ export function PdfReportTab({
                   "includeValidationAndCalibration",
                   "07. Validation Audit & Calibration Runs",
                 ],
+                [
+                  "includeTrajectoryAndUncertainty",
+                  "07B. Temporal Trajectories & Epistemic Uncertainty",
+                ],
                 ["includeRecentScenarios", "08. Phased Exemplar Scenario Briefings"],
                 [
                   "includeScenarioParameters",
@@ -586,7 +637,7 @@ export function PdfReportTab({
               </label>
             ))}
 
-            <label className="flex cursor-pointer items-start gap-2 rounded border border-indigo-100 bg-indigo-50/50 px-2 py-1.5 text-xs text-slate-800">
+            </>}<label className="flex cursor-pointer items-start gap-2 rounded border border-indigo-100 bg-indigo-50/50 px-2 py-1.5 text-xs text-slate-800">
               <input
                 type="checkbox"
                 checked={activeCustomPhaseSpace.includeInReport}
@@ -702,7 +753,7 @@ export function PdfReportTab({
                 <div className="font-mono text-[11px] font-medium tracking-widest text-indigo-300">
                   {config.reportMode === "executive_brief"
                     ? "OASIOS OBSERVATORY · EXECUTIVE BRIEF (1–2 PAGE SYNTHESIS)"
-                    : "OASIOS OBSERVATORY · ANALYTICAL RESEARCH DOSSIER"}
+                    : "OASIOS OBSERVATORY · "+titles[config.reportMode].toUpperCase()}
                 </div>
                 <h1 className="mt-2 font-editorial text-2xl font-semibold leading-tight text-white text-balance sm:text-3xl">
                   {config.title || "OASIOS Observatory Analytical Report"}
@@ -740,10 +791,32 @@ export function PdfReportTab({
                 Generator / LLM:{" "}
                 {genModelSummary?.shortLabel ?? "oasios-deterministic-template-v2"}
               </span>
+              {data.provenance?.git_dirty && (
+                <>
+                  <span aria-hidden="true" className="print:hidden">·</span>
+                  <span
+                    className="print:hidden rounded border border-amber-400/60 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-amber-200"
+                    title={
+                      data.provenance.git_warning ||
+                      "Uncommitted or untracked changes present relative to HEAD."
+                    }
+                  >
+                    Uncommitted changes
+                    {data.provenance.git_commit
+                      ? ` (${data.provenance.git_commit.slice(0, 7)})`
+                      : ""}
+                  </span>
+                </>
+              )}
             </div>
           </div>
 
-          {config.reportMode === "executive_brief" ? (
+          <section className="space-y-2 p-5 text-sm"><h3 className="font-semibold">{titles[config.reportMode]} · PDF contents</h3>
+          {(Object.keys(extras) as (keyof typeof extras)[]).filter(k=>config[k]).map(k=><p key={k}>{extras[k]}</p>)}
+          {config.includeControlledStressTests&&<p>Non-empirical counterfactuals, excluded from pooled stats.</p>}
+          {config.includeCollisionDiagnostics&&<p>Publication gate · {data.diagnostic_gate?.publication_state??"Unavailable"} · {data.diagnostic_gate?.colliding_pairs_total??"Unknown"} pairs</p>}</section>
+          {config.reportMode !== "deep_dive" && config.reportMode !== "executive_brief" ? <div className="border-t p-5 text-sm">
+          {config.reportMode==="signal_intelligence_digest"?<p>{data.signal_analysis.summary.total_signals} signals · {data.signal_analysis.summary.active_sources} active sources · {data.signal_analysis.trends.length} ontology trends</p>:config.reportMode==="validation_sensitivity_report"?<p>{data.summary.validated_scenarios} validated · {data.summary.rejected_scenarios} rejected · {data.summary.total_repairs_applied} repairs</p>:<p>Controlled Lab results and regression coverage are checked at export. Missing analyses are identified in the PDF.</p>}</div> : config.reportMode === "executive_brief" ? (
             <div className="space-y-6 p-6 sm:p-8">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
@@ -753,22 +826,24 @@ export function PdfReportTab({
                     `div=${((data.summary.n_eff_total ?? data.summary.scenarios) / Math.max(1, data.summary.scenarios)).toFixed(2)} · S=${data.scenario_analysis.speculative_count} E=${data.scenario_analysis.evidence_count} G=${data.scenario_analysis.genetic_count} M=${multiAsiCount}`,
                   ],
                   [
-                    "Schema Conformity",
-                    `${wellFormedRate}% (${wellFormedCount}/${data.summary.scenarios})`,
-                    `${rejectionRate}% rejected · ${data.summary.total_repairs_applied} repairs`,
+                    "Raw / Post-Repair",
+                    `${rawFirstPassRate}% / ${wellFormedRate}%`,
+                    `${data.summary.rejected_scenarios} fail · ${metadataRepairs}m/${substantiveRepairs}s rep`,
                   ],
                   [
                     "Empirical Panel",
                     `${data.empirical_layer?.summary_status ?? "insufficient_data"}`,
-                    `${data.empirical_layer?.observations_count ?? 0} quantitative obs across ${data.empirical_layer?.indicators.length ?? 4} indicators`,
+                    `${data.empirical_layer?.verified_observations_count ?? 0} verified${(data.empirical_layer?.illustrative_seed_count ?? 0) > 0 ? ` · ${data.empirical_layer?.illustrative_seed_count} seed` : ""} across ${data.empirical_layer?.indicators.length ?? 4} indicators`,
                   ],
                   [
                     "External Validity",
-                    `${data.external_validity?.resolved_count ?? 0}/${data.external_validity?.total_questions ?? 0} resolved`,
-                    data.external_validity?.mean_brier_score !== null &&
-                    data.external_validity?.mean_brier_score !== undefined
-                      ? `Mean Brier = ${data.external_validity.mean_brier_score.toFixed(4)}`
-                      : data.external_validity?.calibration_status ?? "insufficient_data",
+                    `${data.external_validity?.prospective_resolved_count ?? data.external_validity?.resolved_count ?? 0} prosp · ${data.external_validity?.retrospective_imported_resolved_count ?? data.external_validity?.backfill_resolved_count ?? 0} retro/imp`,
+                    (data.external_validity?.prospective_resolved_count ?? data.external_validity?.resolved_count ?? 0) < 10
+                      ? "No calibration claim can be made."
+                      : data.external_validity?.mean_brier_score !== null &&
+                        data.external_validity?.mean_brier_score !== undefined
+                      ? `Brier=${data.external_validity.mean_brier_score.toFixed(4)}${data.external_validity.brier_skill_score !== null && data.external_validity.brier_skill_score !== undefined ? ` · BSS=${data.external_validity.brier_skill_score >= 0 ? "+" : ""}${data.external_validity.brier_skill_score.toFixed(3)}` : ""}`
+                      : `${data.external_validity?.calibration_status ?? "insufficient_data"}`,
                   ],
                 ].map(([label, val, sub]) => (
                   <div
@@ -919,9 +994,9 @@ export function PdfReportTab({
                       `S=${data.scenario_analysis.speculative_count} · E=${data.scenario_analysis.evidence_count} · G=${data.scenario_analysis.genetic_count} · M=${multiAsiCount} (n_eff=${(data.summary.n_eff_total ?? data.summary.scenarios).toFixed(1)})`,
                     ],
                     [
-                      "Well-Formed Scenarios",
-                      `${wellFormedCount} / ${data.summary.scenarios}`,
-                      `${wellFormedRate}% schema well-formed · ${rejectionRate}% rej.`,
+                      "Raw / Post-Repair",
+                      `${rawFirstPassCount} / ${wellFormedCount} of ${data.summary.scenarios}`,
+                      `raw ${rawFirstPassRate}% · post ${wellFormedRate}% · ${rejectionRate}% fail`,
                     ],
                     [
                       "Weak Signal Corpus",
@@ -955,9 +1030,14 @@ export function PdfReportTab({
                   <div className="text-xs font-semibold text-slate-900">
                     Executive Synthesis
                   </div>
-                  <p className="mt-1.5 font-editorial text-sm leading-relaxed text-slate-700">
-                    {explanations.executiveSynthesis}
-                  </p>
+                  <div className="mt-1.5 space-y-2 font-editorial text-sm leading-relaxed text-slate-700">
+                    {explanations.executiveSynthesis
+                      .split(/\n{2,}/)
+                      .filter(Boolean)
+                      .map((para, idx) => (
+                        <p key={idx}>{para}</p>
+                      ))}
+                  </div>
                 </div>
 
                 {genModelSummary && (
@@ -1040,46 +1120,82 @@ export function PdfReportTab({
                       <span className="font-semibold text-slate-900">Optimizer Selection Effect: </span>
                       {crossMethod.optimizerEffectNote}
                     </div>
+                    <div className={`mt-1 rounded border p-2 ${crossMethod.confounders.model_confounded ? "border-amber-300 bg-amber-50/80" : "border-slate-200 bg-white/80"}`}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-slate-900">Confounders:</span>
+                        {crossMethod.confounders.model_confounded && (
+                          <span className="rounded border border-amber-400 bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-900">
+                            MODEL CONFOUNDED
+                          </span>
+                        )}
+                        <span className="text-[10.5px] text-slate-600">{crossMethod.confounders.note}</span>
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[10px] text-slate-700">
+                        {crossMethod.confounders.per_method
+                          .filter((m) => m.n > 0)
+                          .map((m) => (
+                            <span key={m.method}>
+                              {m.method} (n={m.n}): model={m.models.join(", ") || "unspecified"} · T={m.temperatures.length ? m.temperatures.join("/") : "n/a"} · seed={m.seeds.length ? m.seeds.join("/") : "n/a"}
+                            </span>
+                          ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                {data.scenario_analysis.cohort_tiers && (
-                  <div className="rounded border border-slate-200 bg-white p-4 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-xs font-semibold text-slate-900">
-                        Central Tendency vs. Optimizer Stress-Test Frontier Separation
-                      </div>
-                      <span className="font-mono text-[11px] text-slate-500">
-                        Table 1S · Separates neutral priors from fitness-optimized frontier extremes
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
-                      {[
-                        data.scenario_analysis.cohort_tiers.central_tendency,
-                        data.scenario_analysis.cohort_tiers.stress_test_frontier,
-                      ].map((tier) => (
-                        <div
-                          key={tier.label}
-                          className="rounded border border-slate-200 bg-slate-50 p-3 font-mono tabular-nums"
-                        >
-                          <div className="font-sans font-semibold text-slate-900">
-                            {tier.label}
-                          </div>
-                          <div className="mt-1 text-[11px] text-slate-700">
-                            n={tier.count} · n_eff={tier.n_eff.toFixed(1)} · div=
-                            {tier.diversity_ratio.toFixed(2)}
-                          </div>
-                          <div className="mt-1 text-[11px] text-slate-600">
-                            horizon={tier.avg_horizon.toFixed(1)}y · align=
-                            {tier.avg_alignment_maturity.toFixed(2)} · decep=
-                            {tier.avg_deception_risk.toFixed(2)} · decis=
-                            {tier.avg_decisiveness.toFixed(2)}
-                          </div>
+                {data.scenario_analysis.cohort_tiers && (() => {
+                  const ct = data.scenario_analysis.cohort_tiers;
+                  const tiers = [
+                    ct.central_tendency,
+                    ct.stress_test_frontier,
+                    ...(ct.controlled_reference && ct.controlled_reference.count > 0
+                      ? [ct.controlled_reference]
+                      : []),
+                  ];
+                  return (
+                    <div className="rounded border border-slate-200 bg-white p-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs font-semibold text-slate-900">
+                          Central Tendency vs. Optimizer Frontier{tiers.length === 3 ? " vs. Controlled Reference" : ""}
                         </div>
-                      ))}
+                        <span className="font-mono text-[11px] text-slate-500">
+                          Table 1S · Separates neutral priors, optimizer extremes{tiers.length === 3 ? ", and non-empirical controlled probes" : ""}
+                        </span>
+                      </div>
+                      <div className={`grid grid-cols-1 gap-3 text-xs ${tiers.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+                        {tiers.map((tier) => (
+                          <div
+                            key={tier.label}
+                            className={`rounded border p-3 font-mono tabular-nums ${
+                              tier.empirical_coverage_ratio === 0
+                                ? "border-teal-200 bg-teal-50/50"
+                                : "border-slate-200 bg-slate-50"
+                            }`}
+                          >
+                            <div className="font-sans font-semibold text-slate-900">
+                              {tier.label}
+                            </div>
+                            {tier.empirical_coverage_ratio === 0 && (
+                              <div className="mt-0.5 text-[10px] font-semibold text-teal-800">
+                                0% empirical coverage · researcher-controlled / non-empirical
+                              </div>
+                            )}
+                            <div className="mt-1 text-[11px] text-slate-700">
+                              n={tier.count} · n_eff={tier.n_eff.toFixed(1)} · div=
+                              {tier.diversity_ratio.toFixed(2)}
+                            </div>
+                            <div className="mt-1 text-[11px] text-slate-600">
+                              horizon={tier.avg_horizon.toFixed(1)}y · align=
+                              {tier.avg_alignment_maturity.toFixed(2)} · decep=
+                              {tier.avg_deception_risk.toFixed(2)} · decis=
+                              {tier.avg_decisiveness.toFixed(2)}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </section>
             )}
 
@@ -1096,19 +1212,32 @@ export function PdfReportTab({
                     </h2>
                   </div>
                   <div className="flex items-center gap-3 font-mono text-xs font-semibold text-slate-700">
-                    {data.diagnostic_gate && (
-                      <span
-                        className={`rounded border px-2 py-0.5 text-[11px] font-bold tracking-wide ${
-                          data.diagnostic_gate.publication_state === "blocked"
-                            ? "border-rose-500 bg-rose-100 text-rose-800"
-                            : data.diagnostic_gate.publication_state === "flagged"
-                            ? "border-amber-400 bg-amber-100 text-amber-800"
-                            : "border-emerald-400 bg-emerald-100 text-emerald-800"
-                        }`}
-                      >
-                        GATE: {data.diagnostic_gate.publication_state.toUpperCase()}
-                      </span>
-                    )}
+                    {data.diagnostic_gate && (() => {
+                      const sampleOnly =
+                        data.diagnostic_gate.publication_state === "flagged" &&
+                        data.diagnostic_gate.blocking_reasons.length === 0 &&
+                        data.diagnostic_gate.flag_reasons.length > 0 &&
+                        data.diagnostic_gate.flag_reasons.every(
+                          (r) =>
+                            r.reason_class === "sample_size_only" ||
+                            r.code === "EVIDENCE_LOW_SAMPLE_COUNT"
+                        );
+                      return (
+                        <span
+                          className={`rounded border px-2 py-0.5 text-[11px] font-bold tracking-wide ${
+                            data.diagnostic_gate.publication_state === "blocked"
+                              ? "border-rose-500 bg-rose-100 text-rose-800"
+                              : data.diagnostic_gate.publication_state === "flagged"
+                              ? "border-amber-400 bg-amber-100 text-amber-800"
+                              : "border-emerald-400 bg-emerald-100 text-emerald-800"
+                          }`}
+                        >
+                          {sampleOnly
+                            ? "GATE: TOO SMALL TO ASSESS"
+                            : `GATE: ${data.diagnostic_gate.publication_state.toUpperCase()}`}
+                        </span>
+                      );
+                    })()}
                     <span>
                       Overall Status:{" "}
                       <span
@@ -1126,7 +1255,17 @@ export function PdfReportTab({
                   </div>
                 </div>
 
-                {data.diagnostic_gate && (
+                {data.diagnostic_gate && (() => {
+                  const sampleOnly =
+                    data.diagnostic_gate.publication_state === "flagged" &&
+                    data.diagnostic_gate.blocking_reasons.length === 0 &&
+                    data.diagnostic_gate.flag_reasons.length > 0 &&
+                    data.diagnostic_gate.flag_reasons.every(
+                      (r) =>
+                        r.reason_class === "sample_size_only" ||
+                        r.code === "EVIDENCE_LOW_SAMPLE_COUNT"
+                    );
+                  return (
                   <div
                     className={`rounded-md p-4 ${
                       data.diagnostic_gate.publication_state === "blocked"
@@ -1147,12 +1286,15 @@ export function PdfReportTab({
                               : "bg-emerald-700"
                           }`}
                         >
-                          PUBLICATION GATE:{" "}
-                          {data.diagnostic_gate.publication_state.toUpperCase()}
+                          {sampleOnly
+                            ? "PUBLICATION GATE: TOO SMALL TO ASSESS"
+                            : `PUBLICATION GATE: ${data.diagnostic_gate.publication_state.toUpperCase()}`}
                         </span>
                         <span className="text-xs font-semibold text-slate-900">
                           {data.diagnostic_gate.publication_state === "blocked"
                             ? "Batch/corpus blocked from cleared publication due to active diagnostic gate violations"
+                            : sampleOnly
+                            ? "Too small to assess (sample size below 3) — not counted as a quality flag"
                             : data.diagnostic_gate.publication_state === "flagged"
                             ? "Advisory gate flags present — review caveats before publication"
                             : "All automated diagnostic gate thresholds satisfied"}
@@ -1192,13 +1334,67 @@ export function PdfReportTab({
                       </div>
                       <div className="rounded border border-slate-200 bg-white/90 px-3 py-2">
                         <div className="font-sans text-[10px] font-medium text-slate-500">
-                          Boilerplate Rate (max {data.diagnostic_gate.thresholds.max_boilerplate_rate_pct}%)
+                          {data.diagnostic_gate.metrics.unrelated_boilerplate_rate_pct==null?"Legacy":"Unrelated"} boilerplate (max {data.diagnostic_gate.thresholds.max_boilerplate_rate_pct}%)
                         </div>
                         <div className="mt-0.5 font-bold text-slate-900 tabular-nums">
-                          {data.diagnostic_gate.metrics.boilerplate_rate_pct.toFixed(1)}%
+                          {(data.diagnostic_gate.metrics.unrelated_boilerplate_rate_pct??data.diagnostic_gate.metrics.boilerplate_rate_pct).toFixed(1)}%
                         </div>
                       </div>
                     </div>
+
+                    {data.diagnostic_gate.metrics.boilerplate_breakdown && (() => {
+                      const bb = data.diagnostic_gate.metrics.boilerplate_breakdown;
+                      const rows = (
+                        ["speculative", "evidence_based", "genetic", "multi_asi"] as const
+                      )
+                        .map((method) => ({ method, ...bb.by_method[method] }))
+                        .filter((r) => r.total_scenarios > 0);
+                      return (
+                        <div className="mt-3 rounded border border-slate-200 bg-white/90 p-2.5 text-[11px]">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-slate-900">
+                              Overall collision breakdown by method and ancestry
+                            </span>
+                            <span className="font-mono text-[10px] text-slate-600 tabular-nums">
+                              Pairs: {bb.pairs.total_colliding_pairs} total ({bb.pairs.parent_child_pairs} parent-child · {bb.pairs.sibling_pairs} sibling · {bb.pairs.unrelated_pairs} unrelated) | Template-padded: {bb.template_padded_scenarios} ({bb.template_padded_in_boilerplate} colliding)
+                            </span>
+                          </div>
+                          {rows.length > 0 && (
+                            <div className="mt-2 overflow-x-auto">
+                              <table className="w-full text-left font-mono text-[10px] tabular-nums">
+                                <thead className="border-b border-slate-200 text-slate-500">
+                                  <tr>
+                                    <th className="py-1 pr-2 font-medium">Method</th>
+                                    <th className="py-1 px-2 text-right font-medium">Colliding / n</th>
+                                    <th className="py-1 px-2 text-right font-medium">Rate</th>
+                                    <th className="py-1 px-2 text-right font-medium">Prose</th>
+                                    <th className="py-1 px-2 text-right font-medium">Wildcard</th>
+                                    <th className="py-1 pl-2 text-right font-medium">Padded</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 text-slate-700">
+                                  {rows.map((r) => (
+                                    <tr key={r.method}>
+                                      <td className="py-1 pr-2 font-medium text-slate-900">{r.method}</td>
+                                      <td className="py-1 px-2 text-right">{r.boilerplate_scenarios}/{r.total_scenarios}</td>
+                                      <td className="py-1 px-2 text-right">{r.boilerplate_rate_pct.toFixed(1)}%</td>
+                                      <td className="py-1 px-2 text-right">{r.prose_collision_scenarios}</td>
+                                      <td className="py-1 px-2 text-right">{r.wildcard_collision_scenarios}</td>
+                                      <td className="py-1 pl-2 text-right">{r.template_padded_scenarios}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                          {bb.pairs.total_colliding_pairs > 0 && (
+                            <div className="mt-1.5 font-mono text-[10px] text-slate-500 tabular-nums">
+                              Collision mix: {bb.pairs.prose_only_pairs} prose-only · {bb.pairs.wildcard_only_pairs} wildcard-only · {bb.pairs.both_prose_and_wildcard_pairs} both ({bb.pairs.same_experiment_pairs} intra-exp / {bb.pairs.cross_experiment_pairs} cross-exp)
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {data.diagnostic_gate.blocking_reasons.length > 0 && (
                       <div className="mt-3 space-y-1.5 border-t border-rose-200 pt-2.5 text-xs text-rose-900">
@@ -1226,7 +1422,9 @@ export function PdfReportTab({
                     {data.diagnostic_gate.flag_reasons.length > 0 && (
                       <div className="mt-2.5 space-y-1 border-t border-amber-200/80 pt-2 text-[11px] text-amber-900">
                         <div className="font-semibold">
-                          Advisory Flags ({data.diagnostic_gate.flag_reasons.length}):
+                          {sampleOnly
+                            ? `Sample-Size Notice (${data.diagnostic_gate.flag_reasons.length} — not counted as quality flag):`
+                            : `Advisory Flags (${data.diagnostic_gate.flag_reasons.length}):`}
                         </div>
                         <ul className="list-disc space-y-0.5 pl-4">
                           {data.diagnostic_gate.flag_reasons.map((r) => (
@@ -1239,7 +1437,8 @@ export function PdfReportTab({
                       </div>
                     )}
                   </div>
-                )}
+                  );
+                })()}
 
                 <p className="text-xs leading-relaxed text-slate-700">
                   {observatoryHealth.summaryText}
@@ -1256,7 +1455,7 @@ export function PdfReportTab({
                         <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                           <tr>
                             <th className="px-3 py-2 font-medium">Diagnostic Metric</th>
-                            <th className="px-3 py-2 text-right font-medium">Observed</th>
+                            <th className="px-3 py-2 text-right font-medium">Observed / Target</th>
                             <th className="px-3 py-2 text-right font-medium">Status</th>
                           </tr>
                         </thead>
@@ -1733,9 +1932,19 @@ export function PdfReportTab({
                             External Multi-Label Classifier Evaluation ({cb.benchmark_name}, n={cb.total_cases}):{" "}
                           </span>
                           <span className="font-mono text-[11px] tabular-nums text-slate-700">
-                            Macro F1={cb.macro_f1_pct}% · Micro F1={cb.micro_f1_pct ?? cb.macro_f1_pct}% · Primary Acc={cb.primary_accuracy_pct ?? cb.overall_accuracy_pct}%
+                            Macro F1={cb.macro_f1_pct}%
+                            {cb.bootstrap_ci95
+                              ? ` [${cb.bootstrap_ci95.macro_f1_pct[0]}–${cb.bootstrap_ci95.macro_f1_pct[1]}%]`
+                              : ""}
+                            {cb.macro_f1_substantive_pct !== undefined
+                              ? ` · Subst F1=${cb.macro_f1_substantive_pct}%`
+                              : ""}
+                            {" "}· Micro F1={cb.micro_f1_pct ?? cb.macro_f1_pct}% · Primary Acc={cb.primary_accuracy_pct ?? cb.overall_accuracy_pct}%
                             {gate
                               ? ` · AI-Gate FNR=${gate.false_negative_rate_pct}% (${gate.false_negatives}/${gate.ai_positive_count}) · Gate FPR=${gate.false_positive_rate_pct}%`
+                              : ""}
+                            {cb.classifier_version
+                              ? ` · ${cb.classifier_version} (${cb.classifier_sha256?.slice(0, 8) ?? "n/a"}, leak=${cb.leakage_audit?.status ?? "n/a"})`
                               : ""}
                           </span>
                         </div>
@@ -2068,13 +2277,23 @@ export function PdfReportTab({
                             ...(multiAsiMethod
                               ? ([["multi_asi", multiAsiMethod, "text-violet-700"]] as const)
                               : []),
+                            ...(controlledRef && controlledRef.count > 0
+                              ? ([["controlled*", controlledRef.summary, "text-teal-800"]] as const)
+                              : []),
                           ] as const
                         ).map(([method, stats, cls]) => {
                           const empty = stats.count === 0;
                           const nEff = stats.n_eff ?? stats.count;
                           const lowSample = stats.low_sample_warning ?? (!empty && nEff < 10);
                           return (
-                            <tr key={method} className="hover:bg-slate-50">
+                            <tr
+                              key={method}
+                              className={
+                                method === "controlled*"
+                                  ? "bg-teal-50/40 hover:bg-teal-50/70"
+                                  : "hover:bg-slate-50"
+                              }
+                            >
                               <td className={`px-3 py-2 font-semibold ${cls}`}>
                                 {method}
                               </td>
@@ -2124,6 +2343,11 @@ export function PdfReportTab({
                       </tbody>
                     </table>
                   </div>
+                  {controlledRef && controlledRef.count > 0 && (
+                    <p className="font-mono text-[11px] text-teal-800">
+                      * controlled: 0% empirical coverage · researcher-controlled / non-empirical — excluded from pooled means, n_eff, correlation matrices, and empirical diagnostic gates.
+                    </p>
+                  )}
                 </div>
 
                 {/* Table 2B: Parameter Comparison */}
@@ -2227,6 +2451,26 @@ export function PdfReportTab({
                       Table Commentary (Tables 2A & 2B):{" "}
                     </span>
                     {explanations.comparativeTable}
+                  </div>
+                  <div className={`rounded border p-3 text-[11px] leading-relaxed ${crossMethod.confounders.model_confounded ? "border-amber-300 bg-amber-50/70" : "border-slate-200 bg-white"}`}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-slate-900">Confounders (Table 2B):</span>
+                      {crossMethod.confounders.model_confounded && (
+                        <span className="rounded border border-amber-400 bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-900">
+                          MODEL CONFOUNDED
+                        </span>
+                      )}
+                      <span className="text-slate-600">{crossMethod.confounders.note}</span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[10px] text-slate-700">
+                      {crossMethod.confounders.per_method
+                        .filter((m) => m.n > 0)
+                        .map((m) => (
+                          <span key={m.method}>
+                            {m.method} (n={m.n}): model={m.models.join(", ") || "unspecified"} · T={m.temperatures.length ? m.temperatures.join("/") : "n/a"} · seed={m.seeds.length ? m.seeds.join("/") : "n/a"}
+                          </span>
+                        ))}
+                    </div>
                   </div>
                 </div>
               </section>
@@ -2552,7 +2796,7 @@ export function PdfReportTab({
                         <div className="font-mono font-semibold text-slate-900 tabular-nums">
                           Scenario-Weighted Non-Mock Mean:{" "}
                           {data.scenario_analysis.calibration_summary.weighted_first_pass_pct}% valid ·{" "}
-                          {data.scenario_analysis.calibration_summary.weighted_latency_sec}s latency ({data.scenario_analysis.calibration_summary.non_mock_scenarios} scenarios / {data.scenario_analysis.calibration_summary.non_mock_runs} runs; {data.scenario_analysis.calibration_summary.mock_runs_excluded} mock excluded)
+                          {data.scenario_analysis.calibration_summary.weighted_latency_sec}s latency ({data.scenario_analysis.calibration_summary.non_mock_scenarios} scenarios / {data.scenario_analysis.calibration_summary.non_mock_runs} runs; {data.scenario_analysis.calibration_summary.mock_runs_excluded} mock excluded{data.scenario_analysis.calibration_summary.date_range ? `; as of ${data.scenario_analysis.calibration_summary.latest_date} [${data.scenario_analysis.calibration_summary.date_range}]` : ""})
                         </div>
                         <div className="mt-1 flex flex-wrap gap-4 font-mono text-[11px] text-slate-600 tabular-nums">
                           {data.scenario_analysis.calibration_summary.by_model.map((m) => (
@@ -2686,8 +2930,11 @@ export function PdfReportTab({
                             <th className="px-3 py-2 text-right font-medium">
                               Mean Latency
                             </th>
-                            <th className="px-3 py-2 text-right font-medium">
-                              LLM Calls
+                            <th
+                              className="px-3 py-2 text-right font-medium"
+                              title="Post-generation validation repair retry attempts (0 indicates every scenario passed schema validation on the initial synthesis LLM call)"
+                            >
+                              Repair Calls
                             </th>
                           </tr>
                         </thead>
@@ -2763,7 +3010,7 @@ export function PdfReportTab({
                                     {opt.weights.consistency}/{opt.weights.significance}
                                   </td>
                                   <td className="px-3 py-2 text-[11px] text-slate-600">
-                                    {opt.significance_formula}
+                                    {formatOptimizerFormula(opt)}
                                   </td>
                                 </tr>
                               ))}
@@ -2783,486 +3030,151 @@ export function PdfReportTab({
               </section>
             )}
 
-            {/* 08. Phased Exemplar Scenario Briefings */}
-            {config.includeRecentScenarios && (
-              <section className="space-y-6 border-t border-slate-200 pt-8">
-                <div className="border-b border-slate-200 pb-2">
-                  <div className="font-mono text-[11px] font-semibold tracking-wider text-indigo-600">
-                    08. STRUCTURED SCENARIO BRIEFINGS
-                  </div>
-                  <h2 className="mt-0.5 text-lg font-semibold text-slate-900">
-                    Curated Trajectory Briefings ({phasedBriefings.length} Exemplars: Foundations → Scaling → Pivot → Emergence → Equilibrium)
-                  </h2>
-                </div>
-
-                {phasedBriefings.length === 0 ? (
-                  <div className="rounded border border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
-                    No scenarios match the selected method filter. Run an experiment or switch to All.
-                  </div>
-                ) : (
-                  <div className="space-y-6">
-                    {phasedBriefings.map((briefing, idx) => {
-                      const sc = briefing.scenario;
-                      return (
-                        <div
-                          key={sc.id}
-                          className="print-break-inside-avoid rounded-lg border border-slate-200 bg-white p-5"
-                        >
-                          <div className="border-b border-slate-100 pb-3">
-                            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-slate-500">
-                              <span className="font-semibold text-indigo-700">
-                                Briefing 0{idx + 1} · {sc.exemplar_role}
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <span className="text-slate-700">{sc.generation_method}</span>
-                              <span aria-hidden="true">·</span>
-                              <span>exp={sc.experiment_name}</span>
-                              <span aria-hidden="true">·</span>
-                              <span className="tabular-nums">
-                                horizon={sc.assembled_data.scenario.target_horizon_years}y
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <span
-                                className={
-                                  sc.status === "validated"
-                                    ? "font-semibold text-emerald-700"
-                                    : "font-semibold text-rose-700"
-                                }
-                              >
-                                {sc.status === "validated" ? "well-formed" : sc.status}
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <span>
-                                gen={sc.model_name === "oasios-deterministic-template-v2" ? "deterministic-template-v2" : sc.model_name}
-                              </span>
-                            </div>
-                            <h3 className="mt-1 font-editorial text-lg font-semibold text-slate-900">
-                              {sc.assembled_data.scenario.title}
-                            </h3>
-                            <p className="mt-1 text-xs text-slate-500">
-                              Selection rationale: {sc.exemplar_rationale}
-                            </p>
-                            <div className="mt-2 font-mono text-[11px] text-indigo-700">
-                              Regimes: {sc.assembled_data.scenario.regime_tags.join(" · ")}
-                            </div>
-                            {sc.assembled_data.provenance?.multi_asi && (
-                              <div className="mt-1.5 font-mono text-[11px] text-violet-700">
-                                Multi-ASI Topology: regime={sc.assembled_data.provenance.multi_asi.ecosystem_regime} · {sc.assembled_data.provenance.multi_asi.ecosystem_metrics.asi_count} ASIs (
-                                {sc.assembled_data.provenance.multi_asi.asi_instances
-                                  .map((a) => `${a.codename} [${a.origin_type}/${a.substrate}]`)
-                                  .join(", ")}
-                                ) · HHI={sc.assembled_data.provenance.multi_asi.ecosystem_metrics.power_asymmetry_hhi.toFixed(2)} · flashpoint={sc.assembled_data.provenance.multi_asi.ecosystem_metrics.escalatory_flashpoint_risk.toFixed(2)}
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Phased Template: Foundations -> Scaling -> Pivot -> Emergence -> Equilibrium */}
-                          <div className="mt-4 divide-y divide-slate-100 rounded border border-slate-200 bg-slate-50">
-                            {briefing.phases.map((ph, pIdx) => (
-                              <div
-                                key={ph.phase}
-                                className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-12"
-                              >
-                                <div className="sm:col-span-3">
-                                  <div className="font-mono text-[11px] font-semibold text-indigo-700">
-                                    0{pIdx + 1}. {ph.phase}
-                                  </div>
-                                  <div className="mt-0.5 font-mono text-[10px] leading-snug text-slate-500 tabular-nums">
-                                    {ph.anchors}
-                                  </div>
-                                </div>
-                                <div className="text-xs leading-relaxed text-slate-700 sm:col-span-9">
-                                  {ph.narrative}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-
-                          <div className="mt-4 grid grid-cols-1 gap-3 text-xs md:grid-cols-3">
-                            {briefing.implicationsSummary.map((imp) => (
-                              <div
-                                key={imp.label}
-                                className="rounded border border-slate-200 bg-white p-3"
-                              >
-                                <div className="font-semibold text-slate-900">
-                                  {imp.label} Implications
-                                </div>
-                                <p className="mt-1 leading-relaxed text-slate-600">
-                                  {imp.text}
-                                </p>
-                              </div>
-                            ))}
-                          </div>
-
-                          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
-                            <div>
-                              <span className="font-semibold text-slate-900">
-                                Wildcards:{" "}
-                              </span>
-                              {briefing.wildcards.join(" / ")}
-                            </div>
-                            {sc.linked_signals.length > 0 && (
-                              <div className="font-mono text-[11px] text-slate-600">
-                                <span className="font-sans font-semibold text-slate-900">
-                                  Provenance ({sc.linked_signals.length}):{" "}
-                                </span>
-                                {sc.linked_signals
-                                  .slice(0, 5)
-                                  .map(
-                                    (ls) =>
-                                      `${ls.title} (${ls.classification}, rel=${ls.relevance_score.toFixed(2)}${
-                                        typeof ls.influence_weight === "number"
-                                          ? `, w=${ls.influence_weight.toFixed(2)}`
-                                          : ""
-                                      })`
-                                  )
-                                  .join(" · ")}
-                              </div>
-                            )}
-                          </div>
-
-                          {config.includeScenarioParameters && (
-                            <div className="mt-3 border-t border-slate-100 pt-3">
-                              <div className="mb-1.5 text-xs font-semibold text-slate-900">
-                                Key Ontology Parameter Snapshot
-                              </div>
-                              <div className="grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-[11px] text-slate-600 sm:grid-cols-3">
-                                <span>
-                                  compute:{" "}
-                                  <strong className="text-slate-900">
-                                    {
-                                      sc.structured_data.technological_development
-                                        .compute_scaling
-                                    }
-                                  </strong>
-                                </span>
-                                <span>
-                                  paradigm:{" "}
-                                  <strong className="text-slate-900">
-                                    {sc.structured_data.ai_architecture.paradigm}
-                                  </strong>
-                                </span>
-                                <span>
-                                  autonomy:{" "}
-                                  <strong className="text-slate-900 tabular-nums">
-                                    {sc.structured_data.ai_architecture.agentic_autonomy}
-                                  </strong>
-                                </span>
-                                <span>
-                                  human agency:{" "}
-                                  <strong className="text-slate-900 tabular-nums">
-                                    {
-                                      sc.structured_data.human_ai_relationship
-                                        .human_agency_preservation
-                                    }
-                                  </strong>
-                                </span>
-                                <span>
-                                  productivity:{" "}
-                                  <strong className="text-slate-900 tabular-nums">
-                                    {
-                                      sc.structured_data.economic_transformation
-                                        .productivity_multiplier
-                                    }
-                                    x
-                                  </strong>
-                                </span>
-                                <span>
-                                  regulatory:{" "}
-                                  <strong className="text-slate-900">
-                                    {
-                                      sc.structured_data.governance_regime
-                                        .regulatory_model
-                                    }
-                                  </strong>
-                                </span>
-                                <span>
-                                  alignment:{" "}
-                                  <strong className="text-slate-900 tabular-nums">
-                                    {
-                                      sc.structured_data.alignment_and_control
-                                        .alignment_maturity
-                                    }
-                                  </strong>
-                                </span>
-                                <span>
-                                  deception:{" "}
-                                  <strong className="text-slate-900 tabular-nums">
-                                    {
-                                      sc.structured_data.alignment_and_control
-                                        .deception_risk
-                                    }
-                                  </strong>
-                                </span>
-                                <span>
-                                  polarity:{" "}
-                                  <strong className="text-slate-900">
-                                    {
-                                      sc.structured_data.geopolitical_competition
-                                        .polarity
-                                    }
-                                  </strong>
-                                </span>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
+            {config.includeTrajectoryAndUncertainty && (
+              <TrajectoryUncertaintySection
+                summary={trajectoryUncertaintySummary}
+                exemplarScenarios={exemplarScenarios}
+              />
             )}
 
-            {/* 09. Limitations & Interpretation Guide */}
-            {config.includeLimitationsGuide && (
-              <section className="print-break-inside-avoid space-y-4 border-t border-slate-200 pt-8">
-                <div className="border-b border-slate-200 pb-2">
-                  <div className="font-mono text-[11px] font-semibold tracking-wider text-indigo-600">
-                    09. LIMITATIONS & INTERPRETATION GUIDE
-                  </div>
-                  <h2 className="mt-0.5 text-lg font-semibold text-slate-900">
-                    Methodological Scope, Sample Asymmetry & Reading Guardrails
-                  </h2>
+            <BriefingsAndLimitationsSection
+              config={config}
+              data={data}
+              phasedBriefings={phasedBriefings}
+              limitationsGuide={limitationsGuide}
+            />
+
+            {/* Section 11: Simulation Lab Findings Preview */}
+{config.includeSimulationLab&&(            <section className="space-y-3 border-t border-slate-200 pt-6">
+              <div>
+                <div className="font-mono text-[10px] font-semibold uppercase tracking-widest text-indigo-700">
+                  Section 11
                 </div>
-
-                <p className="font-mono text-[11px] text-slate-600">
-                  {limitationsGuide.scopeNote}
-                </p>
-
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {limitationsGuide.items.map((item) => (
-                    <div
-                      key={item.category}
-                      className="rounded border border-slate-200 bg-slate-50 p-4 text-xs"
-                    >
-                      <div className="font-semibold text-slate-900">
-                        {item.category}
-                      </div>
-                      <p className="mt-1.5 leading-relaxed text-slate-700">
-                        {item.limitation}
-                      </p>
-                      <div className="mt-2 border-t border-slate-200 pt-2 text-[11px] leading-relaxed text-slate-600">
-                        <span className="font-semibold text-indigo-700">
-                          Interpretation rule:{" "}
-                        </span>
-                        {item.interpretationRule}
-                      </div>
-                    </div>
-                  ))}
+                <h3 className="text-base font-bold text-slate-900">
+                  Simulation Lab Findings &amp; Tipping-Point Slice
+                </h3>
+              </div>
+              {!data.simulation_lab_summary ? (
+                <div className="rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <span className="font-mono font-semibold">no_sweep_saved</span>: Run and save a multi-seed sweep in the Analysis → Simulation Lab panel to embed Morris sensitivity drivers, noise robustness envelopes, method-normalized comparison, and 2D tipping-point slices in this report.
                 </div>
-
-                {data.empirical_layer && (
-                  <div className="mt-4 rounded border border-slate-200 bg-white p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-xs font-semibold text-slate-900">
-                        Empirical Grounding Layer Adequacy (Indicators, Claims, Signposts &amp; Trends)
-                      </h3>
-                      <span
-                        className={`font-mono text-[11px] font-semibold ${
-                          data.empirical_layer.summary_status === "adequate"
-                            ? "text-emerald-700"
-                            : data.empirical_layer.summary_status === "partial"
-                            ? "text-indigo-700"
-                            : "text-amber-700"
-                        }`}
-                      >
-                        overall={data.empirical_layer.summary_status} ·{" "}
-                        {data.empirical_layer.observations_count ??
-                          data.quantitative_observations?.length ??
-                          0}{" "}
-                        obs
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11px] text-slate-600">
-                      {data.empirical_layer.note}
-                    </p>
-                    <div className="mt-3 overflow-x-auto rounded border border-slate-200">
-                      <table className="w-full text-left text-xs">
-                        <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                          <tr>
-                            <th className="px-3 py-1.5 font-medium">Artifact</th>
-                            <th className="px-3 py-1.5 font-medium">Name / Statement</th>
-                            <th className="px-3 py-1.5 text-right font-medium">State</th>
-                            <th className="px-3 py-1.5 font-medium">Diagnostic Detail</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {data.empirical_layer.indicators.map((ind) => (
-                            <tr key={ind.id}>
-                              <td className="px-3 py-1.5 font-mono text-[11px] text-slate-500">
-                                indicator
-                              </td>
-                              <td className="px-3 py-1.5 font-medium text-slate-900">
-                                {ind.name}
-                              </td>
-                              <td
-                                className={`px-3 py-1.5 text-right font-mono text-[11px] font-semibold ${
-                                  ind.adequacy === "adequate"
-                                    ? "text-emerald-700"
-                                    : ind.adequacy === "partial"
-                                    ? "text-indigo-700"
-                                    : "text-amber-700"
-                                }`}
-                              >
-                                {ind.adequacy}
-                              </td>
-                              <td className="px-3 py-1.5 text-[11px] text-slate-600">
-                                {ind.reason}
-                              </td>
-                            </tr>
-                          ))}
-                          {data.empirical_layer.claims.map((cl) => (
-                            <tr key={cl.id}>
-                              <td className="px-3 py-1.5 font-mono text-[11px] text-slate-500">
-                                claim
-                              </td>
-                              <td className="px-3 py-1.5 font-medium text-slate-900">
-                                {cl.statement}
-                              </td>
-                              <td className="px-3 py-1.5 text-right font-mono text-[11px] font-semibold text-amber-700">
-                                {cl.adequacy}
-                              </td>
-                              <td className="px-3 py-1.5 text-[11px] text-slate-600">
-                                {cl.verdict}
-                              </td>
-                            </tr>
-                          ))}
-                          {data.empirical_layer.signposts.map((sp) => (
-                            <tr key={sp.id}>
-                              <td className="px-3 py-1.5 font-mono text-[11px] text-slate-500">
-                                signpost
-                              </td>
-                              <td className="px-3 py-1.5 font-medium text-slate-900">
-                                {sp.signpost}
-                              </td>
-                              <td className="px-3 py-1.5 text-right font-mono text-[11px] font-semibold text-amber-700">
-                                {sp.status}
-                              </td>
-                              <td className="px-3 py-1.5 text-[11px] text-slate-600">
-                                {sp.threshold} (observed={sp.observed_signals})
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+              ) : (
+                <div className="space-y-2 rounded border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+                  <div className="flex flex-wrap gap-4 font-mono text-[11px] text-slate-800">
+                    <span>
+                      Manifest:{" "}
+                      <strong>
+                        {data.simulation_lab_summary.manifest.manifest_id}
+                      </strong>
+                    </span>
+                    <span>
+                      Config hash:{" "}
+                      <strong>
+                        {data.simulation_lab_summary.manifest.config_hash.slice(0, 12)}
+                      </strong>
+                    </span>
+                    <span>
+                      Seed/Replicates:{" "}
+                      <strong>
+                        {data.simulation_lab_summary.manifest.seed} /{" "}
+                        {data.simulation_lab_summary.manifest.replicates}
+                      </strong>
+                    </span>
+                    <span>
+                      Target mean:{" "}
+                      <strong>
+                        {data.simulation_lab_summary.replication_headline.target_mean.mean.toFixed(3)}
+                      </strong>{" "}
+                      (95% CI [
+                      {data.simulation_lab_summary.replication_headline.target_mean.ci95_low.toFixed(3)}
+                      ,{" "}
+                      {data.simulation_lab_summary.replication_headline.target_mean.ci95_high.toFixed(3)}
+                      ])
+                    </span>
                   </div>
-                )}
-
-                {data.external_validity && (
-                  <div className="mt-4 rounded border border-slate-200 bg-white p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-xs font-semibold text-slate-900">
-                        External Validity &amp; Foresight Scorecards (Brier Calibration)
-                      </h3>
-                      <span className="font-mono text-[11px] font-semibold text-indigo-700 tabular-nums">
-                        {data.external_validity.resolved_count} resolved ·{" "}
-                        {data.external_validity.open_count} open ·{" "}
-                        {data.external_validity.mean_brier_score !== null
-                          ? `Brier=${data.external_validity.mean_brier_score.toFixed(4)}`
-                          : data.external_validity.calibration_status}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11px] text-slate-600">
-                      {data.external_validity.note}
-                    </p>
-                    {data.external_validity.scorecards.length > 0 && (
-                      <div className="mt-3 overflow-x-auto rounded border border-slate-200">
-                        <table className="w-full text-left text-xs">
-                          <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                            <tr>
-                              <th className="px-3 py-1.5 font-medium">Question</th>
-                              <th className="px-3 py-1.5 font-medium">Target</th>
-                              <th className="px-3 py-1.5 text-right font-medium">Prob</th>
-                              <th className="px-3 py-1.5 font-medium">Status</th>
-                              <th className="px-3 py-1.5 text-right font-medium">Brier</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 text-[11px]">
-                            {data.external_validity.scorecards.map((card) => (
-                              <tr key={card.id}>
-                                <td className="px-3 py-1.5 font-medium text-slate-900">
-                                  {card.question}
-                                </td>
-                                <td className="px-3 py-1.5 font-mono text-slate-600">
-                                  {card.target_date}
-                                </td>
-                                <td className="px-3 py-1.5 text-right font-mono tabular-nums">
-                                  {card.forecast_prob.toFixed(2)}
-                                </td>
-                                <td className="px-3 py-1.5 font-mono">{card.status}</td>
-                                <td className="px-3 py-1.5 text-right font-mono tabular-nums">
-                                  {typeof card.brier_score === "number"
-                                    ? card.brier_score.toFixed(4)
-                                    : "—"}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
+                  <div className="text-[11px] text-slate-600">
+                    Top Morris drivers:{" "}
+                    {data.simulation_lab_summary.top_sensitivity
+                      .slice(0, 5)
+                      .map((r) => `${r.key} (mu*=${r.mu_star.toFixed(3)})`)
+                      .join(", ")}
                   </div>
-                )}
-
-                {data.provenance && (
-                  <div className="mt-4 rounded border border-slate-200 bg-slate-50 p-4 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-semibold text-slate-900">
-                        Report Provenance, Attribution & Reproducibility Manifest
-                      </h3>
-                      <span className="font-mono text-[11px] text-slate-600">
-                        Author: {data.provenance.attribution.author} · License:{" "}
-                        {data.provenance.attribution.license === "MIT"
-                          ? "MIT License"
-                          : data.provenance.attribution.license}
-                      </span>
-                    </div>
-                    <dl className="mt-2.5 grid grid-cols-1 gap-2 font-mono text-[11px] text-slate-700 sm:grid-cols-2">
-                      <div>
-                        <dt className="text-slate-500">Git Commit / Snapshot</dt>
-                        <dd>
-                          {data.provenance.git_commit} · {data.provenance.snapshot_id}
-                          {data.provenance.git_warning ? (
-                            <span className="mt-0.5 block text-[10.5px] text-amber-700">
-                              {data.provenance.git_warning}
-                            </span>
-                          ) : null}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-slate-500">Corpus SHA-256</dt>
-                        <dd className="break-all">{data.provenance.corpus_sha256}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-slate-500">Scenario Generator / LLM Config</dt>
-                        <dd>
-                          {data.provenance.config_model.config_source ?? "config/ollama.json"}=
-                          {data.provenance.config_model.provider}:{data.provenance.config_model.default_model} (T={data.provenance.config_model.temperature}, top_p={data.provenance.config_model.top_p}) ·{" "}
-                          {data.provenance.llm_runtime?.observed_summary ??
-                            `observed: ${data.provenance.observed_models
-                              .map((m) => `${m.model} (${m.scenarios_count})`)
-                              .join(", ")}`}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-slate-500">Corpus Date Ranges</dt>
-                        <dd>
-                          Signals: {data.provenance.signal_date_range.min ?? "—"} →{" "}
-                          {data.provenance.signal_date_range.max ?? "—"} | Scenarios:{" "}
-                          {data.provenance.scenario_date_range.min?.slice(0, 10) ?? "—"} →{" "}
-                          {data.provenance.scenario_date_range.max?.slice(0, 10) ?? "—"}
-                        </dd>
-                      </div>
-                    </dl>
-                    <div className="mt-2.5 border-t border-slate-200 pt-2 font-mono text-[10.5px] text-slate-600">
-                      Reproduce: {data.provenance.reproduction_steps.join(" -> ")}
-                    </div>
+                  <div className="text-[11px] text-slate-600">
+                    2D slice:{" "}
+                    {data.simulation_lab_summary.heatmap_summary.x_label} ×{" "}
+                    {data.simulation_lab_summary.heatmap_summary.y_label} (
+                    {data.simulation_lab_summary.heatmap_summary.resolution}×
+                    {data.simulation_lab_summary.heatmap_summary.resolution},{" "}
+                    {data.simulation_lab_summary.heatmap_summary.ridge_summary})
                   </div>
-                )}
-              </section>
-            )}
+                </div>
+              )}
+            </section>)}
+
+            {/* Section 12: Time-Series & Signal Dynamics Preview */}
+{config.includeTimeSeriesResearch&&(            <section className="space-y-3 border-t border-slate-200 pt-6">
+              <div>
+                <div className="font-mono text-[10px] font-semibold uppercase tracking-widest text-indigo-700">
+                  Section 12
+                </div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Time-Series &amp; Signal Dynamics
+                </h3>
+              </div>
+              {!data.time_series_dynamics ? (
+                <div className="rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
+                  Time-series dynamics summary not attached to this report payload.
+                </div>
+              ) : (
+                <div className="space-y-2 rounded border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+                  <div className="flex flex-wrap gap-4 font-mono text-[11px] text-slate-800">
+                    <span>
+                      Deduped:{" "}
+                      <strong>
+                        {data.time_series_dynamics.summary.total_deduplicated_signals}
+                      </strong>{" "}
+                      ({data.time_series_dynamics.summary.total_duplicates_excluded} dupes)
+                    </span>
+                    <span>
+                      Velocity:{" "}
+                      <strong>
+                        {data.time_series_dynamics.summary.velocity_count.slope_per_bucket >= 0
+                          ? "+"
+                          : ""}
+                        {data.time_series_dynamics.summary.velocity_count.slope_per_bucket.toFixed(2)}
+                        /bin
+                      </strong>{" "}
+                      ({data.time_series_dynamics.summary.velocity_count.direction})
+                    </span>
+                    <span>
+                      Changepoints:{" "}
+                      <strong>
+                        {data.time_series_dynamics.changepoints.length}
+                      </strong>
+                    </span>
+                    <span>
+                      Bias flags:{" "}
+                      <strong>
+                        {data.time_series_dynamics.feed_coverage_bias.length}
+                      </strong>
+                    </span>
+                    <span>
+                      Lag checks (verified_external):{" "}
+                      <strong>
+                        {data.time_series_dynamics.cross_correlations.length}
+                      </strong>{" "}
+                      ({data.time_series_dynamics.illustrative_seed_excluded_count} seed excluded)
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-600">
+                    Window: {data.time_series_dynamics.parameters.bucket} buckets ·{" "}
+                    {data.time_series_dynamics.parameters.window_days}d rolling ·{" "}
+                    range {data.time_series_dynamics.date_range.start ?? "--"} to{" "}
+                    {data.time_series_dynamics.date_range.end ?? "--"}
+                  </div>
+                </div>
+              )}
+            </section>)}
           </div>
           )}
         </div>

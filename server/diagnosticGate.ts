@@ -1,8 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
+import { getSourceGovernance, UNVERIFIED_SOURCE_REVIEW_STATUSES } from "./feedConnectors.ts";
 import type {
+  BoilerplateBreakdown,
+  BoilerplateMethodBreakdown,
+  BoilerplatePairBreakdown,
   DiagnosticGateAssessment,
   DiagnosticGateReason,
+  GenerationMethod,
   ParameterSetSignalLink,
   PublicationState,
   ScenarioRecord,
@@ -22,6 +27,8 @@ export interface DiagnosticGateConfig {
   top1_provenance_capture_max_pct: number;
   max_semantic_warnings_validated: number;
   max_boilerplate_rate_pct: number;
+  max_unverified_source_share_pct: number;
+  max_single_source_share_pct: number;
   advisory_min_n_eff: number;
   max_resample_attempts: number;
   min_resample_batch_count: number;
@@ -29,9 +36,11 @@ export interface DiagnosticGateConfig {
 
 const DEFAULT_GATE_CONFIG: DiagnosticGateConfig = {
   evidence_min_n_eff: 3.0,
-  top1_provenance_capture_max_pct: 40,
+  top1_provenance_capture_max_pct: 35,
   max_semantic_warnings_validated: 0,
   max_boilerplate_rate_pct: 10,
+  max_unverified_source_share_pct: 25,
+  max_single_source_share_pct: 30,
   advisory_min_n_eff: 10.0,
   max_resample_attempts: 2,
   min_resample_batch_count: 5,
@@ -53,26 +62,32 @@ export function resolveDiagnosticGateConfig(): DiagnosticGateConfig {
       top1_provenance_capture_max_pct: num(
         g.top1_provenance_capture_max_pct,
         DEFAULT_GATE_CONFIG.top1_provenance_capture_max_pct,
-        1
+        1,
       ),
       max_semantic_warnings_validated: Math.trunc(
-        num(
-          g.max_semantic_warnings_validated,
-          DEFAULT_GATE_CONFIG.max_semantic_warnings_validated,
-          0
-        )
+        num(g.max_semantic_warnings_validated, DEFAULT_GATE_CONFIG.max_semantic_warnings_validated, 0),
       ),
       max_boilerplate_rate_pct: num(
         g.max_boilerplate_rate_pct,
         DEFAULT_GATE_CONFIG.max_boilerplate_rate_pct,
-        0
+        0,
+      ),
+      max_unverified_source_share_pct: num(
+        g.max_unverified_source_share_pct,
+        DEFAULT_GATE_CONFIG.max_unverified_source_share_pct,
+        1,
+      ),
+      max_single_source_share_pct: num(
+        g.max_single_source_share_pct,
+        DEFAULT_GATE_CONFIG.max_single_source_share_pct,
+        1,
       ),
       advisory_min_n_eff: num(g.advisory_min_n_eff, DEFAULT_GATE_CONFIG.advisory_min_n_eff, 1),
       max_resample_attempts: Math.trunc(
-        num(g.max_resample_attempts, DEFAULT_GATE_CONFIG.max_resample_attempts, 1)
+        num(g.max_resample_attempts, DEFAULT_GATE_CONFIG.max_resample_attempts, 1),
       ),
       min_resample_batch_count: Math.trunc(
-        num(g.min_resample_batch_count, DEFAULT_GATE_CONFIG.min_resample_batch_count, 3)
+        num(g.min_resample_batch_count, DEFAULT_GATE_CONFIG.min_resample_batch_count, 3),
       ),
     };
   } catch {
@@ -148,10 +163,7 @@ export function extractFullSpaceProfile(s: ScenarioRecord): FullSpaceParameterPr
  * Full-space Gower mixed distance across all M = 30 parameter dimensions (16 numeric + 14 categorical).
  * Returns value in [0, 1].
  */
-export function gowerMixedDistance(
-  a: FullSpaceParameterProfile,
-  b: FullSpaceParameterProfile
-): number {
+export function gowerMixedDistance(a: FullSpaceParameterProfile, b: FullSpaceParameterProfile): number {
   const numCount = a.numeric.length;
   const catCount = a.categorical.length;
   const totalDims = numCount + catCount;
@@ -199,14 +211,8 @@ export function calibrateGowerBandwidth(referenceScenarios: ScenarioRecord[]): {
   }
   pairwise.sort((a, b) => a - b);
   const mid = Math.floor(pairwise.length / 2);
-  const medianDist =
-    pairwise.length % 2 === 0
-      ? (pairwise[mid - 1] + pairwise[mid]) / 2
-      : pairwise[mid];
-  const calibrated = Math.max(
-    MIN_GOWER_BANDWIDTH,
-    Math.min(MAX_GOWER_BANDWIDTH, medianDist * 0.16)
-  );
+  const medianDist = pairwise.length % 2 === 0 ? (pairwise[mid - 1] + pairwise[mid]) / 2 : pairwise[mid];
+  const calibrated = Math.max(MIN_GOWER_BANDWIDTH, Math.min(MAX_GOWER_BANDWIDTH, medianDist * 0.16));
   return {
     sigma: Math.round(calibrated * 10000) / 10000,
     median_distance: Math.round(medianDist * 10000) / 10000,
@@ -216,7 +222,7 @@ export function calibrateGowerBandwidth(referenceScenarios: ScenarioRecord[]): {
 
 export function computeEffectiveSampleSizeDetails(
   group: ScenarioRecord[],
-  referenceGroup?: ScenarioRecord[]
+  referenceGroup?: ScenarioRecord[],
 ): {
   n_eff: number;
   sigma: number;
@@ -232,10 +238,7 @@ export function computeEffectiveSampleSizeDetails(
       dimensions: 30,
     };
   }
-  const ref =
-    referenceGroup && referenceGroup.length >= Math.max(4, group.length)
-      ? referenceGroup
-      : group;
+  const ref = referenceGroup && referenceGroup.length >= Math.max(4, group.length) ? referenceGroup : group;
   const cal = calibrateGowerBandwidth(ref);
   const profiles = group.map(extractFullSpaceProfile);
   const twoSigmaSq = 2 * cal.sigma * cal.sigma;
@@ -263,7 +266,7 @@ export function computeEffectiveSampleSizeDetails(
  */
 export function computeEffectiveSampleSize(
   group: ScenarioRecord[],
-  referenceGroup?: ScenarioRecord[]
+  referenceGroup?: ScenarioRecord[],
 ): number {
   return computeEffectiveSampleSizeDetails(group, referenceGroup).n_eff;
 }
@@ -296,19 +299,20 @@ export function evaluateDiagnosticGate(input: {
   const valSettings = loadValidationSettings();
   const batchDuplicateThreshold = valSettings.semantic.batch_duplicate_threshold;
 
-  const scenarios = input.scenarios ?? [];
+  const rawScenarios = input.scenarios ?? [];
+  const controlledScenarios = rawScenarios.filter((s) => s.generation_method === "controlled");
+  const scenarios = rawScenarios.filter((s) => s.generation_method !== "controlled");
+  const isPureControlledBatch =
+    rawScenarios.length > 0 && controlledScenarios.length === rawScenarios.length;
   const totalScenarios = scenarios.length;
-  const validatedSet = new Set(
-    scenarios.filter((s) => s.status === "validated").map((s) => s.id)
-  );
+  const validatedSet = new Set(scenarios.filter((s) => s.status === "validated").map((s) => s.id));
   const validatedScenarios = validatedSet.size;
   const rejectedScenarios = scenarios.filter((s) => s.status === "rejected").length;
   const evScenarios = scenarios.filter((s) => s.generation_method === "evidence_based");
   const evidenceScenarios = evScenarios.length;
 
   const batchNEff = computeEffectiveSampleSize(scenarios);
-  const evidenceNEff =
-    evidenceScenarios > 0 ? computeEffectiveSampleSize(evScenarios, scenarios) : null;
+  const evidenceNEff = evidenceScenarios > 0 ? computeEffectiveSampleSize(evScenarios, scenarios) : null;
 
   // Provenance capture across target scenarios
   const scenarioIdSet = new Set(scenarios.map((s) => s.id));
@@ -334,7 +338,7 @@ export function evaluateDiagnosticGate(input: {
   let scenariosWithProvenance = 0;
   for (const sc of targetProvenanceScenarios) {
     const embedded = sc.linked_signals ?? [];
-    let ids: string[] = [];
+    let ids: string[];
     if (embedded.length > 0) {
       ids = embedded.map((l) => {
         if (l.title) signalTitleLookup.set(l.signal_id, l.title);
@@ -342,7 +346,7 @@ export function evaluateDiagnosticGate(input: {
       });
     } else {
       const fromSc = scSignalsByScenario.get(sc.id) ?? [];
-      ids = fromSc.length > 0 ? fromSc : paramSignalsByPs.get(sc.parameter_set_id) ?? [];
+      ids = fromSc.length > 0 ? fromSc : (paramSignalsByPs.get(sc.parameter_set_id) ?? []);
     }
     const uniqIds = new Set(ids);
     if (uniqIds.size > 0) {
@@ -364,21 +368,16 @@ export function evaluateDiagnosticGate(input: {
     }
   }
   const top1Title = top1SignalId
-    ? signalMap.get(top1SignalId)?.title ??
-      signalTitleLookup.get(top1SignalId) ??
-      top1SignalId
+    ? (signalMap.get(top1SignalId)?.title ?? signalTitleLookup.get(top1SignalId) ?? top1SignalId)
     : null;
   const cohortSizeForProvenance = evIdSet.size > 0 ? evIdSet.size : totalScenarios;
-  const captureDenom =
-    scenariosWithProvenance > 0 ? scenariosWithProvenance : cohortSizeForProvenance;
+  const captureDenom = scenariosWithProvenance > 0 ? scenariosWithProvenance : cohortSizeForProvenance;
   const top1CapturePct =
-    captureDenom > 0 && top1Count > 0
-      ? ROUND1((Math.min(top1Count, captureDenom) / captureDenom) * 100)
-      : 0;
+    captureDenom > 0 && top1Count > 0 ? ROUND1((Math.min(top1Count, captureDenom) / captureDenom) * 100) : 0;
 
   // Semantic warnings on validated scenarios (inspect final validation iteration per stage)
   const validationResults = (input.validationResults ?? []).filter((vr) =>
-    scenarioIdSet.has(vr.scenario_id)
+    scenarioIdSet.has(vr.scenario_id),
   );
   const latestValidationByScenarioStage = new Map<string, ValidationRecord>();
   for (const vr of validationResults) {
@@ -392,6 +391,24 @@ export function evaluateDiagnosticGate(input: {
   let semanticWarningsOnValidated = 0;
   let nonSemanticWarningsOnValidated = 0;
   const boilerplateScenarioIds = new Set<string>();
+  const validationFlaggedScenarioIds = new Set<string>();
+  const proseCollisionScenarioIds = new Set<string>();
+  const wildcardCollisionScenarioIds = new Set<string>();
+  const unrelatedBoilerplateScenarioIds = new Set<string>();
+  const templatePaddedScenarioIds = new Set<string>();
+
+  const hasTemplatePaddingRecord = (meta: unknown): boolean => {
+    if (!meta || typeof meta !== "object") return false;
+    const sources = (meta as Record<string, unknown>).repair_sources;
+    if (!sources || typeof sources !== "object") return false;
+    return Object.values(sources as Record<string, unknown>).some((v) => v === "template_padding");
+  };
+
+  for (const sc of scenarios) {
+    if (hasTemplatePaddingRecord(sc.assembled_data?.validation)) {
+      templatePaddedScenarioIds.add(sc.id);
+    }
+  }
 
   for (const vr of latestValidationByScenarioStage.values()) {
     if (vr.validation_stage === "semantic" && validatedSet.has(vr.scenario_id)) {
@@ -399,16 +416,35 @@ export function evaluateDiagnosticGate(input: {
     } else if (validatedSet.has(vr.scenario_id)) {
       nonSemanticWarningsOnValidated += vr.warnings.length;
     }
-    const hasBoilerplateFlag = [...vr.errors, ...vr.warnings].some(
-      (issue) =>
-        issue.code === "BATCH_BOILERPLATE_DUPLICATE" ||
-        issue.code === "BATCH_DUPLICATE_WILDCARDS"
-    );
-    if (hasBoilerplateFlag) {
+    if (hasTemplatePaddingRecord(vr.execution_metadata)) {
+      templatePaddedScenarioIds.add(vr.scenario_id);
+    }
+    const issues = [...vr.errors, ...vr.warnings];
+    const hasProseFlag = issues.some((issue) => issue.code === "BATCH_BOILERPLATE_DUPLICATE");
+    const hasWildcardFlag = issues.some((issue) => issue.code === "BATCH_DUPLICATE_WILDCARDS");
+    if (hasProseFlag || hasWildcardFlag) {
       boilerplateScenarioIds.add(vr.scenario_id);
+      validationFlaggedScenarioIds.add(vr.scenario_id);
+      if (hasProseFlag) proseCollisionScenarioIds.add(vr.scenario_id);
+      if (hasWildcardFlag) wildcardCollisionScenarioIds.add(vr.scenario_id);
     }
   }
 
+  const pairBreakdown: BoilerplatePairBreakdown = {
+    total_colliding_pairs: 0,
+    parent_child_pairs: 0,
+    sibling_pairs: 0,
+    unrelated_pairs: 0,
+    same_experiment_pairs: 0,
+    cross_experiment_pairs: 0,
+    prose_only_pairs: 0,
+    wildcard_only_pairs: 0,
+    both_prose_and_wildcard_pairs: 0,
+  };
+
+  const lineage = new Set<string>();
+  const pairs: import("./types.ts").CollisionPair[] = [];
+  let duplicates = 0;
   // Pairwise cross-scenario boilerplate scan directly over scenario payloads:
   // - Intra-experiment (or batch scope): any single section or wildcard collision > batchDuplicateThreshold flags boilerplate.
   // - Cross-experiment (report scope): flag when >= 3 sections (or >= 2 sections + wildcards) collide, catching copied scenarios across experiments without falsely flagging independent template batches.
@@ -417,43 +453,154 @@ export function evaluateDiagnosticGate(input: {
       (sc) =>
         new Map(
           extractNarrativeSections(
-            (sc.assembled_data?.scenario ?? {}) as unknown as Record<string, unknown>
-          )
-        )
+            (sc.assembled_data?.scenario ?? {}) as unknown as Record<string, unknown>,
+          ),
+        ),
+    );
+    const parentSets = scenarios.map(
+      (sc) => new Set(Array.isArray(sc.parent_scenario_ids) ? sc.parent_scenario_ids : []),
     );
     for (let i = 0; i < totalScenarios; i += 1) {
       for (let j = i + 1; j < totalScenarios; j += 1) {
         const sameExperiment =
-          input.scope === "batch" ||
-          scenarios[i].experiment_id === scenarios[j].experiment_id;
-        let collidedSections = 0;
+          input.scope === "batch" || scenarios[i].experiment_id === scenarios[j].experiment_id;
+        const matched: { path: string; similarity: number }[] = [];
+        let identical = sectionMaps[i].size === sectionMaps[j].size && sectionMaps[i].size > 0;
+        let near = identical && sectionMaps[i].size >= 4;
         for (const [secPath, txtA] of sectionMaps[i].entries()) {
           const txtB = sectionMaps[j].get(secPath);
-          if (!txtB) continue;
-          if (computeSectionSimilarity(txtA, txtB) > batchDuplicateThreshold) {
-            collidedSections += 1;
-            if (sameExperiment) break;
-          }
+          const similarity = txtB ? computeSectionSimilarity(txtA, txtB) : 0;
+          identical &&= !!txtB && txtA.trim().toLowerCase() === txtB.trim().toLowerCase();
+          near &&= similarity >= 0.98;
+          if (similarity > batchDuplicateThreshold) matched.push({ path: secPath, similarity });
         }
         const wSim = computeWildcardSimilarity(
           scenarios[i].assembled_data?.scenario?.wildcards,
-          scenarios[j].assembled_data?.scenario?.wildcards
+          scenarios[j].assembled_data?.scenario?.wildcards,
         );
+        const collidedSections = matched.length;
         const wildcardCollided = wSim > batchDuplicateThreshold;
+        const proseCollided = sameExperiment
+          ? collidedSections >= 1
+          : collidedSections >= 3 || (collidedSections >= 2 && wildcardCollided);
         const isPairBoilerplate = sameExperiment
           ? collidedSections >= 1 || wildcardCollided
           : collidedSections >= 3 || (collidedSections >= 2 && wildcardCollided);
-        if (isPairBoilerplate) {
-          boilerplateScenarioIds.add(scenarios[i].id);
-          boilerplateScenarioIds.add(scenarios[j].id);
+        if (isPairBoilerplate || identical || near) {
+          const idA = scenarios[i].id;
+          const idB = scenarios[j].id;
+          boilerplateScenarioIds.add(idA);
+          boilerplateScenarioIds.add(idB);
+          pairBreakdown.total_colliding_pairs += 1;
+
+          if (sameExperiment) {
+            pairBreakdown.same_experiment_pairs += 1;
+          } else {
+            pairBreakdown.cross_experiment_pairs += 1;
+          }
+
+          if (proseCollided && wildcardCollided) {
+            pairBreakdown.both_prose_and_wildcard_pairs += 1;
+          } else if (proseCollided) {
+            pairBreakdown.prose_only_pairs += 1;
+          } else {
+            pairBreakdown.wildcard_only_pairs += 1;
+          }
+
+          if (proseCollided) {
+            proseCollisionScenarioIds.add(idA);
+            proseCollisionScenarioIds.add(idB);
+          }
+          if (wildcardCollided) {
+            wildcardCollisionScenarioIds.add(idA);
+            wildcardCollisionScenarioIds.add(idB);
+          }
+
+          const isParentChild = parentSets[i].has(idB) || parentSets[j].has(idA);
+          const isSibling = !isParentChild && [...parentSets[i]].some((pid) => parentSets[j].has(pid));
+          if (isParentChild || isSibling) {
+            lineage.add(idA);
+            lineage.add(idB);
+          }
+          if (identical || near) duplicates++;
+          pairs.push({
+            scenario_a_id: idA,
+            scenario_b_id: idB,
+            scenario_a_title: scenarios[i].title,
+            scenario_b_title: scenarios[j].title,
+            experiment_a_id: scenarios[i].experiment_id,
+            experiment_b_id: scenarios[j].experiment_id,
+            same_experiment: scenarios[i].experiment_id === scenarios[j].experiment_id,
+            relationship: isParentChild ? "parent_child" : isSibling ? "sibling" : "unrelated",
+            prose_collided: proseCollided,
+            wildcard_collided: wildcardCollided,
+            wildcard_similarity: wSim,
+            matched_sections: matched,
+            max_similarity: Math.max(wSim, ...matched.map((m) => m.similarity)),
+            exact_duplicate: identical,
+            near_duplicate: near && !identical,
+            contributes_to_hard_gate: identical || near || !(isParentChild || isSibling),
+          });
+          if (pairs.length > 100) {
+            let min = 100;
+            for (let k = 99; k >= 0; k--) if (pairs[k].max_similarity < pairs[min].max_similarity) min = k;
+            pairs.splice(min, 1);
+          }
+          if (isParentChild) {
+            pairBreakdown.parent_child_pairs += 1;
+          } else if (isSibling) {
+            pairBreakdown.sibling_pairs += 1;
+          } else {
+            pairBreakdown.unrelated_pairs += 1;
+            unrelatedBoilerplateScenarioIds.add(idA);
+            unrelatedBoilerplateScenarioIds.add(idB);
+          }
         }
       }
     }
   }
 
   const boilerplateScenarios = boilerplateScenarioIds.size;
-  const boilerplateRatePct =
-    totalScenarios > 0 ? ROUND1((boilerplateScenarios / totalScenarios) * 100) : 0;
+  const boilerplateRatePct = totalScenarios > 0 ? ROUND1((boilerplateScenarios / totalScenarios) * 100) : 0;
+
+  const methods: readonly GenerationMethod[] = [
+    "speculative",
+    "evidence_based",
+    "genetic",
+    "multi_asi",
+    "controlled",
+  ];
+  const byMethod = {} as Record<GenerationMethod, BoilerplateMethodBreakdown>;
+  for (const method of methods) {
+    const subset =
+      method === "controlled"
+        ? controlledScenarios
+        : scenarios.filter((s) => s.generation_method === method);
+    const total = subset.length;
+    const bp = subset.filter((s) => boilerplateScenarioIds.has(s.id)).length;
+    const padded = subset.filter((s) => templatePaddedScenarioIds.has(s.id)).length;
+    const prose = subset.filter((s) => proseCollisionScenarioIds.has(s.id)).length;
+    const wildcard = subset.filter((s) => wildcardCollisionScenarioIds.has(s.id)).length;
+    const valFlagged = subset.filter((s) => validationFlaggedScenarioIds.has(s.id)).length;
+    byMethod[method] = {
+      total_scenarios: total,
+      boilerplate_scenarios: bp,
+      boilerplate_rate_pct: total > 0 ? ROUND1((bp / total) * 100) : 0,
+      template_padded_scenarios: padded,
+      prose_collision_scenarios: prose,
+      wildcard_collision_scenarios: wildcard,
+      validation_flagged_scenarios: valFlagged,
+    };
+  }
+  const boilerplateBreakdown: BoilerplateBreakdown = {
+    by_method: byMethod,
+    pairs: pairBreakdown,
+    template_padded_scenarios: templatePaddedScenarioIds.size,
+    template_padded_in_boilerplate: [...templatePaddedScenarioIds].filter((id) =>
+      boilerplateScenarioIds.has(id),
+    ).length,
+    unrelated_boilerplate_scenarios: unrelatedBoilerplateScenarioIds.size,
+  };
 
   // Evaluate blocking and advisory gate rules
   const blockingReasons: DiagnosticGateReason[] = [];
@@ -470,11 +617,7 @@ export function evaluateDiagnosticGate(input: {
       operator: "<",
       message: `Evidence cohort effective sample size n_eff=${evidenceNEff.toFixed(1)} is below the publication minimum of ${cfg.evidence_min_n_eff.toFixed(1)} (near-replicate clustering).`,
     });
-  } else if (
-    input.scope === "batch" &&
-    totalScenarios >= 3 &&
-    batchNEff < cfg.evidence_min_n_eff
-  ) {
+  } else if (input.scope === "batch" && totalScenarios >= 3 && batchNEff < cfg.evidence_min_n_eff) {
     blockingReasons.push({
       code: "BATCH_COHORT_LOW_N_EFF",
       metric: "cohort_n_eff",
@@ -494,10 +637,11 @@ export function evaluateDiagnosticGate(input: {
       code: "EVIDENCE_LOW_SAMPLE_COUNT",
       metric: "batch_sample_size",
       severity: "advisory",
+      reason_class: "sample_size_only",
       observed: evidenceScenarios,
       threshold: 3,
       operator: "<",
-      message: `Evidence sample count (${evidenceScenarios}) is below 3, mathematically capping n_eff (${evidenceNEff.toFixed(1)}) below ${cfg.evidence_min_n_eff.toFixed(1)}.`,
+      message: `Batch has ${evidenceScenarios} evidence scenario${evidenceScenarios === 1 ? "" : "s"}, below the 3-scenario minimum; n_eff (${evidenceNEff.toFixed(1)}) cannot reach ${cfg.evidence_min_n_eff.toFixed(1)} regardless of scenario quality. Run a larger batch (at least ${cfg.min_resample_batch_count} scenarios).`,
     });
   }
 
@@ -511,6 +655,7 @@ export function evaluateDiagnosticGate(input: {
       code: "EVIDENCE_COHORT_ADVISORY_N_EFF",
       metric: "evidence_n_eff",
       severity: "advisory",
+      reason_class: "quality",
       observed: evidenceNEff,
       threshold: cfg.advisory_min_n_eff,
       operator: "<",
@@ -549,24 +694,36 @@ export function evaluateDiagnosticGate(input: {
     });
   }
 
-  // 4. Cross-scenario boilerplate rate maximum
-  if (boilerplateRatePct > cfg.max_boilerplate_rate_pct) {
+  const unrelatedRate = (100 * unrelatedBoilerplateScenarioIds.size) / (totalScenarios || 1);
+  const lineageRate = (100 * lineage.size) / (totalScenarios || 1);
+  if (unrelatedRate > cfg.max_boilerplate_rate_pct) {
     blockingReasons.push({
       code: "BOILERPLATE_RATE_EXCEEDED",
-      metric: "boilerplate_rate_pct",
+      metric: "unrelated_boilerplate_rate_pct",
       severity: "blocking",
-      observed: boilerplateRatePct,
+      observed: unrelatedRate,
       threshold: cfg.max_boilerplate_rate_pct,
       operator: ">",
-      message: `Cross-scenario boilerplate collision rate is ${boilerplateRatePct.toFixed(1)}% (${boilerplateScenarios}/${totalScenarios} scenarios > ${(batchDuplicateThreshold * 100).toFixed(0)}% similar), exceeding the ${cfg.max_boilerplate_rate_pct}% maximum.`,
+      message: `Unrelated boilerplate affects ${unrelatedBoilerplateScenarioIds.size}/${totalScenarios} scenarios (${unrelatedRate.toFixed(2)}%, maximum ${cfg.max_boilerplate_rate_pct}%).`,
     });
   }
+  if (duplicates)
+    blockingReasons.push({
+      code: "DUPLICATE_NARRATIVE",
+      metric: "duplicate_pairs",
+      severity: "blocking",
+      observed: duplicates,
+      threshold: 0,
+      operator: ">",
+      message: `${duplicates} complete or near-identical narrative pairs across all relationships.`,
+    });
 
   if (rejectedScenarios > 0) {
     flagReasons.push({
       code: "BATCH_HAS_REJECTED_SCENARIOS",
       metric: "rejected_scenarios",
       severity: "advisory",
+      reason_class: "quality",
       observed: rejectedScenarios,
       threshold: 0,
       operator: ">",
@@ -579,6 +736,7 @@ export function evaluateDiagnosticGate(input: {
       code: "NON_SEMANTIC_WARNINGS_PRESENT",
       metric: "semantic_warnings_validated",
       severity: "advisory",
+      reason_class: "quality",
       observed: nonSemanticWarningsOnValidated,
       threshold: 0,
       operator: ">",
@@ -586,12 +744,60 @@ export function evaluateDiagnosticGate(input: {
     });
   }
 
+  // 5. Per-source unverified feed cap (report scope with >= 10 signals)
+  const gateSignals = input.signals ?? [];
+  const UNVERIFIED_STATUSES = UNVERIFIED_SOURCE_REVIEW_STATUSES;
+  let unverifiedCount = 0;
+  const unverifiedBySource = new Map<string, number>();
+  for (const sig of gateSignals) {
+    const gov = getSourceGovernance(sig.source_name);
+    if (UNVERIFIED_STATUSES.has(gov.review_status)) {
+      unverifiedCount += 1;
+      const key = sig.source_name || "unknown";
+      unverifiedBySource.set(key, (unverifiedBySource.get(key) ?? 0) + 1);
+    }
+  }
+  let top1UnverifiedSource: string | null = null;
+  let top1UnverifiedCount = 0;
+  for (const [src, cnt] of unverifiedBySource.entries()) {
+    if (cnt > top1UnverifiedCount) {
+      top1UnverifiedCount = cnt;
+      top1UnverifiedSource = src;
+    }
+  }
+  const unverifiedSourceSharePct =
+    gateSignals.length > 0 ? ROUND1((unverifiedCount / gateSignals.length) * 100) : 0;
+  const top1UnverifiedSourceSharePct =
+    gateSignals.length > 0 ? ROUND1((top1UnverifiedCount / gateSignals.length) * 100) : 0;
+
+  if (input.scope === "report" && gateSignals.length >= 10) {
+    if (unverifiedSourceSharePct > cfg.max_unverified_source_share_pct) {
+      flagReasons.push({
+        code: "UNVERIFIED_SOURCE_SHARE_EXCEEDED",
+        metric: "unverified_source_share_pct",
+        severity: "advisory",
+        reason_class: "governance",
+        observed: unverifiedSourceSharePct,
+        threshold: cfg.max_unverified_source_share_pct,
+        operator: ">",
+        message: `Unverified/crowd/code-artifact signals represent ${unverifiedSourceSharePct.toFixed(1)}% (${unverifiedCount}/${gateSignals.length}) of the corpus, exceeding the ${cfg.max_unverified_source_share_pct}% cap (top unverified source: ${top1UnverifiedSource ?? "n/a"} at ${top1UnverifiedSourceSharePct.toFixed(1)}%).`,
+      });
+    } else if (top1UnverifiedSource && top1UnverifiedSourceSharePct > cfg.max_single_source_share_pct) {
+      flagReasons.push({
+        code: "SINGLE_UNVERIFIED_SOURCE_CAP_EXCEEDED",
+        metric: "unverified_source_share_pct",
+        severity: "advisory",
+        reason_class: "governance",
+        observed: top1UnverifiedSourceSharePct,
+        threshold: cfg.max_single_source_share_pct,
+        operator: ">",
+        message: `Unverified source "${top1UnverifiedSource}" represents ${top1UnverifiedSourceSharePct.toFixed(1)}% (${top1UnverifiedCount}/${gateSignals.length}) of signals, exceeding the ${cfg.max_single_source_share_pct}% per-source cap.`,
+      });
+    }
+  }
+
   const publicationState: PublicationState =
-    blockingReasons.length > 0
-      ? "blocked"
-      : flagReasons.length > 0
-      ? "flagged"
-      : "cleared";
+    blockingReasons.length > 0 ? "blocked" : flagReasons.length > 0 ? "flagged" : "cleared";
 
   const hasEvidence = evidenceScenarios > 0;
   const canResample = hasEvidence && (publicationState === "blocked" || publicationState === "flagged");
@@ -605,9 +811,22 @@ export function evaluateDiagnosticGate(input: {
       top1_provenance_capture_max_pct: cfg.top1_provenance_capture_max_pct,
       max_semantic_warnings_validated: cfg.max_semantic_warnings_validated,
       max_boilerplate_rate_pct: cfg.max_boilerplate_rate_pct,
+      max_unverified_source_share_pct: cfg.max_unverified_source_share_pct,
+      max_single_source_share_pct: cfg.max_single_source_share_pct,
       advisory_min_n_eff: cfg.advisory_min_n_eff,
     },
+    colliding_pairs: pairs.sort((a, b) => b.max_similarity - a.max_similarity),
+    colliding_pairs_total: pairBreakdown.total_colliding_pairs,
+    colliding_pairs_truncated: pairBreakdown.total_colliding_pairs > pairs.length,
+    similarity_algorithm_version: "quantity-jaccard-v2",
+    ...(lineage.size
+      ? {
+          lineage_warning: `Shared sections affect ${lineage.size} related scenarios. Review inherited prose.`,
+        }
+      : {}),
     metrics: {
+      unrelated_boilerplate_rate_pct: ROUND1(unrelatedRate),
+      lineage_boilerplate_rate_pct: ROUND1(lineageRate),
       total_scenarios: totalScenarios,
       validated_scenarios: validatedScenarios,
       rejected_scenarios: rejectedScenarios,
@@ -620,6 +839,16 @@ export function evaluateDiagnosticGate(input: {
       semantic_warnings_on_validated: semanticWarningsOnValidated,
       boilerplate_scenarios: boilerplateScenarios,
       boilerplate_rate_pct: boilerplateRatePct,
+      boilerplate_breakdown: boilerplateBreakdown,
+      unverified_source_share_pct: unverifiedSourceSharePct,
+      top1_unverified_source: top1UnverifiedSource,
+      top1_unverified_source_share_pct: top1UnverifiedSourceSharePct,
+      ...(controlledScenarios.length > 0
+        ? { controlled_scenarios_excluded: controlledScenarios.length }
+        : {}),
+      ...(isPureControlledBatch
+        ? { empirical_coverage_label: "researcher-controlled / non-empirical" }
+        : {}),
     },
     blocking_reasons: blockingReasons,
     flag_reasons: flagReasons,

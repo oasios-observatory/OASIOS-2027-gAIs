@@ -2,20 +2,28 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { evaluateDiagnosticGate } from "./diagnosticGate.ts";
+import { classifyScenarioResearchQuestions } from "./researchQuestionOntology.ts";
+import { computeScenarioReproducibilityMetadata } from "./scenarioEngine.ts";
 import type {
   DiagnosticGateAssessment,
   ExperimentRecord,
   GenerationMethod,
   ParameterConfig,
-  ParameterSetRecord,
   ParameterSetSignalLink,
+  RepairSource,
   ScenarioPayload,
   ScenarioRecord,
   ScenarioSignalLink,
   SignalRecord,
   ValidationRecord,
 } from "./types.ts";
+import {
+  buildScenarioTrajectory,
+  buildUncertaintyQuantification,
+  type EvidenceDimensionSummaryInput,
+} from "./trajectoryEngine.ts";
 import { validateScenarioWithRepair } from "./validationEngine.ts";
+import { buildStructuredWildcards } from "./wildcardShockBuilder.ts";
 
 export interface ExperimentDefaultsConfig {
   default_population_size: number;
@@ -145,40 +153,176 @@ export function buildScenarioRecordWithValidation(input: {
   generatorVersion?: string;
   ollamaRequested: boolean;
   ollamaTargetModel: string | null;
+  ollamaTemperature?: number | null;
   ollamaFallbackTriggered: boolean;
   ollamaError: string | null;
   corpusSha256?: string | null;
   seed: number | null;
   parentScenarioIds?: string[];
   extraProvenance?: Record<string, unknown>;
+  evidenceSummary?: {
+    selected_count?: number;
+    dimension_summaries?: Record<string, EvidenceDimensionSummaryInput>;
+  } | null;
   peerPayloads?: ScenarioPayload[];
   timestamp?: string;
+  preRepromptPayload?: ScenarioPayload | null;
+  llmRepromptAttempts?: number;
+  llmRepromptFields?: string[];
+  llmRepromptRejectedFields?: string[];
 }): {
   scenario: ScenarioRecord;
   validationRecords: ValidationRecord[];
   finalPayload: ScenarioPayload;
 } {
+  const llmRepromptFields = Array.isArray(input.llmRepromptFields)
+    ? input.llmRepromptFields.filter((f): f is string => typeof f === "string" && f.length > 0)
+    : [];
+  const llmRepromptAttempts =
+    typeof input.llmRepromptAttempts === "number" &&
+    Number.isFinite(input.llmRepromptAttempts) &&
+    input.llmRepromptAttempts >= 0
+      ? Math.trunc(input.llmRepromptAttempts)
+      : 0;
+  const allowedProperNouns: string[] = [];
+  const multiAsiComp = (
+    input.extraProvenance as
+      | { multi_asi?: { asi_instances?: Array<{ codename?: string; sponsor_name?: string }> } }
+      | undefined
+  )?.multi_asi;
+  if (Array.isArray(multiAsiComp?.asi_instances)) {
+    for (const inst of multiAsiComp.asi_instances) {
+      if (typeof inst.codename === "string") allowedProperNouns.push(inst.codename);
+      if (typeof inst.sponsor_name === "string") allowedProperNouns.push(inst.sponsor_name);
+    }
+  }
+  const hasPreReprompt = Boolean(input.preRepromptPayload && llmRepromptFields.length > 0);
+  const preCheck = hasPreReprompt
+    ? validateScenarioWithRepair(input.preRepromptPayload!, input.parameters, {
+        maxCorrectionAttempts: 0,
+        peerPayloads: input.peerPayloads,
+        randomSeed: input.seed,
+        allowedProperNouns,
+      })
+    : null;
   const validation = validateScenarioWithRepair(input.payload, input.parameters, {
     peerPayloads: input.peerPayloads,
     randomSeed: input.seed,
+    allowedProperNouns,
   });
+  const combinedReports = preCheck
+    ? [
+        preCheck.reports[0],
+        ...validation.reports.map((report) => ({
+          ...report,
+          iteration: report.iteration + 1,
+          correction:
+            report.iteration === 0
+              ? {
+                  type: "targeted_llm_reprompt",
+                  attempt: 1,
+                  fields_changed: llmRepromptFields,
+                  repair_source: "llm_reprompt",
+                }
+              : report.correction,
+        })),
+      ]
+    : validation.reports;
+  const rawFirstPassPassed = preCheck
+    ? preCheck.rawFirstPassPassed
+    : validation.rawFirstPassPassed;
+  const attemptCount = preCheck ? validation.attemptCount + 1 : validation.attemptCount;
+  const fieldsChanged = preCheck
+    ? [...new Set([...llmRepromptFields, ...validation.fieldsChanged])]
+    : validation.fieldsChanged;
+  const repairSources: Record<string, RepairSource> = {};
+  for (const f of llmRepromptFields) {
+    repairSources[f] = "llm_reprompt";
+  }
+  for (const [f, src] of Object.entries(validation.repairSources)) {
+    repairSources[f] = src;
+  }
+  const llmRepromptsApplied = Object.values(repairSources).filter(
+    (s) => s === "llm_reprompt"
+  ).length;
+  const templatePaddingApplied = Object.values(repairSources).filter(
+    (s) => s === "template_padding"
+  ).length;
+  const repairsApplied = preCheck
+    ? validation.repairsApplied + llmRepromptFields.length
+    : validation.repairsApplied;
+  const substantiveRepairsApplied = preCheck
+    ? validation.substantiveRepairsApplied + llmRepromptFields.length
+    : validation.substantiveRepairsApplied;
+  const conflictTypes = preCheck
+    ? [...new Set([...preCheck.conflictTypes, ...validation.conflictTypes])]
+    : validation.conflictTypes;
+
   const finalScenario = validation.finalPayload;
   const now = input.timestamp ?? new Date().toISOString();
   const scenarioId = input.scenarioId || crypto.randomUUID();
   const passed = validation.passed;
 
+  const repro = computeScenarioReproducibilityMetadata(
+    input.parameters,
+    input.parameterSetId,
+    input.method,
+    input.seed
+  );
+
+  const ontologyTag = classifyScenarioResearchQuestions({
+    generation_method: input.method,
+    parameters: input.parameters as unknown as Record<string, any>,
+    linked_signal_ids: Array.isArray(input.extraProvenance?.linked_signal_ids)
+      ? (input.extraProvenance.linked_signal_ids as string[])
+      : undefined,
+    evidence_count:
+      typeof input.extraProvenance?.evidence_signal_count === "number"
+        ? input.extraProvenance.evidence_signal_count
+        : undefined,
+    research_question_ids: input.extraProvenance?.research_question_ids,
+    narrative_text: finalScenario.executive_summary,
+  });
+
   const provenance: Record<string, unknown> = {
     generator_class: input.generatorClass ?? "ScenarioGenerator",
     generator_version: input.generatorVersion ?? "0.1.0",
     random_seed: input.seed,
+    prompt_sha256: repro.prompt_sha256,
+    variation_persona: repro.variation_persona,
+    variation_lens: repro.variation_lens,
+    seed_hash: repro.seed_hash,
     ...(input.corpusSha256 !== undefined ? { corpus_sha256: input.corpusSha256 } : {}),
     ...(input.extraProvenance ?? {}),
+    research_question_ids: ontologyTag.research_question_ids,
+    ontology_status: ontologyTag.ontology_status,
     model_version: input.modelVersion,
     ollama_requested: input.ollamaRequested,
     ollama_target_model: input.ollamaTargetModel,
+    llm_temperature: input.ollamaTemperature ?? null,
     ollama_fallback_triggered: input.ollamaFallbackTriggered,
     ollama_error: input.ollamaError,
   };
+
+  const uncertaintyQuantification = buildUncertaintyQuantification({
+    parameters: input.parameters,
+    method: input.method,
+    evidenceSummary: input.evidenceSummary ?? null,
+    provenance,
+  });
+
+  const trajectory = buildScenarioTrajectory({
+    parameters: input.parameters,
+    uncertainty: uncertaintyQuantification,
+    createdAtIso: now,
+    provenance,
+  });
+
+  const structuredWildcards = buildStructuredWildcards(
+    input.parameters,
+    finalScenario.wildcards,
+    input.seed
+  );
 
   const scenario: ScenarioRecord = {
     id: scenarioId,
@@ -191,16 +335,27 @@ export function buildScenarioRecordWithValidation(input: {
     assembled_data: {
       scenario: finalScenario,
       provenance,
-      correction_attempts: validation.attemptCount,
+      correction_attempts: attemptCount,
       validation: {
         passed,
+        raw_first_pass_passed: rawFirstPassPassed,
+        post_repair_passed: passed,
         termination_reason: validation.terminationReason,
-        iterations: validation.reports.length,
-        attempt_count: validation.attemptCount,
-        repairs_applied: validation.repairsApplied,
-        fields_changed: validation.fieldsChanged,
-        conflict_types: validation.conflictTypes,
+        iterations: combinedReports.length,
+        attempt_count: attemptCount,
+        repairs_applied: repairsApplied,
+        metadata_repairs_applied: validation.metadataRepairsApplied,
+        substantive_repairs_applied: substantiveRepairsApplied,
+        rejected_colliding_repairs: validation.rejectedCollidingRepairs,
+        fields_changed: fieldsChanged,
+        repair_sources: repairSources,
+        llm_reprompts_applied: llmRepromptsApplied,
+        template_padding_applied: templatePaddingApplied,
+        conflict_types: conflictTypes,
       },
+      uncertainty_quantification: uncertaintyQuantification,
+      trajectory,
+      structured_wildcards: structuredWildcards,
     },
     generation_method: input.method,
     model_name: input.modelUsed,
@@ -209,6 +364,8 @@ export function buildScenarioRecordWithValidation(input: {
     schema_version: input.schemaVersion ?? "0.1.0",
     random_seed: input.seed,
     parent_scenario_ids: input.parentScenarioIds ?? [],
+    research_question_ids: ontologyTag.research_question_ids,
+    ontology_status: ontologyTag.ontology_status,
     status: passed ? "validated" : "rejected",
     created_at: now,
     updated_at: now,
@@ -216,7 +373,7 @@ export function buildScenarioRecordWithValidation(input: {
   };
 
   const validationRecords: ValidationRecord[] = [];
-  for (const report of validation.reports) {
+  for (const report of combinedReports) {
     for (const vr of report.results) {
       validationRecords.push({
         id: crypto.randomUUID(),
@@ -229,13 +386,23 @@ export function buildScenarioRecordWithValidation(input: {
         correction_iteration: report.iteration,
         execution_metadata: {
           duration_seconds: vr.duration_seconds,
-          attempt_count: validation.attemptCount,
-          repairs_applied: validation.repairsApplied,
-          fields_changed: validation.fieldsChanged,
-          conflict_types: validation.conflictTypes,
+          raw_first_pass_passed: rawFirstPassPassed,
+          post_repair_passed: passed,
+          attempt_count: attemptCount,
+          repairs_applied: repairsApplied,
+          metadata_repairs_applied: validation.metadataRepairsApplied,
+          substantive_repairs_applied: substantiveRepairsApplied,
+          rejected_colliding_repairs: validation.rejectedCollidingRepairs,
+          fields_changed: fieldsChanged,
+          repair_sources: repairSources,
+          llm_reprompt_attempts: llmRepromptAttempts,
+          llm_reprompts_applied: llmRepromptsApplied,
+          template_padding_applied: templatePaddingApplied,
+          conflict_types: conflictTypes,
           termination_reason: validation.terminationReason,
           model_used: input.modelUsed,
           model_version: input.modelVersion,
+          llm_temperature: input.ollamaTemperature ?? null,
           ollama_fallback_triggered: input.ollamaFallbackTriggered,
           ollama_error: input.ollamaError,
         },
@@ -309,3 +476,120 @@ export function attachDiagnosticGateToExperiment(input: {
   };
   return gate;
 }
+
+export interface DerivedLlmSettings {
+  use_ollama: boolean;
+  model: string | null;
+  temperature: number | null;
+}
+
+export interface ResolvedResampleLlmSettings {
+  use_ollama: boolean;
+  model: string | undefined;
+  temperature: number | null | undefined;
+  use_ollama_source: "inherited" | "explicit" | "default";
+  model_source: "inherited" | "explicit" | "default";
+  temperature_source: "inherited" | "explicit" | "default";
+  source_batch_use_ollama: boolean;
+  source_batch_model: string | null;
+}
+
+export function deriveLlmSettingsFromScenarios(
+  scenarios: Array<{ assembled_data?: { provenance?: Record<string, unknown> } }>
+): DerivedLlmSettings {
+  let useOllama = false;
+  const modelCounts = new Map<string, number>();
+  const tempCounts = new Map<number, number>();
+
+  for (const sc of scenarios) {
+    const prov = sc.assembled_data?.provenance;
+    if (!prov) continue;
+    if (prov.ollama_requested === true) {
+      useOllama = true;
+    }
+    if (typeof prov.ollama_target_model === "string" && prov.ollama_target_model.trim()) {
+      const m = prov.ollama_target_model.trim();
+      modelCounts.set(m, (modelCounts.get(m) ?? 0) + 1);
+    }
+    if (typeof prov.llm_temperature === "number" && Number.isFinite(prov.llm_temperature)) {
+      const t = prov.llm_temperature;
+      tempCounts.set(t, (tempCounts.get(t) ?? 0) + 1);
+    }
+  }
+
+  let topModel: string | null = null;
+  let topModelCount = 0;
+  for (const [m, count] of modelCounts.entries()) {
+    if (count > topModelCount) {
+      topModel = m;
+      topModelCount = count;
+    }
+  }
+
+  let topTemp: number | null = null;
+  let topTempCount = 0;
+  for (const [t, count] of tempCounts.entries()) {
+    if (count > topTempCount) {
+      topTemp = t;
+      topTempCount = count;
+    }
+  }
+
+  return {
+    use_ollama: useOllama,
+    model: topModel,
+    temperature: topTemp,
+  };
+}
+
+export function resolveResampleLlmSettings(
+  sourceScenarios: Array<{ assembled_data?: { provenance?: Record<string, unknown> } }>,
+  requested: {
+    useOllama?: boolean;
+    model?: string;
+    temperature?: number | null;
+  }
+): ResolvedResampleLlmSettings {
+  const hasSource = sourceScenarios.length > 0;
+  const derived = deriveLlmSettingsFromScenarios(sourceScenarios);
+
+  const hasExplicitUseOllama = requested.useOllama !== undefined;
+  const useOllama = hasExplicitUseOllama
+    ? requested.useOllama === true
+    : derived.use_ollama;
+  const useOllamaSource: ResolvedResampleLlmSettings["use_ollama_source"] =
+    hasExplicitUseOllama ? "explicit" : hasSource ? "inherited" : "default";
+
+  const hasExplicitModel =
+    requested.model !== undefined && requested.model.trim() !== "";
+  const effectiveModel = hasExplicitModel
+    ? requested.model!.trim()
+    : derived.model ?? undefined;
+  const modelSource: ResolvedResampleLlmSettings["model_source"] = hasExplicitModel
+    ? "explicit"
+    : derived.model !== null
+      ? "inherited"
+      : "default";
+
+  const hasExplicitTemp = requested.temperature !== undefined;
+  const effectiveTemp = hasExplicitTemp
+    ? requested.temperature
+    : derived.temperature;
+  const tempSource: ResolvedResampleLlmSettings["temperature_source"] = hasExplicitTemp
+    ? "explicit"
+    : derived.temperature !== null
+      ? "inherited"
+      : "default";
+
+  return {
+    use_ollama: useOllama,
+    model: effectiveModel,
+    temperature: effectiveTemp,
+    use_ollama_source: useOllamaSource,
+    model_source: modelSource,
+    temperature_source: tempSource,
+    source_batch_use_ollama: derived.use_ollama,
+    source_batch_model: derived.model,
+  };
+}
+

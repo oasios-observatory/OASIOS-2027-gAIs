@@ -70,7 +70,7 @@ service cloud.firestore {
         data.ownerId == userId &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
         data.description is string && data.description.size() <= 2000 &&
-        data.generation_method in ['speculative', 'evidence_based', 'genetic', 'multi_asi'] &&
+        data.generation_method in ['speculative', 'evidence_based', 'genetic', 'multi_asi', 'controlled'] &&
         data.status in ['pending', 'running', 'completed', 'failed'] &&
         data.random_seed is number &&
         data.created_at is string && data.created_at.size() <= 64 &&
@@ -105,7 +105,7 @@ service cloud.firestore {
         data.id == parameterSetId &&
         data.ownerId == userId &&
         isValidId(data.experiment_id) &&
-        data.generation_method in ['speculative', 'evidence_based', 'genetic', 'multi_asi'] &&
+        data.generation_method in ['speculative', 'evidence_based', 'genetic', 'multi_asi', 'controlled'] &&
         data.random_seed is number &&
         data.parameters is map &&
         data.generation_metadata is map &&
@@ -165,7 +165,7 @@ service cloud.firestore {
         data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
         data.summary is string && data.summary.size() <= 4000 &&
         data.narrative is string && data.narrative.size() <= 20000 &&
-        data.generation_method in ['speculative', 'evidence_based', 'genetic', 'multi_asi'] &&
+        data.generation_method in ['speculative', 'evidence_based', 'genetic', 'multi_asi', 'controlled'] &&
         data.model_name is string && data.model_name.size() <= 128 &&
         data.prompt_version is string && data.prompt_version.size() <= 32 &&
         data.random_seed is number &&
@@ -209,6 +209,7 @@ service cloud.firestore {
           'errors',
           'warnings',
           'correction_iteration',
+          'execution_metadata',
           'created_at',
           'createdAt'
         ]) &&
@@ -222,6 +223,7 @@ service cloud.firestore {
         isValidValidationIssuesList(data.errors) &&
         isValidValidationIssuesList(data.warnings) &&
         data.correction_iteration is number &&
+        (!('execution_metadata' in data) || (data.execution_metadata is map && data.execution_metadata.size() <= 40)) &&
         data.created_at is string && data.created_at.size() <= 64 &&
         data.createdAt == request.time;
     }
@@ -278,6 +280,58 @@ service cloud.firestore {
         data.createdAt == request.time;
     }
 
+    function isValidSourceGovernanceOverride(data, userId, slug) {
+      return data.keys().hasAll([
+          'slug',
+          'ownerId',
+          'review_status',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug',
+          'ownerId',
+          'review_status',
+          'display_name',
+          'license_terms',
+          'independence_group',
+          'editorial_note',
+          'verified_at',
+          'updatedAt'
+        ]) &&
+        data.slug == slug &&
+        data.ownerId == userId &&
+        data.review_status in [
+          'peer_reviewed_journal',
+          'government_regulatory_agency',
+          'standards_body_publication',
+          'independent_think_tank',
+          'benchmark_evaluation_org',
+          'verified_dataset_registry',
+          'editorial_journalism',
+          'expert_moderated_forum',
+          'analyst_curated_newsletter',
+          'academic_lab_blog',
+          'preprint_unreviewed',
+          'community_curated',
+          'open_source_maintainer_release',
+          'technical_documentation',
+          'vendor_primary_disclosure',
+          'vendor_research_blog',
+          'regulatory_filing_or_earnings',
+          'crowd_submitted_unverified',
+          'prediction_market_signal',
+          'unreviewed_code_artifact',
+          'social_media_unverified',
+          'unverified_external'
+        ] &&
+        (!('display_name' in data) || (data.display_name is string && data.display_name.size() <= 160)) &&
+        (!('license_terms' in data) || (data.license_terms is string && data.license_terms.size() <= 240)) &&
+        (!('independence_group' in data) || (data.independence_group is string && data.independence_group.size() <= 120)) &&
+        (!('editorial_note' in data) || (data.editorial_note is string && data.editorial_note.size() <= 500)) &&
+        (!('verified_at' in data) || (data.verified_at is string && data.verified_at.size() <= 64)) &&
+        data.updatedAt == request.time;
+    }
+
     function isValidFeedConfig(data, userId, feedId) {
       return data.keys().hasAll([
           'id',
@@ -323,6 +377,7 @@ service cloud.firestore {
           'Research Labs',
           'Tech & AI News',
           'Academic & Preprints',
+          'All Rights Reserved',
           'Custom Feeds'
         ] &&
         data.kind in [
@@ -370,6 +425,7 @@ service cloud.firestore {
           'source_name',
           'source_url',
           'note',
+          'data_origin',
           'created_at',
           'createdAt'
         ]) &&
@@ -387,6 +443,7 @@ service cloud.firestore {
         data.source_name is string && data.source_name.size() >= 1 && data.source_name.size() <= 200 &&
         data.source_url is string && data.source_url.size() <= 1000 &&
         data.note is string && data.note.size() <= 600 &&
+        (!('data_origin' in data) || data.data_origin in ['verified_external', 'illustrative_seed']) &&
         data.created_at is string && data.created_at.size() <= 64 &&
         data.createdAt == request.time;
     }
@@ -418,6 +475,9 @@ service cloud.firestore {
           'forecast_prob',
           'status',
           'resolution_note',
+          'entered_at',
+          'forecast_origin',
+          'evidence_ref',
           'brier_score',
           'created_at',
           'updated_at',
@@ -433,6 +493,9 @@ service cloud.firestore {
         data.forecast_prob is number && data.forecast_prob >= 0.01 && data.forecast_prob <= 0.99 &&
         data.status in ['open', 'resolved_yes', 'resolved_no', 'ambiguous'] &&
         data.resolution_note is string && data.resolution_note.size() <= 600 &&
+        (!('entered_at' in data) || (data.entered_at is string && data.entered_at.size() >= 10 && data.entered_at.size() <= 64)) &&
+        (!('forecast_origin' in data) || data.forecast_origin in ['prospective', 'retrospective', 'imported']) &&
+        (!('evidence_ref' in data) || data.evidence_ref == null || (data.evidence_ref is string && data.evidence_ref.size() <= 500)) &&
         (data.brier_score == null || (data.brier_score is number && data.brier_score >= 0 && data.brier_score <= 1)) &&
         data.created_at is string && data.created_at.size() <= 64 &&
         data.updated_at is string && data.updated_at.size() <= 64 &&
@@ -524,6 +587,7 @@ service cloud.firestore {
           incoming().builtin == existing().builtin &&
           incoming().diff(existing()).affectedKeys().hasOnly([
             'enabled',
+            'category',
             'last_synced_at',
             'last_status',
             'last_error',
@@ -532,9 +596,7 @@ service cloud.firestore {
             'last_duplicate_count',
             'updatedAt'
           ]);
-        allow delete: if isWorkspaceOwner(userId) &&
-          isValidId(feedId) &&
-          existing().builtin == false;
+        allow delete: if isWorkspaceOwner(userId) && isValidId(feedId);
       }
 
       match /empiricalObservations/{observationId} {
@@ -566,6 +628,9 @@ service cloud.firestore {
           incoming().forecast_prob == existing().forecast_prob &&
           incoming().created_at == existing().created_at &&
           incoming().createdAt == existing().createdAt &&
+          (!('entered_at' in existing()) || incoming().entered_at == existing().entered_at) &&
+          (!('forecast_origin' in existing()) || incoming().forecast_origin == existing().forecast_origin) &&
+          (!('evidence_ref' in existing()) || incoming().evidence_ref == existing().evidence_ref) &&
           incoming().diff(existing()).affectedKeys().hasOnly([
             'status',
             'resolution_note',
@@ -574,6 +639,20 @@ service cloud.firestore {
             'updatedAt'
           ]);
         allow delete: if isWorkspaceOwner(userId) && isValidId(scorecardId);
+      }
+
+      match /sourceGovernance/{slug} {
+        allow get: if isWorkspaceOwner(userId) && isValidId(slug);
+        allow list: if isWorkspaceOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isWorkspaceOwner(userId) &&
+          isValidId(slug) &&
+          isValidSourceGovernanceOverride(incoming(), userId, slug);
+        allow update: if isWorkspaceOwner(userId) &&
+          isValidId(slug) &&
+          isValidSourceGovernanceOverride(incoming(), userId, slug) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().slug == existing().slug;
+        allow delete: if isWorkspaceOwner(userId) && isValidId(slug);
       }
     }
   }

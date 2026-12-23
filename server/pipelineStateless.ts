@@ -28,6 +28,7 @@ import {
   buildEvidenceSignalLinks,
   buildScenarioRecordWithValidation,
   resolveExperimentDefaults,
+  resolveResampleLlmSettings,
 } from "./pipelineShared.ts";
 import { generateNarrativeWithOptionalOllama } from "./scenarioEngine.ts";
 import {
@@ -35,6 +36,21 @@ import {
   processRawSignal,
   reprocessSignalRecord,
 } from "./signalEngine.ts";
+import {
+  getLatestSimulationLabSummary,
+  type SavedSimulationSweepSummary,
+} from "./simulationSweepEngine.ts";
+import {
+  buildSignalTimeSeries,
+  computeEmpiricalCrossCorrelation,
+  detectSignalChangepoints,
+  type CrossCorrelationResult,
+} from "./timeSeriesEngine.ts";
+import {
+  ensureScenarioTemporalAndUncertainty,
+  summarizeCorpusTrajectoryAndUncertainty,
+} from "./trajectoryEngine.ts";
+import { branchScenarioFromWildcard } from "./wildcardEngine.ts";
 import type {
   DiagnosticGateAssessment,
   ExperimentRecord,
@@ -75,6 +91,8 @@ export async function executeExperimentStateless(input: {
   signals: SignalRecord[];
   use_ollama?: boolean;
   model?: string;
+  temperature?: number | null;
+  max_llm_reprompts?: number;
   classification?: string | null;
   min_relevance?: number | null;
   max_signals?: number | null;
@@ -154,6 +172,7 @@ export async function executeExperimentStateless(input: {
           : expDefaults.random_seed ?? expDefaults.default_random_seed,
       use_ollama: Boolean(input.use_ollama),
       model: input.model,
+      temperature: input.temperature,
     });
 
     if (input.created_at) {
@@ -208,6 +227,7 @@ export async function executeExperimentStateless(input: {
         created_at: input.created_at || startedIso,
         use_ollama: Boolean(input.use_ollama),
         model: input.model,
+        temperature: input.temperature,
       });
       parameterSets.push(...out.parameterSets);
       scenarios.push(...out.scenarios.map((s) => ({ ...s, linked_signals: [] })));
@@ -249,11 +269,17 @@ export async function executeExperimentStateless(input: {
     };
   }
 
+  if (input.generation_method === "controlled") {
+    throw new Error(
+      "Controlled scenarios require researcher-defined parameters. Use POST /api/controlled/generate or POST /api/controlled/interpolate."
+    );
+  }
+
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
-  const defaultName = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
+  const shortStamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
     now.getDate()
-  )} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  )} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
   const startedAt = now.toISOString();
   const experimentId = input.experiment_id || crypto.randomUUID();
@@ -261,6 +287,14 @@ export async function executeExperimentStateless(input: {
     typeof input.random_seed === "number"
       ? Math.trunc(input.random_seed)
       : expDefaults.random_seed ?? expDefaults.default_random_seed;
+  const methodLabels: Record<GenerationMethod, string> = {
+    speculative: "Speculative",
+    evidence_based: "Evidence-Based",
+    genetic: "Genetic",
+    multi_asi: "Multi-ASI",
+    controlled: "Controlled",
+  };
+  const defaultName = `${methodLabels[input.generation_method]} Batch · Seed ${baseSeed} · ${shortStamp}`;
   const existingCount = Math.max(0, Math.trunc(input.existing_parameter_count ?? 0));
   const count = requestedCount;
   const isEvidence = input.generation_method === "evidence_based";
@@ -347,7 +381,13 @@ export async function executeExperimentStateless(input: {
       input.generation_method,
       seed,
       Boolean(input.use_ollama),
-      input.model || ollamaCfg.pipeline_default_model
+      input.model || ollamaCfg.pipeline_default_model,
+      {
+        temperature: input.temperature,
+        ...(typeof input.max_llm_reprompts === "number"
+          ? { maxLlmReprompts: input.max_llm_reprompts }
+          : {}),
+      }
     );
 
     const built = buildScenarioRecordWithValidation({
@@ -360,11 +400,17 @@ export async function executeExperimentStateless(input: {
       modelVersion: genOut.modelVersion,
       ollamaRequested: Boolean(input.use_ollama),
       ollamaTargetModel: genOut.ollamaTargetModel,
+      ollamaTemperature: genOut.temperatureUsed,
       ollamaFallbackTriggered: genOut.ollamaFallbackTriggered,
       ollamaError: genOut.ollamaError,
       corpusSha256,
       seed,
+      evidenceSummary: evResult?.evidenceSummary ?? null,
       peerPayloads: batchPayloads,
+      preRepromptPayload: genOut.preRepromptPayload ?? null,
+      llmRepromptAttempts: genOut.llmRepromptAttempts,
+      llmRepromptFields: genOut.llmRepromptFields,
+      llmRepromptRejectedFields: genOut.llmRepromptRejectedFields,
     });
     batchPayloads.push(built.finalPayload);
 
@@ -438,6 +484,7 @@ export async function resampleBlockedEvidenceStateless(input: {
   signals: SignalRecord[];
   use_ollama?: boolean;
   model?: string;
+  temperature?: number | null;
   classification?: string | null;
   min_relevance?: number | null;
   max_signals?: number | null;
@@ -445,6 +492,7 @@ export async function resampleBlockedEvidenceStateless(input: {
   exclude_unverified_sources?: boolean | null;
   existing_signal_usage?: Record<string, number> | null;
   previous_publication_state?: PublicationState | null;
+  source_scenarios?: Array<{ assembled_data?: { provenance?: Record<string, unknown> } }>;
 }) {
   const gateCfg = resolveDiagnosticGateConfig();
   const expDefaults = resolveExperimentDefaults();
@@ -452,6 +500,11 @@ export async function resampleBlockedEvidenceStateless(input: {
     gateCfg.min_resample_batch_count,
     Math.min(20, Math.trunc(input.count ?? gateCfg.min_resample_batch_count))
   );
+  const llmSettings = resolveResampleLlmSettings(input.source_scenarios ?? [], {
+    useOllama: input.use_ollama,
+    model: input.model,
+    temperature: input.temperature,
+  });
   const baseSeed =
     typeof input.random_seed === "number"
       ? Math.trunc(input.random_seed)
@@ -475,8 +528,9 @@ export async function resampleBlockedEvidenceStateless(input: {
       random_seed: saltedSeed,
       count: targetCount,
       signals: input.signals,
-      use_ollama: Boolean(input.use_ollama),
-      model: input.model,
+      use_ollama: llmSettings.use_ollama,
+      model: llmSettings.model,
+      temperature: llmSettings.temperature,
       classification: attemptClassification,
       min_relevance: input.min_relevance ?? 0.15,
       max_signals: input.max_signals ?? null,
@@ -489,6 +543,14 @@ export async function resampleBlockedEvidenceStateless(input: {
         attempt_count: attempt,
         previous_publication_state: input.previous_publication_state ?? "blocked",
         recovered: false,
+        use_ollama: llmSettings.use_ollama,
+        model: llmSettings.model ?? null,
+        temperature: llmSettings.temperature ?? null,
+        use_ollama_source: llmSettings.use_ollama_source,
+        model_source: llmSettings.model_source,
+        temperature_source: llmSettings.temperature_source,
+        source_batch_use_ollama: llmSettings.source_batch_use_ollama,
+        source_batch_model: llmSettings.source_batch_model,
       },
     });
     bestResult = candidate;
@@ -507,6 +569,14 @@ export async function resampleBlockedEvidenceStateless(input: {
     attempt_count: attemptsRun,
     previous_publication_state: input.previous_publication_state ?? "blocked",
     recovered,
+    use_ollama: llmSettings.use_ollama,
+    model: llmSettings.model ?? null,
+    temperature: llmSettings.temperature ?? null,
+    use_ollama_source: llmSettings.use_ollama_source,
+    model_source: llmSettings.model_source,
+    temperature_source: llmSettings.temperature_source,
+    source_batch_use_ollama: llmSettings.source_batch_use_ollama,
+    source_batch_model: llmSettings.source_batch_model,
   };
   bestResult.diagnostic_gate = {
     ...bestResult.diagnostic_gate,
@@ -982,11 +1052,15 @@ export function buildReportDataPayload(input: {
   calibrationReports: Array<Record<string, unknown> & { filename: string }>;
   quantitativeObservations?: QuantitativeObservation[];
   foresightScorecards?: ForesightScorecard[];
+  simulationLabSummary?: SavedSimulationSweepSummary | null;
 }) {
   const experiments = input.experiments;
-  const scenarios = [...input.scenarios].sort((a, b) =>
-    b.created_at.localeCompare(a.created_at)
-  );
+  const scenarios = [...input.scenarios]
+    .map((sc) => ({
+      ...ensureScenarioTemporalAndUncertainty(sc),
+      linked_signals: sc.linked_signals,
+    }))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
   const signals = input.signals
     .map((s) =>
       s.direction_profile ? s : reprocessSignalRecord(s, "direction_profile_enrichment")
@@ -1161,8 +1235,18 @@ export function buildReportDataPayload(input: {
       n_eff_total: suite.totals.n_eff_total,
       validated_scenarios: validatedCount,
       well_formed_scenarios: validatedCount,
+      raw_first_pass_scenarios: suite.totals.raw_first_pass_scenarios,
+      repaired_to_pass_scenarios: suite.totals.repaired_to_pass_scenarios,
       rejected_scenarios: rejectedCount,
       validation_pass_rate:
+        scenarios.length > 0
+          ? Math.round((validatedCount / scenarios.length) * 1000) / 10
+          : 0,
+      raw_first_pass_rate:
+        scenarios.length > 0
+          ? Math.round((suite.totals.raw_first_pass_scenarios / scenarios.length) * 1000) / 10
+          : 0,
+      post_repair_pass_rate:
         scenarios.length > 0
           ? Math.round((validatedCount / scenarios.length) * 1000) / 10
           : 0,
@@ -1184,6 +1268,9 @@ export function buildReportDataPayload(input: {
       distinct_regimes: distinctRegimes,
       validated_trends: suite.totals.validated_trends,
       total_repairs_applied: totalRepairsApplied,
+      metadata_repairs_applied: suite.totals.metadata_repairs_applied,
+      substantive_repairs_applied: suite.totals.substantive_repairs_applied,
+      rejected_colliding_repairs: suite.totals.rejected_colliding_repairs,
       calibration_runs: calibrationReports.length,
       non_mock_calibration_runs: suite.totals.non_mock_calibration_runs,
     },
@@ -1223,11 +1310,160 @@ export function buildReportDataPayload(input: {
       optimizer_specs: suite.scenario_analysis.optimizer_specs,
       observed_bounds: suite.scenario_analysis.observed_bounds,
       cohort_tiers: suite.scenario_analysis.cohort_tiers,
+      controlled_count: suite.scenario_analysis.controlled_reference?.count ?? 0,
+      controlled_reference: suite.scenario_analysis.controlled_reference,
     },
     empirical_layer: suite.empirical_layer,
     quantitative_observations: suite.quantitative_observations,
     external_validity: suite.external_validity,
+    research_question_balance: suite.research_question_balance,
+    trajectory_uncertainty_summary:
+      summarizeCorpusTrajectoryAndUncertainty(scenarios),
+    simulation_lab_summary:
+      input.simulationLabSummary !== undefined
+        ? input.simulationLabSummary
+        : getLatestSimulationLabSummary(),
+    time_series_dynamics: (() => {
+      const obsList = input.quantitativeObservations ?? [];
+      const ts = buildSignalTimeSeries({
+        signals,
+        bucket: "week",
+        windowDays: 14,
+        includeResidual: true,
+        excludeUnverified: false,
+      });
+      const cp = detectSignalChangepoints({
+        signals,
+        bucket: "week",
+        windowDays: 14,
+        includeResidual: true,
+        excludeUnverified: false,
+        zThreshold: 2.0,
+        cusumThreshold: 3.0,
+      });
+      const distinctIndicators = [
+        ...new Set(obsList.map((o) => o.indicator_id).filter(Boolean)),
+      ]
+        .sort()
+        .slice(0, 6);
+      const crossCorrelations: CrossCorrelationResult[] = distinctIndicators.map(
+        (indicatorId) =>
+          computeEmpiricalCrossCorrelation({
+            signals,
+            observations: obsList,
+            indicatorId,
+            dataOrigin: "verified_external",
+            bucket: "week",
+            maxLagDays: 60,
+            lagStepDays: 7,
+            minOverlap: 6,
+            excludeUnverified: false,
+          })
+      );
+      const illustrativeSeedExcludedCount = obsList.filter(
+        (o) => o.data_origin === "illustrative_seed"
+      ).length;
+      return {
+        parameters: {
+          bucket: ts.bucket,
+          window_days: ts.window_days,
+          rolling_window_bins: ts.rolling_window_bins,
+          include_residual: ts.include_residual,
+          exclude_unverified: ts.exclude_unverified,
+          z_threshold: cp.z_threshold,
+          cusum_threshold: cp.cusum_threshold,
+          max_lag_days: 60,
+          lag_step_days: 7,
+          min_overlap: 6,
+          data_origin_scope: "verified_external" as const,
+        },
+        date_range: ts.date_range,
+        summary: ts.summary,
+        series: ts.series.slice(-36),
+        feed_coverage_bias: ts.feed_coverage_bias.slice(-12),
+        changepoints: cp.changepoints.slice(-12),
+        cross_correlations: crossCorrelations,
+        illustrative_seed_excluded_count: illustrativeSeedExcludedCount,
+        methodology_note: `${ts.methodology_note} Cross-correlations strictly use verified_external observations only (${illustrativeSeedExcludedCount} illustrative_seed rows excluded).`,
+      };
+    })(),
     exemplar_scenarios: exemplarScenarios,
     scenarios: enrichedScenarios,
   };
 }
+
+export async function branchScenarioFromWildcardStateless(input: {
+  parentScenario: ScenarioRecord;
+  wildcardId?: string;
+  wildcardIndex?: number;
+  existingExperimentId?: string | null;
+  peerPayloads?: import("./types.ts").ScenarioPayload[];
+  signals?: SignalRecord[];
+  useOllama?: boolean;
+  model?: string | null;
+  temperature?: number | null;
+}) {
+  const { parentScenario } = input;
+  const now = new Date().toISOString();
+  const expId =
+    typeof input.existingExperimentId === "string" &&
+    input.existingExperimentId.trim().length > 0
+      ? input.existingExperimentId.trim()
+      : crypto.randomUUID();
+  const isNewExperiment = expId !== input.existingExperimentId;
+  const ollamaCfg = resolveOllamaConfig();
+  const seed = ((parentScenario.random_seed ?? 42) + 7919) % 1_000_000_000;
+
+  const experiment: ExperimentRecord = {
+    id: expId,
+    name: `Wildcard Branch: ${parentScenario.title.slice(0, 64)}`,
+    description: `Counterfactual wildcard shock branch derived from scenario '${parentScenario.title}' (${parentScenario.id}).`,
+    generation_method: parentScenario.generation_method,
+    status: "completed",
+    configuration: {
+      counterfactual_branch: true,
+      parent_scenario_id: parentScenario.id,
+      wildcard_id: input.wildcardId ?? null,
+      wildcard_index: input.wildcardIndex ?? null,
+    },
+    random_seed: seed,
+    created_at: now,
+    updated_at: now,
+    started_at: now,
+    completed_at: now,
+  };
+
+  const branched = await branchScenarioFromWildcard({
+    parentScenario,
+    wildcardId: input.wildcardId,
+    wildcardIndex: input.wildcardIndex,
+    experimentId: expId,
+    peerPayloads: input.peerPayloads,
+    useOllama: Boolean(input.useOllama),
+    model: input.model ?? ollamaCfg.pipeline_default_model,
+    temperature: input.temperature ?? null,
+  });
+
+  const gate = attachDiagnosticGateToExperiment({
+    experiment,
+    scenarios: [branched.scenario],
+    signals: input.signals ?? [],
+    parameterSetSignals: [],
+    scenarioSignals: [],
+    validationResults: branched.validationRecords,
+    persistedForAudit: true,
+  });
+
+  return {
+    experiment,
+    parameterSets: [branched.parameterSet],
+    scenarios: [branched.scenario],
+    validationRecords: branched.validationRecords,
+    shock: branched.shock,
+    mutation_diffs: branched.mutationDiffs,
+    parameter_repairs: branched.parameterRepairs,
+    diagnostic_gate: gate,
+    isNewExperiment,
+  };
+}
+

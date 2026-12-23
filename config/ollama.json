@@ -2,10 +2,10 @@
     "_description": "Unified Ollama runtime and model configuration.",
     "provider": "ollama",
     "host": "http://localhost:11434",
-    "model": "qwen2.5:3b",
-    "timeout": 300,
+    "model": "Gemma3:4b",
+    "timeout": 450,
     "retries": 3,
-    "temperature": 0.7,
-    "top_p": 0.9,
+    "temperature": 0.85,
+    "top_p": 0.95,
     "context_length": 4096
 }

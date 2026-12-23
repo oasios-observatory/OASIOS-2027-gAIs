@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { getGitCommitManifest } from "../analysisEngine.ts";
+import { buildAnalysisSuite, getGitCommitManifest } from "../analysisEngine.ts";
 import {
   resolveExperimentDefaults,
   runEvolutionPipeline,
@@ -12,7 +12,7 @@ import {
   runMultiAsiPipeline,
   scenarioToAsiInstance,
 } from "../multiAsiEngine.ts";
-import { resolveOllamaConfig } from "../ollamaClient.ts";
+import { resolveOllamaConfig, sanitizeLlmTemperature } from "../ollamaClient.ts";
 import { generateSpeculativeParameters } from "../parameterEngine.ts";
 import { executeExperimentStateless } from "../pipelineStateless.ts";
 import { synthesizeScenarioPayload } from "../scenarioEngine.ts";
@@ -91,7 +91,7 @@ test("Ollama configuration is consolidated into config/ollama.json with no model
   assert.equal(resolved.config_source, "config/ollama.json");
   assert.equal(resolved.pipeline_default_model, String(raw.model));
   assert.equal(resolved.config_default_model, String(raw.model));
-  assert.equal(resolved.pipeline_default_model, "qwen2.5:3b");
+  assert.equal(resolved.pipeline_default_model, "Gemma3:4b");
 });
 
 test("config/experiments.json defaults (generations=10, population_size=20) wire into evolution pipeline", async () => {
@@ -472,5 +472,131 @@ test("Report provenance git manifest explicitly flags untracked working trees", 
     );
   } else {
     assert.ok(manifest.git_commit.length >= 4);
+  }
+});
+
+test("Custom LLM temperature propagates to Ollama across pipelines, clamps safely, records null on fallback, and surfaces in report provenance", async () => {
+  assert.equal(sanitizeLlmTemperature(-0.4, 0.7), 0);
+  assert.equal(sanitizeLlmTemperature(4.2, 0.7), 2);
+  assert.equal(sanitizeLlmTemperature(undefined, 0.7), 0.7);
+  assert.equal(sanitizeLlmTemperature(0.35, 0.7), 0.35);
+
+  const capturedTemps: number[] = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    const u = String(url);
+    if (u.endsWith("/api/tags")) {
+      return new Response(
+        JSON.stringify({
+          models: [
+            {
+              name: "qwen2.5:3b",
+              model: "qwen2.5:3b",
+              digest: "sha256:temptestdigest0001",
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (u.endsWith("/api/generate")) {
+      const parsedBody = JSON.parse(String(init?.body ?? "{}")) as {
+        options?: { temperature?: number };
+      };
+      if (typeof parsedBody.options?.temperature === "number") {
+        capturedTemps.push(parsedBody.options.temperature);
+      }
+      const sample = synthesizeScenarioPayload(
+        generateSpeculativeParameters(515),
+        "temp-test",
+        "speculative",
+        515
+      );
+      return new Response(
+        JSON.stringify({ response: JSON.stringify(sample) }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    throw new Error(`Unexpected fetch URL: ${u}`);
+  }) as typeof fetch;
+
+  try {
+    const statelessOut = await executeExperimentStateless({
+      name: "llm_temp_speculative",
+      generation_method: "speculative",
+      random_seed: 515,
+      count: 1,
+      signals: [],
+      use_ollama: true,
+      model: "qwen2.5:3b",
+      temperature: 0.25,
+    });
+    assert.equal(statelessOut.scenarios[0].assembled_data.provenance.llm_temperature, 0.25);
+
+    const p1 = makeTestScenario(611);
+    const p2 = makeTestScenario(617);
+    const evoOut = await runEvolutionPipeline({
+      experiment_name: "llm_temp_evo",
+      parent_scenarios: [p1, p2],
+      generations: 2,
+      population_size: 6,
+      offspring_count: 1,
+      random_seed: 625,
+      use_ollama: true,
+      model: "qwen2.5:3b",
+      temperature: 1.1,
+    });
+    assert.equal(evoOut.scenarios[0].assembled_data.provenance.llm_temperature, 1.1);
+
+    const multiOut = await runMultiAsiPipeline({
+      experiment_name: "llm_temp_multi",
+      source_scenarios: [p1, p2],
+      random_seed: 635,
+      use_ollama: true,
+      model: "qwen2.5:3b",
+      temperature: 0.4,
+    });
+    assert.equal(multiOut.scenarios[0].assembled_data.provenance.llm_temperature, 0.4);
+
+    assert.deepEqual(capturedTemps, [0.25, 1.1, 0.4]);
+
+    // Deterministic run must record null llm_temperature
+    const detOut = await executeExperimentStateless({
+      name: "llm_temp_deterministic",
+      generation_method: "speculative",
+      random_seed: 525,
+      count: 1,
+      signals: [],
+      use_ollama: false,
+      temperature: 1.2,
+    });
+    assert.equal(detOut.scenarios[0].assembled_data.provenance.llm_temperature, null);
+
+    // Analysis provenance includes observed temperatures on LLM models
+    const suite = buildAnalysisSuite({
+      experiments: [statelessOut.experiment, evoOut.experiment, multiOut.experiment, detOut.experiment],
+      scenarios: [
+        statelessOut.scenarios[0],
+        evoOut.scenarios[0],
+        multiOut.scenarios[0],
+        detOut.scenarios[0],
+      ],
+      signals: [],
+      parameterSetSignals: [],
+      scenarioSignals: [],
+      validationResults: [
+        ...statelessOut.validationRecords,
+        ...evoOut.validationRecords,
+        ...multiOut.validationRecords,
+        ...detOut.validationRecords,
+      ],
+      calibrationReports: [],
+    });
+    const qwenObserved = suite.provenance.observed_models.find((m) => m.model === "qwen2.5:3b");
+    assert.ok(qwenObserved);
+    assert.deepEqual(qwenObserved.temperatures, [0.25, 0.4, 1.1]);
+    assert.ok(suite.provenance.llm_runtime.observed_summary.includes("T=0.25/0.4/1.1"));
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });

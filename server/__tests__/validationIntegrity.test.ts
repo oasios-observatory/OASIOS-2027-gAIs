@@ -2,9 +2,19 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { generateSpeculativeParameters } from "../parameterEngine.ts";
+import { evaluateDiagnosticGate } from "../diagnosticGate.ts";
+import { getSourceGovernance, normalizeSourceSlug } from "../feedConnectors.ts";
+import { deriveRegimeTags, generateSpeculativeParameters } from "../parameterEngine.ts";
 import { executeExperimentStateless } from "../pipelineStateless.ts";
-import { synthesizeScenarioPayload } from "../scenarioEngine.ts";
+import {
+  buildNarrativeVariationGuidance,
+  computeScenarioReproducibilityMetadata,
+  indefiniteArticle,
+  readableProliferationPhrase,
+  renderNarrativePrompt,
+  synthesizeScenarioPayload,
+} from "../scenarioEngine.ts";
+import { evaluateClassifierBenchmark } from "../signalEngine.ts";
 import type { ParameterConfig, ScenarioPayload, SignalRecord } from "../types.ts";
 import {
   loadValidationSettings,
@@ -284,3 +294,552 @@ test("stateless batch pipeline passes cross-scenario integrity checks and record
     assert.equal(typeof vr.execution_metadata.termination_reason, "string");
   }
 });
+
+test("validateScenarioWithRepair splits raw first-pass vs post-repair and classifies metadata_sync vs substantive_rewrite", () => {
+  const params = generateSpeculativeParameters(511, true);
+  const base = synthesizeScenarioPayload(params, "ps-p1-split", "speculative", 511);
+
+  const mutated = structuredClone(base);
+  mutated.target_horizon_years = mutated.target_horizon_years + 5; // metadata_sync
+  mutated.narrative_arcs.catalyst = "Too short."; // substantive_rewrite
+
+  const res = validateScenarioWithRepair(mutated, params, { randomSeed: 511 });
+  assert.equal(res.rawFirstPassPassed, false);
+  assert.equal(res.passed, true);
+  assert.ok(res.metadataRepairsApplied >= 1);
+  assert.ok(res.substantiveRepairsApplied >= 1);
+
+  const allChanges = res.repairHistory.flatMap((h) => h.changes);
+  assert.ok(
+    allChanges.some((c) => c.field === "target_horizon_years" && c.repair_class === "metadata_sync")
+  );
+  assert.ok(
+    allChanges.some(
+      (c) => c.field === "narrative_arcs.catalyst" && c.repair_class === "substantive_rewrite"
+    )
+  );
+});
+
+test("prompt variation guidance injects persona, lens, and anti-boilerplate instructions deterministically", () => {
+  const params = generateSpeculativeParameters(611, true);
+  const v1 = buildNarrativeVariationGuidance(params, "speculative", 611);
+  const v1Repeat = buildNarrativeVariationGuidance(params, "speculative", 611);
+  assert.equal(v1.personaId, v1Repeat.personaId);
+  assert.equal(v1.lensId, v1Repeat.lensId);
+
+  const personas = new Set<string>();
+  const lenses = new Set<string>();
+  for (let s = 1; s <= 12; s += 1) {
+    const v = buildNarrativeVariationGuidance(params, "evidence_based", 700 + s * 37);
+    personas.add(v.personaId);
+    lenses.add(v.lensId);
+  }
+  assert.ok(personas.size >= 3, `Expected diverse personas across seeds, got ${personas.size}`);
+  assert.ok(lenses.size >= 3, `Expected diverse lenses across seeds, got ${lenses.size}`);
+
+  const rendered = renderNarrativePrompt("Sample scenario spec.", v1.guidanceText);
+  assert.ok(rendered.includes(v1.personaLabel));
+  assert.ok(rendered.includes(v1.lensLabel));
+  assert.ok(!rendered.includes("{variation_guidance}"));
+  assert.ok(!rendered.includes("{prompt_context}"));
+});
+
+test("all 5 newly registered feed governance sources resolve without unverified_external fallback", () => {
+  const cases: Array<[string, string]> = [
+    ["lesswrong", "lesswrong"],
+    ["LessWrong", "lesswrong"],
+    ["simon_willison_s_weblog", "simon_willison_s_weblog"],
+    ["Simon Willison's Weblog", "simon_willison_s_weblog"],
+    ["electronic_frontier_foundation", "electronic_frontier_foundation"],
+    ["Electronic Frontier Foundation", "electronic_frontier_foundation"],
+    ["singularity_hub", "singularity_hub"],
+    ["Singularity Hub", "singularity_hub"],
+    ["ai_impacts", "ai_impacts"],
+    ["AI Impacts", "ai_impacts"],
+  ];
+
+  const groups = new Set<string>();
+  for (const [raw, expectedSlug] of cases) {
+    assert.equal(normalizeSourceSlug(raw), expectedSlug);
+    const gov = getSourceGovernance(raw);
+    assert.notEqual(gov.review_status, "unverified_external", `${raw} should not be unverified_external`);
+    assert.ok(!gov.independence_group.startsWith("external_"), `${raw} should have explicit independence_group`);
+    groups.add(gov.independence_group);
+  }
+  assert.equal(groups.size, 5);
+});
+
+test("classifier benchmark reports version, SHA-256 hash, substantive-class Macro F1, bootstrap 95% CIs, and leakage audit", () => {
+  const res = evaluateClassifierBenchmark(true);
+  assert.equal(typeof res.classifier_version, "string");
+  assert.match(res.classifier_sha256, /^[a-f0-9]{64}$/);
+  assert.equal(typeof res.macro_f1_substantive_pct, "number");
+  assert.ok(res.bootstrap_ci95.iterations >= 200);
+  const [lo, hi] = res.bootstrap_ci95.macro_f1_pct;
+  assert.ok(lo <= res.macro_f1_pct && res.macro_f1_pct <= hi, `Expected ${lo} <= ${res.macro_f1_pct} <= ${hi}`);
+  const [slo, shi] = res.bootstrap_ci95.macro_f1_substantive_pct;
+  assert.ok(
+    slo <= res.macro_f1_substantive_pct && res.macro_f1_substantive_pct <= shi,
+    `Expected ${slo} <= ${res.macro_f1_substantive_pct} <= ${shi}`
+  );
+  assert.equal(res.leakage_audit.self_authored_fixture_excluded, true);
+  assert.equal(typeof res.leakage_audit.duplicate_titles_count, "number");
+});
+
+test("diagnostic gate flags high-volume unverified source share (>25%) in report scope", () => {
+  const params = generateSpeculativeParameters(811, true);
+  const payload = synthesizeScenarioPayload(params, "ps-unver", "speculative", 811);
+  const now = new Date().toISOString();
+  const signals: SignalRecord[] = Array.from({ length: 12 }, (_, i) => ({
+    id: `sig-u-${i}`,
+    title: `Signal ${i}`,
+    description: null,
+    source_name: i < 5 ? "github" : "arxiv", // 5/12 = 41.7% unreviewed_code_artifact
+    source_url: null,
+    publication_date: now,
+    collection_date: now,
+    signal_type: "code",
+    classification: "ai_capability",
+    relevance_score: 0.6,
+    confidence_score: 0.6,
+    content: "Test AI model capability benchmark evaluation.",
+    metadata: {},
+    content_hash: `hash-${i}`,
+    created_at: now,
+  }));
+
+  const gate = evaluateDiagnosticGate({
+    scope: "report",
+    scenarios: [
+      {
+        id: "sc-u-1",
+        experiment_id: "exp-u-1",
+        parameter_set_id: "ps-unver",
+        title: payload.title,
+        summary: payload.executive_summary,
+        narrative: "",
+        structured_data: params,
+        assembled_data: {
+          scenario: payload,
+          provenance: {},
+          correction_attempts: 0,
+          validation: {
+            passed: true,
+            termination_reason: "passed",
+            iterations: 1,
+            attempt_count: 0,
+            repairs_applied: 0,
+            fields_changed: [],
+            conflict_types: [],
+          },
+        },
+        generation_method: "speculative",
+        model_name: "oasios-deterministic-template-v2",
+        model_version: "deterministic-v2",
+        prompt_version: "v1.1",
+        schema_version: "0.1.0",
+        random_seed: 811,
+        parent_scenario_ids: [],
+        status: "validated",
+        created_at: now,
+        updated_at: now,
+        validated_at: now,
+      },
+    ],
+    signals,
+  });
+
+  assert.equal(gate.metrics.top1_unverified_source, "github");
+  assert.ok((gate.metrics.unverified_source_share_pct ?? 0) > 25);
+  assert.ok(
+    gate.flag_reasons.some((r) => r.code === "UNVERIFIED_SOURCE_SHARE_EXCEEDED")
+  );
+});
+
+test("computeScenarioReproducibilityMetadata and stateless pipeline record per-scenario prompt/persona/seed hashes", async () => {
+  const params = generateSpeculativeParameters(911, true);
+  const m1 = computeScenarioReproducibilityMetadata(params, "ps-r1", "speculative", 911);
+  const m2 = computeScenarioReproducibilityMetadata(params, "ps-r1", "speculative", 911);
+  assert.equal(m1.prompt_sha256, m2.prompt_sha256);
+  assert.equal(m1.seed_hash, m2.seed_hash);
+  assert.match(m1.prompt_sha256, /^[a-f0-9]{64}$/);
+  assert.match(m1.seed_hash, /^[a-f0-9]{16}$/);
+
+  const run = await executeExperimentStateless({
+    name: "Repro Hash Check",
+    generation_method: "speculative",
+    count: 2,
+    random_seed: 912,
+    signals: [],
+  });
+  for (const sc of run.scenarios) {
+    const prov = sc.assembled_data.provenance ?? {};
+    assert.match(String(prov.prompt_sha256 ?? ""), /^[a-f0-9]{64}$/);
+    assert.match(String(prov.seed_hash ?? ""), /^[a-f0-9]{16}$/);
+    assert.equal(typeof prov.variation_persona, "string");
+    assert.equal(typeof prov.variation_lens, "string");
+  }
+});
+
+test("renderNarrativePrompt injects configured min_summary_words without hardcoding", () => {
+  const settings = loadValidationSettings();
+  const renderedDefault = renderNarrativePrompt("Sample scenario spec.");
+  assert.match(
+    renderedDefault,
+    new RegExp(
+      `executive_summary must be at least ${settings.semantic.min_summary_words} words of complete sentences\\.`
+    )
+  );
+  assert.ok(!renderedDefault.includes("{min_summary_words}"));
+
+  const renderedCustom = renderNarrativePrompt("Sample scenario spec.", "", {
+    minSummaryWords: 55,
+  });
+  assert.match(
+    renderedCustom,
+    /executive_summary must be at least 55 words of complete sentences\./
+  );
+});
+
+test("LLM re-prompt repairs LOW_WORD_COUNT summary with llm_reprompt source, falls back to template_padding when still short, and satisfies audit-trail invariant", async () => {
+  const originalFetch = globalThis.fetch;
+  const shortSummary =
+    "Frontier laboratories accelerate autonomous research across fragmented energy grids while regulators negotiate modest safety checkpoints.";
+  const longSummary =
+    "Frontier laboratories steadily expand autonomous engineering systems across constrained regional power grids while competing governments negotiate uneven verification regimes. Commercial compute consortia consolidate wafer packaging capacity to sustain research momentum, yet persistent oversight delays force safety teams to rely on staged deployment gates, independent auditing bodies, and conservative incident reporting rules before releasing capable models into critical civic infrastructure.";
+
+  let mode: "recover" | "always_short" | "pass_first" = "recover";
+  let generateCallCount = 0;
+  const capturedPrompts: string[] = [];
+
+  globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    const u = String(url);
+    if (u.endsWith("/api/tags")) {
+      return new Response(
+        JSON.stringify({
+          models: [{ name: "qwen2.5:3b", digest: "sha256:mock-qwen" }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (u.endsWith("/api/generate")) {
+      generateCallCount += 1;
+      const body = JSON.parse(String(init?.body ?? "{}")) as { prompt?: string };
+      capturedPrompts.push(String(body.prompt ?? ""));
+      const seedParams = generateSpeculativeParameters(
+        mode === "pass_first" ? 953 : mode === "always_short" ? 952 : 951,
+        true
+      );
+      const base = synthesizeScenarioPayload(
+        seedParams,
+        "ps-mock",
+        "speculative",
+        mode === "pass_first" ? 953 : mode === "always_short" ? 952 : 951
+      );
+
+      if (mode === "pass_first") {
+        return new Response(JSON.stringify({ response: JSON.stringify(base) }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      if (generateCallCount === 1) {
+        const shortPayload: ScenarioPayload = {
+          ...base,
+          executive_summary: shortSummary,
+        };
+        return new Response(JSON.stringify({ response: JSON.stringify(shortPayload) }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      const expanded = mode === "recover" ? longSummary : shortSummary;
+      return new Response(
+        JSON.stringify({ response: JSON.stringify({ executive_summary: expanded }) }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    return new Response("not mocked", { status: 404 });
+  }) as typeof fetch;
+
+  try {
+    // (a) Short first, long on re-prompt -> llm_reprompt, zero template padding
+    mode = "recover";
+    generateCallCount = 0;
+    capturedPrompts.length = 0;
+    const recoveredRun = await executeExperimentStateless({
+      name: "Reprompt Recovery Test",
+      generation_method: "speculative",
+      count: 1,
+      random_seed: 951,
+      signals: [],
+      use_ollama: true,
+      model: "qwen2.5:3b",
+      temperature: 0.4,
+      max_llm_reprompts: 1,
+    });
+    assert.equal(generateCallCount, 2, "Expected initial call plus 1 targeted re-prompt");
+    assert.match(capturedPrompts[1], /executive_summary/);
+    assert.match(capturedPrompts[1], /40 words/);
+    assert.ok(capturedPrompts[1].includes(shortSummary));
+
+    type ValidationMeta = {
+      raw_first_pass_passed?: boolean;
+      post_repair_passed?: boolean;
+      fields_changed?: string[];
+      repair_sources?: Record<string, string>;
+      llm_reprompts_applied?: number;
+      template_padding_applied?: number;
+    };
+
+    const recScenario = recoveredRun.scenarios[0];
+    const recVal = recScenario.assembled_data.validation as ValidationMeta;
+    assert.equal(recScenario.status, "validated");
+    assert.equal(recVal.raw_first_pass_passed, false);
+    assert.equal(recVal.post_repair_passed, true);
+    assert.equal(recVal.repair_sources?.executive_summary, "llm_reprompt");
+    assert.equal(recVal.llm_reprompts_applied, 1);
+    assert.equal(recVal.template_padding_applied, 0);
+    assert.ok(recVal.fields_changed?.includes("executive_summary"));
+    assert.equal(recScenario.summary, longSummary);
+
+    // (b) Always short -> template_padding fallback + persisted post-repair record
+    mode = "always_short";
+    generateCallCount = 0;
+    capturedPrompts.length = 0;
+    const fallbackRun = await executeExperimentStateless({
+      name: "Reprompt Fallback Test",
+      generation_method: "speculative",
+      count: 1,
+      random_seed: 952,
+      signals: [],
+      use_ollama: true,
+      model: "qwen2.5:3b",
+      temperature: 0.4,
+      max_llm_reprompts: 1,
+    });
+    assert.equal(generateCallCount, 2, "Expected initial call plus 1 failed re-prompt");
+    const fbScenario = fallbackRun.scenarios[0];
+    const fbVal = fbScenario.assembled_data.validation as ValidationMeta;
+    assert.equal(fbScenario.status, "validated");
+    assert.equal(fbVal.raw_first_pass_passed, false);
+    assert.equal(fbVal.post_repair_passed, true);
+    assert.equal(fbVal.repair_sources?.executive_summary, "template_padding");
+    assert.equal(fbVal.llm_reprompts_applied, 0);
+    assert.equal(fbVal.template_padding_applied, 1);
+
+    // Control scenario that passes on first try
+    mode = "pass_first";
+    generateCallCount = 0;
+    const cleanRun = await executeExperimentStateless({
+      name: "First Pass Clean Test",
+      generation_method: "speculative",
+      count: 1,
+      random_seed: 953,
+      signals: [],
+      use_ollama: true,
+      model: "qwen2.5:3b",
+      temperature: 0.4,
+      max_llm_reprompts: 1,
+    });
+    assert.equal(generateCallCount, 1);
+
+    // Audit-trail invariant across the mixed batch:
+    // Every validated scenario with any failed validation record must have a later passing record
+    const allScenarios = [
+      ...recoveredRun.scenarios,
+      ...fallbackRun.scenarios,
+      ...cleanRun.scenarios,
+    ];
+    const allRecords = [
+      ...recoveredRun.validationRecords,
+      ...fallbackRun.validationRecords,
+      ...cleanRun.validationRecords,
+    ];
+
+    for (const sc of allScenarios) {
+      if (sc.status !== "validated") continue;
+      const scRecs = allRecords.filter((r) => r.scenario_id === sc.id);
+      assert.ok(scRecs.length > 0, `Expected validation records for ${sc.id}`);
+      const failedSem = scRecs.filter(
+        (r) => r.validation_stage === "semantic" && !r.passed
+      );
+      if (failedSem.length > 0) {
+        const lastFailIter = Math.max(...failedSem.map((r) => r.correction_iteration));
+        const passingAfter = scRecs.filter(
+          (r) =>
+            r.validation_stage === "semantic" &&
+            r.passed &&
+            r.correction_iteration > lastFailIter
+        );
+        assert.ok(
+          passingAfter.length > 0,
+          `Scenario ${sc.id} has failed semantic record at iter=${lastFailIter} without a later passing semantic record`
+        );
+        assert.deepStrictEqual(
+          passingAfter[0].execution_metadata?.repair_sources,
+          sc.assembled_data.validation.repair_sources
+        );
+      }
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Phase 3: deterministic templates avoid missing nouns, doubled words, Deep-Horizon Horizon, repeated polarity clauses, and bad articles", () => {
+  assert.equal(readableProliferationPhrase("uncontrolled"), "uncontrolled proliferation");
+  assert.equal(indefiniteArticle("asymmetric hegemony"), "an");
+  assert.equal(indefiniteArticle("oligopoly pattern"), "an");
+  assert.equal(indefiniteArticle("unipolar order"), "a");
+  assert.equal(indefiniteArticle("hour"), "an");
+
+  for (let seed = 1; seed <= 120; seed += 1) {
+    const p = generateSpeculativeParameters(seed, true);
+    if (seed % 3 === 0) p.geopolitical_competition.espionage_and_proliferation = "uncontrolled";
+    if (seed % 4 === 0) p.economic_transformation.distribution_model = "public_compute_dividends";
+    if (seed % 5 === 0) p.technological_concentration.market_structure = "competitive_ecosystem";
+    if (seed % 7 === 0) {
+      p.ai_capability_progression.horizon_years = 30;
+      p.ai_capability_progression.pace = "gradual";
+    }
+    const payload = synthesizeScenarioPayload(p, `ps-p3-${seed}`, "speculative", seed);
+    const allText = [
+      payload.title,
+      payload.executive_summary,
+      ...Object.values(payload.narrative_arcs),
+      ...Object.values(payload.implications),
+      ...payload.wildcards,
+    ].join(" ");
+
+    assert.doesNotMatch(allText, /\bSpillover through uncontrolled (?!proliferation)\b/i);
+    assert.doesNotMatch(allText, /\bGray-market uncontrolled (?!proliferation)\b/i);
+    assert.doesNotMatch(allText, /\becosystem ecosystem\b/i);
+    assert.doesNotMatch(allText, /\bdividends dividends\b/i);
+    assert.doesNotMatch(payload.title, /Deep-Horizon Horizon/i);
+    assert.doesNotMatch(payload.title, /\bHorizon\b.*\bHorizon\b/i);
+
+    const sem = runSemanticValidation(payload as unknown as Record<string, unknown>, undefined, undefined, undefined, {
+      parameters: p,
+    });
+    assert.equal(
+      sem.warnings.filter((w) => w.code === "DOUBLED_WORD").length,
+      0,
+      `Unexpected DOUBLED_WORD on seed ${seed}: ${JSON.stringify(sem.warnings)}`
+    );
+    assert.equal(
+      sem.warnings.filter((w) => w.code === "ARTICLE_MISMATCH").length,
+      0,
+      `Unexpected ARTICLE_MISMATCH on seed ${seed}: ${JSON.stringify(sem.warnings)}`
+    );
+    assert.equal(
+      sem.warnings.filter((w) => w.code === "INVENTED_ENTITY_NAME").length,
+      0,
+      `Unexpected INVENTED_ENTITY_NAME on seed ${seed}: ${JSON.stringify(sem.warnings)}`
+    );
+
+    const polarityMentions =
+      payload.executive_summary.match(/bipolar|multipolar|unipolar|non-state/gi) ?? [];
+    assert.ok(
+      polarityMentions.length <= 1,
+      `Repeated polarity clause in executive_summary on seed ${seed}: ${payload.executive_summary}`
+    );
+  }
+});
+
+test("Phase 3: deriveRegimeTags only assigns fast_takeoff_regime when takeoff_speed and horizon jointly justify it", () => {
+  const base = generateSpeculativeParameters(321, true);
+
+  const softLong = structuredClone(base);
+  softLong.ai_capability_progression.pace = "rapid";
+  softLong.ai_capability_progression.horizon_years = 41;
+  softLong.asi_emergence.takeoff_speed = "soft_multi_decade";
+  assert.ok(deriveRegimeTags(softLong).includes("gradual_transition_regime"));
+  assert.ok(!deriveRegimeTags(softLong).includes("fast_takeoff_regime"));
+
+  const softMid = structuredClone(base);
+  softMid.ai_capability_progression.pace = "rapid";
+  softMid.ai_capability_progression.horizon_years = 15;
+  softMid.asi_emergence.takeoff_speed = "soft_multi_decade";
+  assert.ok(deriveRegimeTags(softMid).includes("gradual_transition_regime"));
+  assert.ok(!deriveRegimeTags(softMid).includes("fast_takeoff_regime"));
+
+  const hardLong = structuredClone(base);
+  hardLong.ai_capability_progression.pace = "rapid";
+  hardLong.ai_capability_progression.horizon_years = 41;
+  hardLong.asi_emergence.takeoff_speed = "hard_months";
+  assert.ok(deriveRegimeTags(hardLong).includes("gradual_transition_regime"));
+  assert.ok(!deriveRegimeTags(hardLong).includes("fast_takeoff_regime"));
+
+  const hardNear = structuredClone(base);
+  hardNear.ai_capability_progression.pace = "rapid";
+  hardNear.ai_capability_progression.horizon_years = 12;
+  hardNear.asi_emergence.takeoff_speed = "hard_months";
+  assert.ok(deriveRegimeTags(hardNear).includes("fast_takeoff_regime"));
+  assert.ok(!deriveRegimeTags(hardNear).includes("gradual_transition_regime"));
+});
+
+test("Phase 3: SemanticValidator catches DOUBLED_WORD, ARTICLE_MISMATCH, and INVENTED_ENTITY_NAME without false positives on legitimate prose", () => {
+  const params = generateSpeculativeParameters(411, true);
+  const clean = synthesizeScenarioPayload(params, "ps-p3-sem", "speculative", 411);
+  const dirty = structuredClone(clean);
+  dirty.implications.economic =
+    "Treasury stabilizers had had plans for a oligopoly pattern and public compute dividends dividends inside a unipolar market while Chronos and Echo routed autonomous workloads across frontier compute clusters.";
+
+  const sem = runSemanticValidation(dirty as unknown as Record<string, unknown>, undefined, undefined, undefined, {
+    parameters: params,
+    allowedProperNouns: ["Prometheus"],
+  });
+
+  const doubled = sem.warnings.filter((w) => w.code === "DOUBLED_WORD");
+  assert.equal(doubled.length, 1);
+  assert.match(doubled[0].message, /dividends dividends/i);
+
+  const articles = sem.warnings.filter((w) => w.code === "ARTICLE_MISMATCH");
+  assert.equal(articles.length, 1);
+  assert.match(articles[0].message, /a oligopoly/i);
+
+  const invented = sem.warnings
+    .filter((w) => w.code === "INVENTED_ENTITY_NAME")
+    .map((w) => w.message);
+  assert.ok(invented.some((m) => m.includes("Chronos")));
+  assert.ok(invented.some((m) => m.includes("Echo")));
+
+  // Allowed actor name should NOT trigger warning
+  const allowedCheck = structuredClone(clean);
+  allowedCheck.implications.economic =
+    "Frontier operators coordinated with Prometheus to distribute compute throughput efficiently across autonomous market participants.";
+  const allowedSem = runSemanticValidation(
+    allowedCheck as unknown as Record<string, unknown>,
+    undefined,
+    undefined,
+    undefined,
+    { parameters: params, allowedProperNouns: ["Prometheus"] }
+  );
+  assert.equal(
+    allowedSem.warnings.filter((w) => w.code === "INVENTED_ENTITY_NAME").length,
+    0
+  );
+
+  // Prompt includes entity discipline and tone consistency instructions
+  const promptText = renderNarrativePrompt(
+    "Sample context.",
+    buildNarrativeVariationGuidance(params, "speculative", 411).guidanceText
+  );
+  assert.match(promptText, /Chronos/);
+  assert.match(promptText, /tone/i);
+});
+
+
+test("quantities preserve decimals, percentages, duration units and small counts",async()=>{
+ const {computeSectionSimilarity,computeWildcardSimilarity}=await import("../validationEngine.ts");
+ for(const [a,b] of [["15%","85%"],["3 years","30 years"],["2 days","2 months"],["4","9"],["0.25","0.35"]]){
+ const left="Regional compute output changes by "+a;
+ const right="Regional compute output changes by "+b;
+ assert.equal(computeSectionSimilarity(left,left),1);
+ assert.ok(computeSectionSimilarity(left,right)<1);
+ assert.ok(computeWildcardSimilarity([left],[right])<1);
+ }
+})

@@ -1,21 +1,31 @@
+import { useRef } from "react";
+import { Panel } from "./components/Panel";
+import { GatePanel } from "./components/GatePanel";
+import { DatabaseTransferPanel } from "./components/DatabaseTransferPanel";
+import { SourceGovernancePanel } from "./components/SourceGovernancePanel";
+import { TimeSeriesResearchPanel } from "./components/TimeSeriesResearchPanel";
+import { SignalPhaseSpaceChart } from "./components/charts/SignalVisualizations";
+import { enrichSignalsForPhaseSpace } from "./utils/signalPhaseSpaceCatalog";
+import { workflows, go, useRoute } from "./utils/workflow";
 import { useCallback, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import {
   BarChart3,
   BookOpen,
   Cloud,
+  CloudDownload,
+  CloudUpload,
   Compass,
-  FileText,
   FlaskConical,
-  GitBranch,
+  HardDrive,
   Layers,
   LogIn,
   LogOut,
-  Network,
-  Radio,
+  X,
 } from "lucide-react";
 import { AnalysisTab } from "./components/AnalysisTab";
-import { DocumentationTab } from "./components/DocumentationTab";
+import { ControlledScenarioTab } from "./components/ControlledScenarioTab";
+import { DocumentationTab, type DocSectionId } from "./components/DocumentationTab";
 import { EvolutionTab } from "./components/EvolutionTab";
 import { ExperimentsTab } from "./components/ExperimentsTab";
 import { MultiAsiTab } from "./components/MultiAsiTab";
@@ -25,10 +35,22 @@ import { ScenariosTab } from "./components/ScenariosTab";
 import { SignalsTab } from "./components/SignalsTab";
 import { auth, signInWithGoogle, signOutUser } from "./firebase";
 import {
+  isFirestoreQuotaError,
   loadOrBootstrapWorkspace,
+  syncPullCloudToLocal,
+  syncPushLocalToCloud,
   type ParameterSetDoc,
   type WorkspaceSnapshot,
 } from "./services/firestoreOasios";
+import {
+  emitStorageNotice,
+  getCachedLocalWorkspaceMeta,
+  getStorageMode,
+  setStorageMode,
+  subscribeStorageNotice,
+  type StorageMode,
+  type StorageNotice,
+} from "./services/localWorkspaceStore";
 import type {
   AnalysisSuiteData,
   CalibrationReport,
@@ -43,10 +65,7 @@ import type {
   TrendValidationSummary,
   ValidationRecord,
 } from "./types";
-import {
-  CUSTOM_PHASE_SPACE_STORAGE_KEY,
-  loadStoredCustomPhaseSpaceConfig,
-} from "./utils/phaseSpaceCatalog";
+import { CUSTOM_PHASE_SPACE_STORAGE_KEY, loadStoredCustomPhaseSpaceConfig } from "./utils/phaseSpaceCatalog";
 import type { ReportDataPayload } from "./utils/reportAnalytics";
 
 type TabKey =
@@ -54,15 +73,14 @@ type TabKey =
   | "experiments"
   | "scenarios"
   | "multi-asi"
+  | "controlled"
   | "signals"
   | "analysis"
   | "pdf-reports"
   | "evolution"
   | "docs";
 
-function buildOverviewFromSnapshot(
-  snapshot: WorkspaceSnapshot
-): Parameters<typeof OverviewTab>[0]["data"] {
+function buildOverviewFromSnapshot(snapshot: WorkspaceSnapshot): Parameters<typeof OverviewTab>[0]["data"] {
   const { experiments, parameterSets, scenarios, signals } = snapshot;
   const validatedCount = scenarios.filter((s) => s.status === "validated").length;
   const rejectedCount = scenarios.filter((s) => s.status === "rejected").length;
@@ -72,6 +90,7 @@ function buildOverviewFromSnapshot(
     evidence_based: 0,
     genetic: 0,
     multi_asi: 0,
+    controlled: 0,
   };
   const tagCounts = new Map<string, number>();
   let provenanceLinks = 0;
@@ -86,10 +105,7 @@ function buildOverviewFromSnapshot(
 
   const classificationCounts = new Map<string, number>();
   for (const sig of signals) {
-    classificationCounts.set(
-      sig.classification,
-      (classificationCounts.get(sig.classification) ?? 0) + 1
-    );
+    classificationCounts.set(sig.classification, (classificationCounts.get(sig.classification) ?? 0) + 1);
   }
 
   return {
@@ -112,19 +128,41 @@ function buildOverviewFromSnapshot(
     recent_experiments: [...experiments]
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .slice(0, 6),
-    recent_scenarios: [...scenarios]
-      .sort((a, b) => b.created_at.localeCompare(a.created_at))
-      .slice(0, 6),
+    recent_scenarios: [...scenarios].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 6),
   };
 }
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<TabKey>("overview");
+  const { view, group, query } = useRoute();
+  const activeTab = group === "Analyze" ? "analysis" : view;
+  const setActiveTab = (tab: TabKey) => go(tab);
+  const last = useRef<Record<string, string>>({});
+  useEffect(() => {
+    last.current[group] = location.hash || "#/home/overview";
+  }, [group, view, query]);
+  const [govOpen, setGovOpen] = useState(true);
+  const signalMap = query.get("view") === "signals";
+  const analysisView =
+    view === "analysis"
+      ? signalMap
+        ? "signals"
+        : "synthesis"
+      : view === "correlations"
+        ? query.get("view") === "provenance"
+          ? "provenance"
+          : "correlations"
+        : view === "simulation-lab"
+          ? "simulation-lab"
+          : "phase-space";
   const [user, setUser] = useState<User | null>(auth.currentUser);
   const [authReady, setAuthReady] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [workspaceSyncing, setWorkspaceSyncing] = useState(false);
+  const [storageMode, setStorageModeState] = useState<StorageMode>(() => getStorageMode());
+  const [pendingCloudSync, setPendingCloudSync] = useState(false);
+  const [cloudSyncBusy, setCloudSyncBusy] = useState<"push" | "pull" | null>(null);
+  const [storageNotice, setStorageNotice] = useState<StorageNotice | null>(null);
 
   const [overview, setOverview] = useState<null | Parameters<typeof OverviewTab>[0]["data"]>(null);
   const [experiments, setExperiments] = useState<ExperimentSummary[]>([]);
@@ -136,27 +174,47 @@ export function App() {
   const [trends, setTrends] = useState<SignalTrend[]>([]);
   const [trendValidation, setTrendValidation] = useState<TrendValidationSummary | null>(null);
   const [reports, setReports] = useState<CalibrationReport[]>([]);
-  const [quantitativeObservations, setQuantitativeObservations] = useState<
-    QuantitativeObservation[]
-  >([]);
+  const [quantitativeObservations, setQuantitativeObservations] = useState<QuantitativeObservation[]>([]);
   const [foresightScorecards, setForesightScorecards] = useState<ForesightScorecard[]>([]);
   const [comparative, setComparative] = useState<Parameters<typeof AnalysisTab>[0]["comparative"]>(null);
   const [analysisSuite, setAnalysisSuite] = useState<AnalysisSuiteData | null>(null);
   const [reportData, setReportData] = useState<ReportDataPayload | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [sourceGovernanceOverrides, setSourceGovernanceOverrides] = useState<
+    import("./types").SourceGovernanceOverride[]
+  >([]);
   const [schemas, setSchemas] = useState<Parameters<typeof DocumentationTab>[0]["schemas"]>(null);
 
   const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null);
   const [experimentFilter, setExperimentFilter] = useState<string | null>(null);
-  const [customPhaseSpace, setCustomPhaseSpace] = useState<CustomPhaseSpaceConfig>(
-    () => loadStoredCustomPhaseSpaceConfig()
+  const [docTarget, setDocTarget] = useState<{
+    section: DocSectionId;
+    anchor?: string;
+  } | null>(null);
+  const [customPhaseSpace, setCustomPhaseSpace] = useState<CustomPhaseSpaceConfig>(() =>
+    loadStoredCustomPhaseSpaceConfig(),
   );
+  const openAnalysisSubView = (v: string) => go(v);
+  const expQuery = query.get("experiment");
+  const scQuery = query.get("scenario");
+  useEffect(() => {
+    if (view === "scenarios") {
+      setExperimentFilter(expQuery);
+      if (scQuery) setSelectedScenarioId(scQuery);
+    }
+  }, [view, expQuery, scQuery]);
+  const openDocs = useCallback((section: DocSectionId, anchor?: string) => {
+    setDocTarget({ section, anchor });
+    go("docs");
+  }, []);
+
+  const clearDocTarget = useCallback(() => {
+    setDocTarget(null);
+  }, []);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(
-        CUSTOM_PHASE_SPACE_STORAGE_KEY,
-        JSON.stringify(customPhaseSpace)
-      );
+      window.localStorage.setItem(CUSTOM_PHASE_SPACE_STORAGE_KEY, JSON.stringify(customPhaseSpace));
     } catch {
       // Ignore storage quota errors
     }
@@ -170,8 +228,16 @@ export function App() {
     return () => unsub();
   }, []);
 
+  useEffect(() => {
+    return subscribeStorageNotice((notice) => {
+      setStorageNotice(notice);
+      setStorageModeState(getStorageMode());
+    });
+  }, []);
+
   const refreshAll = useCallback(async () => {
     setWorkspaceError(null);
+    setReportError(null);
     const activeUser = auth.currentUser;
 
     // Fetch static schemas if not loaded
@@ -188,8 +254,12 @@ export function App() {
       setWorkspaceSyncing(true);
       try {
         const snapshot = await loadOrBootstrapWorkspace(activeUser.uid);
+        const localMeta = getCachedLocalWorkspaceMeta(activeUser.uid);
+        setPendingCloudSync(Boolean(localMeta?.pendingCloudSync));
+        setStorageModeState(getStorageMode());
         const obsList = snapshot.quantitativeObservations ?? [];
         const scCards = snapshot.foresightScorecards ?? [];
+        const govOverrides = snapshot.sourceGovernanceOverrides ?? [];
         setExperiments(snapshot.experiments);
         setParameterSets(snapshot.parameterSets);
         setScenarios(snapshot.scenarios);
@@ -199,6 +269,7 @@ export function App() {
         setReports(snapshot.calibrationReports);
         setQuantitativeObservations(obsList);
         setForesightScorecards(scCards);
+        setSourceGovernanceOverrides(govOverrides);
         setOverview(buildOverviewFromSnapshot(snapshot));
 
         const [suiteRes, reportRes] = await Promise.all([
@@ -212,6 +283,7 @@ export function App() {
               validationRecords: snapshot.validationRecords,
               quantitativeObservations: obsList,
               foresightScorecards: scCards,
+              sourceGovernanceOverrides: govOverrides,
             }),
           }),
           fetch("/api/pipeline/report-data", {
@@ -225,6 +297,7 @@ export function App() {
               validationRecords: snapshot.validationRecords,
               quantitativeObservations: obsList,
               foresightScorecards: scCards,
+              sourceGovernanceOverrides: govOverrides,
             }),
           }),
         ]);
@@ -245,13 +318,22 @@ export function App() {
         }
         if (reportRes.ok) {
           setReportData((await reportRes.json()) as ReportDataPayload);
+          setReportError(null);
+        } else {
+          let detail = `HTTP ${reportRes.status}`;
+          try {
+            const errJson = (await reportRes.json()) as { error?: string };
+            if (errJson?.error) detail = `${detail}: ${errJson.error}`;
+          } catch {
+            // Keep HTTP status fallback
+          }
+          setReportError(detail);
         }
       } catch (err) {
-        setWorkspaceError(
-          err instanceof Error
-            ? err.message
-            : "Unable to load your persistent Firestore workspace."
-        );
+        const message =
+          err instanceof Error ? err.message : "Unable to load your persistent Firestore workspace.";
+        setWorkspaceError(message);
+        setReportError(message);
       } finally {
         setWorkspaceSyncing(false);
       }
@@ -259,13 +341,14 @@ export function App() {
     }
 
     // Signed-out preview mode (ephemeral server baseline)
-    const [ovRes, expRes, scRes, sigRes, feedRes, repRes, compRes, suiteRes, reportRes] =
+    const [ovRes, expRes, scRes, sigRes, feedRes, govRes, repRes, compRes, suiteRes, reportRes] =
       await Promise.all([
         fetch("/api/overview"),
         fetch("/api/experiments"),
         fetch("/api/scenarios"),
         fetch("/api/signals"),
         fetch("/api/signals/feeds"),
+        fetch("/api/signals/governance"),
         fetch("/api/reports"),
         fetch("/api/analysis/comparative"),
         fetch("/api/analysis/suite"),
@@ -291,6 +374,10 @@ export function App() {
       const json = await feedRes.json();
       setFeeds(json.feeds ?? []);
     }
+    if (govRes.ok) {
+      const json = await govRes.json();
+      setSourceGovernanceOverrides(json.overrides ?? []);
+    }
     if (repRes.ok) {
       const json = await repRes.json();
       setReports(json.reports ?? []);
@@ -306,6 +393,16 @@ export function App() {
     }
     if (reportRes.ok) {
       setReportData(await reportRes.json());
+      setReportError(null);
+    } else {
+      let detail = `HTTP ${reportRes.status}`;
+      try {
+        const errJson = (await reportRes.json()) as { error?: string };
+        if (errJson?.error) detail = `${detail}: ${errJson.error}`;
+      } catch {
+        // Keep HTTP status fallback
+      }
+      setReportError(detail);
     }
   }, [schemas]);
 
@@ -320,9 +417,7 @@ export function App() {
     try {
       await signInWithGoogle();
     } catch (err) {
-      setWorkspaceError(
-        err instanceof Error ? err.message : "Google sign-in was cancelled or failed."
-      );
+      setWorkspaceError(err instanceof Error ? err.message : "Google sign-in was cancelled or failed.");
     } finally {
       setAuthBusy(false);
     }
@@ -337,22 +432,100 @@ export function App() {
       setValidationRecords([]);
       setQuantitativeObservations([]);
       setForesightScorecards([]);
+      setSourceGovernanceOverrides([]);
+      setPendingCloudSync(false);
     } finally {
       setAuthBusy(false);
     }
   }
 
-  const navItems: Array<{ key: TabKey; label: string; icon: typeof Compass }> = [
-    { key: "overview", label: "Overview", icon: Compass },
-    { key: "experiments", label: "Experiments", icon: FlaskConical },
-    { key: "scenarios", label: "Scenarios & Validation", icon: Layers },
-    { key: "multi-asi", label: "Multi-ASI", icon: Network },
-    { key: "signals", label: "Signal Intelligence", icon: Radio },
-    { key: "analysis", label: "Calibration & Analysis", icon: BarChart3 },
-    { key: "pdf-reports", label: "PDF Reports", icon: FileText },
-    { key: "evolution", label: "Evolution", icon: GitBranch },
-    { key: "docs", label: "Documentation", icon: BookOpen },
-  ];
+  function handleToggleStorageMode(next: StorageMode) {
+    setStorageMode(next);
+    setStorageModeState(next);
+    emitStorageNotice({
+      level: "info",
+      message:
+        next === "local"
+          ? "Local-First mode enabled: all reads and writes stay in this browser with zero Firestore calls."
+          : "Cloud Sync mode enabled: changes save locally first and mirror to Firestore. Use Local-First whenever you want to preserve quota.",
+    });
+  }
+
+  async function handlePushToCloud() {
+    if (!user || cloudSyncBusy) return;
+    setCloudSyncBusy("push");
+    setWorkspaceError(null);
+    try {
+      await syncPushLocalToCloud(user.uid);
+      const localMeta = getCachedLocalWorkspaceMeta(user.uid);
+      setPendingCloudSync(Boolean(localMeta?.pendingCloudSync));
+    } catch (err) {
+      if (!isFirestoreQuotaError(err)) {
+        emitStorageNotice({
+          level: "error",
+          message:
+            err instanceof Error
+              ? `Cloud push failed: ${err.message}`
+              : "Cloud push failed. Your local workspace is unchanged.",
+        });
+      }
+    } finally {
+      setCloudSyncBusy(null);
+      setStorageModeState(getStorageMode());
+    }
+  }
+
+  async function handlePullFromCloud() {
+    if (!user || cloudSyncBusy) return;
+    setCloudSyncBusy("pull");
+    setWorkspaceError(null);
+    try {
+      await syncPullCloudToLocal(user.uid);
+      setPendingCloudSync(false);
+      await refreshAll();
+    } catch (err) {
+      if (!isFirestoreQuotaError(err)) {
+        emitStorageNotice({
+          level: "error",
+          message:
+            err instanceof Error
+              ? `Cloud pull failed: ${err.message}`
+              : "Cloud pull failed. Your local workspace is unchanged.",
+        });
+      }
+    } finally {
+      setCloudSyncBusy(null);
+      setStorageModeState(getStorageMode());
+    }
+  }
+
+  const navItems = Object.keys(workflows).map((key, i) => ({
+    key,
+    label: key,
+    icon: [Compass, FlaskConical, Layers, BarChart3, BookOpen][i],
+  }));
+  const currentLabel = Object.entries(workflows[group]).find(([k]) => k === view)?.[1];
+  const detailGuide =
+    view === "controlled"
+      ? (query.get("mode") ?? "presets")
+      : view === "phase-space" && signalMap
+        ? "signal-map"
+        : view === "correlations" && query.get("view") === "provenance"
+          ? "provenance"
+          : view === "analysis" && signalMap
+            ? "signal-analysis"
+            : null;
+  const detailMap: Record<string, string> = {
+    presets: "Presets",
+    manual: "Manual",
+    interpolation: "Interpolation",
+    ladder: "One-Factor Ladder",
+    paired_diff: "Paired Diff",
+    "signal-map": "Signal Phase Space",
+    provenance: "Provenance",
+    "signal-analysis": "Signal Analysis",
+  };
+  const focus = detailGuide && Object.hasOwn(detailMap, detailGuide) ? detailGuide : null;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -380,23 +553,73 @@ export function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {authReady && (
-              user ? (
-                <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs">
-                  <Cloud className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                  <span className="max-w-[160px] truncate font-medium text-slate-700 whitespace-nowrap">
-                    {user.displayName || user.email || "Cloud Workspace"}
-                  </span>
+            {authReady &&
+              (user ? (
+                <>
+                  <div
+                    className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 text-[11px]"
+                    title="Choose Local-First (zero Firestore usage) or write-through Cloud Sync"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStorageMode("local")}
+                      className={`inline-flex items-center gap-1 rounded px-2 py-1 font-medium whitespace-nowrap shrink-0 transition ${
+                        storageMode === "local"
+                          ? "bg-white text-emerald-700 shadow-xs"
+                          : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      <HardDrive className="h-3 w-3" />
+                      Local-First
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStorageMode("cloud")}
+                      className={`inline-flex items-center gap-1 rounded px-2 py-1 font-medium whitespace-nowrap shrink-0 transition ${
+                        storageMode === "cloud"
+                          ? "bg-white text-indigo-700 shadow-xs"
+                          : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      <Cloud className="h-3 w-3" />
+                      Cloud Sync
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    disabled={authBusy}
-                    onClick={() => void handleSignOut()}
-                    className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0"
+                    disabled={cloudSyncBusy !== null}
+                    onClick={() => void handlePushToCloud()}
+                    title="Upload new local records to Firestore (skips existing docs to save quota)"
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
                   >
-                    <LogOut className="h-3 w-3" />
-                    Sign Out
+                    <CloudUpload className="h-3.5 w-3.5 text-slate-500" />
+                    {cloudSyncBusy === "push" ? "Pushing..." : pendingCloudSync ? "Push*" : "Push"}
                   </button>
-                </div>
+                  <button
+                    type="button"
+                    disabled={cloudSyncBusy !== null}
+                    onClick={() => void handlePullFromCloud()}
+                    title="Replace local browser workspace with latest Firestore records"
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
+                  >
+                    <CloudDownload className="h-3.5 w-3.5 text-slate-500" />
+                    {cloudSyncBusy === "pull" ? "Pulling..." : "Pull"}
+                  </button>
+                  <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs">
+                    <span className="max-w-[140px] truncate font-medium text-slate-700 whitespace-nowrap">
+                      {user.displayName || user.email || "Workspace"}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={() => void handleSignOut()}
+                      className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0"
+                    >
+                      <LogOut className="h-3 w-3" />
+                      Sign Out
+                    </button>
+                  </div>
+                </>
               ) : (
                 <button
                   type="button"
@@ -407,22 +630,28 @@ export function App() {
                   <LogIn className="h-3.5 w-3.5" />
                   {authBusy ? "Signing in..." : "Sign in with Google"}
                 </button>
-              )
-            )}
+              ))}
           </div>
         </div>
 
         <div className="border-t border-slate-100 bg-white">
-          <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-2 sm:px-6">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between px-4 py-2 sm:px-6">
             <nav className="flex flex-wrap gap-1">
               {navItems.map((item) => {
                 const Icon = item.icon;
-                const active = activeTab === item.key;
+                const active = group === item.key;
                 return (
                   <button
                     key={item.key}
                     type="button"
-                    onClick={() => setActiveTab(item.key)}
+                    onClick={() => {
+                      location.hash =
+                        last.current[item.key] ||
+                        "/" +
+                          item.key.toLowerCase() +
+                          "/" +
+                          Object.keys(workflows[item.key as keyof typeof workflows])[0];
+                    }}
                     className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition ${
                       active
                         ? "bg-indigo-50 text-indigo-700"
@@ -442,14 +671,35 @@ export function App() {
             )}
           </div>
         </div>
+        <nav
+          aria-label="Workflow views"
+          className="mx-auto flex max-w-7xl flex-wrap gap-2 border-t border-slate-100 px-4 py-2 sm:px-6"
+        >
+          {Object.entries(workflows[group]).map(([key, label]) => (
+            <button
+              key={key}
+              aria-current={view === key ? "page" : undefined}
+              className={
+                "rounded-full px-3 py-1.5 text-xs font-medium " +
+                (view === key
+                  ? "bg-indigo-700 text-white"
+                  : "bg-slate-100 text-slate-700 hover:bg-indigo-100")
+              }
+              onClick={() => go(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {authReady && !user && (
           <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-950">
             <div>
-              <span className="font-semibold">Ephemeral Preview Mode:</span>{" "}
-              Sign in with Google to save experiments, scenarios, weak signals, and RSS feeds to your durable Firestore cloud database across server restarts.
+              <span className="font-semibold">Ephemeral Preview Mode:</span> Sign in with Google to enable
+              durable browser Local-First storage (IndexedDB) across reloads, with optional manual Cloud
+              backup to Firestore.
             </div>
             <button
               type="button"
@@ -458,7 +708,41 @@ export function App() {
               className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               <LogIn className="h-3.5 w-3.5" />
-              Enable Cloud Persistence
+              Enable Local-First Workspace
+            </button>
+          </div>
+        )}
+
+        {storageNotice && (
+          <div
+            className={`no-print mb-5 flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-xs ${
+              storageNotice.level === "error"
+                ? "border-rose-200 bg-rose-50 text-rose-800"
+                : storageNotice.level === "warning"
+                  ? "border-amber-200 bg-amber-50 text-amber-900"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-900"
+            }`}
+          >
+            <div className="space-y-1">
+              <p>{storageNotice.message}</p>
+              {storageNotice.upgradeUrl && (
+                <a
+                  href={storageNotice.upgradeUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-block font-medium underline hover:opacity-80"
+                >
+                  Open Firestore Database Quota Settings
+                </a>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setStorageNotice(null)}
+              aria-label="Dismiss notice"
+              className="shrink-0 rounded p-0.5 hover:bg-black/5"
+            >
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
         )}
@@ -469,111 +753,225 @@ export function App() {
           </div>
         )}
 
-        {activeTab === "overview" && (
-          <OverviewTab
-            data={overview}
-            onSelectScenario={(id) => {
-              setSelectedScenarioId(id);
-              setActiveTab("scenarios");
-            }}
-            onNavigate={(tab) => setActiveTab(tab)}
-          />
+        {activeTab !== "docs" && (
+          <div className="no-print mb-4 flex items-center justify-end">
+            <button
+              type="button"
+              onClick={() => openDocs("workflow", "guide-" + (focus ?? view))}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50/70 hover:text-indigo-700"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
+              Docs: {focus ? detailMap[focus] : currentLabel}
+            </button>
+          </div>
         )}
 
-        {activeTab === "experiments" && (
-          <ExperimentsTab
-            user={user}
-            experiments={experiments}
-            signals={signals}
-            parameterSets={parameterSets}
-            scenarios={scenarios}
-            validationRecords={validationRecords}
-            onRefresh={refreshAll}
-            onInspectExperimentScenarios={(expId) => {
-              setExperimentFilter(expId);
-              setActiveTab("scenarios");
-            }}
-          />
-        )}
+        <div key={(user?.uid ?? "preview") + storageMode}>
+          <Panel active={view === "storage"}>
+            <DatabaseTransferPanel
+              user={user}
+              experiments={experiments}
+              parameterSets={parameterSets}
+              scenarios={scenarios}
+              signals={signals}
+              validationRecords={validationRecords}
+              onRefresh={refreshAll}
+            />
+          </Panel>
+          {view === "gate-collisions" && (
+            <GatePanel
+              signals={signals} validationRecords={validationRecords} sourceGovernanceOverrides={sourceGovernanceOverrides}
+              key={expQuery}
+              id={expQuery}
+              experiments={experiments}
+              scenarios={scenarios}
+              report={reportData?.diagnostic_gate ?? analysisSuite?.diagnostic_gate}
+            />
+          )}
+          <Panel active={view === "governance"}>
+            <SourceGovernancePanel
+              user={user}
+              signals={signals}
+              feeds={feeds}
+              overrides={sourceGovernanceOverrides}
+              signalAnalysis={analysisSuite?.signal_analysis ?? null}
+              onRefresh={refreshAll}
+              expanded={govOpen}
+              onToggleExpanded={() => setGovOpen((v) => !v)}
+            />
+          </Panel>
+          <Panel active={view === "time-series"}>
+            <TimeSeriesResearchPanel />
+          </Panel>
+          {view === "phase-space" && (
+            <div className="mb-4 flex gap-4 text-sm text-indigo-700">
+              <button onClick={() => go(view)}>Scenario projections</button>
+              <button onClick={() => go(view, "view=signals")}>Signal phase space</button>
+            </div>
+          )}
+          {view === "phase-space" && signalMap && (
+            <SignalPhaseSpaceChart
+              data={enrichSignalsForPhaseSpace({
+                signals,
+                signalAnalysis: analysisSuite?.signal_analysis ?? null,
+                sourceGovernanceOverrides,
+              })}
+            />
+          )}
+          <Panel active={activeTab === "overview"}>
+            <OverviewTab
+              data={overview}
+              user={user}
+              experiments={experiments}
+              parameterSets={parameterSets}
+              scenarios={scenarios}
+              signals={signals}
+              validationRecords={validationRecords}
+              onRefresh={refreshAll}
+              onSelectScenario={(id) => {
+                go("scenarios", "scenario=" + encodeURIComponent(id));
+              }}
+              onNavigate={(tab) => setActiveTab(tab)}
+            />
+          </Panel>
 
-        {activeTab === "scenarios" && (
-          <ScenariosTab
-            user={user}
-            scenarios={scenarios}
-            signals={signals}
-            validationRecords={validationRecords}
-            selectedScenarioId={selectedScenarioId}
-            experimentFilter={experimentFilter}
-            onClearExperimentFilter={() => setExperimentFilter(null)}
-            onSelectScenario={(id) => setSelectedScenarioId(id)}
-          />
-        )}
+          <Panel active={activeTab === "experiments"}>
+            <ExperimentsTab
+              user={user}
+              experiments={experiments}
+              signals={signals}
+              parameterSets={parameterSets}
+              scenarios={scenarios}
+              validationRecords={validationRecords}
+              onRefresh={refreshAll}
+              onInspectExperimentScenarios={(expId) => {
+                go("scenarios", "experiment=" + encodeURIComponent(expId));
+              }}
+            />
+          </Panel>
 
-        {activeTab === "multi-asi" && (
-          <MultiAsiTab
-            user={user}
-            scenarios={scenarios}
-            onRefresh={refreshAll}
-            onSelectScenario={(id) => {
-              setSelectedScenarioId(id);
-              setActiveTab("scenarios");
-            }}
-          />
-        )}
+          <Panel active={activeTab === "scenarios"}>
+            <ScenariosTab
+              user={user}
+              scenarios={scenarios}
+              signals={signals}
+              validationRecords={validationRecords}
+              selectedScenarioId={selectedScenarioId}
+              experimentFilter={experimentFilter}
+              onClearExperimentFilter={() => {
+                setExperimentFilter(null);
+                go("scenarios");
+              }}
+              onSelectScenario={(id) => {
+                setSelectedScenarioId(id);
+                go(
+                  "scenarios",
+                  new URLSearchParams({
+                    ...(experimentFilter ? { experiment: experimentFilter } : {}),
+                    scenario: id,
+                  }).toString(),
+                );
+              }}
+              onRefresh={refreshAll}
+            />
+          </Panel>
 
-        {activeTab === "signals" && (
-          <SignalsTab
-            user={user}
-            signals={signals}
-            initialFeeds={feeds}
-            trends={trends}
-            trendValidation={trendValidation}
-            signalAnalysis={analysisSuite?.signal_analysis ?? null}
-            onRefresh={refreshAll}
-          />
-        )}
+          <Panel active={activeTab === "multi-asi"}>
+            <MultiAsiTab
+              user={user}
+              scenarios={scenarios}
+              onRefresh={refreshAll}
+              onSelectScenario={(id) => {
+                go("scenarios", "scenario=" + encodeURIComponent(id));
+              }}
+            />
+          </Panel>
 
-        {activeTab === "analysis" && (
-          <AnalysisTab
-            user={user}
-            comparative={comparative}
-            reports={reports}
-            suite={analysisSuite}
-            quantitativeObservations={quantitativeObservations}
-            foresightScorecards={foresightScorecards}
-            customPhaseSpace={customPhaseSpace}
-            onCustomPhaseSpaceChange={setCustomPhaseSpace}
-            onRefresh={refreshAll}
-            onSelectScenario={(id) => {
-              setSelectedScenarioId(id);
-              setActiveTab("scenarios");
-            }}
-          />
-        )}
+          <Panel active={activeTab === "controlled"}>
+            <ControlledScenarioTab
+              user={user}
+              scenarios={scenarios}
+              parameterSchema={
+                (schemas?.parameter_schema as Parameters<
+                  typeof ControlledScenarioTab
+                >[0]["parameterSchema"]) ?? null
+              }
+              onRefresh={refreshAll}
+              onSelectScenario={(id) => {
+                go("scenarios", "scenario=" + encodeURIComponent(id));
+              }}
+              onOpenPhaseSpace={() => openAnalysisSubView("phase-space")}
+              onOpenSimulationLab={() => openAnalysisSubView("simulation-lab")}
+            />
+          </Panel>
 
-        {activeTab === "pdf-reports" && (
-          <PdfReportTab
-            initialData={reportData}
-            customPhaseSpace={customPhaseSpace}
-            onCustomPhaseSpaceChange={setCustomPhaseSpace}
-            onRefreshWorkspace={refreshAll}
-          />
-        )}
+          <Panel active={activeTab === "signals"}>
+            <SignalsTab
+              user={user}
+              signals={signals}
+              initialFeeds={feeds}
+              trends={trends}
+              trendValidation={trendValidation}
+              signalAnalysis={analysisSuite?.signal_analysis ?? null}
+              sourceGovernanceOverrides={sourceGovernanceOverrides}
+              onRefresh={refreshAll}
+            />
+          </Panel>
 
-        {activeTab === "evolution" && (
-          <EvolutionTab
-            user={user}
-            scenarios={scenarios}
-            experiments={experiments}
-            onRefresh={refreshAll}
-            onSelectScenario={(id) => {
-              setSelectedScenarioId(id);
-              setActiveTab("scenarios");
-            }}
-          />
-        )}
+          <Panel active={activeTab === "analysis" && !(view === "phase-space" && signalMap)}>
+            <AnalysisTab
+              user={user}
+              comparative={comparative}
+              reports={reports}
+              suite={analysisSuite}
+              quantitativeObservations={quantitativeObservations}
+              foresightScorecards={foresightScorecards}
+              customPhaseSpace={customPhaseSpace}
+              onCustomPhaseSpaceChange={setCustomPhaseSpace}
+              onRefresh={refreshAll}
+              onSelectScenario={(id) => {
+                go("scenarios", "scenario=" + encodeURIComponent(id));
+              }}
+              onOpenDocs={openDocs}
+              initialView={analysisView}
+              initialViewNonce={1}
+            />
+          </Panel>
 
-        {activeTab === "docs" && <DocumentationTab schemas={schemas} />}
+          <Panel active={activeTab === "pdf-reports"}>
+            <PdfReportTab
+              experiments={experiments}
+              feeds={feeds}
+              scenarios={scenarios}
+              initialData={reportData}
+              loadError={reportError}
+              customPhaseSpace={customPhaseSpace}
+              onCustomPhaseSpaceChange={setCustomPhaseSpace}
+              onRefreshWorkspace={refreshAll}
+            />
+          </Panel>
+
+          <Panel active={activeTab === "evolution"}>
+            <EvolutionTab
+              user={user}
+              scenarios={scenarios}
+              experiments={experiments}
+              onRefresh={refreshAll}
+              onSelectScenario={(id) => {
+                go("scenarios", "scenario=" + encodeURIComponent(id));
+              }}
+            />
+          </Panel>
+
+          <Panel active={activeTab === "docs"}>
+            <DocumentationTab
+              schemas={schemas}
+              initialSection={docTarget?.section ?? null}
+              initialAnchor={docTarget?.anchor ?? null}
+              onSectionFocused={clearDocTarget}
+            />
+          </Panel>
+        </div>
       </main>
     </div>
   );

@@ -19,7 +19,9 @@ import {
 import {
   buildInteractionEdges,
   computeEcosystemMetrics,
+  MAX_MULTI_ASI_ACTORS,
   MULTI_ASI_PRESETS,
+  runMultiAsiPipeline,
   synthesizeMultiAsiParameters,
 } from "../multiAsiEngine.ts";
 import {
@@ -176,10 +178,21 @@ test("evolution fitness applies rank-based normalization and epsilon clone filte
     random_seed: 777,
   });
   assert.equal(evo.cohort_quality.rank_normalization_applied, true);
+  assert.equal(evo.cohort_quality.nsga2_applied, true);
   assert.equal(evo.cohort_quality.clone_distance_epsilon, cloneEpsilon);
   assert.ok(evo.cohort_quality.clones_filtered_count >= 1);
   assert.ok(typeof evo.cohort_quality.nsga2_warranted === "boolean");
   assert.ok(evo.cohort_quality.nsga2_assessment.length > 20);
+  assert.ok(evo.cohort_quality.pareto_non_dominated_count >= 1);
+  assert.ok(Array.isArray(evo.cohort_quality.pareto_front_ranks));
+  // Selected offspring carry finite crowding distances and valid Pareto ranks
+  for (const sc of evo.scenarios) {
+    const prov = sc.assembled_data.provenance as unknown as {
+      fitness?: { pareto_rank?: number; crowding_distance?: number };
+    };
+    assert.ok((prov.fitness?.pareto_rank ?? 0) >= 1);
+    assert.ok(Number.isFinite(prov.fitness?.crowding_distance));
+  }
   // Selected offspring pairwise distance respects at least the relaxed half-epsilon floor
   for (let i = 0; i < evo.scenarios.length; i += 1) {
     for (let j = i + 1; j < evo.scenarios.length; j += 1) {
@@ -535,3 +548,87 @@ test("stateful, stateless, and HTTP genetic pipelines run cleanly with unified c
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test("Baseline Store Bootstrap: initial corpus clears Diagnostic Publication Gates and seeds Empirical & Scorecard baselines", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "oasios-seed-gate-"));
+  const storePath = path.join(tmpDir, "store.json");
+  try {
+    const tempStore = new OasiosStore(storePath);
+    tempStore.ensureSeeded();
+    await tempStore.ensureMultiAsiBaseline();
+
+    // 1. Seeded signal corpus covers all 6 substantive AI classes with zero general_weak_signal leakage
+    assert.ok(tempStore.signals.size >= 14);
+    const categories = new Set([...tempStore.signals.values()].map((s) => s.classification));
+    for (const expectedCat of [
+      "ai_capability",
+      "alignment_and_safety",
+      "compute_and_hardware",
+      "governance_and_policy",
+      "geopolitics_and_security",
+      "economic_and_labor",
+    ]) {
+      assert.ok(categories.has(expectedCat), `Expected seeded signals to include ${expectedCat}`);
+    }
+    assert.equal(categories.has("general_weak_signal"), false);
+
+    // 2. Empirical Layer and External Validity Scorecards initialize populated with non-null Brier calibration
+    assert.equal(tempStore.quantitativeObservations.length, 8);
+    assert.equal(tempStore.foresightScorecards.size, 4);
+
+    // 3. Report-level Diagnostic Gate clears cleanly with 0% boilerplate
+    const suite = buildAnalysisSuite({
+      experiments: [...tempStore.experiments.values()],
+      signals: [...tempStore.signals.values()],
+      scenarios: [...tempStore.scenarios.values()],
+      validationResults: tempStore.validationResults,
+      parameterSetSignals: tempStore.parameterSetSignals,
+      scenarioSignals: tempStore.scenarioSignals,
+      quantitativeObservations: tempStore.quantitativeObservations,
+      foresightScorecards: [...tempStore.foresightScorecards.values()],
+      calibrationReports: tempStore.getCalibrationReports(),
+    });
+    assert.equal(suite.diagnostic_gate.publication_state, "cleared");
+    assert.equal(suite.diagnostic_gate.metrics.boilerplate_rate_pct, 0);
+    assert.equal(suite.totals.rejected_scenarios, 0);
+    assert.ok(suite.external_validity.resolved_count >= 2);
+    assert.equal(suite.external_validity.prospective_resolved_count, 0);
+    assert.equal(suite.external_validity.backfill_resolved_count, 2);
+    assert.equal(suite.external_validity.mean_brier_score, null);
+    assert.equal(typeof suite.external_validity.backfill_brier_score, "number");
+    assert.equal(suite.empirical_layer.verified_observations_count, 0);
+    assert.equal(suite.empirical_layer.illustrative_seed_count, 8);
+    assert.equal(suite.empirical_layer.summary_status, "insufficient_data");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("Multi-ASI generator supports up to 12 interacting ASI actors cleanly without schema or saturation issues", async () => {
+  assert.equal(MAX_MULTI_ASI_ACTORS, 12);
+  const preset = MULTI_ASI_PRESETS[0];
+  const twelveActors = Array.from({ length: 12 }, (_, idx) => {
+    const base = preset.asi_instances[idx % preset.asi_instances.length];
+    return {
+      ...base,
+      id: `asi_${idx + 1}`,
+      codename: `Actor-${idx + 1}`,
+      sponsor_name: `Bloc-${idx + 1}`,
+      capability_share: 1 / 12,
+      emergence_year: 6 + idx,
+    };
+  });
+
+  const result = await runMultiAsiPipeline({
+    asi_instances: twelveActors,
+    random_seed: 777,
+    use_ollama: false,
+  });
+
+  assert.equal(result.composition.asi_instances.length, 12);
+  assert.equal(result.composition.ecosystem_metrics.asi_count, 12);
+  assert.equal(result.composition.interaction_edges.length, 66);
+  assert.equal(result.scenarios[0].status, "validated");
+  assert.ok(result.parameterSets[0].parameters.economic_transformation.productivity_multiplier < 18.0);
+});
+

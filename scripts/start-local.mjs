@@ -11,6 +11,7 @@ function parseArgs(argv) {
   const opts = {
     mode: "prod",
     port: null,
+    host: null,
     noBuild: false,
     help: false,
   };
@@ -21,6 +22,9 @@ function parseArgs(argv) {
     else if (a === "--no-build") opts.noBuild = true;
     else if (a === "--port" && argv[i + 1]) {
       opts.port = argv[i + 1];
+      i += 1;
+    } else if (a === "--host" && argv[i + 1]) {
+      opts.host = argv[i + 1];
       i += 1;
     } else if (a === "-h" || a === "--help") {
       opts.help = true;
@@ -62,6 +66,7 @@ Options:
   --prod            Run production server with static dist/ (default)
   --dev             Run Vite middleware + Express API in development mode
   --port <port>     Override HTTP port (default: PORT from .env or 3000)
+  --host <host>     Override bind address (default: HOST from .env or 127.0.0.1)
   --no-build        Skip automatic vite build when dist/ is missing
   -h, --help        Show this help message
 
@@ -82,11 +87,11 @@ function main() {
   process.chdir(ROOT_DIR);
   loadDotEnv(path.join(ROOT_DIR, ".env"));
 
-  const major = Number(process.versions.node.split(".")[0] || 0);
-  if (major < 20) {
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  if (major < 24 || (major === 24 && minor < 12)) {
     console.error(
-      `[OASIOS] Node.js v${process.versions.node} detected; Node.js >= 20 is required.\n` +
-        `Please install Node.js 22 LTS from https://nodejs.org/ or via nvm, then run: npm run setup`
+      `[OASIOS] Node.js v${process.versions.node} detected; Node.js >= 24.12 is required.\n` +
+        `Please install Node.js 24 LTS from https://nodejs.org/ or via nvm, then run: npm run setup`
     );
     process.exit(1);
   }
@@ -125,10 +130,18 @@ function main() {
   } else if (!env.PORT) {
     env.PORT = "3000";
   }
+  if (opts.host) {
+    env.HOST = String(opts.host);
+  } else if (!env.HOST) {
+    env.HOST = "127.0.0.1";
+  }
 
   const serverArgs = [tsxCli, "server.ts"];
   if (opts.port) {
     serverArgs.push("--port", String(opts.port));
+  }
+  if (env.HOST) {
+    serverArgs.push("--host", String(env.HOST));
   }
 
   const child = spawn(process.execPath, serverArgs, {

@@ -12,6 +12,8 @@ export function OllamaModelSelector({
   onToggleUseOllama,
   selectedModel,
   onSelectModel,
+  temperature,
+  onChangeTemperature,
   checkboxLabel = "Attempt local Ollama inference (fallback: oasios-deterministic-template-v2)",
   accent = "indigo",
 }: {
@@ -19,6 +21,8 @@ export function OllamaModelSelector({
   onToggleUseOllama: (next: boolean) => void;
   selectedModel: string;
   onSelectModel: (model: string) => void;
+  temperature?: number;
+  onChangeTemperature?: (temperature: number) => void;
   checkboxLabel?: string;
   accent?: "indigo" | "amber" | "violet";
 }) {
@@ -76,10 +80,10 @@ export function OllamaModelSelector({
       name:
         discovery?.configured_defaults.pipeline_default ??
         discovery?.configured_defaults.config_model ??
-        "qwen2.5:3b",
+        "Gemma3:4b",
       note: discovery?.configured_defaults.config_source ?? "config/ollama.json",
     },
-    { name: "Gemma3:4b", note: "calibrated" },
+    { name: "qwen2.5:3b", note: "alternate" },
   ].filter(
     (item, idx, arr) =>
       arr.findIndex((other) => other.name === item.name) === idx &&
@@ -164,6 +168,34 @@ export function OllamaModelSelector({
             {checking ? "Checking..." : "Check Installed"}
           </button>
 
+          {typeof temperature === "number" && onChangeTemperature && (
+            <label
+              className={`inline-flex items-center gap-1.5 text-xs ${
+                useOllama ? "text-slate-600" : "text-slate-400"
+              }`}
+              title="Sampling temperature sent to Ollama (0.0 = strict/low-variance, 0.85 = diverse default, 1.5 = creative). Ignored during deterministic fallback."
+            >
+              <span>Temp:</span>
+              <input
+                type="number"
+                min={0}
+                max={1.5}
+                step={0.1}
+                disabled={!useOllama}
+                value={temperature}
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  if (Number.isFinite(next)) {
+                    onChangeTemperature(
+                      Math.max(0, Math.min(1.5, Math.round(next * 100) / 100))
+                    );
+                  }
+                }}
+                className={`w-16 rounded border border-slate-300 bg-white px-2 py-1 font-mono text-[11px] tabular-nums text-slate-800 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 ${focusBorder}`}
+              />
+            </label>
+          )}
+
           {installedModels.length > 0 && (
             <button
               type="button"
@@ -194,7 +226,7 @@ export function OllamaModelSelector({
                 Ollama{discovery.version ? ` v${discovery.version}` : ""} ready at{" "}
                 <code className="font-mono">{discovery.host}</code> ·{" "}
                 {installedModels.length === 0
-                  ? "0 models installed (run: ollama pull qwen2.5:3b)"
+                  ? "0 models installed (run: ollama pull Gemma3:4b)"
                   : `${installedModels.length} installed model${
                       installedModels.length === 1 ? "" : "s"
                     }`}
@@ -202,6 +234,9 @@ export function OllamaModelSelector({
               {selectedInstalled && useOllama && (
                 <span className="font-mono text-slate-600">
                   · selected: {formatModelLabel(selectedInstalled)}
+                  {typeof temperature === "number"
+                    ? ` · T=${Number.isInteger(temperature * 10) ? temperature.toFixed(1) : temperature.toFixed(2)}`
+                    : ""}
                 </span>
               )}
             </span>

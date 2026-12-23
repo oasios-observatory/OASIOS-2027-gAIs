@@ -1,0 +1,229 @@
+{
+  "schema_version": "1.0.0",
+  "description": "Negative-control validation benchmark summary measuring validator defect detection (a property of the validators, not generated scenarios).",
+  "controls_total": 18,
+  "controls_rejected": 18,
+  "controls_detected_including_warnings": 18,
+  "detection_rate": 1,
+  "detection_rate_pct": 100,
+  "detection_gaps": [],
+  "controls": [
+    {
+      "id": "nc_01_contradictory_geo_polarity",
+      "category": "contradictory_parameters_vs_narrative",
+      "expected_validator": "ConsistencyValidator",
+      "expected_code": "TEXT_PARAMETER_CONFLICT",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "TEXT_PARAMETER_CONFLICT"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_02_contradictory_alignment_safety",
+      "category": "contradictory_parameters_vs_narrative",
+      "expected_validator": "ConsistencyValidator",
+      "expected_code": "TEXT_PARAMETER_CONFLICT",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "TEXT_PARAMETER_CONFLICT"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_03_contradictory_laissez_faire_audit",
+      "category": "contradictory_parameters_vs_narrative",
+      "expected_validator": "ConsistencyValidator",
+      "expected_code": "TEXT_PARAMETER_CONFLICT",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "TEXT_PARAMETER_CONFLICT"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_04_horizon_parameter_mismatch",
+      "category": "contradictory_parameters_vs_narrative",
+      "expected_validator": "ConsistencyValidator",
+      "expected_code": "PARAMETER_MISMATCH",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "PARAMETER_MISMATCH"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_05_missing_narrative_arcs",
+      "category": "missing_required_section",
+      "expected_validator": "StructuralValidator",
+      "expected_code": "SCHEMA_VIOLATION",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "SCHEMA_VIOLATION"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_06_missing_implications_alignment",
+      "category": "missing_required_section",
+      "expected_validator": "StructuralValidator",
+      "expected_code": "SCHEMA_VIOLATION",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "SCHEMA_VIOLATION"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_07_missing_executive_summary",
+      "category": "missing_required_section",
+      "expected_validator": "StructuralValidator",
+      "expected_code": "SCHEMA_VIOLATION",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "SCHEMA_VIOLATION"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_08_summary_under_word_minimum",
+      "category": "summary_under_word_minimum",
+      "expected_validator": "SemanticValidator",
+      "expected_code": "LOW_WORD_COUNT",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "LOW_WORD_COUNT"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_09_section_under_word_minimum",
+      "category": "section_under_word_minimum",
+      "expected_validator": "SemanticValidator",
+      "expected_code": "LOW_WORD_COUNT",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "LOW_WORD_COUNT"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_10_duplicated_section_from_peer",
+      "category": "duplicated_section_from_peer",
+      "expected_validator": "SemanticValidator",
+      "expected_code": "BATCH_BOILERPLATE_DUPLICATE",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "BATCH_BOILERPLATE_DUPLICATE"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_11_duplicated_section_internal",
+      "category": "duplicated_section_within_scenario",
+      "expected_validator": "SemanticValidator",
+      "expected_code": "DUPLICATE_CONTENT",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "DUPLICATE_CONTENT"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_12_duplicated_wildcards_from_peer",
+      "category": "duplicated_wildcards_from_peer",
+      "expected_validator": "SemanticValidator",
+      "expected_code": "BATCH_DUPLICATE_WILDCARDS",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "BATCH_DUPLICATE_WILDCARDS"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_13_unknown_enum_emergence_mode",
+      "category": "unknown_enum_value",
+      "expected_validator": "StructuralValidator",
+      "expected_code": "SCHEMA_VIOLATION",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "SCHEMA_VIOLATION",
+        "PARAMETER_MISMATCH"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_14_unknown_enum_parameter_polarity",
+      "category": "unknown_enum_value",
+      "expected_validator": "ConsistencyValidator",
+      "expected_code": "PARAMETER_SCHEMA_VIOLATION",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "PARAMETER_SCHEMA_VIOLATION"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_15_probability_above_one",
+      "category": "probability_out_of_bounds",
+      "expected_validator": "ConsistencyValidator",
+      "expected_code": "PARAMETER_SCHEMA_VIOLATION",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "PARAMETER_SCHEMA_VIOLATION"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_16_probability_below_zero",
+      "category": "probability_out_of_bounds",
+      "expected_validator": "ConsistencyValidator",
+      "expected_code": "PARAMETER_SCHEMA_VIOLATION",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "PARAMETER_SCHEMA_VIOLATION"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_17_ignores_focal_domain",
+      "category": "ignores_stated_focal_domain",
+      "expected_validator": "SemanticValidator",
+      "expected_code": "OFF_DOMAIN_NARRATIVE",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "OFF_DOMAIN_NARRATIVE"
+      ],
+      "observed_warning_codes": []
+    },
+    {
+      "id": "nc_18_polarity_inverted_evidence_refs",
+      "category": "polarity_inverted_evidence_reference",
+      "expected_validator": "ConsistencyValidator",
+      "expected_code": "EVIDENCE_POLARITY_CONFLICT",
+      "detected": true,
+      "rejected": true,
+      "observed_error_codes": [
+        "EVIDENCE_POLARITY_CONFLICT"
+      ],
+      "observed_warning_codes": []
+    }
+  ]
+}

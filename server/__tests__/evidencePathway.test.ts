@@ -11,7 +11,6 @@ import { validateParametersDetailed, validateScenarioForIngestion } from "../par
 import { executeExperimentStateless } from "../pipelineStateless.ts";
 import {
   evaluateClassifierBenchmark,
-  extractSignalDirectionProfile,
   getLegacyGoldBenchmarkFixture,
   processRawSignal,
   reprocessSignalRecord,
@@ -331,7 +330,7 @@ test("strict 35% per-signal reuse cap holds on both constrained pools and real p
   );
 
   // 2. Persisted disk corpus batch (n=10) -> max reuse <= 3/10 (30% <= 35%)
-  const storePath = path.resolve(process.cwd(), "data", "processed", "oasios_store.json");
+  const storePath = path.resolve(process.cwd(), "data", "seed", "oasios_store.json");
   if (fs.existsSync(storePath)) {
     const raw = JSON.parse(fs.readFileSync(storePath, "utf-8")) as { signals?: SignalRecord[] };
     const corpus = (raw.signals ?? []).map(reprocessSignalRecord);
@@ -430,3 +429,69 @@ test("executeExperimentStateless records anchor_signals with weights, polarity, 
     `Batch capture cap exceeded in executeExperimentStateless: ${maxBatchCount}/6`
   );
 });
+
+test("weak-signal cues directly condition categorical governance, geopolitical, scaling, and emergence parameters", () => {
+  const treatyPool = [
+    makeSignal({
+      title: "Global Consensus on Compute Cap Regimes and Treaty Verification",
+      content:
+        "Multilateral treaty inspection accords enforce compute-cap thresholds and hardware quota registries across all major laboratories.",
+      source_name: "arxiv",
+    }),
+    makeSignal({
+      title: "US-China Bipolar AI Summit Establishes Frontier AI Safety Hotlines",
+      content:
+        "Bilateral AI diplomacy between two blocs adopts confidence-building arms-control verification and paradigm shift inference scaling standards for frontier models.",
+      source_name: "mit_tech_review",
+    }),
+    makeSignal({
+      title: "Human-in-the-Loop Cognitive Augmentation for Statutory AI Oversight",
+      content:
+        "Civic agencies pair institutional cyborg AI governance frameworks with formal safety verification audits.",
+      source_name: "import_ai",
+    }),
+  ];
+
+  const openSwarmPool = [
+    makeSignal({
+      title: "Decentralized Mesh Volunteer Cloud Trains Open-Weights AI Swarm Agents",
+      content:
+        "Transnational open-source AI syndicates expand decentralized mesh multi-agent LLM ecosystems via weight release and distillation amid laissez-faire norms.",
+      source_name: "huggingface",
+    }),
+    makeSignal({
+      title: "Laissez-Faire AI Deregulation and Sanction Fragmentation Across Frontier Compute",
+      content:
+        "Splintered export bans and anti-regulation frameworks leave open weights LLM diffusion unconstrained across non-state collectives.",
+      source_name: "github",
+    }),
+  ];
+
+  const treatyOut = generateEvidenceParameters(treatyPool, 401, {
+    max_signals: 3,
+    strict_reuse_cap: false,
+  });
+  assert.equal(treatyOut.parameters.technological_development.compute_scaling, "paradigm_shift");
+  assert.ok(
+    ["compute_cap_regime", "international_treaty"].includes(
+      treatyOut.parameters.governance_regime.regulatory_model
+    ),
+    `Expected treaty/compute-cap regulatory_model, got ${treatyOut.parameters.governance_regime.regulatory_model}`
+  );
+  assert.equal(treatyOut.parameters.geopolitical_competition.polarity, "bipolar");
+  assert.equal(
+    treatyOut.parameters.human_ai_relationship.integration_mode,
+    "cognitive_augmentation"
+  );
+
+  const openOut = generateEvidenceParameters(openSwarmPool, 402, {
+    max_signals: 2,
+    strict_reuse_cap: false,
+  });
+  assert.equal(openOut.parameters.geopolitical_competition.polarity, "non_state_dominated");
+  assert.equal(
+    openOut.parameters.geopolitical_competition.espionage_and_proliferation,
+    "open_weights_diffusion"
+  );
+});
+

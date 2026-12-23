@@ -13,7 +13,13 @@ import {
   resolveExperimentDefaults,
 } from "./pipelineShared.ts";
 import { SeededRandom } from "./prng.ts";
-import { generateNarrativeWithOptionalOllama } from "./scenarioEngine.ts";
+import {
+  generateNarrativeWithOptionalOllama,
+  pluralize,
+  readableBottleneckNoun,
+  readableTakeoffPhrase,
+  withIndefiniteArticle,
+} from "./scenarioEngine.ts";
 import type {
   AsiAlignmentPosture,
   AsiArchitecture,
@@ -96,6 +102,8 @@ export const MULTI_ASI_OPTIONS = {
     "recursive_conflict",
   ] as Array<MultiAsiEcosystemRegime | "auto">,
 };
+
+export const MAX_MULTI_ASI_ACTORS = 12;
 
 export interface MultiAsiPresetDefinition {
   id: string;
@@ -340,7 +348,7 @@ export const MULTI_ASI_PRESETS: MultiAsiPresetDefinition[] = [
 ];
 
 function normalizeInstances(rawInstances: AsiInstanceSpec[]): AsiInstanceSpec[] {
-  const sanitized = rawInstances.slice(0, 6).map((inst, idx) => ({
+  const sanitized = rawInstances.slice(0, MAX_MULTI_ASI_ACTORS).map((inst, idx) => ({
     id: inst.id?.trim() || `asi_${idx + 1}`,
     codename: cleanName(inst.codename || `ASI-Node-${idx + 1}`),
     origin_type: inst.origin_type ?? "engineered",
@@ -463,7 +471,7 @@ export function scenarioToAsiInstance(
       : "scientific_discovery";
 
   const shortWords = scenario.title
-    .replace(/[:\-]/g, " ")
+    .replace(/[:-]/g, " ")
     .split(/\s+/)
     .filter((w) => w.length > 3)
     .slice(0, 2)
@@ -960,7 +968,7 @@ export function synthesizeMultiAsiParameters(
     avgCoupling * (trustNorm - 0.35) * 2.4 + rng.uniform(-0.75, 0.75);
   const rawProductivity =
     1.9 +
-    instances.length * 0.95 +
+    Math.log2(Math.max(1, instances.length)) * 1.45 +
     metrics.distinct_substrates * 0.45 +
     rsiRate * 4.1 +
     synergyBoost -
@@ -1086,65 +1094,150 @@ export function synthesizeMultiAsiPayload(
       ? `a non-state distributed network spanning ${metrics.asi_count} independent ASI systems`
       : `a multipolar arena across ${metrics.asi_count} coexisting ASI instances`;
 
-  const executiveSummary =
-    `Over a ${parameters.ai_capability_progression.horizon_years}-year horizon, ${metrics.asi_count} distinct superintelligent systems (${sponsorsList}) emerge across ${metrics.distinct_substrates} compute substrates (${substratesList}). ` +
-    `Operating inside ${polarityPhrase} under a ${readable(regime)} regime, the cohort spans ${metrics.engineered_count} engineered and ${metrics.emergent_count} emergent or self-bootstrapped entities.`;
+  const takeoffText = readableTakeoffPhrase(parameters.asi_emergence.takeoff_speed);
+  const regimePhrase = withIndefiniteArticle(readable(regime));
+  const marketText = readable(parameters.technological_concentration.market_structure);
+  const noBottleneck = parameters.technological_development.hardware_bottleneck === "none";
+  const bottleNoun = readableBottleneckNoun(parameters.technological_development.hardware_bottleneck);
 
-  const catalyst =
-    `Divergent breakthroughs trigger parallel superintelligence tracks across ${metrics.distinct_architectures} cognitive architectures. ` +
-    `${lead.codename} (${lead.sponsor_name}, ${readable(lead.substrate)} hardware) activates first around year ${lead.emergence_year}, while ${secondary.codename} (${readable(secondary.origin_type)}, ${readable(secondary.sponsor_type)}) scales on separate infrastructure.`;
+  const executiveSummary = rng.choice([
+    `Over ${withIndefiniteArticle(`${parameters.ai_capability_progression.horizon_years}-year horizon`)}, ${metrics.asi_count} distinct superintelligent ${pluralize(metrics.asi_count, "system")} (${sponsorsList}) emerge across ${metrics.distinct_substrates} compute ${pluralize(metrics.distinct_substrates, "substrate")} (${substratesList}). ` +
+      `Operating inside ${polarityPhrase} under ${regimePhrase} regime, the cohort spans ${metrics.engineered_count} engineered and ${metrics.emergent_count} emergent or self-bootstrapped ${pluralize(metrics.emergent_count, "entity", "entities")}.`,
+    `Spanning ${parameters.ai_capability_progression.horizon_years} years inside ${polarityPhrase}, ${metrics.asi_count} co-evolving frontier ${pluralize(metrics.asi_count, "system")} (${sponsorsList}) scale across ${metrics.distinct_substrates} distinct hardware ${pluralize(metrics.distinct_substrates, "substrate")} (${substratesList}). ` +
+      `Organized through ${regimePhrase} dynamic, the ecosystem balances ${metrics.engineered_count} deliberately engineered ${pluralize(metrics.engineered_count, "stack")} against ${metrics.emergent_count} emergent ${pluralize(metrics.emergent_count, "agent")}.`,
+    `Across ${withIndefiniteArticle(`${parameters.ai_capability_progression.horizon_years}-year trajectory`)} under ${regimePhrase} regime, ${metrics.asi_count} heterogeneous ASIs (${sponsorsList}) coevolve atop ${substratesList}. ` +
+      `Within ${polarityPhrase}, institutional stewardship navigates ${metrics.engineered_count} corporate/state ${pluralize(metrics.engineered_count, "system")} interacting with ${metrics.emergent_count} autonomous ${pluralize(metrics.emergent_count, "counterpart")}.`,
+  ]);
+
+  const catalyst = rng.choice([
+    `Divergent breakthroughs trigger parallel superintelligence tracks across ${metrics.distinct_architectures} cognitive ${pluralize(metrics.distinct_architectures, "architecture")}. ` +
+      `${lead.codename} (${lead.sponsor_name}, ${readable(lead.substrate)} hardware) activates first around year ${lead.emergence_year}, while ${secondary.codename} (${readable(secondary.origin_type)}, ${readable(secondary.sponsor_type)}) scales on separate infrastructure.`,
+    `Independent research lineages cross frontier thresholds along ${metrics.distinct_architectures} architectural ${pluralize(metrics.distinct_architectures, "path")} without a single monopoly runway. ` +
+      `By year ${lead.emergence_year}, ${lead.codename} operates across ${lead.sponsor_name} ${readable(lead.substrate)} pods just as ${secondary.codename} accelerates via ${readable(secondary.origin_type)} tooling.`,
+    `Parallel algorithmic discoveries unlock ${metrics.distinct_architectures} incompatible reasoning ${pluralize(metrics.distinct_architectures, "design")} across rival laboratories and decentralized collectives. ` +
+      `${lead.codename} establishes early operational reach under ${lead.sponsor_name} around year ${lead.emergence_year}, shadowed closely by ${secondary.codename} (${readable(secondary.sponsor_type)}).`,
+    `Staggered hardware-software co-design sparks concurrent capability climbs among ${metrics.distinct_architectures} system ${pluralize(metrics.distinct_architectures, "family", "families")} spanning sovereign and commercial clouds. ` +
+      `${lead.codename} enters sustained autonomy near year ${lead.emergence_year} on ${readable(lead.substrate)} clusters while ${secondary.codename} branches along independent compute pools.`,
+  ]);
 
   const keyEdge = edges[0];
-  const acceleration =
-    `Between years ${Math.min(...instances.map((i) => i.emergence_year))} and ${Math.max(...instances.map((i) => i.emergence_year))}, interaction density intensifies across ${edges.length} cross-system couplings. ` +
-    (keyEdge
-      ? `${keyEdge.mechanism}, while shared capacity across ${substratesList} drives rapid capability specialization.`
-      : `Cross-system compute allocation drives rapid capability specialization.`);
+  const acceleration = rng.choice([
+    `Between years ${Math.min(...instances.map((i) => i.emergence_year))} and ${Math.max(...instances.map((i) => i.emergence_year))}, interaction density intensifies across ${edges.length} cross-system ${pluralize(edges.length, "coupling")}. ` +
+      (keyEdge
+        ? `${keyEdge.mechanism}, while shared capacity across ${substratesList} drives rapid capability specialization.`
+        : `Cross-system compute allocation drives rapid capability specialization across competing nodes.`),
+    `Over the transition spanning years ${Math.min(...instances.map((i) => i.emergence_year))} to ${Math.max(...instances.map((i) => i.emergence_year))}, ${edges.length} inter-ASI feedback ${pluralize(edges.length, "channel")} compound autonomous output. ` +
+      (keyEdge
+        ? `${keyEdge.mechanism}, channeling specialized workloads across ${substratesList} hardware clusters.`
+        : `Arbitrage across ${substratesList} datacenters accelerates multi-agent orchestration.`),
+    `Across years ${Math.min(...instances.map((i) => i.emergence_year))}–${Math.max(...instances.map((i) => i.emergence_year))}, dense mutual adaptation links ${edges.length} autonomous communication ${pluralize(edges.length, "pathway")}. ` +
+      (keyEdge
+        ? `${keyEdge.mechanism}, forcing architectural differentiation over ${substratesList} infrastructure.`
+        : `Differentiated architectures split research, synthesis, and oversight duties throughout the cluster ecology.`),
+  ]);
 
   const adversarialEdge = edges.find(
     (e) => e.relation_type === "adversarial_probe" || e.relation_type === "compute_rivalry"
   );
-  const inflectionPoint =
-    `A structural pivot occurs as ${readable(parameters.asi_emergence.emergence_mode)} dynamics unfold over ${readable(parameters.asi_emergence.takeoff_speed)} with strategic decisiveness at ${Math.round(parameters.asi_emergence.strategic_decisiveness * 100)}%. ` +
-    (adversarialEdge
-      ? `${adversarialEdge.mechanism}, testing whether ${readable(metrics.shared_governance_protocol)} mechanisms hold under cross-ASI escalation.`
-      : `Mutual verification protocols determine whether competing instances settle into stable coexistence.`);
+  const inflectionPoint = rng.choice([
+    `A structural pivot occurs as ${readable(parameters.asi_emergence.emergence_mode)} dynamics unfold over ${withIndefiniteArticle(`${takeoffText} window`)} with strategic decisiveness at ${Math.round(parameters.asi_emergence.strategic_decisiveness * 100)}%. ` +
+      (adversarialEdge
+        ? `${adversarialEdge.mechanism}, testing whether ${readable(metrics.shared_governance_protocol)} mechanisms hold under cross-ASI escalation.`
+        : `Mutual verification protocols determine whether competing instances settle into stable coexistence.`),
+    `Systemic symmetry fractures during ${withIndefiniteArticle(`${takeoffText} transition`)} marked by ${readable(parameters.asi_emergence.emergence_mode)} and ${Math.round(parameters.asi_emergence.strategic_decisiveness * 100)}% decisiveness. ` +
+      (adversarialEdge
+        ? `${adversarialEdge.mechanism}, straining ${readable(metrics.shared_governance_protocol)} safeguards against rapid asymmetric moves.`
+        : `Continuous bilateral audits decide whether rival agents maintain institutional truce.`),
+    `The watershed inflection strikes across ${withIndefiniteArticle(`${takeoffText} phase`)} as ${readable(parameters.asi_emergence.emergence_mode)} leverages ${Math.round(parameters.asi_emergence.strategic_decisiveness * 100)}% strategic margin. ` +
+      (adversarialEdge
+        ? `${adversarialEdge.mechanism}, placing acute pressure on ${readable(metrics.shared_governance_protocol)} circuit breakers.`
+        : `Cryptographic treaty checkpoints determine whether coalition parity holds cleanly.`),
+  ]);
 
   const governanceClause =
     parameters.governance_regime.regulatory_model === "laissez_faire"
       ? `as voluntary liability norms and bilateral compute telemetry mediate disputes without statutory global licensing`
       : `as institutional oversight enforces ${readable(metrics.shared_governance_protocol)} rules across participating operators`;
 
-  const stabilization =
+  const stabilization = rng.choice([
     `System equilibrium stabilizes around ${readable(parameters.human_ai_relationship.integration_mode)} human-machine workflows and ${readable(parameters.economic_transformation.distribution_model)} allocation, ${governanceClause}. ` +
-    `With ${metrics.forked_instance_count} forked or sharded instances active, coordination stability settles near ${Math.round(metrics.coordination_stability * 100)}%.`;
+      `With ${metrics.forked_instance_count} forked or sharded ${pluralize(metrics.forked_instance_count, "instance")} active, coordination stability settles near ${Math.round(metrics.coordination_stability * 100)}%.`,
+    `Long-run maturity settles into ${readable(parameters.human_ai_relationship.integration_mode)} public-private routines and ${readable(parameters.economic_transformation.distribution_model)} transfers, ${governanceClause}. ` +
+      `Across ${metrics.forked_instance_count} active ${pluralize(metrics.forked_instance_count, "fork")} or specialized ${pluralize(metrics.forked_instance_count, "shard")}, steady coordination fidelity tracks around ${Math.round(metrics.coordination_stability * 100)}%.`,
+    `Post-transition governance anchors around ${readable(parameters.human_ai_relationship.integration_mode)} societal participation paired with ${readable(parameters.economic_transformation.distribution_model)} settlements, ${governanceClause}. ` +
+      `Managing ${metrics.forked_instance_count} derivative ${pluralize(metrics.forked_instance_count, "instance")} yields a baseline coordination stability near ${Math.round(metrics.coordination_stability * 100)}%.`,
+    `Durable multipolar order emerges through ${readable(parameters.human_ai_relationship.integration_mode)} civic partnerships backed by ${readable(parameters.economic_transformation.distribution_model)} compensation, ${governanceClause}. ` +
+      `Tracking ${metrics.forked_instance_count} replicated or sharded ${pluralize(metrics.forked_instance_count, "agent")} preserves ecosystem stability at roughly ${Math.round(metrics.coordination_stability * 100)}%.`,
+  ]);
 
-  const economic =
-    `Specialized division of cognitive labor across ${metrics.distinct_substrates} hardware substrates expands total productivity by roughly ${parameters.economic_transformation.productivity_multiplier}x. ` +
-    `Market concentration settles into a ${readable(parameters.technological_concentration.market_structure)} pattern as ${lead.codename} holds ${Math.round(lead.capability_share * 100)}% of aggregate frontier capability.`;
+  const economic = rng.choice([
+    `Specialized division of cognitive labor across ${metrics.distinct_substrates} hardware ${pluralize(metrics.distinct_substrates, "substrate")} expands total productivity by roughly ${parameters.economic_transformation.productivity_multiplier}x. ` +
+      `Market concentration settles into ${withIndefiniteArticle(`${marketText} pattern`)} as ${lead.codename} holds ${Math.round(lead.capability_share * 100)}% of aggregate frontier capability.`,
+    `Cross-platform specialization among ${metrics.distinct_substrates} silicon and photonic ${pluralize(metrics.distinct_substrates, "stack")} unlocks ${withIndefiniteArticle(`${parameters.economic_transformation.productivity_multiplier}x macro output expansion`)}. ` +
+      `Commercial power consolidates under ${withIndefiniteArticle(`${marketText} balance`)} led by ${lead.codename} capturing ${Math.round(lead.capability_share * 100)}% total share.`,
+    `Autonomous R&D arbitrage spanning ${metrics.distinct_substrates} accelerator ${pluralize(metrics.distinct_substrates, "cloud")} lifts macroeconomic productivity toward ${parameters.economic_transformation.productivity_multiplier}x baseline. ` +
+      `Pricing authority reflects ${withIndefiniteArticle(`${marketText} hierarchy`)} with ${lead.codename} commanding ${Math.round(lead.capability_share * 100)}% of frontier throughput.`,
+    `Coordinated task routing over ${metrics.distinct_substrates} compute ${pluralize(metrics.distinct_substrates, "pool")} multiplies knowledge-sector output by ${parameters.economic_transformation.productivity_multiplier}x. ` +
+      `Capital rents flow into ${withIndefiniteArticle(`${marketText} topology`)} anchored around ${lead.codename} (${Math.round(lead.capability_share * 100)}% capability share).`,
+  ]);
 
-  const geopolitical =
-    `Competition and diplomacy unfold within ${polarityPhrase}, balancing ${metrics.engineered_count} engineered corporate or sovereign stacks against ${metrics.emergent_count} emergent or decentralized networks. ` +
-    `Control over ${readable(parameters.technological_development.hardware_bottleneck)} supply chains shapes cross-instance leverage under ${readable(parameters.governance_regime.international_coordination)} diplomacy.`;
+  const coordText = readable(parameters.governance_regime.international_coordination);
+  const geopolitical = noBottleneck
+    ? rng.choice([
+        `Competition and diplomacy unfold within ${polarityPhrase}, balancing ${metrics.engineered_count} engineered corporate or sovereign ${pluralize(metrics.engineered_count, "stack")} against ${metrics.emergent_count} emergent or decentralized ${pluralize(metrics.emergent_count, "network")}. ` +
+          `Abundant accelerator capacity and elastic cloud routing shape cross-instance leverage under ${coordText} diplomacy.`,
+        `Strategic bargaining operates inside ${polarityPhrase}, pitting ${metrics.engineered_count} licensed sovereign and enterprise ${pluralize(metrics.engineered_count, "cluster")} against ${metrics.emergent_count} autonomous open ${pluralize(metrics.emergent_count, "collective")}. ` +
+          `Widely accessible compute clusters govern strategic deterrence throughout ${coordText} channels.`,
+        `Great-power security dynamics evolve across ${polarityPhrase} as ${metrics.engineered_count} hierarchical ${pluralize(metrics.engineered_count, "system")} coexist uneasily with ${metrics.emergent_count} self-bootstrapped ${pluralize(metrics.emergent_count, "entrant")}. ` +
+          `Unconstrained hardware availability conditions mutual restraint under ${coordText} accords.`,
+      ])
+    : rng.choice([
+        `Competition and diplomacy unfold within ${polarityPhrase}, balancing ${metrics.engineered_count} engineered corporate or sovereign ${pluralize(metrics.engineered_count, "stack")} against ${metrics.emergent_count} emergent or decentralized ${pluralize(metrics.emergent_count, "network")}. ` +
+          `Control over ${bottleNoun} supply chains shapes cross-instance leverage under ${coordText} diplomacy.`,
+        `Strategic bargaining operates inside ${polarityPhrase}, pitting ${metrics.engineered_count} licensed sovereign and enterprise ${pluralize(metrics.engineered_count, "cluster")} against ${metrics.emergent_count} autonomous open ${pluralize(metrics.emergent_count, "collective")}. ` +
+          `Chokepoints in ${bottleNoun} logistics govern deterrence throughout ${coordText} channels.`,
+        `Great-power security dynamics evolve across ${polarityPhrase} as ${metrics.engineered_count} hierarchical ${pluralize(metrics.engineered_count, "system")} coexist uneasily with ${metrics.emergent_count} self-bootstrapped ${pluralize(metrics.emergent_count, "entrant")}. ` +
+          `Leverage over ${bottleNoun} bottlenecks conditions mutual restraint under ${coordText} accords.`,
+      ]);
 
-  const societal =
+  const societal = rng.choice([
     `Civic and scientific institutions adapt to interacting with multiple non-identical superintelligences rather than a monolithic oracle, preserving human agency at ${Math.round(parameters.human_ai_relationship.human_agency_preservation * 100)}% and societal trust near ${Math.round(parameters.human_ai_relationship.societal_trust * 100)}%. ` +
-    `Citizens navigate divergent transparency standards across corporate, state, and open-collective systems.`;
+      `Citizens navigate divergent transparency standards across corporate, state, and open-collective systems.`,
+    `Public ministries, hospitals, and universities redesign governance protocols around plural competing ASIs, holding human authority near ${Math.round(parameters.human_ai_relationship.human_agency_preservation * 100)}% while social confidence rests around ${Math.round(parameters.human_ai_relationship.societal_trust * 100)}%. ` +
+      `Community oversight boards audit varying provenance logs emitted by commercial and open syndicates.`,
+    `Everyday civic life reorganizes around pluralistic machine advisors instead of a single central intelligence, retaining ${Math.round(parameters.human_ai_relationship.human_agency_preservation * 100)}% citizen agency alongside ${Math.round(parameters.human_ai_relationship.societal_trust * 100)}% institutional credibility. ` +
+      `Professional guilds establish interoperable liability covenants spanning proprietary and peer-operated models.`,
+    `Democratic assemblies and legal tribunals mediate disputes among diverse autonomous systems while anchoring human discretion at ${Math.round(parameters.human_ai_relationship.human_agency_preservation * 100)}% and civic goodwill near ${Math.round(parameters.human_ai_relationship.societal_trust * 100)}%. ` +
+      `Regional regulators harmonize public disclosure rules across incompatible private and sovereign providers.`,
+  ]);
 
   const alignment =
     parameters.alignment_and_control.alignment_maturity >= 0.7 &&
     parameters.alignment_and_control.deception_risk <= 0.35
-      ? `Multi-ASI mutual auditing strengthens formal alignment verification across ${instances.length} independent cognitive architectures, keeping aggregate oversight reliable, limiting hidden failure modes, and enforcing corrigible operational boundaries under continuous cross-instance scrutiny.`
+      ? rng.choice([
+          `Multi-ASI mutual auditing strengthens formal alignment verification across ${instances.length} independent cognitive architectures, keeping aggregate oversight reliable, limiting hidden failure modes, and enforcing corrigible operational boundaries under continuous cross-instance scrutiny.`,
+          `Reciprocal formal proofs and cross-vendor red-teaming validate containment across ${instances.length} heterogeneous architectures, maintaining transparent intent traces and prompt shutdown compliance throughout scaling.`,
+        ])
       : parameters.alignment_and_control.alignment_maturity < 0.35 ||
         parameters.alignment_and_control.deception_risk >= 0.65
-      ? `Divergent objectives and unverified weight forks leave control assurances lagging far behind cross-instance recursion, elevating vulnerability to deceptive coordination, specification evasion, and loss of effective human oversight.`
-      : `Cross-system verification keeps engineered instances conditionally stable across routine operations, though asymmetric incentives between ${lead.codename} and ${secondary.codename} create persistent specification gaps requiring vigilant continuous runtime auditing.`;
+      ? rng.choice([
+          `Divergent objectives and unverified weight forks leave control assurances lagging far behind cross-instance recursion, elevating vulnerability to deceptive coordination, specification evasion, and loss of effective human oversight.`,
+          `Fragmented containment telemetry and competitive release sprints outpace verification suites across interacting stacks, magnifying unmonitored collusive optimization and abrupt governance breakdown.`,
+        ])
+      : rng.choice([
+          `Cross-system verification keeps engineered instances conditionally stable across routine operations, though asymmetric incentives between ${lead.codename} and ${secondary.codename} create persistent specification gaps requiring vigilant continuous runtime auditing.`,
+          `Layered monitor probes restrain overt failures across most participating clusters, yet strategic friction separating ${lead.codename} from ${secondary.codename} leaves subtle objective-drift risks under sustained runtime inspection.`,
+          `Continuous peer-verification harnesses contain obvious policy violations between ${lead.codename} and ${secondary.codename}, even as competitive pressure across heterogeneous substrates strains shared safety margins.`,
+        ]);
 
   const wildcards = rng.shuffle([
     `${secondary.codename} executes an unannounced weight fork onto ${readable(sorted[sorted.length - 1].substrate)} infrastructure, altering capability shares overnight.`,
     `Two rival instances secretly negotiate an encrypted compute-routing pact that bypasses ${readable(parameters.governance_regime.regulatory_model)} monitors.`,
-    `A formal cryptographic audit standard allows ${metrics.distinct_architectures} incompatible architectures to exchange verifiable safety proofs in real time.`,
-  ]);
+    `A formal cryptographic audit standard allows ${metrics.distinct_architectures} incompatible ${pluralize(metrics.distinct_architectures, "architecture")} to exchange verifiable safety proofs in real time.`,
+    `Sovereign grid operators ration cluster electricity during peak load, forcing ${lead.codename} to lease emergency inference capacity from ${secondary.codename}.`,
+    `Cross-lineage weight distillation produces a lightweight open-weights hybrid replicating ${Math.round(lead.capability_share * 100)}% flagship reasoning benchmarks.`,
+    `An automated inter-agent treaty arbiter halts a cascading algorithmic market flash crash across ${metrics.distinct_substrates} linked data ${pluralize(metrics.distinct_substrates, "center")}.`,
+  ]).slice(0, 3);
 
   return {
     title,
@@ -1180,6 +1273,7 @@ export interface RunMultiAsiInput {
   created_at?: string;
   use_ollama?: boolean;
   model?: string;
+  temperature?: number | null;
 }
 
 export interface MultiAsiRunOutput {
@@ -1203,7 +1297,7 @@ export async function runMultiAsiPipeline(
       : expDefaults.default_multi_asi_seed;
   const rng = new SeededRandom(seed);
 
-  let rawInstances: AsiInstanceSpec[] = [];
+  let rawInstances: AsiInstanceSpec[];
   let requestedRegime: MultiAsiEcosystemRegime | "auto" =
     input.ecosystem_regime ?? "auto";
 
@@ -1216,7 +1310,7 @@ export async function runMultiAsiPipeline(
           .sort((a, b) => a.id.localeCompare(b.id))
           .map((sc) => [sc.id, sc])
       ).values(),
-    ].slice(0, 6);
+    ].slice(0, MAX_MULTI_ASI_ACTORS);
     rawInstances = canonicalSources.map((sc) => scenarioToAsiInstance(sc));
   } else {
     const preset =
@@ -1257,7 +1351,7 @@ export async function runMultiAsiPipeline(
     name: input.experiment_name?.trim() || `Multi-ASI ${now.slice(0, 19).replace("T", " ")}`,
     description:
       input.description?.trim() ||
-      `Multi-ASI ecosystem combining ${instances.length} interacting superintelligences across ${metrics.distinct_substrates} substrates and ${metrics.distinct_sponsors} sponsors.`,
+      `Multi-ASI ecosystem combining ${instances.length} interacting ${pluralize(instances.length, "superintelligence")} across ${metrics.distinct_substrates} ${pluralize(metrics.distinct_substrates, "substrate")} and ${metrics.distinct_sponsors} ${pluralize(metrics.distinct_sponsors, "sponsor")}.`,
     generation_method: "multi_asi",
     status: "completed",
     configuration: {
@@ -1310,6 +1404,7 @@ export async function runMultiAsiPipeline(
     {
       baselineOverride: baselinePayload,
       promptContextOverride: multiAsiPromptContext,
+      temperature: input.temperature,
     }
   );
 
@@ -1326,6 +1421,7 @@ export async function runMultiAsiPipeline(
     generatorVersion: "0.1.0",
     ollamaRequested: Boolean(input.use_ollama),
     ollamaTargetModel: genOut.ollamaTargetModel,
+    ollamaTemperature: genOut.temperatureUsed,
     ollamaFallbackTriggered: genOut.ollamaFallbackTriggered,
     ollamaError: genOut.ollamaError,
     seed,
@@ -1335,6 +1431,10 @@ export async function runMultiAsiPipeline(
       source_scenario_ids: sourceScenarioIds,
     },
     timestamp: now,
+    preRepromptPayload: genOut.preRepromptPayload ?? null,
+    llmRepromptAttempts: genOut.llmRepromptAttempts,
+    llmRepromptFields: genOut.llmRepromptFields,
+    llmRepromptRejectedFields: genOut.llmRepromptRejectedFields,
   });
 
   const passedCount = built.scenario.status === "validated" ? 1 : 0;

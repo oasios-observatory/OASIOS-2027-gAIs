@@ -36,8 +36,20 @@ export interface OllamaDiscoveryResult {
     pipeline_default: string;
     config_model: string;
     config_source: string;
+    temperature: number;
   };
   models: OllamaInstalledModel[];
+}
+
+export function sanitizeLlmTemperature(value: unknown, fallback = 0.85): number {
+  const safeFallback =
+    typeof fallback === "number" && Number.isFinite(fallback)
+      ? Math.max(0, Math.min(2, Math.round(fallback * 100) / 100))
+      : 0.85;
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return safeFallback;
+  }
+  return Math.max(0, Math.min(2, Math.round(value * 100) / 100));
 }
 
 function readJsonFile(filePath: string): Record<string, unknown> {
@@ -70,12 +82,12 @@ export function resolveOllamaConfig(): OllamaRuntimeConfig {
   const unifiedModel =
     (typeof ollamaCfg.model === "string" && ollamaCfg.model.trim()) ||
     (typeof ollamaCfg.default_model === "string" && ollamaCfg.default_model.trim()) ||
-    "qwen2.5:3b";
+    "Gemma3:4b";
 
   const timeoutSec =
     typeof ollamaCfg.timeout === "number" && Number.isFinite(ollamaCfg.timeout)
       ? Math.max(10, Math.min(600, Math.trunc(ollamaCfg.timeout)))
-      : 300;
+      : 450;
   const retries =
     typeof ollamaCfg.retries === "number" && Number.isFinite(ollamaCfg.retries)
       ? Math.max(0, Math.min(10, Math.trunc(ollamaCfg.retries)))
@@ -83,11 +95,11 @@ export function resolveOllamaConfig(): OllamaRuntimeConfig {
   const temperature =
     typeof ollamaCfg.temperature === "number" && Number.isFinite(ollamaCfg.temperature)
       ? ollamaCfg.temperature
-      : 0.7;
+      : 0.85;
   const topP =
     typeof ollamaCfg.top_p === "number" && Number.isFinite(ollamaCfg.top_p)
       ? ollamaCfg.top_p
-      : 0.9;
+      : 0.95;
   const contextLength =
     typeof ollamaCfg.context_length === "number" && Number.isFinite(ollamaCfg.context_length)
       ? Math.max(512, Math.trunc(ollamaCfg.context_length))
@@ -160,6 +172,7 @@ export async function discoverInstalledOllamaModels(
           pipeline_default: cfg.pipeline_default_model,
           config_model: cfg.config_default_model,
           config_source: cfg.config_source,
+          temperature: cfg.temperature,
         },
         models: [],
       };
@@ -238,6 +251,7 @@ export async function discoverInstalledOllamaModels(
         pipeline_default: cfg.pipeline_default_model,
         config_model: cfg.config_default_model,
         config_source: cfg.config_source,
+        temperature: cfg.temperature,
       },
       models,
     };
@@ -258,6 +272,7 @@ export async function discoverInstalledOllamaModels(
         pipeline_default: cfg.pipeline_default_model,
         config_model: cfg.config_default_model,
         config_source: cfg.config_source,
+        temperature: cfg.temperature,
       },
       models: [],
     };

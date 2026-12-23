@@ -1,0 +1,206 @@
+{
+  "source": "Bundled seed plus constructed cases. No external validation.",
+  "historical": [
+    {
+      "batch": "comp_spec_s200",
+      "before": {
+        "state": "cleared",
+        "overall_pct": 0,
+        "blocks": []
+      },
+      "after": {
+        "state": "cleared",
+        "overall_pct": 0,
+        "unrelated_pct": 0,
+        "lineage_pct": 0,
+        "blocks": []
+      },
+      "transition": "cleared -> cleared",
+      "explanation": "No state change"
+    },
+    {
+      "batch": "comp_ev_s200",
+      "before": {
+        "state": "cleared",
+        "overall_pct": 0,
+        "blocks": []
+      },
+      "after": {
+        "state": "cleared",
+        "overall_pct": 0,
+        "unrelated_pct": 0,
+        "lineage_pct": 0,
+        "blocks": []
+      },
+      "transition": "cleared -> cleared",
+      "explanation": "No state change"
+    },
+    {
+      "batch": "multi_asi_corp_vs_state_substrates",
+      "before": {
+        "state": "cleared",
+        "overall_pct": 0,
+        "blocks": []
+      },
+      "after": {
+        "state": "cleared",
+        "overall_pct": 0,
+        "unrelated_pct": 0,
+        "lineage_pct": 0,
+        "blocks": []
+      },
+      "transition": "cleared -> cleared",
+      "explanation": "No state change"
+    },
+    {
+      "batch": "multi_asi_forked_multi_instance_divergence",
+      "before": {
+        "state": "cleared",
+        "overall_pct": 0,
+        "blocks": []
+      },
+      "after": {
+        "state": "cleared",
+        "overall_pct": 0,
+        "unrelated_pct": 0,
+        "lineage_pct": 0,
+        "blocks": []
+      },
+      "transition": "cleared -> cleared",
+      "explanation": "No state change"
+    },
+    {
+      "batch": "Pooled",
+      "before": {
+        "state": "cleared",
+        "overall_pct": 0,
+        "blocks": []
+      },
+      "after": {
+        "state": "cleared",
+        "overall_pct": 0,
+        "unrelated_pct": 0,
+        "lineage_pct": 0,
+        "blocks": []
+      },
+      "transition": "cleared -> cleared",
+      "explanation": "No state change"
+    }
+  ],
+  "labeled": [
+    {
+      "kind": "exact",
+      "expectedBlock": true,
+      "before": {
+        "state": "blocked",
+        "overall_pct": 100,
+        "blocks": [
+          "BOILERPLATE_RATE_EXCEEDED"
+        ]
+      },
+      "after": {
+        "state": "blocked",
+        "overall_pct": 100,
+        "unrelated_pct": 0,
+        "lineage_pct": 100,
+        "blocks": [
+          "DUPLICATE_NARRATIVE"
+        ]
+      },
+      "transition": "blocked -> blocked",
+      "explanation": "No state change"
+    },
+    {
+      "kind": "near",
+      "expectedBlock": true,
+      "before": {
+        "state": "blocked",
+        "overall_pct": 100,
+        "blocks": [
+          "BOILERPLATE_RATE_EXCEEDED"
+        ]
+      },
+      "after": {
+        "state": "blocked",
+        "overall_pct": 100,
+        "unrelated_pct": 0,
+        "lineage_pct": 100,
+        "blocks": [
+          "DUPLICATE_NARRATIVE"
+        ]
+      },
+      "transition": "blocked -> blocked",
+      "explanation": "No state change"
+    },
+    {
+      "kind": "unrelated",
+      "expectedBlock": true,
+      "before": {
+        "state": "blocked",
+        "overall_pct": 100,
+        "blocks": [
+          "BOILERPLATE_RATE_EXCEEDED"
+        ]
+      },
+      "after": {
+        "state": "blocked",
+        "overall_pct": 100,
+        "unrelated_pct": 100,
+        "lineage_pct": 0,
+        "blocks": [
+          "BOILERPLATE_RATE_EXCEEDED"
+        ]
+      },
+      "transition": "blocked -> blocked",
+      "explanation": "No state change"
+    },
+    {
+      "kind": "parent_child",
+      "expectedBlock": false,
+      "before": {
+        "state": "blocked",
+        "overall_pct": 100,
+        "blocks": [
+          "BOILERPLATE_RATE_EXCEEDED"
+        ]
+      },
+      "after": {
+        "state": "cleared",
+        "overall_pct": 100,
+        "unrelated_pct": 0,
+        "lineage_pct": 100,
+        "blocks": []
+      },
+      "transition": "blocked -> cleared",
+      "explanation": "Inherited partial similarity is advisory."
+    },
+    {
+      "kind": "siblings",
+      "expectedBlock": false,
+      "before": {
+        "state": "blocked",
+        "overall_pct": 100,
+        "blocks": [
+          "BOILERPLATE_RATE_EXCEEDED"
+        ]
+      },
+      "after": {
+        "state": "cleared",
+        "overall_pct": 100,
+        "unrelated_pct": 0,
+        "lineage_pct": 100,
+        "blocks": []
+      },
+      "transition": "blocked -> cleared",
+      "explanation": "Inherited partial similarity is advisory."
+    }
+  ],
+  "before": {
+    "falsePositives": 2,
+    "falseNegatives": 0
+  },
+  "after": {
+    "falsePositives": 0,
+    "falseNegatives": 0
+  }
+}

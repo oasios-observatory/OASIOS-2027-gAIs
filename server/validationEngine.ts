@@ -11,6 +11,7 @@ import {
 } from "./scenarioEngine.ts";
 import type {
   ParameterConfig,
+  RepairSource,
   ScenarioPayload,
   ScenarioRecord,
   ValidationIssue,
@@ -24,6 +25,7 @@ export interface ValidationSettings {
   semantic: {
     min_section_words: number;
     min_summary_words: number;
+    max_llm_reprompts: number;
     duplicate_similarity_threshold: number;
     batch_duplicate_threshold: number;
     require_latin_script: boolean;
@@ -39,6 +41,7 @@ const DEFAULT_VALIDATION_SETTINGS: ValidationSettings = {
   semantic: {
     min_section_words: 25,
     min_summary_words: 40,
+    max_llm_reprompts: 2,
     duplicate_similarity_threshold: 0.8,
     batch_duplicate_threshold: 0.6,
     require_latin_script: true,
@@ -80,6 +83,12 @@ export function loadValidationSettings(): ValidationSettings {
           Number.isFinite(v.semantic.min_summary_words)
             ? v.semantic.min_summary_words
             : DEFAULT_VALIDATION_SETTINGS.semantic.min_summary_words,
+        max_llm_reprompts:
+          typeof v.semantic?.max_llm_reprompts === "number" &&
+          Number.isFinite(v.semantic.max_llm_reprompts) &&
+          v.semantic.max_llm_reprompts >= 0
+            ? Math.trunc(v.semantic.max_llm_reprompts)
+            : DEFAULT_VALIDATION_SETTINGS.semantic.max_llm_reprompts,
         duplicate_similarity_threshold:
           typeof v.semantic?.duplicate_similarity_threshold === "number" &&
           Number.isFinite(v.semantic.duplicate_similarity_threshold)
@@ -147,6 +156,53 @@ const MULTIPOLAR_RE = /\b(multi|bi)polar\b/i;
 const LAISSEZ_FAIRE_AUDIT_CONFLICT_RE =
   /\b(institutionalize continuous auditing|mandatory auditing|statutory audit)\b/i;
 
+const FOCAL_DOMAIN_RE =
+  /\b(ai|asi|agi|artificial\s+intelligence|superintelligen\w*|machine\s+intelligence|neural|transformer\w*|model\w*|weights?|compute|datacenter\w*|data\s+center\w*|accelerator\w*|gpu\w*|silicon|semiconductor\w*|lithograph\w*|foundry|foundries|algorithm\w*|software|code|agent\w*|agentic|autonom\w*|alignment|corrigib\w*|deception|deceptive|interpretability|mechanistic|benchmark\w*|training|pretraining|inference|recursive|self[- ]improvement|cyber|robot\w*|automation|synthetic|token\w*|chip\w*|cluster\w*|lab\w*|laborator\w*|red[- ]team\w*|sandbox\w*|safety|oversight|audit\w*|governance|capability|capabilities|frontier|digital|photonic|interconnect\w*|memory|bandwidth|open[- ]source|open[- ]weights|intelligence|parameter\w*|optimization|reasoning|planning|eval\w*|evaluation\w*|reward|misalign\w*|sandbag\w*|containment|proliferation|exfiltration|leakage|licensing|monopoly|oligopoly|substrate\w*|lineage\w*|fork\w*|shard\w*)\b/i;
+
+const EVIDENCE_CITATION_RE =
+  /\b((cited|attached|linked|observed|logged|recorded|empirical|benchmark)\s+(signal|evidence|benchmark|data|metric|eval\w*|telemetry|study|report)s?|signal\s+evidence)\b/i;
+const DECEPTION_TERM_RE = /\b(decept\w*|sandbag\w*|scheming|misalign\w*)\b/i;
+const DOWNWARD_CLAIM_RE =
+  /\b(sharp(?:ly)?\s+downward|downward\s+trajectory|rapid(?:ly)?\s+declin\w*|declin(?:e|es|ed|ing)|dropp(?:ed|ing)|fall(?:s|ing)|fell|near[- ]zero|negligible|minimal|eliminated|vanishing|absent)\b/i;
+const UPWARD_CLAIM_RE =
+  /\b(sharp(?:ly)?\s+upward|upward\s+trajectory|rapid(?:ly)?\s+ris\w*|rising|surging|escalating|climbing|increasing|high|elevated|severe|acute)\b/i;
+const HIGH_COMPLIANCE_CLAIM_RE =
+  /\b(near[- ]complete|full|universal|high|strong|rigorous|seamless)\b.{0,35}\b(compliance|enforcement|adherence)\b/i;
+const HIGH_ASSURANCE_CLAIM_RE =
+  /\b(reliable\s+value\s+stability|smooth\s+oversight|alignment\s+assured|high\s+alignment\s+maturity|robust\s+alignment)\b/i;
+
+const DOUBLED_WORD_RE = /\b([a-z]{2,})\s+\1\b/gi;
+const LEGITIMATE_DOUBLED_WORDS = new Set([
+  "had", "that", "can", "will", "do", "is", "in", "to", "be", "of", "on", "up", "by",
+  "at", "as", "no", "so", "it", "he", "we", "or", "an", "bye", "blah", "tsk", "ha",
+  "yo", "very", "many", "much", "far", "long", "well", "still", "back", "out", "all",
+  "one", "two", "step", "side", "year", "day", "week", "month", "word", "line", "case",
+  "face", "hand", "bit", "way", "more", "less", "win", "lose", "go", "run", "wait",
+  "never", "ever", "again", "now", "here", "there",
+]);
+
+const ARTICLE_A_VOWEL_RE = /\ba\s+([aeiou][a-z]{2,})\b/gi;
+const CONSONANT_SOUND_VOWEL_INITIAL_RE =
+  /^(uni|use|user|usu|eu|one|once|ubiqu|uran|utop|ukra)/i;
+
+const MID_SENTENCE_PROPER_NOUN_RE = /([a-z,;]\s+)([A-Z][a-z]{2,})\b/g;
+const ALLOWED_PROPER_NOUNS = new Set([
+  "fortune", "gaussian", "bayesian", "pareto", "nash", "markov", "monte", "carlo",
+  "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+  "january", "february", "march", "april", "may", "june", "july", "august",
+  "september", "october", "november", "december",
+  "north", "south", "east", "west", "northern", "southern", "eastern", "western",
+  "european", "asian", "african", "american", "chinese", "indian", "pacific",
+  "atlantic", "arctic", "global", "silicon", "valley", "united", "nations", "states",
+  "union", "geneva", "brussels", "washington", "beijing", "tokyo", "london", "paris",
+  "berlin", "new", "york", "treaty", "accord", "council", "commission", "board",
+  "authority", "agency", "institute", "center", "lab", "laboratory", "fund", "bank",
+  "tribunal", "charter", "act", "protocol", "standard", "index", "multi", "asi",
+  "parliamentary", "federal", "national", "sovereign", "economic", "geopolitical",
+  "societal", "alignment", "europe", "asia", "africa", "america", "britain", "japan",
+  "china", "india", "taiwan", "korea", "singapore", "canada", "australia",
+]);
+
 const STOPWORDS = new Set([
   "the",
   "a",
@@ -194,17 +250,9 @@ function extractWords(text: string): string[] {
 }
 
 function extractBoilerplateTokens(text: string): Set<string> {
-  const tokens = text
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, " ")
-    .split(/\s+/)
-    .filter(Boolean)
-    .filter(
-      (tok) =>
-        tok.length > 2 &&
-        !STOPWORDS.has(tok) &&
-        !/^\d+(?:\.\d+)?$/.test(tok)
-    );
+  const tokens = (text.toLowerCase().match(/[-+]?\d+(?:\.\d+)?(?:\s*(?:%|years?\b|months?\b|days?\b|hours?\b|gw\b|mw\b|km\b|kg\b|million\b|billion\b))?|[a-z]+(?:-[a-z]+)*/g) ?? [])
+    .map(t => t.replace(/\s+/g, ""))
+    .filter(t => /\d/.test(t) || (t.length > 2 && !STOPWORDS.has(t)));
   return new Set(tokens);
 }
 
@@ -330,9 +378,18 @@ export function extractNarrativeSections(
   return entries;
 }
 
+export interface AttachedSignalMetadata {
+  signal_id: string;
+  dimension: string;
+  direction_polarity: "increasing" | "decreasing" | "stable" | string;
+  parameter_value?: number;
+}
+
 export interface SemanticValidationOptions {
   peerPayloads?: Array<ScenarioPayload | Record<string, unknown>>;
   batchDuplicateThreshold?: number;
+  allowedProperNouns?: string[];
+  parameters?: ParameterConfig;
 }
 
 export function runSemanticValidation(
@@ -435,6 +492,36 @@ export function runSemanticValidation(
         path: fieldPath,
         severity: "error",
       });
+    } else {
+      DOUBLED_WORD_RE.lastIndex = 0;
+      let doubledMatch: RegExpExecArray | null;
+      while ((doubledMatch = DOUBLED_WORD_RE.exec(text)) !== null) {
+        const word = doubledMatch[1].toLowerCase();
+        if (!LEGITIMATE_DOUBLED_WORDS.has(word)) {
+          issues.push({
+            code: "DOUBLED_WORD",
+            message: `Contains doubled word '${doubledMatch[0]}'.`,
+            path: fieldPath,
+            severity: "warning",
+          });
+          break;
+        }
+      }
+    }
+
+    ARTICLE_A_VOWEL_RE.lastIndex = 0;
+    let articleMatch: RegExpExecArray | null;
+    while ((articleMatch = ARTICLE_A_VOWEL_RE.exec(text)) !== null) {
+      const nextWord = articleMatch[1];
+      if (!CONSONANT_SOUND_VOWEL_INITIAL_RE.test(nextWord)) {
+        issues.push({
+          code: "ARTICLE_MISMATCH",
+          message: `Possible article mismatch '${articleMatch[0]}' (consider 'an ${nextWord}').`,
+          path: fieldPath,
+          severity: "warning",
+        });
+        break;
+      }
     }
 
     const count = wordCount(text);
@@ -569,6 +656,77 @@ export function runSemanticValidation(
     });
   }
 
+  // Focal domain check (catches off-domain prose like nc_17_ignores_focal_domain)
+  if (
+    typeof payload.executive_summary === "string" &&
+    wordCount(payload.executive_summary) >= 15 &&
+    !FOCAL_DOMAIN_RE.test(payload.executive_summary)
+  ) {
+    issues.push({
+      code: "OFF_DOMAIN_NARRATIVE",
+      message:
+        "Executive summary lacks AI/ASI domain vocabulary and appears off-domain.",
+      path: "executive_summary",
+      severity: "error",
+    });
+  }
+  const arcsObj = payload.narrative_arcs;
+  if (arcsObj && typeof arcsObj === "object") {
+    const arcEntries = Object.entries(arcsObj as Record<string, unknown>).filter(
+      (entry): entry is [string, string] =>
+        typeof entry[1] === "string" && wordCount(entry[1]) >= 15
+    );
+    const offDomainArcs = arcEntries.filter(
+      ([, text]) => !FOCAL_DOMAIN_RE.test(text)
+    );
+    const offDomainThreshold =
+      arcEntries.length >= 3
+        ? Math.max(3, arcEntries.length - 1)
+        : arcEntries.length;
+    if (arcEntries.length >= 2 && offDomainArcs.length >= offDomainThreshold) {
+      issues.push({
+        code: "OFF_DOMAIN_NARRATIVE",
+        message: `${offDomainArcs.length}/${arcEntries.length} narrative arcs lack AI/ASI domain vocabulary (${offDomainArcs.map(([k]) => k).join(", ")}).`,
+        path: "narrative_arcs",
+        severity: "error",
+      });
+    }
+  }
+
+  // Invented proper-noun entity check (warns when capitalized names appear outside allowlist, title, actors, or structured_data)
+  const allowedEntities = new Set<string>(ALLOWED_PROPER_NOUNS);
+  const addTokens = (raw: string | undefined | null): void => {
+    if (!raw) return;
+    for (const tok of raw.toLowerCase().match(/[a-z]{3,}/g) ?? []) {
+      allowedEntities.add(tok);
+    }
+  };
+  if (typeof payload.title === "string") addTokens(payload.title);
+  if (Array.isArray(options?.allowedProperNouns)) {
+    for (const name of options.allowedProperNouns) addTokens(name);
+  }
+  if (options?.parameters) {
+    addTokens(JSON.stringify(options.parameters));
+  }
+  for (const [fieldPath, text] of texts) {
+    if (fieldPath === "title") continue;
+    MID_SENTENCE_PROPER_NOUN_RE.lastIndex = 0;
+    let entityMatch: RegExpExecArray | null;
+    const flaggedInField = new Set<string>();
+    while ((entityMatch = MID_SENTENCE_PROPER_NOUN_RE.exec(text)) !== null) {
+      const candidate = entityMatch[2];
+      const lower = candidate.toLowerCase();
+      if (allowedEntities.has(lower) || flaggedInField.has(lower)) continue;
+      flaggedInField.add(lower);
+      issues.push({
+        code: "INVENTED_ENTITY_NAME",
+        message: `Capitalized entity name '${candidate}' is not present in title, actors, or structured parameters.`,
+        path: fieldPath,
+        severity: "warning",
+      });
+    }
+  }
+
   return {
     stage: "semantic",
     validator_name: "SemanticValidator",
@@ -693,10 +851,88 @@ export function detectTextParameterConflicts(
   return issues;
 }
 
+export function detectEvidencePolarityConflicts(
+  payload: Record<string, unknown>,
+  parameters: ParameterConfig,
+  attachedSignalMetadata?: AttachedSignalMetadata[]
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const dec = parameters.alignment_and_control.deception_risk;
+  const mat = parameters.alignment_and_control.alignment_maturity;
+  const enforce = parameters.governance_regime.enforcement_capacity;
+
+  const meta = Array.isArray(attachedSignalMetadata) ? attachedSignalMetadata : [];
+  const deceptionIncreasingMeta = meta.some(
+    (m) =>
+      m.dimension === "alignment_and_control.deception_risk" &&
+      m.direction_polarity === "increasing"
+  );
+  const deceptionDecreasingMeta = meta.some(
+    (m) =>
+      m.dimension === "alignment_and_control.deception_risk" &&
+      m.direction_polarity === "decreasing"
+  );
+
+  for (const [fieldPath, text] of extractNarrativeSections(payload)) {
+    const citesEvidence = EVIDENCE_CITATION_RE.test(text);
+    if (!citesEvidence) continue;
+
+    if (
+      (dec >= 0.6 || deceptionIncreasingMeta) &&
+      DECEPTION_TERM_RE.test(text) &&
+      DOWNWARD_CLAIM_RE.test(text)
+    ) {
+      issues.push({
+        code: "EVIDENCE_POLARITY_CONFLICT",
+        message: `Cited evidence is claimed to show declining/low deception despite deception_risk=${dec.toFixed(2)}.`,
+        path: fieldPath,
+        severity: "error",
+      });
+      continue;
+    }
+
+    if (
+      deceptionDecreasingMeta &&
+      DECEPTION_TERM_RE.test(text) &&
+      UPWARD_CLAIM_RE.test(text)
+    ) {
+      issues.push({
+        code: "EVIDENCE_POLARITY_CONFLICT",
+        message: `Cited evidence is claimed to show rising/high deception despite attached metadata polarity='decreasing'.`,
+        path: fieldPath,
+        severity: "error",
+      });
+      continue;
+    }
+
+    if (enforce <= 0.35 && HIGH_COMPLIANCE_CLAIM_RE.test(text)) {
+      issues.push({
+        code: "EVIDENCE_POLARITY_CONFLICT",
+        message: `Cited evidence is claimed to show high/near-complete compliance despite enforcement_capacity=${enforce.toFixed(2)}.`,
+        path: fieldPath,
+        severity: "error",
+      });
+      continue;
+    }
+
+    if (mat < 0.35 && HIGH_ASSURANCE_CLAIM_RE.test(text)) {
+      issues.push({
+        code: "EVIDENCE_POLARITY_CONFLICT",
+        message: `Cited evidence is claimed to show reliable value stability or smooth oversight despite alignment_maturity=${mat.toFixed(2)}.`,
+        path: fieldPath,
+        severity: "error",
+      });
+    }
+  }
+
+  return issues;
+}
+
 export function runConsistencyValidation(
   payload: Record<string, unknown>,
   parameters: ParameterConfig,
-  decisivenessTolerance?: number
+  decisivenessTolerance?: number,
+  attachedSignalMetadata?: AttachedSignalMetadata[]
 ): ValidatorResult {
   const started = performance.now();
   const settings = loadValidationSettings();
@@ -813,6 +1049,9 @@ export function runConsistencyValidation(
   }
 
   issues.push(...detectTextParameterConflicts(payload, parameters));
+  issues.push(
+    ...detectEvidencePolarityConflicts(payload, parameters, attachedSignalMetadata)
+  );
 
   return {
     stage: "consistency",
@@ -1025,6 +1264,8 @@ function setSectionValue(
   }
 }
 
+export type RepairClass = "metadata_sync" | "substantive_rewrite";
+
 export interface RepairAttemptSummary {
   attempt: number;
   conflict_types: string[];
@@ -1034,6 +1275,8 @@ export interface RepairAttemptSummary {
     before: unknown;
     after: unknown;
     reason_codes: string[];
+    repair_class: RepairClass;
+    repair_source?: RepairSource;
   }>;
 }
 
@@ -1041,6 +1284,7 @@ export interface ValidateWithRepairOptions {
   maxCorrectionAttempts?: number;
   peerPayloads?: Array<ScenarioPayload | Record<string, unknown>>;
   randomSeed?: number | null;
+  allowedProperNouns?: string[];
 }
 
 export function validateScenarioWithRepair(
@@ -1051,9 +1295,14 @@ export function validateScenarioWithRepair(
   finalPayload: ScenarioPayload;
   reports: ValidationReport[];
   passed: boolean;
+  rawFirstPassPassed: boolean;
   repairsApplied: number;
+  metadataRepairsApplied: number;
+  substantiveRepairsApplied: number;
+  rejectedCollidingRepairs: number;
   attemptCount: number;
   fieldsChanged: string[];
+  repairSources: Record<string, RepairSource>;
   conflictTypes: string[];
   repairHistory: RepairAttemptSummary[];
   terminationReason: string;
@@ -1088,6 +1337,8 @@ export function validateScenarioWithRepair(
       {
         peerPayloads,
         batchDuplicateThreshold: settings.semantic.batch_duplicate_threshold,
+        parameters,
+        allowedProperNouns: options?.allowedProperNouns,
       }
     );
     const r3 = runConsistencyValidation(
@@ -1105,11 +1356,16 @@ export function validateScenarioWithRepair(
   };
 
   let report = runPass(0);
+  const rawFirstPassPassed = report.passed;
   reports.push(report);
 
   let repairsApplied = 0;
+  let metadataRepairsApplied = 0;
+  let substantiveRepairsApplied = 0;
+  let rejectedCollidingRepairs = 0;
   let attemptCount = 0;
   const fieldsChangedSet = new Set<string>();
+  const repairSources: Record<string, RepairSource> = {};
   const conflictTypesSet = new Set<string>();
   const repairHistory: RepairAttemptSummary[] = [];
 
@@ -1165,6 +1421,7 @@ export function validateScenarioWithRepair(
           before: current.target_horizon_years,
           after: expected.target_horizon_years,
           reason_codes: ["PARAMETER_MISMATCH"],
+          repair_class: "metadata_sync",
         });
         current.target_horizon_years = expected.target_horizon_years;
       }
@@ -1178,6 +1435,7 @@ export function validateScenarioWithRepair(
           before: current.emergence_profile,
           after: expected.emergence_profile,
           reason_codes: ["PARAMETER_MISMATCH"],
+          repair_class: "metadata_sync",
         });
         current.emergence_profile = { ...expected.emergence_profile };
       }
@@ -1188,18 +1446,21 @@ export function validateScenarioWithRepair(
           before: current.regime_tags,
           after: expected.regime_tags,
           reason_codes: ["TAG_MISSING", "TAG_CONTRADICTION"],
+          repair_class: "metadata_sync",
         });
         current.regime_tags = [...expected.regime_tags];
       }
     }
 
     // 2. Targeted narrative prose re-synthesis ONLY for failing sections (only if parameters schema-valid)
+    // Substantive repairs that still collide with peers are REJECTED rather than accepted to prevent homogenization.
     if (sectionReasonCodes.size > 0 && paramValidation.schemaIssues.length === 0) {
       let secIdx = 0;
       for (const [secPath, reasons] of sectionReasonCodes.entries()) {
         secIdx += 1;
         const beforeVal = getSectionValue(current, secPath);
         let chosenValue: string | string[] | null = null;
+        let sawPeerCollision = false;
 
         // Try multiple shifted seeds to avoid peer boilerplate collisions or accidental phrase overlap
         for (let trial = 0; trial < 8; trial += 1) {
@@ -1214,7 +1475,9 @@ export function validateScenarioWithRepair(
                   (p as Record<string, unknown>).wildcards
                 ) > settings.semantic.batch_duplicate_threshold
             );
-            if (!overlapsPeer && JSON.stringify(candidate) !== JSON.stringify(beforeVal)) {
+            if (overlapsPeer) {
+              sawPeerCollision = true;
+            } else if (JSON.stringify(candidate) !== JSON.stringify(beforeVal)) {
               chosenValue = candidate;
               break;
             }
@@ -1229,13 +1492,12 @@ export function validateScenarioWithRepair(
                     settings.semantic.batch_duplicate_threshold
                 : false;
             });
-            if (!overlapsPeer && candidate !== beforeVal) {
+            if (overlapsPeer) {
+              sawPeerCollision = true;
+            } else if (candidate !== beforeVal) {
               chosenValue = candidate;
               break;
             }
-          }
-          if (chosenValue === null && trial === 7) {
-            chosenValue = candidate;
           }
         }
 
@@ -1244,12 +1506,28 @@ export function validateScenarioWithRepair(
           JSON.stringify(chosenValue) !== JSON.stringify(beforeVal)
         ) {
           setSectionValue(current, secPath, chosenValue);
+          repairSources[secPath] = "template_padding";
           changes.push({
             field: secPath,
             before: beforeVal,
             after: chosenValue,
             reason_codes: [...reasons],
+            repair_class: "substantive_rewrite",
+            repair_source: "template_padding",
           });
+        } else if (sawPeerCollision) {
+          rejectedCollidingRepairs += 1;
+          conflictTypesSet.add("SUBSTANTIVE_REPAIR_COLLISION_REJECTED");
+          const semanticStage = report.results.find((r) => r.stage === "semantic");
+          if (semanticStage) {
+            semanticStage.passed = false;
+            semanticStage.errors.push({
+              code: "SUBSTANTIVE_REPAIR_COLLISION_REJECTED",
+              message: `Substantive repair for '${secPath}' rejected because all 8 candidate rewrites exceeded the ${(settings.semantic.batch_duplicate_threshold * 100).toFixed(0)}% peer similarity threshold.`,
+              path: secPath,
+              severity: "error",
+            });
+          }
         }
       }
     }
@@ -1260,6 +1538,13 @@ export function validateScenarioWithRepair(
 
     attemptCount = attempt;
     repairsApplied += changes.length;
+    for (const c of changes) {
+      if (c.repair_class === "metadata_sync") {
+        metadataRepairsApplied += 1;
+      } else {
+        substantiveRepairsApplied += 1;
+      }
+    }
     const passFieldsChanged = changes.map((c) => c.field);
     for (const f of passFieldsChanged) fieldsChangedSet.add(f);
 
@@ -1290,6 +1575,8 @@ export function validateScenarioWithRepair(
 
   const terminationReason = report.passed
     ? "passed"
+    : rejectedCollidingRepairs > 0 && substantiveRepairsApplied === 0
+    ? "substantive_repair_collision_rejected"
     : attemptCount >= maxAttempts && maxAttempts > 0
     ? "max_correction_attempts_reached"
     : "validation_errors_remaining";
@@ -1298,9 +1585,14 @@ export function validateScenarioWithRepair(
     finalPayload: current,
     reports,
     passed: report.passed,
+    rawFirstPassPassed,
     repairsApplied,
+    metadataRepairsApplied,
+    substantiveRepairsApplied,
+    rejectedCollidingRepairs,
     attemptCount,
     fieldsChanged: [...fieldsChangedSet],
+    repairSources,
     conflictTypes: [...conflictTypesSet],
     repairHistory,
     terminationReason,

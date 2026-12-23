@@ -5,6 +5,9 @@
   "author": "Mikhail Bukhtoyarov",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=24.12.0"
+  },
   "scripts": {
     "dev": "tsx server.ts",
     "build": "tsx scripts/check-schemas.ts && vite build",
@@ -13,28 +16,37 @@
     "setup": "node scripts/install.mjs",
     "doctor": "node scripts/install.mjs --check",
     "check:schemas": "tsx scripts/check-schemas.ts",
-    "test": "tsx --test server/__tests__/*.test.ts",
-    "lint": "tsx scripts/check-schemas.ts && tsc --noEmit"
+    "run:canonical": "tsx scripts/run-canonical-presets.ts",
+    "test": "tsx --test server/__tests__/*.test.ts src/__tests__/*.test.ts",
+    "test:rules": "firebase emulators:exec --only firestore \"tsx --test firestore.rules.test.ts\"",
+    "lint": "tsx scripts/check-schemas.ts && tsc --noEmit && eslint ."
   },
   "dependencies": {
-    "@firebase/eslint-plugin-security-rules": "^0.0.2",
-    "@tailwindcss/vite": "^4.3.5",
-    "@types/express": "^5.0.6",
-    "@types/node": "^26.6.12",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
     "ajv": "^8.20.0",
-    "eslint": "^10.16.0",
     "express": "^5.3.0",
     "firebase": "^13.5.0",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.89.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tailwindcss": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "@vitejs/plugin-react": "^6.3.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-eslint": "^8.76.0",
     "vite": "^8.4.2"
   }
 }

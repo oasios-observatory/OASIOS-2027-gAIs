@@ -83,7 +83,7 @@ function buildDiverseCorpus(): SignalRecord[] {
 test("diagnostic gate thresholds load cleanly from config/settings.json", () => {
   const cfg = resolveDiagnosticGateConfig();
   assert.equal(cfg.evidence_min_n_eff, 3.0);
-  assert.equal(cfg.top1_provenance_capture_max_pct, 40);
+  assert.equal(cfg.top1_provenance_capture_max_pct, 35);
   assert.equal(cfg.max_semantic_warnings_validated, 0);
   assert.equal(cfg.max_boilerplate_rate_pct, 10);
 });
@@ -201,7 +201,7 @@ test("healthy stratified evidence batch clears the diagnostic gate", async () =>
   assert.equal(result.diagnostic_gate.publication_state, "cleared");
   assert.equal(result.diagnostic_gate.blocking_reasons.length, 0);
   assert.ok((result.diagnostic_gate.metrics.evidence_n_eff ?? 0) >= 3.0);
-  assert.ok(result.diagnostic_gate.metrics.top1_provenance_capture_pct <= 40);
+  assert.ok(result.diagnostic_gate.metrics.top1_provenance_capture_pct <= 35);
   assert.equal(result.diagnostic_gate.metrics.semantic_warnings_on_validated, 0);
   assert.ok(result.diagnostic_gate.metrics.boilerplate_rate_pct <= 10);
   assert.equal(result.experiment.diagnostic_gate?.publication_state, "cleared");
@@ -232,7 +232,7 @@ test("blocked batch is persisted for audit in OasiosStore and programmatic re-sa
       evidence_weight: 0.85,
     });
 
-    // Gate must block (2/3 = 66.7% Top-1 capture > 40%, n_eff < 3.0) AND store must persist the blocked experiment + scenarios
+    // Gate must block (2/3 = 66.7% Top-1 capture > 35%, n_eff < 3.0) AND store must persist the blocked experiment + scenarios
     assert.equal(blockedRun.diagnostic_gate.publication_state, "blocked");
     assert.ok(
       blockedRun.diagnostic_gate.blocking_reasons.some(
@@ -319,7 +319,7 @@ test("stateless programmatic re-sampling recovers blocked evidence batch and rep
     )
   );
 
-  // Add two additional disjoint 6-signal domain corpora so all 18 scenarios remain boilerplate-free (<=10%) and top-1 <= 40%
+  // Add two additional disjoint 6-signal domain corpora so all 18 scenarios remain boilerplate-free (<=10%) and top-1 <= 35%
   const corpus2 = [
     makeSignal({
       title: "Formal Verification Breakthrough Achieves Provable Safety Guardrails",
@@ -436,7 +436,7 @@ test("stateless programmatic re-sampling recovers blocked evidence batch and rep
   assert.equal(reportPayload.diagnostic_gate?.scope, "report");
   assert.equal(reportPayload.diagnostic_gate?.blocking_reasons.length, 0);
   assert.equal(reportPayload.diagnostic_gate?.metrics.boilerplate_rate_pct, 0);
-  assert.ok((reportPayload.diagnostic_gate?.metrics.top1_provenance_capture_pct ?? 100) <= 40);
+  assert.ok((reportPayload.diagnostic_gate?.metrics.top1_provenance_capture_pct ?? 100) <= 35);
   assert.ok(
     (reportPayload.diagnostic_gate?.metrics.evidence_n_eff ?? 0) >
       (suite6.diagnostic_gate?.metrics.evidence_n_eff ?? 0)
@@ -500,4 +500,355 @@ test("stateless programmatic re-sampling recovers blocked evidence batch and rep
   assert.equal(clearedReportGate.flag_reasons.length, 0);
   assert.ok((clearedReportGate.metrics.evidence_n_eff ?? 0) >= 10.0);
   assert.equal(clearedReportGate.publication_state, "cleared");
+});
+
+test("re-sampling inherits LLM settings when omitted and respects explicit use_ollama=false override", async () => {
+  const originalFetch = globalThis.fetch;
+  const capturedBodies: Array<{ model?: string; options?: { temperature?: number } }> = [];
+  globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    const u = String(url);
+    if (u.endsWith("/api/tags")) {
+      return new Response(
+        JSON.stringify({
+          models: [
+            {
+              name: "qwen2.5:3b",
+              model: "qwen2.5:3b",
+              digest: "sha256:resampleinherit001",
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (u.endsWith("/api/generate")) {
+      const body = JSON.parse(String(init?.body ?? "{}")) as {
+        model?: string;
+        options?: { temperature?: number };
+      };
+      capturedBodies.push(body);
+      const sample = synthesizeScenarioPayload(
+        createBaseParameters(),
+        "inherit-mock",
+        "evidence_based",
+        612
+      );
+      return new Response(
+        JSON.stringify({ response: JSON.stringify(sample) }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    throw new Error(`Unexpected fetch URL: ${u}`);
+  }) as typeof fetch;
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "oasios-inherit-test-"));
+  const storePath = path.join(tmpDir, "oasios_store.json");
+  try {
+    const corpus = buildDiverseCorpus();
+    const testStore = new OasiosStore(storePath);
+    for (const sig of corpus) {
+      testStore.signals.set(sig.id, sig);
+    }
+
+    // Source batch generated with qwen2.5:3b at temperature 0.35
+    const sourceExp = testStore.createExperiment({
+      name: "llm_source_batch",
+      generation_method: "evidence_based",
+      random_seed: 610,
+    });
+    const sourceRun = await testStore.runExperiment(sourceExp.id, {
+      count: 2,
+      useOllama: true,
+      model: "qwen2.5:3b",
+      temperature: 0.35,
+      evidence_weight: 0.85,
+    });
+    assert.equal(sourceRun.scenarios[0].assembled_data.provenance.ollama_requested, true);
+    assert.equal(sourceRun.scenarios[0].assembled_data.provenance.ollama_target_model, "qwen2.5:3b");
+    assert.equal(sourceRun.scenarios[0].assembled_data.provenance.llm_temperature, 0.35);
+
+    // 1. Stateful resample with no use_ollama/model/temperature -> inherits all three
+    capturedBodies.length = 0;
+    const inherited = await testStore.resampleBlockedEvidenceBatch(sourceExp.id, {
+      count: 5,
+    });
+    assert.ok(inherited.scenarios.length > 0);
+    for (const sc of inherited.scenarios) {
+      assert.equal(sc.assembled_data.provenance.ollama_requested, true);
+      assert.equal(sc.assembled_data.provenance.ollama_target_model, "qwen2.5:3b");
+      assert.equal(sc.assembled_data.provenance.llm_temperature, 0.35);
+    }
+    assert.ok(capturedBodies.some((b) => b.model === "qwen2.5:3b" && b.options?.temperature === 0.35));
+    const inhProv = inherited.diagnostic_gate.resample_provenance;
+    assert.equal(inhProv?.use_ollama, true);
+    assert.equal(inhProv?.model, "qwen2.5:3b");
+    assert.equal(inhProv?.temperature, 0.35);
+    assert.equal(inhProv?.use_ollama_source, "inherited");
+    assert.equal(inhProv?.model_source, "inherited");
+    assert.equal(inhProv?.temperature_source, "inherited");
+    assert.equal(inhProv?.source_batch_use_ollama, true);
+    assert.equal(inhProv?.source_batch_model, "qwen2.5:3b");
+
+    // 2. Stateful resample with explicit use_ollama=false -> deterministic template generator
+    capturedBodies.length = 0;
+    const explicitOff = await testStore.resampleBlockedEvidenceBatch(sourceExp.id, {
+      count: 5,
+      useOllama: false,
+    });
+    assert.equal(capturedBodies.length, 0);
+    for (const sc of explicitOff.scenarios) {
+      assert.equal(sc.assembled_data.provenance.ollama_requested, false);
+      assert.equal(sc.model_name, "oasios-deterministic-template-v2");
+    }
+    const offProv = explicitOff.diagnostic_gate.resample_provenance;
+    assert.equal(offProv?.use_ollama, false);
+    assert.equal(offProv?.use_ollama_source, "explicit");
+    assert.equal(offProv?.source_batch_use_ollama, true);
+    assert.equal(offProv?.source_batch_model, "qwen2.5:3b");
+
+    // 3. Stateless resample with source_scenarios and omitted use_ollama -> inherits
+    capturedBodies.length = 0;
+    const statelessInherited = await resampleBlockedEvidenceStateless({
+      source_experiment_id: sourceExp.id,
+      source_experiment_name: sourceExp.name,
+      random_seed: 615,
+      count: 5,
+      signals: corpus,
+      previous_publication_state: "flagged",
+      source_scenarios: sourceRun.scenarios,
+    });
+    assert.equal(statelessInherited.scenarios[0].assembled_data.provenance.ollama_requested, true);
+    assert.equal(statelessInherited.scenarios[0].assembled_data.provenance.ollama_target_model, "qwen2.5:3b");
+    assert.equal(statelessInherited.diagnostic_gate.resample_provenance?.use_ollama_source, "inherited");
+    assert.equal(statelessInherited.diagnostic_gate.resample_provenance?.model_source, "inherited");
+    assert.equal(statelessInherited.diagnostic_gate.resample_provenance?.temperature_source, "inherited");
+
+    // 4. Verify clarified EVIDENCE_LOW_SAMPLE_COUNT message on the 2-scenario source batch
+    const lowSampleFlag = sourceRun.diagnostic_gate.flag_reasons.find(
+      (r) => r.code === "EVIDENCE_LOW_SAMPLE_COUNT"
+    );
+    assert.ok(lowSampleFlag, "Expected EVIDENCE_LOW_SAMPLE_COUNT flag on 2-scenario batch");
+    assert.match(lowSampleFlag.message, /below the 3-scenario minimum/i);
+    assert.match(lowSampleFlag.message, /regardless of scenario quality/i);
+    assert.match(lowSampleFlag.message, /at least 5 scenarios/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("boilerplate_breakdown isolates methods, lineage pairs, collision types, and template padding without changing gate state", () => {
+  const baseParams = createBaseParameters();
+  const basePayload = synthesizeScenarioPayload(baseParams, "ps-bb-base", "speculative", 111);
+  const distinctPayload = {
+    ...structuredClone(basePayload),
+    executive_summary:
+      "Maritime sovereign enclaves establish cryptographic compute treaties across orbital relay stations while decentralized cooperatives verify bio-computational audits beneath polar cooling grids.",
+    narrative_arcs: {
+      catalyst:
+        "Photonic wafer foundries in Reykjavik deploy zero-latency optical interconnects bypassing legacy silicon supply chains entirely.",
+      acceleration:
+        "Federated municipal grids auction kilowatt allowances via quadratic settlement contracts governed by elected citizens assemblies.",
+      inflection_point:
+        "Coastal arbitration courts mandate transparent lineage proofs for every automated diplomatic courier traversing international straits.",
+      stabilization:
+        "Pluralistic stewardship compacts sustain regional autonomy across divergent cultural zones without centralized monopoly control.",
+    },
+    implications: {
+      economic:
+        "Localized fabrication guilds replace transoceanic container logistics through autonomous additive manufacturing depots.",
+      geopolitical:
+        "Neutral archipelagos broker verifiable disarmament protocols across competing polar research stations.",
+      societal:
+        "Community cooperatives cultivate digital literacy guilds anchoring civic deliberation around verifiable archival ledgers.",
+      alignment:
+        "Hardware-enforced interpretability envelopes constrain planner horizons inside audited municipal sandboxes.",
+    },
+    wildcards: ["Orbital solar mirror outage", "Subsea optical cable treaty rift"],
+  };
+  const now = new Date().toISOString();
+
+  const makeScenario = (input: {
+    id: string;
+    experiment_id: string;
+    method: ScenarioRecord["generation_method"];
+    payload: ReturnType<typeof synthesizeScenarioPayload>;
+    parentIds?: string[];
+    repairSources?: Record<string, string>;
+  }): ScenarioRecord => ({
+    id: input.id,
+    experiment_id: input.experiment_id,
+    parameter_set_id: `ps-${input.id}`,
+    title: `${input.payload.title} ${input.id}`,
+    summary: input.payload.executive_summary,
+    narrative: "CATALYST: test\n\nACCELERATION: test",
+    structured_data: baseParams,
+    assembled_data: {
+      scenario: structuredClone(input.payload),
+      provenance: { generator_class: "ScenarioGenerator", random_seed: 111 },
+      correction_attempts: input.repairSources ? 1 : 0,
+      validation: input.repairSources
+        ? { passed: true, repair_sources: input.repairSources }
+        : { passed: true },
+    },
+    generation_method: input.method,
+    model_name: "oasios-deterministic-template-v2",
+    model_version: "deterministic-v2",
+    prompt_version: "v1.1",
+    schema_version: "0.1.0",
+    random_seed: 111,
+    parent_scenario_ids: input.parentIds ?? [],
+    status: "validated",
+    created_at: now,
+    updated_at: now,
+    validated_at: now,
+  });
+
+  // Parent & two children sharing identical prose + wildcards inside same genetic experiment
+  const parent = makeScenario({
+    id: "sc-parent",
+    experiment_id: "exp-gen",
+    method: "genetic",
+    payload: basePayload,
+  });
+  const childA = makeScenario({
+    id: "sc-child-a",
+    experiment_id: "exp-gen",
+    method: "genetic",
+    payload: basePayload,
+    parentIds: ["sc-parent"],
+    repairSources: { executive_summary: "template_padding" },
+  });
+  const childB = makeScenario({
+    id: "sc-child-b",
+    experiment_id: "exp-gen",
+    method: "genetic",
+    payload: basePayload,
+    parentIds: ["sc-parent"],
+  });
+  // Unrelated multi_asi scenario colliding ONLY on wildcards inside same batch
+  const multiWildcardPayload = {
+    ...structuredClone(distinctPayload),
+    executive_summary:
+      "Alpine quantum sensor consortia negotiate atmospheric bandwidth quotas while subterranean geothermal vaults balance sovereign training clusters under rotating judicial oversight.",
+    narrative_arcs: {
+      catalyst:
+        "Cryogenic superconducting switches in Zurich slash interconnect latency across continental laboratory campuses overnight.",
+      acceleration:
+        "Regional water utilities coordinate turbine dispatch through verifiable cryptographic escrow ledgers reviewed weekly.",
+      inflection_point:
+        "Cross-border rail authorities require hardware attestation badges for autonomous freight dispatchers crossing customs corridors.",
+      stabilization:
+        "Polycentric metrology federations preserve independent validation benchmarks across rival industrial alliances.",
+    },
+    implications: {
+      economic:
+        "Precision robotics cooperatives shorten tooling cycles inside distributed neighborhood workshops.",
+      geopolitical:
+        "Landlocked transit hubs mediate neutral customs verification treaties between coastal trade blocs.",
+      societal:
+        "Public libraries host civic simulation workshops fostering informed debate on automated infrastructure.",
+      alignment:
+        "Formal verification proofs gate every firmware promotion inside safety-critical hydroelectric substations.",
+    },
+    wildcards: [...basePayload.wildcards],
+  };
+  const multiA = makeScenario({
+    id: "sc-multi-a",
+    experiment_id: "exp-gen",
+    method: "multi_asi",
+    payload: multiWildcardPayload,
+  });
+  // Clean evidence scenario in another experiment
+  const cleanEv = makeScenario({
+    id: "sc-ev-clean",
+    experiment_id: "exp-ev",
+    method: "evidence_based",
+    payload: distinctPayload,
+  });
+
+  const gate = evaluateDiagnosticGate({
+    scope: "batch",
+    scenarios: [parent, childA, childB, multiA, cleanEv],
+    validationResults: [],
+    persistedForAudit: true,
+  });
+
+  // Threshold & state unchanged: 4/5 = 80% > 10% -> blocked
+  assert.equal(gate.publication_state, "blocked");
+  assert.equal(gate.metrics.boilerplate_scenarios, 4);
+  assert.equal(gate.metrics.boilerplate_rate_pct, 80);
+
+  const bb = gate.metrics.boilerplate_breakdown;
+  assert.ok(bb);
+  assert.equal(bb.by_method.genetic.total_scenarios, 3);
+  assert.equal(bb.by_method.genetic.boilerplate_scenarios, 3);
+  assert.equal(bb.by_method.genetic.boilerplate_rate_pct, 100);
+  assert.equal(bb.by_method.genetic.template_padded_scenarios, 1);
+  assert.equal(bb.by_method.multi_asi.total_scenarios, 1);
+  assert.equal(bb.by_method.multi_asi.boilerplate_scenarios, 1);
+  assert.equal(bb.by_method.multi_asi.wildcard_collision_scenarios, 1);
+  assert.equal(bb.by_method.evidence_based.total_scenarios, 1);
+  assert.equal(bb.by_method.evidence_based.boilerplate_scenarios, 0);
+
+  // Pairs: (parent, childA) + (parent, childB) = 2 parent-child; (childA, childB) = 1 sibling; (parent|childA|childB, multiA) = 3 unrelated
+  assert.equal(bb.pairs.total_colliding_pairs, 6);
+  assert.equal(bb.pairs.parent_child_pairs, 2);
+  assert.equal(bb.pairs.sibling_pairs, 1);
+  assert.equal(bb.pairs.unrelated_pairs, 3);
+  assert.equal(bb.pairs.wildcard_only_pairs, 3);
+  assert.equal(bb.pairs.both_prose_and_wildcard_pairs, 3);
+  assert.equal(bb.pairs.prose_only_pairs, 0);
+  assert.equal(bb.template_padded_scenarios, 1);
+  assert.equal(bb.template_padded_in_boilerplate, 1);
+});
+
+test("top1_provenance_capture_max_pct matches across config/settings.json, code default, and README.md", () => {
+  const settingsRaw = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), "config", "settings.json"), "utf-8")
+  ) as { diagnostic_gates?: { top1_provenance_capture_max_pct?: number } };
+  const settingsVal = settingsRaw.diagnostic_gates?.top1_provenance_capture_max_pct;
+  const codeVal = resolveDiagnosticGateConfig().top1_provenance_capture_max_pct;
+  const readme = fs.readFileSync(path.resolve(process.cwd(), "README.md"), "utf-8");
+  const readmeMatch = readme.match(/top-1 capture `<= (\d+)%`/i);
+  assert.ok(readmeMatch, "Expected README.md to document top-1 capture threshold");
+  const readmeVal = Number(readmeMatch[1]);
+  assert.equal(settingsVal, codeVal);
+  assert.equal(readmeVal, codeVal);
+});
+
+
+
+test("lineage is advisory except complete duplicates, unrelated rates count unique IDs",()=>{
+ const seed=JSON.parse(fs.readFileSync("data/seed/oasios_store.json","utf8"));
+ const base:ScenarioRecord=seed.scenarios[0];
+ const family=(id:string,parents:string[])=>({...structuredClone(base),id,generation_method:"genetic" as const,parent_scenario_ids:parents});
+ const a=family("a",[]),b=family("b",["a"]);
+ const assess=(...scenarios:ScenarioRecord[])=>evaluateDiagnosticGate({scope:"batch",scenarios});
+ const duplicate=assess(a,b);
+ assert.equal(duplicate.publication_state,"blocked");
+ assert.equal(duplicate.colliding_pairs?.[0].exact_duplicate,true);
+ assert.ok((duplicate.colliding_pairs?.[0].matched_sections.length??0)>3);
+ assert.equal(duplicate.metrics.unrelated_boilerplate_rate_pct,0);
+ assert.equal(duplicate.metrics.lineage_boilerplate_rate_pct,100);
+ b.assembled_data.scenario.executive_summary+="!";
+ assert.ok(assess(a,b).colliding_pairs?.[0].near_duplicate);
+ b.assembled_data.scenario.executive_summary="Regional rail stations auction power credits to municipal factories in coastal provinces.";
+ const partial=assess(a,b);
+ assert.equal(partial.publication_state,"cleared");
+ assert.ok(partial.lineage_warning);
+ assert.equal(partial.colliding_pairs?.[0].relationship,"parent_child");
+ const c=family("c",["a"]);
+ c.assembled_data.scenario.narrative_arcs.catalyst="Storms close North Atlantic shipping lanes.";
+ assert.equal(assess(b,c).colliding_pairs?.[0].relationship,"sibling");
+ c.parent_scenario_ids=[];
+ const mixed=assess(a,b,c);
+ assert.equal(mixed.metrics.unrelated_boilerplate_rate_pct,100);
+ assert.equal(mixed.metrics.lineage_boilerplate_rate_pct,66.7);
+ assert.ok(mixed.blocking_reasons.some(r=>r.metric==="unrelated_boilerplate_rate_pct"));
+ const many=assess(...Array.from({length:16},(_,i)=>family(String(i),[])));
+ assert.equal(many.colliding_pairs_total,120);
+ assert.equal(many.colliding_pairs?.length,100);
+ assert.equal(many.colliding_pairs_truncated,true);
+ assert.equal(many.metrics.boilerplate_scenarios,16);
 });

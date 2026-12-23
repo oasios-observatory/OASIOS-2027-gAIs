@@ -1,8 +1,10 @@
+import negativeControlsSummary from "../../config/benchmarks/negative_controls_summary.json";
 import type {
   AnalysisSuiteData,
   CalibrationReport,
   CentralVsFrontierSummary,
   ClassifierBenchmarkSummary,
+  ControlledReferenceSummary,
   CustomPhaseSpaceConfig,
   DiagnosticGateAssessment,
   DistributionStat,
@@ -11,11 +13,32 @@ import type {
   PublicationState,
   QuantitativeObservation,
   ReportProvenanceManifest,
+  ResearchQuestionBalanceSummary,
   ScenarioItem,
   SignalItem,
   SignalTrend,
+  TrajectoryUncertaintyReportSummary,
   TrendValidationSummary,
 } from "../types";
+
+export const FIGURE_3A_X_AXIS = "Alignment Maturity";
+export const FIGURE_3A_Y_AXIS = "Deception Risk";
+
+export function formatOptimizerFormula(opt: {
+  weights: {
+    novelty: number;
+    diversity: number;
+    consistency: number;
+    significance: number;
+  };
+  significance_formula: string;
+  selection_bias_note?: string;
+}): string {
+  const w = opt.weights;
+  const composite = `Composite = ${w.novelty.toFixed(2)}*Nov + ${w.diversity.toFixed(2)}*Div + ${w.consistency.toFixed(2)}*Con + ${w.significance.toFixed(2)}*Sig`;
+  const bias = opt.selection_bias_note ? ` | Bias: ${opt.selection_bias_note}` : "";
+  return `${composite} | Sig = ${opt.significance_formula}${bias}`;
+}
 
 export interface SignalClassificationStat {
   classification: string;
@@ -98,8 +121,12 @@ export interface ReportDataPayload {
     n_eff_total?: number;
     validated_scenarios: number;
     well_formed_scenarios?: number;
+    raw_first_pass_scenarios?: number;
+    repaired_to_pass_scenarios?: number;
     rejected_scenarios: number;
     validation_pass_rate: number;
+    raw_first_pass_rate?: number;
+    post_repair_pass_rate?: number;
     well_formed_rate?: number;
     rejection_rate?: number;
     signals: number;
@@ -112,6 +139,9 @@ export interface ReportDataPayload {
     distinct_regimes: number;
     validated_trends: number;
     total_repairs_applied: number;
+    metadata_repairs_applied?: number;
+    substantive_repairs_applied?: number;
+    rejected_colliding_repairs?: number;
     calibration_runs: number;
     non_mock_calibration_runs?: number;
   };
@@ -165,16 +195,293 @@ export interface ReportDataPayload {
     optimizer_specs?: AnalysisSuiteData["scenario_analysis"]["optimizer_specs"];
     observed_bounds?: AnalysisSuiteData["scenario_analysis"]["observed_bounds"];
     cohort_tiers?: CentralVsFrontierSummary;
+    controlled_count?: number;
+    controlled_reference?: ControlledReferenceSummary;
   };
   empirical_layer?: EmpiricalLayerData;
   quantitative_observations?: QuantitativeObservation[];
   external_validity?: ExternalValiditySummary;
+  research_question_balance?: ResearchQuestionBalanceSummary;
+  trajectory_uncertainty_summary?: TrajectoryUncertaintyReportSummary;
+  simulation_lab_summary?: ReportSimulationLabSummary | null;
+  time_series_dynamics?: ReportTimeSeriesDynamics | null;
   exemplar_scenarios: ExemplarScenarioItem[];
   scenarios: EnrichedScenarioItem[];
 }
 
+export interface ReportSimulationLabSummary {
+  id: string;
+  label: string;
+  saved_at: string;
+  manifest: {
+    manifest_id: string;
+    seed: number;
+    replicates: number;
+    engine_version: string;
+    corpus_sha256: string;
+    config_hash: string;
+    git_commit: string | null;
+    timestamp: string;
+    source_mode: string;
+    target_metric: string;
+    condition_target: string;
+    sample_size: number;
+    corpus_count_used: number;
+    synthetic_count_used: number;
+    heatmap_x_param: string;
+    heatmap_y_param: string;
+    heatmap_resolution: number;
+    heatmap_metric: string;
+  };
+  replication_headline: {
+    replicates: number;
+    target_metric: string;
+    target_mean: { mean: number; median: number; iqr_low: number; iqr_high: number; ci95_low: number; ci95_high: number };
+    max_alignment_lag: { mean: number; median: number; ci95_low: number; ci95_high: number };
+    peak_flashpoint_risk: { mean: number; median: number; ci95_low: number; ci95_high: number };
+    horizon_years: { mean: number; median: number; ci95_low: number; ci95_high: number };
+    deception_risk: { mean: number; median: number; ci95_low: number; ci95_high: number };
+    repair_rate_pct: { mean: number; median: number; ci95_low: number; ci95_high: number };
+  };
+  attractors_summary: {
+    selected_k: number;
+    silhouette_score: number;
+    mean_pairwise_gower: number;
+    basins: Array<{
+      cluster_id: number;
+      label: string;
+      share_pct: number;
+      mean_horizon_years: number;
+      mean_peak_flashpoint: number;
+      dominant_transition_regime: string;
+    }>;
+  };
+  top_sensitivity: Array<{
+    key: string;
+    label: string;
+    param_type: string;
+    mu_star: number;
+    sigma: number;
+    normalized_importance: number;
+  }>;
+  heatmap_summary: {
+    x_label: string;
+    y_label: string;
+    resolution: number;
+    metric: string;
+    min_value: number;
+    max_value: number;
+    repair_cell_count: number;
+    ridge_summary: string;
+    top_tipping_edges: Array<{
+      from_x: number;
+      from_y: number;
+      to_x: number;
+      to_y: number;
+      delta: number;
+      regime_changed: boolean;
+      from_regime?: string;
+      to_regime?: string;
+    }>;
+    basin_counts: Array<{ label: string; count: number; share_pct: number }>;
+  };
+  method_comparison?: Array<{
+    method: string;
+    n: number;
+    mean_horizon_years: number;
+    mean_alignment_maturity: number;
+    mean_deception_risk: number;
+    mean_peak_flashpoint_risk: number;
+    repair_rate_pct: number;
+  }>;
+  disclosure: string;
+}
+
+export interface ReportTimeSeriesDynamics {
+  parameters: {
+    bucket: string;
+    window_days: number;
+    rolling_window_bins: number;
+    include_residual: boolean;
+    exclude_unverified: boolean;
+    z_threshold: number;
+    cusum_threshold: number;
+    max_lag_days: number;
+    lag_step_days: number;
+    min_overlap: number;
+    data_origin_scope: "verified_external";
+  };
+  date_range: { start: string | null; end: string | null };
+  summary: {
+    total_raw_signals: number;
+    total_deduplicated_signals: number;
+    total_duplicates_excluded: number;
+    total_buckets: number;
+    non_empty_buckets: number;
+    mean_count_per_bucket: number;
+    mean_diversity_adjusted_per_bucket: number;
+    distinct_sources: number;
+    distinct_independence_groups: number;
+    unverified_share_pct: number;
+    velocity_count: { slope_per_bucket: number; slope_per_day: number; r_squared: number; direction: string };
+    velocity_diversity_adjusted: { slope_per_bucket: number; slope_per_day: number; r_squared: number; direction: string };
+  };
+  series: Array<{
+    bucket: string;
+    count: number;
+    raw_count: number;
+    diversity_adjusted_count: number;
+    rolling_count: number;
+    bias_flags: string[];
+  }>;
+  feed_coverage_bias: Array<{
+    bucket: string;
+    flags: string[];
+    count: number;
+    top_source: string | null;
+    top_source_share_pct: number;
+    note: string;
+  }>;
+  changepoints: Array<{
+    bucket: string;
+    direction: "up" | "down";
+    kind: string;
+    count: number;
+    diversity_adjusted_count: number;
+    z_score: number;
+    cusum_score: number;
+    top_domains: Array<{ domain: string; count: number; share_pct: number }>;
+    top_signals: Array<{ title: string; source_name: string; classification?: string }>;
+  }>;
+  cross_correlations: Array<{
+    status: "ok" | "insufficient_data";
+    reason: string | null;
+    indicator_id: string | null;
+    data_origin: string;
+    max_overlap_n: number;
+    min_overlap: number;
+    best_lag_days: number | null;
+    best_spearman_rho: number | null;
+    best_pearson_r: number | null;
+  }>;
+  illustrative_seed_excluded_count: number;
+  methodology_note: string;
+}
+
+export function computeTrajectoryUncertaintySummary(
+  scenarios: EnrichedScenarioItem[],
+  fallback?: TrajectoryUncertaintyReportSummary | null
+): TrajectoryUncertaintyReportSummary | null {
+  const withData = scenarios.filter(
+    (s) =>
+      s.assembled_data.uncertainty_quantification &&
+      s.assembled_data.trajectory
+  );
+  if (withData.length === 0) {
+    return fallback ?? null;
+  }
+
+  const n = withData.length;
+  const epistemicCounts = {
+    empirical_signal: 0,
+    structural_prior: 0,
+    speculative: 0,
+    evolved_hybrid: 0,
+    ecosystem_derived: 0,
+  };
+  const regimeCounts = new Map<
+    NonNullable<EnrichedScenarioItem["assembled_data"]["trajectory"]>["transition_regime"],
+    number
+  >();
+  let confSum = 0;
+  let widthSum = 0;
+  let empCovSum = 0;
+  let flashSum = 0;
+  let lagSum = 0;
+
+  for (const sc of withData) {
+    const uq = sc.assembled_data.uncertainty_quantification!;
+    const tr = sc.assembled_data.trajectory!;
+    confSum += uq.overall_confidence;
+    widthSum += uq.mean_interval_width;
+    empCovSum += uq.empirical_coverage_ratio;
+    flashSum += tr.peak_flashpoint_risk;
+    lagSum += tr.max_alignment_lag;
+    for (const [k, v] of Object.entries(uq.epistemic_breakdown)) {
+      if (k in epistemicCounts) {
+        epistemicCounts[k as keyof typeof epistemicCounts] += Number(v) || 0;
+      }
+    }
+    regimeCounts.set(
+      tr.transition_regime,
+      (regimeCounts.get(tr.transition_regime) ?? 0) + 1
+    );
+  }
+
+  const round3 = (v: number) => Math.round(v * 1000) / 1000;
+  const methods = ["speculative", "evidence_based", "genetic", "multi_asi"] as const;
+  const byMethod = methods
+    .map((method) => {
+      const sub = withData.filter((s) => s.generation_method === method);
+      if (sub.length === 0) return null;
+      const mRegimes = new Map<
+        NonNullable<EnrichedScenarioItem["assembled_data"]["trajectory"]>["transition_regime"],
+        number
+      >();
+      let mConf = 0;
+      let mEmp = 0;
+      let mFlash = 0;
+      let mLag = 0;
+      for (const sc of sub) {
+        const uq = sc.assembled_data.uncertainty_quantification!;
+        const tr = sc.assembled_data.trajectory!;
+        mConf += uq.overall_confidence;
+        mEmp += uq.empirical_coverage_ratio;
+        mFlash += tr.peak_flashpoint_risk;
+        mLag += tr.max_alignment_lag;
+        mRegimes.set(
+          tr.transition_regime,
+          (mRegimes.get(tr.transition_regime) ?? 0) + 1
+        );
+      }
+      const dom =
+        [...mRegimes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ??
+        "logistic_takeoff";
+      return {
+        method,
+        count: sub.length,
+        mean_confidence: round3(mConf / sub.length),
+        empirical_coverage_ratio: round3(mEmp / sub.length),
+        mean_peak_flashpoint_risk: round3(mFlash / sub.length),
+        mean_alignment_lag: round3(mLag / sub.length),
+        dominant_regime: dom,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  return {
+    scenarios_covered: n,
+    mean_overall_confidence: round3(confSum / n),
+    mean_interval_width: round3(widthSum / n),
+    empirical_coverage_ratio: round3(empCovSum / n),
+    mean_peak_flashpoint_risk: round3(flashSum / n),
+    mean_max_alignment_lag: round3(lagSum / n),
+    epistemic_source_counts: epistemicCounts,
+    transition_regimes: [...regimeCounts.entries()]
+      .map(([regime, count]) => ({
+        regime,
+        count,
+        share: round3(count / n),
+      }))
+      .sort((a, b) => b.count - a.count),
+    by_method: byMethod,
+  };
+}
+
 export interface ReportConfig {
-  reportMode: "executive_brief" | "deep_dive";
+  reportMode: import("./reportPresets").ReportMode;
+  includeSignalPhaseSpace?:boolean; includeSimulationLab?:boolean; includeTimeSeriesResearch?:boolean;
+  includeControlledStressTests?:boolean; includeMultiAsiTopology?:boolean; includeCollisionDiagnostics?:boolean;
   title: string;
   subtitle: string;
   author: string;
@@ -187,6 +494,7 @@ export interface ReportConfig {
   includeRegimeAndMatrix: boolean;
   includeCorrelationsAndProvenance: boolean;
   includeValidationAndCalibration: boolean;
+  includeTrajectoryAndUncertainty: boolean;
   includeRecentScenarios: boolean;
   includeScenarioParameters: boolean;
   includeLimitationsGuide: boolean;
@@ -216,6 +524,20 @@ export interface CrossMethodMetricDelta {
   directionNote: string;
 }
 
+export interface MethodConfounderEntry {
+  method: "speculative" | "evidence_based" | "genetic" | "multi_asi";
+  n: number;
+  models: string[];
+  temperatures: number[];
+  seeds: number[];
+}
+
+export interface CrossMethodConfounders {
+  per_method: MethodConfounderEntry[];
+  model_confounded: boolean;
+  note: string;
+}
+
 export interface CrossMethodInsight {
   headline: string;
   comparisonPair: "genetic_vs_evidence" | "evidence_vs_speculative" | "single_cohort";
@@ -225,6 +547,7 @@ export interface CrossMethodInsight {
   optimizerEffectNote: string;
   sampleCaveat: string;
   metrics: CrossMethodMetricDelta[];
+  confounders: CrossMethodConfounders;
 }
 
 export interface HealthMetricItem {
@@ -324,16 +647,16 @@ export function summarizeScenarioGeneratorModels(
   const pipelineOllama =
     data.provenance?.llm_runtime?.pipeline_ollama_model ??
     cfgModel?.default_model ??
-    "qwen2.5:3b";
+    "Gemma3:4b";
   const configuredTarget = cfgModel
     ? `Ollama ${pipelineOllama} (${cfgSource}: ${cfgModel.provider}:${cfgModel.default_model}, T=${cfgModel.temperature ?? 0.7}, top_p=${cfgModel.top_p ?? 0.9})`
-    : `Ollama ${pipelineOllama} (${cfgSource}: ollama:qwen2.5:3b)`;
+    : `Ollama ${pipelineOllama} (${cfgSource}: ollama:Gemma3:4b)`;
 
   const byModel = data.scenario_analysis.calibration_summary?.by_model ?? [];
   const calibrationModels =
     byModel.length > 0
       ? byModel.map((m) => `${m.model} (${m.total_scenarios} runs)`).join(", ")
-      : "qwen2.5:3b, Gemma3:4b";
+      : "Gemma3:4b, qwen2.5:3b";
 
   const shortLabel =
     llmCount > 0
@@ -623,8 +946,6 @@ export function buildReportExplanations(
 
   const horizonRow = sc.parameter_comparison.find((r) => r.key === "horizon_years");
   const alignRow = sc.parameter_comparison.find((r) => r.key === "alignment_maturity");
-  const deceptionRow = sc.parameter_comparison.find((r) => r.key === "deception_risk");
-  const raceRow = sc.parameter_comparison.find((r) => r.key === "race_intensity");
   const decisivenessRow = sc.parameter_comparison.find(
     (r) => r.key === "strategic_decisiveness"
   );
@@ -674,6 +995,32 @@ export function buildReportExplanations(
 
   const wellFormedCount = summary.well_formed_scenarios ?? summary.validated_scenarios;
   const wellFormedRate = summary.well_formed_rate ?? summary.validation_pass_rate;
+  const rawFirstPassCount =
+    summary.raw_first_pass_scenarios ??
+    data.scenario_analysis.validation_disclosure?.raw_first_pass_scenarios ??
+    wellFormedCount;
+  const rawFirstPassRate =
+    summary.raw_first_pass_rate ??
+    data.scenario_analysis.validation_disclosure?.raw_first_pass_rate_pct ??
+    (summary.scenarios > 0
+      ? Math.round((rawFirstPassCount / summary.scenarios) * 1000) / 10
+      : 0);
+  const metadataRepairs =
+    summary.metadata_repairs_applied ??
+    data.scenario_analysis.validation_disclosure?.metadata_repairs_applied ??
+    0;
+  const substantiveRepairs =
+    summary.substantive_repairs_applied ??
+    data.scenario_analysis.validation_disclosure?.substantive_repairs_applied ??
+    0;
+  const rejectedCollidingRepairs =
+    summary.rejected_colliding_repairs ??
+    data.scenario_analysis.validation_disclosure?.rejected_colliding_repairs ??
+    0;
+  const repairBreakdownText =
+    metadataRepairs > 0 || substantiveRepairs > 0 || rejectedCollidingRepairs > 0
+      ? ` (${metadataRepairs} metadata sync, ${substantiveRepairs} substantive rewrite${rejectedCollidingRepairs > 0 ? `, ${rejectedCollidingRepairs} colliding rejected` : ""})`
+      : "";
   const rejectionRate =
     summary.rejection_rate ??
     (summary.scenarios > 0
@@ -693,29 +1040,44 @@ export function buildReportExplanations(
 
   const genModelSummary = summarizeScenarioGeneratorModels(data, filteredScenarios);
 
+  const reconciliationNote = buildHistoricalReconciliationNote(data);
   const executiveSynthesis = [
-    `This dossier synthesizes ${summary.scenarios} structured scenario runs (similarity-adjusted n_eff=${formatNum(summary.n_eff_total ?? summary.scenarios, 1)}) across ${summary.experiments} experiments (${wellFormedCount}/${summary.scenarios} schema-conformant / well-formed at ${wellFormedRate}%, ${rejectionRate}% rejected) alongside ${summary.signals} external weak signals from ${summary.active_sources} sources (${summary.independence_groups ?? "?"} independence groups) and ${summary.provenance_links} provenance links.`,
-    genModelSummary.detailText,
-    crossMethod.insightNarrative,
-    leadingDomainClass
-      ? `Among substantive domain classes, ${leadingDomainClass.classification} leads (${leadingDomainClass.count} signals, ${leadingDomainClass.share}% share, mean relevance ${formatNum(leadingDomainClass.mean_relevance, 3)}), while ${residualClass?.count ?? 0} non-domain or unclassified residual items fall into general_weak_signal (${residualClass?.share ?? 0}%) and are excluded from substantive anchoring in ${methodFilter === "all" ? "prior generation" : methodLabel}.`
-      : "",
+    `This dossier synthesizes ${summary.scenarios} structured scenario runs (similarity-adjusted n_eff=${formatNum(summary.n_eff_total ?? summary.scenarios, 1)}) across ${summary.experiments} experiments (raw first-pass: ${rawFirstPassCount}/${summary.scenarios} [${rawFirstPassRate}%], post-repair pass: ${wellFormedCount}/${summary.scenarios} [${wellFormedRate}%], unresolved failures: ${summary.rejected_scenarios} [${rejectionRate}%]; ${summary.total_repairs_applied} repairs${repairBreakdownText}) alongside ${summary.signals} external weak signals from ${summary.active_sources} sources (${summary.independence_groups ?? "?"} independence groups) and ${summary.provenance_links} provenance links.`,
+    [genModelSummary.detailText, crossMethod.insightNarrative].filter(Boolean).join(" "),
+    [
+      leadingDomainClass
+        ? `Among substantive domain classes, ${leadingDomainClass.classification} leads (${leadingDomainClass.count} signals, ${leadingDomainClass.share}% share, mean relevance ${formatNum(leadingDomainClass.mean_relevance, 3)}), while ${residualClass?.count ?? 0} non-domain or unclassified residual items fall into general_weak_signal (${residualClass?.share ?? 0}%) and are excluded from substantive anchoring in ${methodFilter === "all" ? "prior generation" : methodLabel}.`
+        : "",
+      reconciliationNote,
+    ]
+      .filter(Boolean)
+      .join(" "),
   ]
     .filter(Boolean)
-    .join(" ");
+    .join("\n\n");
 
   const benchmark = sig.classifier_benchmark;
   const gateFnrText =
     benchmark?.ai_context_gate !== undefined
       ? `; AI-context gate false-negative rate is ${benchmark.ai_context_gate.false_negative_rate_pct}% (${benchmark.ai_context_gate.false_negatives}/${benchmark.ai_context_gate.ai_positive_count} positive items missed)`
       : "";
+  const substF1Text =
+    benchmark?.macro_f1_substantive_pct !== undefined
+      ? `, substantive-class Macro F1 (excl. general_weak_signal) ${benchmark.macro_f1_substantive_pct}%`
+      : "";
+  const bootCiText = benchmark?.bootstrap_ci95
+    ? ` (95% bootstrap CI [${benchmark.bootstrap_ci95.macro_f1_pct[0]}%, ${benchmark.bootstrap_ci95.macro_f1_pct[1]}%], B=${benchmark.bootstrap_ci95.iterations})`
+    : "";
+  const clfVerText = benchmark?.classifier_version
+    ? ` [${benchmark.classifier_version}, sha256:${benchmark.classifier_sha256?.slice(0, 10) ?? "n/a"}, leakage=${benchmark.leakage_audit?.status ?? "n/a"}]`
+    : "";
   const uniqueEvents = sig.summary.unique_event_count ?? sig.summary.total_signals;
   const syndicatedEvents = sig.summary.syndicated_event_count ?? 0;
   const meanMult = sig.summary.mean_source_multiplicity ?? 1;
   const signalGraph = [
     `Figures 1A and 1B inspect all ${sig.summary.total_signals} signals clustered into ${uniqueEvents} unique underlying events (${syndicatedEvents} syndicated multi-source clusters, mean source multiplicity ${formatNum(meanMult, 2)}x) across ${sig.classifications.length} classes (corpus mean relevance ${formatNum(avgSigRelevance, 3)}, mean confidence ${formatNum(avgSigConfidence, 3)}).`,
     benchmark
-      ? `On the ${benchmark.total_cases}-item external multi-label benchmark (${benchmark.benchmark_name}, across all 6 connectors; legacy 24-item self-authored gold set excluded), the rule classifier achieves Macro F1 ${benchmark.macro_f1_pct}%, Micro F1 ${benchmark.micro_f1_pct ?? benchmark.macro_f1_pct}%, and primary-class accuracy ${benchmark.primary_accuracy_pct ?? benchmark.overall_accuracy_pct}%${gateFnrText}.`
+      ? `On the ${benchmark.total_cases}-item external multi-label benchmark (${benchmark.benchmark_name}, across all 6 connectors; legacy 24-item self-authored gold set excluded)${clfVerText}, the rule classifier achieves Macro F1 ${benchmark.macro_f1_pct}%${bootCiText}${substF1Text}, Micro F1 ${benchmark.micro_f1_pct ?? benchmark.macro_f1_pct}%, and primary-class accuracy ${benchmark.primary_accuracy_pct ?? benchmark.overall_accuracy_pct}%${gateFnrText}.`
       : "",
     `${highImpactCount} signals fall inside the High-Impact Anchor quadrant (Relevance >= 0.50 and Confidence >= 0.55), while ${specWatchCount} sit in Speculative Watch.`,
     residualClass
@@ -738,9 +1100,14 @@ export function buildReportExplanations(
     .filter(Boolean)
     .join(" ");
 
+  const mentionSumPct = sig.trend_validation.total_mention_share_pct;
   const themeOverlapNote =
-    sig.trend_validation.is_overlapping && sig.trend_validation.total_mention_share_pct
-      ? ` Thematic shares are multi-label overlapping and sum to ${sig.trend_validation.total_mention_share_pct}% (>100%) because individual signals match multiple ontology themes.`
+    sig.trend_validation.is_overlapping &&
+    typeof mentionSumPct === "number" &&
+    mentionSumPct > 0
+      ? ` Thematic shares are multi-label overlapping and sum to ${mentionSumPct}%${
+          mentionSumPct > 100 ? " (>100%)" : ""
+        } because individual signals can match multiple (or zero) ontology themes.`
       : "";
 
   const signalTable = [
@@ -748,7 +1115,7 @@ export function buildReportExplanations(
     strongestSig
       ? `Top composite signal: "${strongestSig.title}" (${strongestSig.classification}, rel=${formatNum(strongestSig.relevance_score, 3)}, conf=${formatNum(strongestSig.confidence_score, 2)}).`
       : "",
-    `Table 1B lists ${sig.trends.length} recurring themes across ${sig.trend_validation.ontology_concepts_checked} ontology concepts (${sig.trend_validation.rejected_candidate_count} candidates rejected, ${sig.trend_validation.filtered_noise_terms_count} non-domain tokens filtered)${topTrend ? `, led by "${topTrend.topic}" (${topTrend.signal_count} signals, ${Math.round(topTrend.share * 100)}%)` : ""}.${themeOverlapNote}`,
+    `Table 1B lists ${sig.trends.length} recurring themes across ${sig.trend_validation.ontology_concepts_checked} ontology concepts (${sig.trend_validation.rejected_candidate_count} ${sig.trend_validation.rejected_candidate_count === 1 ? "candidate" : "candidates"} rejected, ${sig.trend_validation.filtered_noise_terms_count} non-domain tokens filtered)${topTrend ? `, led by "${topTrend.topic}" (${topTrend.signal_count} signals, ${Math.round(topTrend.share * 100)}%)` : ""}.${themeOverlapNote}`,
   ]
     .filter(Boolean)
     .join(" ");
@@ -788,7 +1155,7 @@ export function buildReportExplanations(
     .join(" ");
 
   const phaseSpaceAndRegimeGraph = [
-    `Figure 3A projects ${sc.phase_space_points.length} generated trajectories onto Target Horizon vs. Alignment Maturity; Figures 3B and 3C break down emergence modes, takeoff speeds, and deterministically mapped regime tags.`,
+    `Figure 3A projects ${sc.phase_space_points.length} generated trajectories onto ${FIGURE_3A_X_AXIS} vs. ${FIGURE_3A_Y_AXIS}; Figures 3B and 3C break down emergence modes, takeoff speeds, and deterministically mapped regime tags.`,
     topEmergence && topTakeoff
       ? `Modal emergence mode is ${topEmergence.category} (${topEmergence.total} scenarios, ${topEmergence.share}%); modal takeoff speed is ${topTakeoff.category} (${topTakeoff.total}, ${topTakeoff.share}%).`
       : "",
@@ -815,9 +1182,9 @@ export function buildReportExplanations(
 
   const topSpearman = sc.correlation_matrix.top_spearman_pairs?.[0];
   const correlationAndProvenanceGraph = [
-    `Figure 4A maps both pairwise Pearson linear (r) and Spearman rank (ρ) correlations across generated parameters (pooled n=${summary.scenarios}; inspectable within Speculative, Evidence-Based, Genetic, and Multi-ASI sub-cohorts).`,
+    `Figure 4A maps both pairwise Pearson linear (r) and Spearman rank (rho) correlations across generated parameters (pooled n=${summary.scenarios}; inspectable within Speculative, Evidence-Based, Genetic, and Multi-ASI sub-cohorts).`,
     topCorr
-      ? `Pooled generator correlation is strongest for ${topCorr.dim_a} <-> ${topCorr.dim_b} (r = ${topCorr.r >= 0 ? "+" : ""}${topCorr.r.toFixed(3)}${typeof topCorr.rho === "number" ? `, ρ = ${topCorr.rho >= 0 ? "+" : ""}${topCorr.rho.toFixed(3)}` : ""})${topSpearman && (topSpearman.dim_a !== topCorr.dim_a || topSpearman.dim_b !== topCorr.dim_b) ? `; peak rank association is ${topSpearman.dim_a} <-> ${topSpearman.dim_b} (ρ = ${topSpearman.rho >= 0 ? "+" : ""}${topSpearman.rho.toFixed(3)})` : ""}${secondCorr ? `, followed by ${secondCorr.dim_a} <-> ${secondCorr.dim_b} (r = ${secondCorr.r >= 0 ? "+" : ""}${secondCorr.r.toFixed(3)})` : ""}. Within methods, top correlations shift (${evTopCorr ? `Evidence top |r|=${Math.abs(evTopCorr.r).toFixed(2)} [${evTopCorr.dim_a} × ${evTopCorr.dim_b}]` : ""}${genTopCorr ? `; Genetic top |r|=${Math.abs(genTopCorr.r).toFixed(2)} [${genTopCorr.dim_a} × ${genTopCorr.dim_b}]` : ""}), confirming these reflect generator constraints and selection pressures rather than universal causal laws.`
+      ? `Pooled generator correlation is strongest for ${topCorr.dim_a} <-> ${topCorr.dim_b} (r = ${topCorr.r >= 0 ? "+" : ""}${topCorr.r.toFixed(3)}${typeof topCorr.rho === "number" ? `, rho = ${topCorr.rho >= 0 ? "+" : ""}${topCorr.rho.toFixed(3)}` : ""})${topSpearman && (topSpearman.dim_a !== topCorr.dim_a || topSpearman.dim_b !== topCorr.dim_b) ? `; peak rank association is ${topSpearman.dim_a} <-> ${topSpearman.dim_b} (rho = ${topSpearman.rho >= 0 ? "+" : ""}${topSpearman.rho.toFixed(3)})` : ""}${secondCorr ? `, followed by ${secondCorr.dim_a} <-> ${secondCorr.dim_b} (r = ${secondCorr.r >= 0 ? "+" : ""}${secondCorr.r.toFixed(3)})` : ""}. Within methods, top correlations shift (${evTopCorr ? `Evidence top |r|=${Math.abs(evTopCorr.r).toFixed(2)} [${evTopCorr.dim_a} × ${evTopCorr.dim_b}]` : ""}${genTopCorr ? `; Genetic top |r|=${Math.abs(genTopCorr.r).toFixed(2)} [${genTopCorr.dim_a} × ${genTopCorr.dim_b}]` : ""}), confirming these reflect generator constraints and selection pressures rather than universal causal laws.`
       : "Insufficient scenarios for pairwise correlation calculation.",
     provConc
       ? `Figure 4B audits provenance linkage and concentration (${provConc.total_links} links across ${provConc.unique_signals_linked} unique signals; Top-1 signal capture=${provConc.top1_evidence_capture_pct}% of evidence runs, HHI=${provConc.herfindahl_hhi.toFixed(4)}): ${provConc.diagnostic_note}`
@@ -830,6 +1197,21 @@ export function buildReportExplanations(
   const totalStageErrors = sc.validation_stages.reduce((acc, st) => acc + st.errors, 0);
   const totalStageWarnings = sc.validation_stages.reduce((acc, st) => acc + st.warnings, 0);
 
+  const nonMockDateList = nonMockRuns
+    .map((r) => r.generated_at?.slice(0, 10) ?? null)
+    .filter((d): d is string => Boolean(d))
+    .sort();
+  const calEarliestDate = calSummary?.earliest_date ?? nonMockDateList[0] ?? null;
+  const calLatestDate =
+    calSummary?.latest_date ?? nonMockDateList[nonMockDateList.length - 1] ?? null;
+  const calDateRangeLabel =
+    calSummary?.date_range ??
+    (calEarliestDate && calLatestDate
+      ? calEarliestDate === calLatestDate
+        ? calEarliestDate
+        : `${calEarliestDate}..${calLatestDate}`
+      : null);
+
   const byModelText =
     calSummary && calSummary.by_model.length > 0
       ? calSummary.by_model
@@ -841,7 +1223,7 @@ export function buildReportExplanations(
       : "";
 
   const calibrationGraph = [
-    `Figure 5 audits ${calSummary?.non_mock_runs ?? nonMockRuns.length} real-model calibration runs (${calSummary?.non_mock_scenarios ?? 0} scenarios), explicitly excluding ${calSummary?.mock_runs_excluded ?? 0} synthetic mock fixture run(s) (${calSummary?.mock_scenarios_excluded ?? 0} scenarios) from aggregate scoring.`,
+    `Figure 5 audits ${calSummary?.non_mock_runs ?? nonMockRuns.length} historical real-model calibration runs${calDateRangeLabel ? ` (as of ${calLatestDate}, window ${calDateRangeLabel})` : ""} spanning ${calSummary?.non_mock_scenarios ?? 0} scenarios, explicitly excluding ${calSummary?.mock_runs_excluded ?? 0} synthetic mock fixture run(s) (${calSummary?.mock_scenarios_excluded ?? 0} scenarios) from aggregate scoring.`,
     (calSummary?.non_mock_scenarios ?? 0) > 0
       ? `Scenario-weighted non-mock first-pass schema validity is ${formatNum(weightedFirstPassPct, 1)}% at ${formatNum(weightedLatencySec, 1)}s weighted mean latency (${byModelText}).`
       : "No non-mock calibration benchmark runs were detected.",
@@ -850,8 +1232,8 @@ export function buildReportExplanations(
     .join(" ");
 
   const calibrationTable = [
-    `Tables 5A and 5B separate live schema/consistency checks (${totalChecks} checks, ${totalStageErrors} errors, ${totalStageWarnings} warnings, ${summary.total_repairs_applied} deterministic parameter repairs; ${wellFormedRate}% well-formed vs. ${rejectionRate}% rejected) from historical calibration benchmarks.`,
-    `Validators verify Draft-07 schema compliance, numeric bounds, and intra-scenario text-parameter alignment; they cannot validate real-world forecasting accuracy, external base rates, or post-generation signal truth.`,
+    `Tables 5A and 5B separate live schema/consistency checks (${totalChecks} checks, ${totalStageErrors} errors, ${totalStageWarnings} warnings; raw first-pass ${rawFirstPassCount}/${summary.scenarios} [${rawFirstPassRate}%], post-repair pass ${wellFormedCount}/${summary.scenarios} [${wellFormedRate}%], unresolved failures ${summary.rejected_scenarios} [${rejectionRate}%]; ${summary.total_repairs_applied} repairs${repairBreakdownText}) from historical calibration benchmarks${calDateRangeLabel ? ` (${calDateRangeLabel})` : ""}.`,
+    `In Table 5B, Repair Calls counts post-generation validation retry re-prompts (0 indicates every scenario passed schema validation on its initial synthesis LLM call despite 91s–278s generation latency). Validators verify Draft-07 schema compliance, numeric bounds, and intra-scenario text-parameter alignment; they cannot validate real-world forecasting accuracy, external base rates, or post-generation signal truth.`,
   ].join(" ");
 
   return {
@@ -867,6 +1249,18 @@ export function buildReportExplanations(
     calibrationGraph,
     calibrationTable,
   };
+}
+
+export const COMPARATIVE_MIN_N = 10;
+export const COMPARATIVE_MIN_NEFF = 5;
+
+export function buildHistoricalReconciliationNote(data: ReportDataPayload): string {
+  const clfVer = data.signal_analysis.classifier_benchmark?.classifier_version ?? "current";
+  const genModels = (data.provenance?.observed_models ?? [])
+    .map((m) => m.model)
+    .slice(0, 2)
+    .join(", ") || "recorded runtime";
+  return `Historical Reconciliation Note: Before comparing this corpus (n=${data.summary.scenarios}, ${data.summary.signals} signals, classifier=${clfVer}, models=${genModels}) numerically against earlier 139- or 84-scenario reports, reconcile cohort size, generator mode (deterministic vs. live LLM), classifier revision (earlier reports used legacy ~39.7% Macro F1 taxonomy), and feed governance coverage.`;
 }
 
 export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodInsight {
@@ -896,6 +1290,48 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
   const optimizerEffectNote = usedSpec
     ? `Optimizer selection note (${usedSpec.objective}, w=${usedSpec.weights.novelty}/${usedSpec.weights.diversity}/${usedSpec.weights.consistency}/${usedSpec.weights.significance}): ${usedSpec.selection_bias_note} Observed genetic extremes reflect this fitness objective rather than unbiased properties of possible futures.`
     : "Optimizer selection note: Genetic trajectories are selected by multi-objective fitness pressure (novelty, diversity, consistency, significance) rather than neutral probability sampling.";
+
+  const methodsOrder = ["speculative", "evidence_based", "genetic", "multi_asi"] as const;
+  const scenariosList = data.scenarios ?? [];
+  const perMethod: MethodConfounderEntry[] = methodsOrder.map((method) => {
+    const subset = scenariosList.filter((s) => s.generation_method === method);
+    const models = [...new Set(subset.map((s) => String(s.model_name ?? "").trim()).filter(Boolean))].sort();
+    const temperatures = [
+      ...new Set(
+        subset
+          .map((s) => s.assembled_data?.provenance?.llm_temperature)
+          .filter((t): t is number => typeof t === "number" && Number.isFinite(t))
+      ),
+    ].sort((a, b) => a - b);
+    const seeds = [
+      ...new Set(
+        subset
+          .map((s) => s.random_seed)
+          .filter((seed): seed is number => typeof seed === "number" && Number.isFinite(seed))
+      ),
+    ].sort((a, b) => a - b);
+    return {
+      method,
+      n: subset.length,
+      models,
+      temperatures,
+      seeds,
+    };
+  });
+  const activeMethods = perMethod.filter((m) => m.n > 0);
+  const distinctModelSets = new Set(
+    activeMethods.map((m) => (m.models.length > 0 ? m.models.join("|") : "unspecified"))
+  );
+  const modelConfounded = activeMethods.length >= 2 && distinctModelSets.size > 1;
+  const confounders: CrossMethodConfounders = {
+    per_method: perMethod,
+    model_confounded: modelConfounded,
+    note: modelConfounded
+      ? "Methods use different generator models; method and model effects are confounded. Run scripts/run-method-comparison.ts with a fixed model and temperature."
+      : activeMethods.length >= 2
+      ? "Active methods share the same recorded generator model set."
+      : "Single active method; cross-method model confounding cannot be evaluated.",
+  };
 
   if (hasGen && hasEv) {
     const genAuto = autonomyRow?.genetic?.mean ?? 0;
@@ -933,20 +1369,33 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
       genNEff,
       evNEff
     );
+    const ciHor = computeDeltaCi95(
+      horizonRow?.genetic,
+      horizonRow?.evidence_based,
+      genNEff,
+      evNEff
+    );
 
     const dAuto = genAuto - evAuto;
     const dAlign = genAlign - evAlign;
     const dHuman = genHuman - evHuman;
     const dDecep = genDecep - evDecep;
+    const dHor = genHor - evHor;
 
-    const sampleCaveat = `Effective sample sizes: Genetic n_eff=${genNEff.toFixed(1)} (raw n=${sc.genetic_count}) vs. Evidence-Based n_eff=${evNEff.toFixed(1)} (raw n=${sc.evidence_count}).${evNEff < 10 ? " Evidence-Based cohort has n_eff < 10 due to near-replicate clustering; treat deltas and ±95% CI bounds directionally." : ""}`;
+    const genIsPilot = sc.genetic_count < COMPARATIVE_MIN_N || genNEff < COMPARATIVE_MIN_NEFF;
+    const evIsPilot = sc.evidence_count < COMPARATIVE_MIN_N || evNEff < COMPARATIVE_MIN_NEFF;
+    const pilotGateActive = genIsPilot || evIsPilot;
+    const genTag = genIsPilot ? " [PILOT]" : "";
+    const evTag = evIsPilot ? " [PILOT]" : "";
+
+    const sampleCaveat = `Effective sample sizes: Genetic n_eff=${genNEff.toFixed(1)} (raw n=${sc.genetic_count}${genTag}) vs. Evidence-Based n_eff=${evNEff.toFixed(1)} (raw n=${sc.evidence_count}${evTag}).${pilotGateActive ? ` Minimum-n guard triggered (requires n>=${COMPARATIVE_MIN_N} and n_eff>=${COMPARATIVE_MIN_NEFF} per arm); smaller cohort labeled PILOT—do not treat deltas as definitive comparative optimizer claims.` : evNEff < 10 ? " Evidence-Based cohort has n_eff < 10 due to near-replicate clustering; treat deltas and ±95% CI bounds directionally." : ""}`;
 
     return {
-      headline: `Optimizer vs. Prior Baseline: Genetic (n=${sc.genetic_count}, n_eff=${genNEff.toFixed(1)}) vs. Evidence-Based (n=${sc.evidence_count}, n_eff=${evNEff.toFixed(1)})`,
+      headline: `${pilotGateActive ? "Pilot " : ""}Optimizer vs. Prior Baseline: Genetic (n=${sc.genetic_count}, n_eff=${genNEff.toFixed(1)}${genTag}) vs. Evidence-Based (n=${sc.evidence_count}, n_eff=${evNEff.toFixed(1)}${evTag})`,
       comparisonPair: "genetic_vs_evidence",
-      primaryLabel: `Genetic (n_eff=${genNEff.toFixed(1)})`,
-      baselineLabel: `Evidence (n_eff=${evNEff.toFixed(1)})`,
-      insightNarrative: `Key Optimizer Comparison: Relative to Evidence-Based baselines (${effectiveSampleLabel(sc.evidence_count, evNEff)}), Genetic optimization (${effectiveSampleLabel(sc.genetic_count, genNEff)}) shifts generator outputs by ${fmtDelta(dAuto)} ± ${ciAuto.toFixed(3)} on agentic autonomy (${formatNum(genAuto, 3)} vs. ${formatNum(evAuto, 3)}), ${fmtDelta(dAlign)} ± ${ciAlign.toFixed(3)} on alignment maturity (${formatNum(genAlign, 3)} vs. ${formatNum(evAlign, 3)}), ${fmtDelta(dHuman)} ± ${ciHuman.toFixed(3)} on human agency (${formatNum(genHuman, 3)} vs. ${formatNum(evHuman, 3)}), and ${fmtDelta(dDecep)} ± ${ciDecep.toFixed(3)} on deception risk (${formatNum(genHor, 1)}y vs. ${formatNum(evHor, 1)}y horizon). Because Genetic runs optimize fitness score, these shifts measure optimizer search behavior rather than empirical likelihoods.`,
+      primaryLabel: `Genetic (n_eff=${genNEff.toFixed(1)}${genTag})`,
+      baselineLabel: `Evidence (n_eff=${evNEff.toFixed(1)}${evTag})`,
+      insightNarrative: `${pilotGateActive ? "Pilot Optimizer Comparison (under n>=10 / n_eff>=5 guard; exploratory only): " : "Key Optimizer Comparison: "}Relative to Evidence-Based baselines (${effectiveSampleLabel(sc.evidence_count, evNEff)}${evTag}), Genetic optimization (${effectiveSampleLabel(sc.genetic_count, genNEff)}${genTag}) shifts generator outputs by ${fmtDelta(dAuto)} ± ${ciAuto.toFixed(3)} on agentic autonomy (${formatNum(genAuto, 3)} vs. ${formatNum(evAuto, 3)}), ${fmtDelta(dAlign)} ± ${ciAlign.toFixed(3)} on alignment maturity (${formatNum(genAlign, 3)} vs. ${formatNum(evAlign, 3)}), ${fmtDelta(dHuman)} ± ${ciHuman.toFixed(3)} on human agency (${formatNum(genHuman, 3)} vs. ${formatNum(evHuman, 3)}), ${fmtDelta(dDecep)} ± ${ciDecep.toFixed(3)} on deception risk (${formatNum(genDecep, 3)} vs. ${formatNum(evDecep, 3)}), and ${fmtDelta(dHor, 1)}y ± ${ciHor.toFixed(1)}y on target horizon (${formatNum(genHor, 1)}y vs. ${formatNum(evHor, 1)}y). Because Genetic runs optimize fitness score, these shifts measure optimizer search behavior rather than empirical likelihoods.`,
       optimizerEffectNote,
       sampleCaveat,
       metrics: [
@@ -983,6 +1432,7 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
           directionNote: dDecep > 0 ? "Wider upper deception tail" : "Lower deceptive mean",
         },
       ],
+      confounders,
     };
   }
 
@@ -995,6 +1445,8 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
     const specHuman = humanRow?.speculative.mean ?? 0;
     const evDecep = deceptionRow?.evidence_based.mean ?? 0;
     const specDecep = deceptionRow?.speculative.mean ?? 0;
+    const evHor = horizonRow?.evidence_based.mean ?? 0;
+    const specHor = horizonRow?.speculative.mean ?? 0;
 
     const ciAuto = computeDeltaCi95(
       autonomyRow?.evidence_based,
@@ -1020,11 +1472,18 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
       evNEff,
       specNEff
     );
+    const ciHor = computeDeltaCi95(
+      horizonRow?.evidence_based,
+      horizonRow?.speculative,
+      evNEff,
+      specNEff
+    );
 
     const dAuto = evAuto - specAuto;
     const dAlign = evAlign - specAlign;
     const dHuman = evHuman - specHuman;
     const dDecep = evDecep - specDecep;
+    const dHor = evHor - specHor;
 
     const sampleCaveat = `Effective sample sizes: Evidence n_eff=${evNEff.toFixed(1)} (raw n=${sc.evidence_count}) vs. Speculative n_eff=${specNEff.toFixed(1)} (raw n=${sc.speculative_count}).`;
 
@@ -1033,7 +1492,7 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
       comparisonPair: "evidence_vs_speculative",
       primaryLabel: `Evidence (n_eff=${evNEff.toFixed(1)})`,
       baselineLabel: `Speculative (n_eff=${specNEff.toFixed(1)})`,
-      insightNarrative: `Key Method Comparison: Evidence-Based priors (${effectiveSampleLabel(sc.evidence_count, evNEff)}) versus Speculative sampling (${effectiveSampleLabel(sc.speculative_count, specNEff)}) shift autonomy by ${fmtDelta(dAuto)} ± ${ciAuto.toFixed(3)}, alignment maturity by ${fmtDelta(dAlign)} ± ${ciAlign.toFixed(3)}, and human agency by ${fmtDelta(dHuman)} ± ${ciHuman.toFixed(3)}.`,
+      insightNarrative: `Key Method Comparison: Evidence-Based priors (${effectiveSampleLabel(sc.evidence_count, evNEff)}) versus Speculative sampling (${effectiveSampleLabel(sc.speculative_count, specNEff)}) shift autonomy by ${fmtDelta(dAuto)} ± ${ciAuto.toFixed(3)} (${formatNum(evAuto, 3)} vs. ${formatNum(specAuto, 3)}), alignment maturity by ${fmtDelta(dAlign)} ± ${ciAlign.toFixed(3)} (${formatNum(evAlign, 3)} vs. ${formatNum(specAlign, 3)}), human agency by ${fmtDelta(dHuman)} ± ${ciHuman.toFixed(3)} (${formatNum(evHuman, 3)} vs. ${formatNum(specHuman, 3)}), deception risk by ${fmtDelta(dDecep)} ± ${ciDecep.toFixed(3)} (${formatNum(evDecep, 3)} vs. ${formatNum(specDecep, 3)}), and target horizon by ${fmtDelta(dHor, 1)}y ± ${ciHor.toFixed(1)}y (${formatNum(evHor, 1)}y vs. ${formatNum(specHor, 1)}y).`,
       optimizerEffectNote,
       sampleCaveat,
       metrics: [
@@ -1070,6 +1529,7 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
           directionNote: dDecep > 0 ? "Higher empirical risk signal" : "Reduced deception drift",
         },
       ],
+      confounders,
     };
   }
 
@@ -1114,9 +1574,10 @@ export function buildCrossMethodInsight(data: ReportDataPayload): CrossMethodIns
         ciText: `±${formatNum(deceptionRow?.all.ci95_halfwidth ?? 0, 3)}`,
         directionNote: "Single-cohort baseline",
       },
-    ],
-  };
-}
+      ],
+      confounders,
+    };
+  }
 
 export function buildObservatoryHealth(
   data: ReportDataPayload
@@ -1129,6 +1590,28 @@ export function buildObservatoryHealth(
 
   const wellFormedCount = summary.well_formed_scenarios ?? summary.validated_scenarios;
   const wellFormedRate = summary.well_formed_rate ?? summary.validation_pass_rate;
+  const rawFirstPassCount =
+    summary.raw_first_pass_scenarios ??
+    sc.validation_disclosure?.raw_first_pass_scenarios ??
+    wellFormedCount;
+  const rawFirstPassRate =
+    summary.raw_first_pass_rate ??
+    sc.validation_disclosure?.raw_first_pass_rate_pct ??
+    (summary.scenarios > 0
+      ? Math.round((rawFirstPassCount / summary.scenarios) * 1000) / 10
+      : 0);
+  const metadataRepairs =
+    summary.metadata_repairs_applied ??
+    sc.validation_disclosure?.metadata_repairs_applied ??
+    0;
+  const substantiveRepairs =
+    summary.substantive_repairs_applied ??
+    sc.validation_disclosure?.substantive_repairs_applied ??
+    0;
+  const rejectedCollidingRepairs =
+    summary.rejected_colliding_repairs ??
+    sc.validation_disclosure?.rejected_colliding_repairs ??
+    0;
   const rejectionRate =
     summary.rejection_rate ??
     (summary.scenarios > 0
@@ -1162,20 +1645,54 @@ export function buildObservatoryHealth(
   const hhi = provConc?.herfindahl_hhi ?? 0;
 
   const calSummary = sc.calibration_summary;
+  const nonMockCalReports = sc.calibration_reports.filter((r) => !r.mock);
+  const calDates = nonMockCalReports
+    .map((r) => r.generated_at?.slice(0, 10) ?? null)
+    .filter((d): d is string => Boolean(d))
+    .sort();
+  const calEarliestDate = calSummary?.earliest_date ?? calDates[0] ?? null;
+  const calLatestDate =
+    calSummary?.latest_date ?? calDates[calDates.length - 1] ?? null;
+  const calDateRange =
+    calSummary?.date_range ??
+    (calEarliestDate && calLatestDate
+      ? calEarliestDate === calLatestDate
+        ? calEarliestDate
+        : `${calEarliestDate}..${calLatestDate}`
+      : null);
+
   const benchmark = sig.classifier_benchmark;
   const gov = sig.source_governance;
+
+  const gate = data.diagnostic_gate;
+  const gateState: PublicationState = gate?.publication_state ?? "cleared";
+  const top1MaxPct = gate?.thresholds.top1_provenance_capture_max_pct ?? 35;
+  const evMinNEff = gate?.thresholds.evidence_min_n_eff ?? 3.0;
+  const advisoryMinNEff = gate?.thresholds.advisory_min_n_eff ?? 10;
+  const top1BlockedByGate = Boolean(
+    gate?.blocking_reasons.some((r) => r.metric === "top1_provenance_capture_pct")
+  );
+  const nEffBlockedByGate = Boolean(
+    gate?.blocking_reasons.some(
+      (r) => r.metric === "evidence_n_eff" || r.metric === "cohort_n_eff"
+    )
+  );
 
   // Group A: Pipeline & Generator Diagnostics (Tool Integrity)
   const wellFormedStatus: HealthMetricItem["status"] =
     wellFormedRate >= 90 ? "Nominal" : wellFormedRate >= 70 ? "Attention" : "Critical";
   const provConcentrationStatus: HealthMetricItem["status"] =
-    summary.provenance_links === 0
+    summary.provenance_links === 0 || top1BlockedByGate || top1Capture > top1MaxPct
       ? "Critical"
-      : top1Capture > 50 || !provConc?.differential_shift_detected
+      : !provConc?.differential_shift_detected
       ? "Attention"
       : "Nominal";
   const effectiveBalanceStatus: HealthMetricItem["status"] =
-    populatedMethods < 3 ? "Critical" : minNEff < 10 ? "Attention" : "Nominal";
+    populatedMethods < 3 || nEffBlockedByGate || (evC > 0 && evNEff < evMinNEff)
+      ? "Critical"
+      : minNEff < advisoryMinNEff
+      ? "Attention"
+      : "Nominal";
   const calibrationStatus: HealthMetricItem["status"] =
     (calSummary?.non_mock_runs ?? 0) === 0
       ? "Attention"
@@ -1183,8 +1700,6 @@ export function buildObservatoryHealth(
       ? "Nominal"
       : "Attention";
 
-  const gate = data.diagnostic_gate;
-  const gateState: PublicationState = gate?.publication_state ?? "cleared";
   const gateStatusLabel: HealthMetricItem["status"] =
     gateState === "blocked"
       ? "Critical"
@@ -1192,19 +1707,38 @@ export function buildObservatoryHealth(
       ? "Attention"
       : "Nominal";
 
+  const isSampleSizeOnlyReason = (r: { code: string; reason_class?: string }) =>
+    r.reason_class === "sample_size_only" || r.code === "EVIDENCE_LOW_SAMPLE_COUNT";
+  const qualityFlagReasons = gate
+    ? gate.flag_reasons.filter((r) => !isSampleSizeOnlyReason(r))
+    : [];
+  const sampleSizeOnlyFlags = gate
+    ? gate.flag_reasons.filter((r) => isSampleSizeOnlyReason(r))
+    : [];
+  const onlySampleSizeFlagged =
+    Boolean(gate) &&
+    gateState === "flagged" &&
+    (gate?.blocking_reasons.length ?? 0) === 0 &&
+    qualityFlagReasons.length === 0 &&
+    sampleSizeOnlyFlags.length > 0;
+
   const gateMetricRow: HealthMetricItem[] = gate
     ? [
         {
           label: "Automated Publication Gate",
-          value: `${gate.publication_state.toUpperCase()} (${gate.blocking_reasons.length} blk / ${gate.flag_reasons.length} flg)`,
+          value: onlySampleSizeFlagged
+            ? `TOO SMALL TO ASSESS (${gate.blocking_reasons.length} blk / 0 quality flg)`
+            : `${gate.publication_state.toUpperCase()} (${gate.blocking_reasons.length} blk / ${qualityFlagReasons.length} flg${sampleSizeOnlyFlags.length > 0 ? ` · ${sampleSizeOnlyFlags.length} sample-size` : ""})`,
           benchmark: `n_eff>=${gate.thresholds.evidence_min_n_eff.toFixed(1)} · Top1<=${gate.thresholds.top1_provenance_capture_max_pct}%`,
-          status: gateStatusLabel,
+          status: onlySampleSizeFlagged ? "Attention" : gateStatusLabel,
           note:
             gate.blocking_reasons.length > 0
               ? gate.blocking_reasons.map((r) => r.message).join(" | ")
+              : onlySampleSizeFlagged
+              ? `Too small to assess (sample size only, not counted as a quality flag): ${sampleSizeOnlyFlags.map((r) => r.message).join(" | ")}`
               : gate.flag_reasons.length > 0
               ? gate.flag_reasons.map((r) => r.message).join(" | ")
-              : `Cleared all 4 publication rules (ev_n_eff=${gate.metrics.evidence_n_eff ?? "n/a"}, top1=${gate.metrics.top1_provenance_capture_pct}%, sem_warn=${gate.metrics.semantic_warnings_on_validated}, boilerplate=${gate.metrics.boilerplate_rate_pct}%).`,
+              : `Cleared applicable publication rules (ev_n_eff=${gate.metrics.evidence_n_eff ?? "n/a"}, top1=${gate.metrics.top1_provenance_capture_pct}%, sem_warn=${gate.metrics.semantic_warnings_on_validated}, overall boilerplate=${gate.metrics.boilerplate_rate_pct}%, unrelated=${gate.metrics.unrelated_boilerplate_rate_pct??"unavailable"}).`,
         },
       ]
     : [];
@@ -1212,11 +1746,16 @@ export function buildObservatoryHealth(
   const toolDiagnostics: HealthMetricItem[] = [
     ...gateMetricRow,
     {
-      label: "Schema & Coherence Well-Formedness",
-      value: `${wellFormedRate}% (${rejectionRate}% rej.)`,
-      benchmark: `${wellFormedCount}/${summary.scenarios} well-formed`,
-      status: wellFormedStatus,
-      note: `${totalChecks} internal schema/coherence checks (${totalErrors} errors, ${totalWarnings} warnings; does not test external predictive truth)`,
+      label: "Raw vs. Post-Repair Validation",
+      value: `Raw ${rawFirstPassRate}% · Post ${wellFormedRate}% · Fail ${rejectionRate}%`,
+      benchmark: `Raw ${rawFirstPassCount}/${summary.scenarios} | Post ${wellFormedCount}/${summary.scenarios}`,
+      status:
+        rejectionRate > 10 || rawFirstPassRate < 60
+          ? "Critical"
+          : rawFirstPassRate < 85 || substantiveRepairs > 0
+          ? "Attention"
+          : wellFormedStatus,
+      note: `${totalChecks} internal checks (${totalErrors} errors, ${totalWarnings} warnings); ${summary.total_repairs_applied} repairs (${metadataRepairs} metadata sync, ${substantiveRepairs} substantive rewrite${rejectedCollidingRepairs > 0 ? `, ${rejectedCollidingRepairs} colliding rejected` : ""}). Does not test external predictive truth.`,
     },
     {
       label: "Evidence Provenance Concentration",
@@ -1224,10 +1763,10 @@ export function buildObservatoryHealth(
         provConc && provConc.total_links > 0
           ? `Top-1 ${top1Capture}% · HHI ${hhi.toFixed(3)}`
           : `${summary.provenance_links} links`,
-      benchmark: `${linkCoverage}% signals linked`,
+      benchmark: `Top-1 <= ${top1MaxPct}% · ${linkCoverage}% linked`,
       status: provConcentrationStatus,
       note: provConc
-        ? `${provConc.unique_signals_linked}/${sig.summary.total_signals} signals linked; align spread=${provConc.align_spread.toFixed(3)}, dec spread=${provConc.dec_spread.toFixed(3)}`
+        ? `${provConc.unique_signals_linked}/${sig.summary.total_signals} signals linked (cap=${top1MaxPct}%); align spread=${provConc.align_spread.toFixed(3)}, dec spread=${provConc.dec_spread.toFixed(3)}`
         : `${sig.summary.evidence_linked_count}/${sig.summary.total_signals} linked`,
     },
     {
@@ -1236,20 +1775,35 @@ export function buildObservatoryHealth(
       benchmark: `Raw S=${specC} E=${evC} G=${genC}${multiAsiC > 0 ? ` M=${multiAsiC}` : ""}`,
       status: effectiveBalanceStatus,
       note:
-        minNEff < 10
-          ? "At least one cohort has n_eff < 10 due to replicate clustering (treat deltas directionally)"
-          : "All primary methods achieve n_eff >= 10",
+        evC > 0 && evNEff < evMinNEff
+          ? `Evidence n_eff (${evNEff.toFixed(1)}) is below blocking gate floor (${evMinNEff.toFixed(1)}) due to replicate clustering`
+          : minNEff < advisoryMinNEff
+          ? `At least one cohort has n_eff < ${advisoryMinNEff} due to replicate clustering (treat deltas directionally)`
+          : `All primary methods achieve n_eff >= ${advisoryMinNEff}`,
     },
     {
       label: "Non-Mock Calibration & Repair Load",
       value: calSummary
-        ? `${calSummary.weighted_first_pass_pct}% valid (${calSummary.non_mock_runs} real runs)`
-        : `${sc.calibration_reports.length} runs`,
-      benchmark: `${repairsPerScenario.toFixed(2)} repairs/scen`,
+        ? `${calSummary.weighted_first_pass_pct}% valid (${calSummary.weighted_latency_sec}s) · ${repairsPerScenario.toFixed(2)} repairs/scen`
+        : `${sc.calibration_reports.length} runs · ${repairsPerScenario.toFixed(2)} repairs/scen`,
+      benchmark: ">=90% valid | <1.0 rep/scen",
       status: calibrationStatus,
       note: calSummary
-        ? `Weighted latency ${calSummary.weighted_latency_sec}s; ${calSummary.mock_runs_excluded} mock run(s) excluded from mean`
-        : `${summary.total_repairs_applied} deterministic repairs applied`,
+        ? `${calLatestDate ? `As of ${calLatestDate} (${calDateRange}); ` : ""}${calSummary.non_mock_runs} real run(s), ${calSummary.non_mock_scenarios} scen (${calSummary.mock_runs_excluded} mock excl.); ${summary.total_repairs_applied} live repairs (${metadataRepairs} meta / ${substantiveRepairs} subst${rejectedCollidingRepairs > 0 ? ` / ${rejectedCollidingRepairs} rej` : ""}).`
+        : `${summary.total_repairs_applied} live repairs (${metadataRepairs} meta / ${substantiveRepairs} subst)`,
+    },
+    {
+      label: "Validator Detection Rate (Negative Controls)",
+      value: `${negativeControlsSummary.controls_rejected}/${negativeControlsSummary.controls_total} (${negativeControlsSummary.detection_rate_pct.toFixed(1)}%)`,
+      benchmark: "Validator property (not scenarios)",
+      status:
+        negativeControlsSummary.controls_rejected ===
+        negativeControlsSummary.controls_total
+          ? "Nominal"
+          : negativeControlsSummary.detection_rate_pct >= 75
+          ? "Attention"
+          : "Critical",
+      note: `Property of the validators, not of the generated scenarios. Rejected ${negativeControlsSummary.controls_rejected}/${negativeControlsSummary.controls_total} deliberately defective control payloads. Detection gaps (${negativeControlsSummary.detection_gaps.length}): ${negativeControlsSummary.detection_gaps.length > 0 ? negativeControlsSummary.detection_gaps.join(", ") : "none"}.`,
     },
   ];
 
@@ -1269,9 +1823,34 @@ export function buildObservatoryHealth(
     (gov?.unverified_or_crowd_signals ?? 0) / Math.max(1, sig.summary.total_signals) < 0.35
       ? "Nominal"
       : "Attention";
-  const obsCount = data.empirical_layer?.observations_count ?? data.quantitative_observations?.length ?? 0;
-  const evResolved = data.external_validity?.resolved_count ?? 0;
+  const obsVerifiedCount =
+    data.empirical_layer?.verified_observations_count ??
+    (data.quantitative_observations ?? []).filter(
+      (o) => o.data_origin !== "illustrative_seed"
+    ).length;
+  const obsSeedCount = data.empirical_layer?.illustrative_seed_count ?? 0;
+  const evProspective =
+    data.external_validity?.prospective_resolved_count ??
+    data.external_validity?.resolved_count ??
+    0;
+  const evRetroImported =
+    data.external_validity?.retrospective_imported_resolved_count ??
+    data.external_validity?.backfill_resolved_count ??
+    0;
+  const evRetroImportedBrier =
+    data.external_validity?.retrospective_imported_brier_score ??
+    data.external_validity?.backfill_brier_score ??
+    null;
   const evTotal = data.external_validity?.total_questions ?? 0;
+  const bssText =
+    data.external_validity?.brier_skill_score !== null &&
+    data.external_validity?.brier_skill_score !== undefined
+      ? `, BSS=${data.external_validity.brier_skill_score >= 0 ? "+" : ""}${data.external_validity.brier_skill_score.toFixed(3)}`
+      : "";
+  const calClaimNote =
+    evProspective < 10
+      ? data.external_validity?.calibration_claim_note || "No calibration claim can be made."
+      : "";
   const empiricalStatus: HealthMetricItem["status"] =
     data.empirical_layer?.summary_status === "adequate" ? "Nominal" : "Attention";
 
@@ -1294,13 +1873,13 @@ export function buildObservatoryHealth(
     },
     {
       label: "Empirical Time-Series & External Validity",
-      value: `${data.empirical_layer?.summary_status ?? "insufficient_data"} (${obsCount} obs)`,
-      benchmark: `${evResolved}/${evTotal} scorecards resolved`,
+      value: `${data.empirical_layer?.summary_status ?? "insufficient_data"} (${obsVerifiedCount} verified${obsSeedCount > 0 ? `, ${obsSeedCount} seed` : ""})`,
+      benchmark: `${evProspective} prosp / ${evRetroImported} retro+imp (${evTotal} total)`,
       status: empiricalStatus,
       note:
-        obsCount > 0 || evResolved > 0
-          ? `${obsCount} quantitative indicator observation(s) logged; ${evResolved} resolved foresight scorecard(s)${data.external_validity?.mean_brier_score !== null && data.external_validity?.mean_brier_score !== undefined ? ` (Brier=${data.external_validity.mean_brier_score.toFixed(4)})` : ""}.`
-          : "Text/abstract trend co-occurrence only; quantitative longitudinal panel series and resolved scorecards remain insufficient_data.",
+        obsVerifiedCount > 0 || evProspective > 0 || evRetroImported > 0
+          ? `${obsVerifiedCount} verified external obs${obsSeedCount > 0 ? ` (${obsSeedCount} illustrative seed excluded)` : ""}; Prospective resolved n=${evProspective}${data.external_validity?.mean_brier_score !== null && data.external_validity?.mean_brier_score !== undefined ? ` (Brier=${data.external_validity.mean_brier_score.toFixed(4)}${bssText})` : " (Brier=n/a)"}; Retrospective/imported resolved n=${evRetroImported}${evRetroImportedBrier !== null ? ` (Brier=${evRetroImportedBrier.toFixed(4)})` : ""}.${calClaimNote ? ` ${calClaimNote}` : ""}`
+          : `Text/abstract trend co-occurrence only; quantitative longitudinal panel series and resolved scorecards remain insufficient_data.${calClaimNote ? ` ${calClaimNote}` : ""}`,
     },
   ];
 
@@ -1326,7 +1905,7 @@ export function buildObservatoryHealth(
     });
   }
 
-  if (provConc && (top1Capture > 50 || evNEff < 10)) {
+  if (provConc && (top1Capture > top1MaxPct || evNEff < advisoryMinNEff)) {
     actions.push({
       priority: "P1",
       area: "Evidence Diversification & Reuse Cap",
@@ -1399,7 +1978,7 @@ export function buildObservatoryHealth(
       }. `
     : "";
 
-  const summaryText = `${gatePrefix}Observatory health is ${overallStatus}: Section 02 separates Pipeline & Generator Diagnostics (${wellFormedCount}/${summary.scenarios} schema well-formed [${wellFormedRate}%, ${rejectionRate}% rejected], Evidence n_eff=${evNEff.toFixed(1)}, non-mock weighted calibration=${calSummary?.weighted_first_pass_pct ?? "n/a"}%) from External World-Signal Coverage (${sig.summary.total_signals} signals across ${gov?.independence_group_count ?? sig.summary.active_sources} independence groups; empirical indicators remain insufficient_data).`;
+  const summaryText = `${gatePrefix}Observatory health is ${overallStatus}: Section 02 separates Pipeline & Generator Diagnostics (raw first-pass ${rawFirstPassCount}/${summary.scenarios} [${rawFirstPassRate}%], post-repair ${wellFormedCount}/${summary.scenarios} [${wellFormedRate}%], unresolved ${summary.rejected_scenarios} [${rejectionRate}%], Evidence n_eff=${evNEff.toFixed(1)}, non-mock weighted calibration=${calSummary?.weighted_first_pass_pct ?? "n/a"}%) from External World-Signal Coverage (${sig.summary.total_signals} signals across ${gov?.independence_group_count ?? sig.summary.active_sources} independence groups; empirical indicators remain insufficient_data).`;
 
   return {
     overallStatus,
@@ -1549,8 +2128,10 @@ export function buildLimitationsGuide(data: ReportDataPayload): LimitationsGuide
   const prodGenMin = sc.observed_bounds?.productivity_multiplier.generator_min ?? 1.1;
   const prodGenMax = sc.observed_bounds?.productivity_multiplier.generator_max ?? 20.0;
 
+  const controlledC = sc.controlled_count ?? sc.controlled_reference?.count ?? 0;
+
   return {
-    scopeNote: `Interpretive guardrails derived dynamically from the active snapshot (${summary.scenarios} scenarios, n_eff=${formatNum(summary.n_eff_total ?? summary.scenarios, 1)}: S=${specC} [n_eff=${specNEff.toFixed(1)}], E=${evC} [n_eff=${evNEff.toFixed(1)}], G=${genC} [n_eff=${genNEff.toFixed(1)}]${multiAsiC > 0 ? `, M=${multiAsiC} [n_eff=${multiAsiNEff.toFixed(1)}]` : ""}; ${sig.summary.total_signals} signals across ${sig.summary.active_sources} feeds; ${sc.calibration_summary?.non_mock_runs ?? sc.calibration_reports.length} non-mock calibration runs).`,
+    scopeNote: `Interpretive guardrails derived dynamically from the active snapshot (${summary.scenarios} scenarios, n_eff=${formatNum(summary.n_eff_total ?? summary.scenarios, 1)}: S=${specC} [n_eff=${specNEff.toFixed(1)}], E=${evC} [n_eff=${evNEff.toFixed(1)}], G=${genC} [n_eff=${genNEff.toFixed(1)}]${multiAsiC > 0 ? `, M=${multiAsiC} [n_eff=${multiAsiNEff.toFixed(1)}]` : ""}${controlledC > 0 ? `; plus ${controlledC} controlled reference landmark${controlledC === 1 ? "" : "s"} excluded from pooled stats` : ""}; ${sig.summary.total_signals} signals across ${sig.summary.active_sources} feeds; ${sc.calibration_summary?.non_mock_runs ?? sc.calibration_reports.length} non-mock calibration runs).`,
     items: [
       {
         category: "Replicates & Effective Sample Size (n_eff < 10)",
@@ -1564,6 +2145,16 @@ export function buildLimitationsGuide(data: ReportDataPayload): LimitationsGuide
         interpretationRule:
           "Interpret Genetic extremes as boundary stress-test solutions conditioned on active fitness weights (Section 01 / Table 5C), never as predictions of likely trajectories.",
       },
+      ...(controlledC > 0
+        ? [
+            {
+              category: "Researcher-Controlled Reference Scenarios (0% Empirical Coverage)",
+              limitation: `Controlled scenarios (n=${controlledC}: extreme presets, manual probes, and A -> B interpolation sweeps) are researcher-defined boundary stress tests with locked parameters and zero empirical coverage ('researcher-controlled / non-empirical'). They are excluded from pooled means, n_eff, correlation matrices, regime distributions, and empirical diagnostic gates.`,
+              interpretationRule:
+                "Read controlled diamond landmarks in Figures 3A/3D and Table 1S/2A strictly as sensitivity reference probes, never as evidence-grounded forecasts or empirical samples.",
+            },
+          ]
+        : []),
       {
         category: "Dynamic Scale Bounds & Generator Constraints",
         limitation: `Eight core axes lie in [0.00, 1.00]; Target Horizon observes ${formatNum(horMin, 0)}–${formatNum(horMax, 0)} years (generator range ${horGenMin}–${horGenMax}y) and Productivity Multiplier observes ${formatNum(prodMin, 2)}x–${formatNum(prodMax, 2)}x (generator range ${prodGenMin}–${prodGenMax}x). Figure 4A reports generated parameter correlations (pooled and within-method).`,
