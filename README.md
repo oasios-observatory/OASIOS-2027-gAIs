@@ -1,4 +1,5 @@
 # OASIOS Observatory
+[Global Signal Intelligence guide](docs/global-intelligence.md)
 
 ## Open Artificial Superintelligence Ontologies and Scenarios Observatory
 

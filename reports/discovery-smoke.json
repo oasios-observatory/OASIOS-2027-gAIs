@@ -1,0 +1,166 @@
+{
+  "dataset": "Dictionary consistency only. No independent evaluation.",
+  "count": 160,
+  "report": {
+    "en": {
+      "n": 8,
+      "languageCorrect": 7,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "zh": {
+      "n": 8,
+      "languageCorrect": 8,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "ja": {
+      "n": 8,
+      "languageCorrect": 2,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "ko": {
+      "n": 8,
+      "languageCorrect": 8,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "ru": {
+      "n": 8,
+      "languageCorrect": 8,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "de": {
+      "n": 8,
+      "languageCorrect": 7,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "fr": {
+      "n": 8,
+      "languageCorrect": 8,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "es": {
+      "n": 8,
+      "languageCorrect": 7,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "ar": {
+      "n": 8,
+      "languageCorrect": 8,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "hi": {
+      "n": 8,
+      "languageCorrect": 8,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "pt": {
+      "n": 8,
+      "languageCorrect": 7,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "sr": {
+      "n": 8,
+      "languageCorrect": 4,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "pl": {
+      "n": 8,
+      "languageCorrect": 8,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "it": {
+      "n": 8,
+      "languageCorrect": 8,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "nl": {
+      "n": 8,
+      "languageCorrect": 8,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "tr": {
+      "n": 8,
+      "languageCorrect": 8,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "he": {
+      "n": 8,
+      "languageCorrect": 8,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "fa": {
+      "n": 8,
+      "languageCorrect": 2,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "id": {
+      "n": 8,
+      "languageCorrect": 8,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    },
+    "vi": {
+      "n": 8,
+      "languageCorrect": 8,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "exact": 8
+    }
+  }
+}

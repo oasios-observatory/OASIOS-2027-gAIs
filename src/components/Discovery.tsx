@@ -1,0 +1,914 @@
+import { useEffect, useState, useMemo, useRef } from "react";
+import {
+  rank,
+  assess,
+  matches,
+  packs,
+  languages,
+  expanded,
+  type Doc,
+} from "../utils/discovery";
+import { go } from "../utils/workflow";
+import { getParameterLabel } from "../utils/parameterLabels";
+type Watch = {
+  query: string;
+  source: string;
+  page: number;
+  hours: number;
+  last: number;
+};
+type State = {
+  docs: Doc[];
+  watch: Watch[];
+  log: string[];
+  links: Record<string, string>;
+  notes: Record<string, Record<string, string>>;
+};
+const empty: State = { docs: [], watch: [], log: [], links: {}, notes: {} };
+async function api(body: object) {
+  const res = await fetch("/api/discovery", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const out = await res.json();
+  if (!res.ok) throw Error(out.error);
+  return out;
+}
+const day = 86400000;
+export function Discovery({
+  signals,
+  scope,
+  active,
+}: {
+  signals: Doc[];
+  scope: string;
+  active: boolean;
+}) {
+  const key = "discovery-v1:" + scope;
+  const [state, set] = useState<State>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key) || "null") ?? empty;
+    } catch {
+      return empty;
+    }
+  });
+  const [neighbors, near] = useState<Record<string, string>>({});
+  const [msg, status] = useState(""),
+    [q, search] = useState(""),
+    [lang, filter] = useState(""),
+    [date, cut] = useState(""),
+    [group, toggle] = useState(true),
+    [source, pick] = useState("Crossref"),
+    [tab, open] = useState("Search"),
+    [id, select] = useState(""),
+    [target, setTarget] = useState("en"),
+    [model, setModel] = useState("Gemma3:4b"),
+    [embed, setEmbed] = useState("bge-m3"),
+    [scores, score] = useState<Record<string, number>>({}),
+    [hours, schedule] = useState(0),
+    [page, paginate] = useState(1),
+    [hyp, hypothesis] = useState(""),
+    [phase, stage] = useState("");
+  const busy = useRef(false);
+  useEffect(() => {
+    try {
+      localStorage.setItem(key, JSON.stringify(state));
+    } catch {
+      status("Browser storage full. Export your results before leaving.");
+    }
+  }, [key, state]);
+  const docs = useMemo(
+    () =>
+      [...signals, ...state.docs].map((d) => ({
+        ...d,
+        language: state.notes[d.id]?.language || d.language,
+      })),
+    [signals, state.docs, state.notes],
+  );
+  const rows = useMemo(
+    () => (active ? rank(docs, q, date, state.links) : []),
+    [active, docs, q, date, state.links],
+  );
+  const events = new Set<string>();
+  const result = rows
+    .filter(
+      (r) =>
+        (!lang || r.lang === lang) &&
+        (!phase || (state.notes[r.d.id]?.stage || "Collected") === phase) &&
+        (matches(r.d, q) ||
+          (!/[:()]|\b(?:NOT|AND|OR)\b/.test(q) && scores[r.d.id] > 0.4)),
+    )
+    .sort(
+      (a, b) =>
+        (scores[b.d.id] || 0) - (scores[a.d.id] || 0) ||
+        b.bm - a.bm ||
+        b.priority - a.priority,
+    )
+    .filter((r) => {
+      if (group && events.has(r.event)) return false;
+      events.add(r.event);
+      return true;
+    });
+  const current = result.find((r) => r.d.id === id) ?? result[0];
+  const doc = current?.d;
+  const note = state.notes[doc?.id] ?? {};
+  function annotate(k: string, v: string) {
+    set((s) => ({
+      ...s,
+      notes: { ...s.notes, [doc.id]: { ...s.notes[doc.id], [k]: v } },
+    }));
+  }
+  async function run(fn: () => Promise<void>) {
+    if (busy.current) return;
+    busy.current = true;
+    status("Working…");
+    try {
+      await fn();
+      status("Completed");
+    } catch (e) {
+      status(String(e));
+    } finally {
+      busy.current = false;
+    }
+  }
+  function collect(w: Watch) {
+    return run(async () => {
+      const { items, url }: { items: Doc[]; url: string } = await api(w);
+      set((s) => {
+        const known = new Set(
+          [...signals, ...s.docs].map((d) => d.source_url || d.content_hash),
+        );
+        const added = items.filter((d) => {
+          const k = d.source_url || d.content_hash;
+          if (known.has(k)) return false;
+          known.add(k);
+          return true;
+        });
+        const log =
+          new Date().toISOString() +
+          " · " +
+          items.length +
+          " inspected · " +
+          added.length +
+          " new · " +
+          url;
+        return {
+          ...s,
+          docs: [...s.docs, ...added],
+          watch: s.watch.map((v) => (v === w ? { ...v, last: Date.now() } : v)),
+          log: [log, ...s.log].slice(0, 200),
+        };
+      });
+    });
+  }
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const w = state.watch.find(
+        (w) => w.hours && Date.now() - w.last >= w.hours * 3600000,
+      );
+      if (w && !busy.current) {
+        set((s) => ({
+          ...s,
+          watch: s.watch.map((v) => (v === w ? { ...v, last: Date.now() } : v)),
+        }));
+        void collect(w);
+      }
+    }, 60000);
+    return () => clearInterval(timer);
+  });
+  if (!active) return null;
+  const watch = { query: q, source, page, hours, last: Date.now() };
+  const trend = Array.from({ length: 6 }, (_, index) => {
+    const end =
+      (date ? Date.parse(date) + day : Date.now()) - (5 - index) * 30 * day;
+    const within = (v: string) =>
+      Date.parse(v) < end && Date.parse(v) >= end - 30 * day;
+    const all = new Set(rows.filter((r) => within(r.date)).map((r) => r.event))
+      .size;
+    const n = new Set(result.filter((r) => within(r.date)).map((r) => r.event))
+      .size;
+    return { end: new Date(end - day).toISOString().slice(0, 10), n, all };
+  });
+  const eventRows = rows.filter((r) => r.event === current?.event);
+  const terms = new Map<string, number>(),
+    pairs = new Map<string, number>();
+  for (const r of result) {
+    for (const t of r.set)
+      if (t.length >= 6 && !r.topics.length)
+        terms.set(t, (terms.get(t) || 0) + 1);
+    for (const i of r.topics)
+      for (const j of r.topics)
+        if (i < j) {
+          const k =
+            packs[i][1].split("|")[0] + " × " + packs[j][1].split("|")[0];
+          pairs.set(k, (pairs.get(k) || 0) + 1);
+        }
+  }
+  const counts = (m: Map<string, number>) =>
+    [...m]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 20)
+      .map(([k, n]) => (
+        <p key={k}>
+          {k} · {n}
+        </p>
+      ));
+  const metrics = assess(result, state.notes);
+  const top = result.slice(0, 10);
+  const judged = top.filter((r) =>
+    ["Confirmed", "Disconfirmed"].includes(state.notes[r.d.id]?.stage),
+  );
+  const critical = judged.filter(
+    (r) => state.notes[r.d.id].stage === "Confirmed",
+  );
+  async function semantic() {
+    const vectors: number[][] = [];
+    const values = [
+      q,
+      ...rows.map((r) => (r.d.title + " " + r.d.content).slice(0, 1800)),
+    ];
+    for (let i = 0; i < values.length; i += 16)
+      vectors.push(
+        ...(await api({
+          task: "embed",
+          model: embed,
+          texts: values.slice(i, i + 16),
+        })),
+      );
+    const [a, ...others] = vectors;
+    const links: Record<string, string> = {};
+    for (let i = 1; i < others.length; i++) {
+      let best = 0.9;
+      for (let j = 0; j < i; j++) {
+        if (rows[i].lang === rows[j].lang || rows[i].event === rows[j].event)
+          continue;
+        const sim =
+          others[i].reduce((n, x, k) => n + x * others[j][k], 0) /
+          (Math.hypot(...others[i]) * Math.hypot(...others[j]) || 1);
+        if (sim > best) {
+          links[rows[i].d.id] = rows[j].d.id;
+          best = sim;
+        }
+      }
+    }
+    near(links);
+    score(
+      Object.fromEntries(
+        others.map((v, i) => [
+          rows[i].d.id,
+          v.reduce((n, x, k) => n + x * a[k], 0) /
+            (Math.hypot(...a) * Math.hypot(...v) || 1),
+        ]),
+      ),
+    );
+  }
+  function download() {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob(
+        [
+          JSON.stringify(
+            {
+              state,
+              query: q,
+              cutoff: date,
+              results: result.map((r) => ({
+                ...r,
+                set: undefined,
+                terms: undefined,
+              })),
+            },
+            null,
+            2,
+          ),
+        ],
+        { type: "application/json" },
+      ),
+    );
+    a.download = "oasios-discovery.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  const stages = [
+    "Collected",
+    "Candidate",
+    "Weak signal",
+    "Emerging",
+    "Confirmed",
+    "Dormant",
+    "Rejected",
+    "Disconfirmed",
+  ];
+  return (
+    <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-700 [&_button]:rounded-lg [&_button]:border [&_button]:border-indigo-200 [&_button]:px-3 [&_button]:py-2 [&_button]:text-indigo-700 [&_button:hover]:bg-indigo-50 [&_input]:min-w-0 [&_input]:rounded [&_input]:border [&_input]:border-slate-300 [&_input]:p-2 [&_select]:max-w-full [&_select]:rounded [&_select]:border [&_select]:p-2 [&_h3]:font-semibold">
+      <header className="rounded-xl bg-slate-900 p-5 text-white">
+        <small className="tracking-widest text-teal-300">
+          OASIOS / HORIZON SCANNING
+        </small>
+        <h2 className="my-2 text-xl font-semibold">
+          Global Signal Intelligence
+        </h2>
+        {rows.length} documents · {new Set(rows.map((r) => r.event)).size}{" "}
+        events · {result.length} results
+      </header>
+      <div className="flex flex-wrap gap-2">
+        {[
+          "Search",
+          "Watchlists",
+          "Radar",
+          "Global atlas",
+          "Emerging topics",
+          "Hypotheses",
+          "Replay",
+        ].map((t) => (
+          <button
+            key={t}
+            className={tab === t ? "bg-indigo-100 font-bold" : ""}
+            onClick={() => open(t)}
+          >
+            {t}
+          </button>
+        ))}
+        <button
+          onClick={() => {
+            try {
+              localStorage.setItem(
+                "digest:" + scope,
+                JSON.stringify({
+                  date: new Date().toISOString(),
+                  query: q,
+                  metrics,
+                  top: top.map((r) => [
+                    r.d.title,
+                    r.lang,
+                    r.priority,
+                    r.d.confidence_score,
+                    state.notes[r.d.id]?.stage || "Collected",
+                  ]),
+                  pairs: [...pairs].sort((a, b) => b[1] - a[1]).slice(0, 6),
+                  watch: state.watch.map((w) => [
+                    w.source,
+                    w.query,
+                    w.hours || "Manual",
+                  ]),
+                  log: state.log.slice(0, 4),
+                }),
+              );
+              status("Saved for Signal Intelligence Digest and Deep Dive");
+            } catch {
+              status("Storage unavailable");
+            }
+          }}
+        >
+          Save digest snapshot
+        </button>
+        <button onClick={download}>Export JSON</button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          className="flex-1"
+          placeholder="“AI safety” OR interpretability NOT marketing"
+          value={q}
+          onChange={(e) => {
+            search(e.target.value);
+            score({});
+          }}
+        />
+        <select value={lang} onChange={(e) => filter(e.target.value)}>
+          <option value="">All languages</option>
+          {[...new Set([...languages, ...rows.map((r) => r.lang)])].map((l) => (
+            <option key={l}>{l}</option>
+          ))}
+        </select>
+        <select value={phase} onChange={(e) => stage(e.target.value)}>
+          <option value="">All stages</option>
+          {stages.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+        <label>
+          <input
+            type="checkbox"
+            checked={group}
+            onChange={() => toggle(!group)}
+          />{" "}
+          Group events
+        </label>
+      </div>
+      <p className="text-xs">
+        Use straight quotes, AND, OR, NOT, parentheses, source:github,
+        domain:ai_capability, after:2026-01-01 or confidence:&gt;0.65. Language
+        estimates are editable. Discovery scores are experimental.
+      </p>
+      {expanded(q).length > 1 && (
+        <div className="flex flex-wrap gap-1">
+          {expanded(q).map((t) => (
+            <button
+              key={t}
+              onClick={() => {
+                search(t);
+                score({});
+              }}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+      {msg && (
+        <p role="status" className="rounded bg-indigo-50 p-2">
+          {msg}
+        </p>
+      )}
+      {tab === "Watchlists" && (
+        <div className="space-y-3">
+          <h3>External collection</h3>
+          <p>
+            Only the query above is sent to the selected provider. Choose an
+            alias to collect in another language. Results stay in this browser
+            for review. Scheduled searches run while this workspace is open.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <select value={source} onChange={(e) => pick(e.target.value)}>
+              {["Crossref", "OpenAlex", "GitHub"].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+            <label>
+              Page{" "}
+              <input
+                className="w-16"
+                type="number"
+                min="1"
+                max="50"
+                value={page}
+                onChange={(e) => paginate(+e.target.value)}
+              />
+            </label>
+            <select value={hours} onChange={(e) => schedule(+e.target.value)}>
+              <option value="0">Manual</option>
+              <option value="6">Every six hours</option>
+              <option value="24">Daily</option>
+            </select>
+            <button disabled={!q.trim()} onClick={() => collect(watch)}>
+              Collect 20
+            </button>
+            <button
+              disabled={!q.trim()}
+              onClick={() => set((s) => ({ ...s, watch: [...s.watch, watch] }))}
+            >
+              Save watchlist
+            </button>
+          </div>
+          {state.watch.map((w, i) => (
+            <div key={i}>
+              {w.query} · {w.source} · page {w.page} ·{" "}
+              {w.hours ? w.hours + " h" : "manual"}{" "}
+              <button onClick={() => collect(w)}>Run</button>
+              <button
+                onClick={() =>
+                  set((s) => ({ ...s, watch: s.watch.filter((v) => v !== w) }))
+                }
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+          <h3>Collection manifest</h3>
+          <p>
+            Newest successful collection ·{" "}
+            {state.log[0]?.split(" · ").slice(0, 3).join(" · ") || "None"}
+          </p>
+          {state.log.map((t) => (
+            <p className="break-all text-xs" key={t}>
+              {t}
+            </p>
+          ))}
+        </div>
+      )}
+      {tab === "Radar" && (
+        <>
+          <h3>Novelty → · Relevance proxy ↑ · Radius shows confidence</h3>
+          <svg viewBox="0 0 600 245" className="w-full rounded-lg bg-slate-900">
+            <path d="M300 0V245M0 122H600" stroke="#64748b" />
+            {result.map((r) => (
+              <circle
+                key={r.d.id}
+                cx={18 + r.novelty * 560}
+                cy={225 - r.impact * 205}
+                r={4 + 8 * r.d.confidence_score}
+                fill={r === current ? "#ffcd65" : "#5eead4"}
+                opacity=".8"
+                onClick={() => select(r.d.id)}
+              >
+                <title>{r.d.title}</title>
+              </circle>
+            ))}
+          </svg>
+        </>
+      )}
+      {tab === "Global atlas" && (
+        <>
+          <h3>Analyst-verified geography</h3>
+          {[
+            ...new Set(
+              result.map((r) => state.notes[r.d.id]?.country).filter(Boolean),
+            ),
+          ].map((country) => (
+            <p key={country}>
+              {country} ·{" "}
+              {
+                result.filter((r) => state.notes[r.d.id]?.country === country)
+                  .length
+              }
+            </p>
+          ))}
+          <p>
+            Unknown country ·{" "}
+            {result.filter((r) => !state.notes[r.d.id]?.country).length}
+          </p>
+          <h3>Language coverage · first collected observation</h3>
+          <p>
+            Language does not identify country or independent confirmation.
+            Select an event below for diffusion dates.
+          </p>
+          {[...new Set(result.map((r) => r.lang))].map((l) => {
+            const a = result.filter((r) => r.lang === l);
+            return (
+              <div className="flex gap-4" key={l}>
+                <b>{l}</b>
+                <progress value={a.length} max={result.length} />
+                {a.length} ·{" "}
+                {a
+                  .map((r) => r.date)
+                  .sort()[0]
+                  ?.slice(0, 10)}
+              </div>
+            );
+          })}
+        </>
+      )}
+      {tab === "Emerging topics" && (
+        <div>
+          <h3>Attention over six 30-day windows</h3>
+          <p>
+            Distinct matching events as a share of collected events. Changes in
+            coverage affect this measure.
+          </p>
+          {trend.map((t) => (
+            <p key={t.end}>
+              {t.end} · {t.n}/{t.all} ·{" "}
+              {t.all ? ((100 * t.n) / t.all).toFixed(1) + "%" : "No coverage"}{" "}
+              <progress value={t.n} max={t.all || 1} />
+            </p>
+          ))}
+        </div>
+      )}
+      {tab === "Emerging topics" && (
+        <div className="grid gap-5 md:grid-cols-2">
+          <div>
+            <h3>Residual vocabulary · review candidates</h3>
+            {counts(terms)}
+          </div>
+          <div>
+            <h3>Concept convergence · co-occurrences</h3>
+            {counts(pairs)}
+          </div>
+        </div>
+      )}
+      {tab === "Replay" && (
+        <div>
+          <label>
+            Collection cutoff{" "}
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => {
+                cut(e.target.value);
+                score({});
+              }}
+            />
+          </label>
+          <button onClick={() => cut("")}>Clear</button>
+          <p>
+            Applies across views. Current labels and event links remain in use.
+            This is retrospective exploration only.
+          </p>
+          <p>
+            Resolved {metrics.reviewed} · Confirmed {metrics.confirmed} ·
+            Recall@50 among reviewed positives{" "}
+            {metrics.recall?.toFixed(2) ?? "unavailable"} · Brier{" "}
+            {metrics.brier?.toFixed(3) ?? "unavailable"}. <br />
+            Top ten · {judged.length} resolved · {critical.length} confirmed ·{" "}
+            {judged.length === 10
+              ? "Precision " + critical.length * 10 + "%"
+              : "Insufficient judgments for precision@10"}
+          </p>
+        </div>
+      )}
+      {tab === "Hypotheses" && (
+        <div>
+          <input
+            className="w-full"
+            placeholder="Research hypothesis"
+            value={hyp}
+            onChange={(e) => hypothesis(e.target.value)}
+          />
+          {["Supports", "Contradicts", "Ambiguous"].map((k) => (
+            <p key={k}>
+              {k} ·{" "}
+              {
+                rows.filter(
+                  (r) =>
+                    hyp &&
+                    state.notes[r.d.id]?.hypothesis === hyp &&
+                    state.notes[r.d.id]?.direction === k,
+                ).length
+              }
+            </p>
+          ))}
+        </div>
+      )}
+      {tab === "Search" && (
+        <details>
+          <summary>Optional local semantic retrieval</summary>
+          <input value={embed} onChange={(e) => setEmbed(e.target.value)} />
+          <button disabled={!q} onClick={() => run(semantic)}>
+            Embed corpus with Ollama
+          </button>
+          <p>
+            Uses local server models. Semantic matches above 0.4 can expand
+            lexical results.
+          </p>
+        </details>
+      )}
+      {doc ? (
+        <div className="grid gap-4 lg:grid-cols-5">
+          <div className="max-h-[680px] space-y-2 overflow-auto lg:col-span-2">
+            {result.map((r) => (
+              <button
+                className={
+                  "w-full text-left " + (r === current ? "bg-indigo-50" : "")
+                }
+                key={r.d.id}
+                onClick={() => select(r.d.id)}
+              >
+                <small>
+                  {r.lang} · {r.d.source_name} · Priority {r.priority} ·{" "}
+                  {scores[r.d.id] != null
+                    ? "Cosine " + scores[r.d.id].toFixed(2)
+                    : "BM25 " + r.bm.toFixed(1)}
+                </small>
+                <br />
+                {r.d.title}
+              </button>
+            ))}
+          </div>
+          <article className="min-w-0 space-y-3 break-words lg:col-span-3">
+            <h3>{doc.title}</h3>
+            <p>
+              {doc.source_name} · Published {doc.publication_date || "unknown"}{" "}
+              · Confidence {doc.confidence_score}
+            </p>
+            {doc.source_url && /^https?:\/\//.test(doc.source_url) && (
+              <a
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+                href={doc.source_url}
+              >
+                Original source
+              </a>
+            )}
+            <div className="grid gap-3 md:grid-cols-2">
+              <p className="max-h-64 overflow-auto">{doc.content}</p>
+              <p className="max-h-64 overflow-auto bg-slate-50 p-2">
+                {note.translation || "Translation unavailable"}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input
+                aria-label="Translation model"
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+              />
+              <select
+                value={target}
+                onChange={(e) => setTarget(e.target.value)}
+              >
+                {languages.map((l) => (
+                  <option key={l}>{l}</option>
+                ))}
+              </select>
+              <button
+                onClick={() =>
+                  run(async () => {
+                    const t = (doc.title + "\n" + doc.content).slice(0, 6000);
+                    const out: string = await api({
+                      task: "translate",
+                      model,
+                      target,
+                      texts: [t],
+                    });
+                    const numbers = (s: string) =>
+                      s
+                        .match(/\d+(?:\.\d+)?%?/g)
+                        ?.sort()
+                        .join();
+                    annotate(
+                      "translation",
+                      model +
+                        " · " +
+                        target +
+                        " · " +
+                        (numbers(t) !== numbers(out)
+                          ? "Check changed quantities"
+                          : "Verify translation") +
+                        "\n" +
+                        out,
+                    );
+                  })
+                }
+              >
+                Translate locally
+              </button>
+            </div>
+            <p>
+              Novelty {current.novelty.toFixed(2)} · Emergence{" "}
+              {current.emergence.toFixed(2)} · Acceleration{" "}
+              {current.acceleration.toFixed(2)} · Reach{" "}
+              {current.reach.toFixed(2)} · Persistence{" "}
+              {current.persistence.toFixed(2)} · Relevance {current.impact}
+            </p>
+            {neighbors[doc.id] && (
+              <aside className="rounded bg-amber-50 p-3">
+                Possible cross-language duplicate ·{" "}
+                {rows.find((r) => r.d.id === neighbors[doc.id])?.d.title}
+                <button
+                  onClick={() => {
+                    const other = rows.find(
+                      (r) => r.d.id === neighbors[doc.id],
+                    );
+                    if (other)
+                      set((s) => ({
+                        ...s,
+                        links: { ...s.links, [doc.id]: other.event },
+                      }));
+                  }}
+                >
+                  Confirm shared event
+                </button>
+              </aside>
+            )}
+            <p>
+              Matched concepts ·{" "}
+              {current.topics
+                .map((i) => packs[i][1].split("|")[0])
+                .join(", ") || "No dictionary match"}
+            </p>
+            <h3>Event diffusion · {eventRows.length} documents</h3>
+            <p>
+              Distinct analyst-verified groups ·{" "}
+              {
+                new Set(
+                  eventRows
+                    .map(
+                      (r) => state.notes[r.d.id]?.["independent source group"],
+                    )
+                    .filter(Boolean),
+                ).size
+              }
+            </p>
+            {eventRows.map((r) => (
+              <p key={r.d.id}>
+                {r.lang} · {r.date.slice(0, 10)} ·{" "}
+                {Math.floor(
+                  (Date.parse(r.date) - Date.parse(eventRows[0].date)) / day,
+                ) || 0}{" "}
+                days · {r.d.source_name}
+              </p>
+            ))}
+            <p className="break-all">Event key · {current.event}</p>
+            <input
+              className="w-full"
+              value={state.links[doc.id] || ""}
+              placeholder="Shared event key for translated duplicates"
+              onChange={(e) =>
+                set((s) => ({
+                  ...s,
+                  links: { ...s.links, [doc.id]: e.target.value },
+                }))
+              }
+            />
+            <label>
+              Review stage{" "}
+              <select
+                value={note.stage || "Collected"}
+                onChange={(e) => {
+                  annotate("stage", e.target.value);
+                  annotate(
+                    "history",
+                    (note.history || "") +
+                      " " +
+                      new Date().toISOString() +
+                      " " +
+                      e.target.value,
+                  );
+                }}
+              >
+                {stages.map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+            </label>
+            {[
+              "language",
+              "probability",
+              "impact direction",
+              "plausible range",
+              "horizon",
+              "research confidence",
+              "candidate concept",
+              "institution",
+              "country",
+              "independent source group",
+              "hypothesis",
+              "alternative explanation",
+              "falsification criteria",
+              "next review",
+              "rationale",
+            ].map((k) => (
+              <label className="block" key={k}>
+                {k}
+                <input
+                  className="block w-full"
+                  value={note[k] ?? (k === "language" ? current.lang : "")}
+                  onChange={(e) => annotate(k, e.target.value)}
+                />
+              </label>
+            ))}
+            {["Supports", "Contradicts", "Ambiguous"].map((k) => (
+              <button
+                key={k}
+                className={note.direction === k ? "bg-teal-100" : ""}
+                onClick={() => {
+                  if (hyp) annotate("hypothesis", hyp);
+                  annotate("direction", k);
+                }}
+              >
+                {k}
+              </button>
+            ))}
+            <p>{note.history}</p>
+            <button
+              onClick={() =>
+                run(async () => {
+                  const data = await api({
+                    task: "interpret",
+                    model,
+                    texts: [(doc.title + "\n" + doc.content).slice(0, 6000)],
+                  });
+                  annotate(
+                    "interpretation",
+                    model + " · " + JSON.stringify(data, null, 2),
+                  );
+                })
+              }
+            >
+              Suggest interpretation locally
+            </button>
+            {note.interpretation && (
+              <pre className="whitespace-pre-wrap text-xs">
+                Unverified model suggestion · {note.interpretation}
+              </pre>
+            )}
+            <h3>Test signal impact</h3>
+            {current.topics.length
+              ? current.topics.map((i) => (
+                  <button
+                    key={i}
+                    onClick={() => {
+                      sessionStorage.setItem(
+                        "signal-test",
+                        JSON.stringify({
+                          path: packs[i][0],
+                          id: doc.id,
+                          title: doc.title,
+                        }),
+                      );
+                      go("controlled", "mode=manual&signal=1");
+                    }}
+                  >
+                    {getParameterLabel(packs[i][0])} →
+                  </button>
+                ))
+              : "No mapped concepts. Review as a new topic."}
+          </article>
+        </div>
+      ) : (
+        <p>No matching observations.</p>
+      )}
+    </section>
+  );
+}

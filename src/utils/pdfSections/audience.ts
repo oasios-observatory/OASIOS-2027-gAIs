@@ -23,6 +23,7 @@ type Pair = {
   metrics: { label: string; a: string; b: string; delta: string }[];
 };
 export interface ResearchData {
+ discovery?:{date:string;query:string;top:string[][];pairs:string[][];watch:string[][];log:string[]};
   experiments?: import("../../types").ExperimentSummary[];
   feeds?: FeedSourceItem[];
   canonical?: {
@@ -50,6 +51,7 @@ export interface ResearchData {
     };
   };
   ladder?: Artifact<OneFactorLadderResponse> | null;
+  signalImpact?: Artifact<Pair> | null;
   paired?: Artifact<Pair> | null;
   composition?: Artifact<MultiAsiComposition> | null;
   simulation?: Artifact<{ report_summary?: ReportSimulationLabSummary }> | null;
@@ -85,6 +87,14 @@ export function drawAudience(
   const audit = config.reportMode === "validation_sensitivity_report";
   const digest = config.reportMode === "signal_intelligence_digest";
   if (digest || config.reportMode === "deep_dive") {
+    if(research.discovery){
+      const snapshot=research.discovery;
+      heading(c,"Discovery","Global horizon scan");
+      box(c,"Analyst snapshot",snapshot.date+" | "+(snapshot.query||"All signals")+". Language and discovery scores are heuristic. Candidates remain outside pooled evidence.");
+      table("Priority candidates",["Title","Language","Priority","Confidence","Stage"],snapshot.top,[85,20,20,24,29]);
+      if(snapshot.pairs.length)table("Concept convergence",["Pair","Events"],snapshot.pairs,[150,28]);
+      if(snapshot.watch.length)table("Watchlists",["Provider","Query","Hours"],snapshot.watch);
+    }
     heading(c, "Monitoring", "Feed health and source governance");
     const gov = sig.source_governance;
     if (gov)
@@ -399,6 +409,8 @@ export function drawAudience(
         [13, 40, 16, 22, 23, 64],
       );
     } else box(c, "One-Factor Ladder", "No saved run. Run a ladder in Controlled Lab.");
+    const impact=research.signalImpact?.data;
+    if(impact)table("Signal impact | "+impact.a,["Outcome","A","B","Change"],impact.metrics.map(m=>[m.label,m.a,m.b,m.delta]));
     const pair = research.paired?.data;
     if (pair) {
       box(c, "Paired Diff", `A = ${pair.a} | B = ${pair.b} | ${research.paired?.createdAt}`);

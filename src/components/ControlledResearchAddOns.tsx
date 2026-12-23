@@ -217,10 +217,12 @@ function LadderSvgChart({ points }: { points: OneFactorLadderPoint[] }) {
 }
 
 export function OneFactorLadderPanel({
+  signalPath,
   presets,
   scenarios,
   impactMap,
 }: {
+  signalPath?:string;
   presets: PresetOption[];
   scenarios: ScenarioItem[];
   impactMap: Record<string, ParameterImpactEntry>;
@@ -232,6 +234,7 @@ export function OneFactorLadderPanel({
   const [parameterPath, setParameterPath] = useState<string>(
     saved?.parameter_path??"alignment_and_control.deception_risk"
   );
+  useEffect(()=>{if(signalPath)setParameterPath(signalPath)},[signalPath]);
   const [steps, setSteps] = useState<number>(saved?.steps_count??7);
   const [applyAutoRepair, setApplyAutoRepair] = useState<boolean>(saved?.applyAutoRepair??false);
   const [running, setRunning] = useState(false);

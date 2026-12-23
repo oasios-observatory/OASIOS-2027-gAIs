@@ -1,3 +1,4 @@
+import {discovery} from "./discovery.ts";
 import { latestCanonical } from "./canonicalSnapshot.ts";
 import express from "express";
 import { registerExperimentsAndScenariosRoutes } from "./routes/experimentsRoutes.ts";
@@ -32,6 +33,7 @@ export function createApiRouter(): express.Router {
   router.get("/reports/canonical-presets/latest", async (_req, res) => {
     res.json(await latestCanonical());
   });
+  discovery(router);
   registerExperimentsAndScenariosRoutes(router);
   registerSignalsAndAnalysisRoutes(router);
   registerPipelineAndTransferRoutes(router);

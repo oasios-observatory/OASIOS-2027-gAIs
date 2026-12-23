@@ -1,3 +1,4 @@
+import {Discovery} from "./components/Discovery";
 import { useRef } from "react";
 import { Panel } from "./components/Panel";
 import { GatePanel } from "./components/GatePanel";
@@ -757,7 +758,7 @@ export function App() {
           <div className="no-print mb-4 flex items-center justify-end">
             <button
               type="button"
-              onClick={() => openDocs("workflow", "guide-" + (focus ?? view))}
+              onClick={() => view==="discovery"?go("docs","guide=intelligence"):openDocs("workflow", "guide-" + (focus ?? view))}
               className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50/70 hover:text-indigo-700"
             >
               <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
@@ -767,6 +768,7 @@ export function App() {
         )}
 
         <div key={(user?.uid ?? "preview") + storageMode}>
+          <Discovery active={view==="discovery"} scope={(user?.uid??"preview")+storageMode} signals={signals}/>
           <Panel active={view === "storage"}>
             <DatabaseTransferPanel
               user={user}
@@ -818,6 +820,7 @@ export function App() {
               })}
             />
           )}
+          {view==="overview"&&<a href="#/output/docs?guide=intelligence" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-4 hover:bg-indigo-100"><div><h2 className="font-semibold text-indigo-950">Global Signal Intelligence guide</h2><p className="text-sm text-slate-700">12 chapters on multilingual search, scoring, evidence review and scenario testing</p></div><span className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-medium text-white">Read the manual →</span></a>}
           <Panel active={activeTab === "overview"}>
             <OverviewTab
               data={overview}
@@ -939,7 +942,7 @@ export function App() {
           </Panel>
 
           <Panel active={activeTab === "pdf-reports"}>
-            <PdfReportTab
+            <PdfReportTab discoveryScope={(user?.uid??"preview")+storageMode}
               experiments={experiments}
               feeds={feeds}
               scenarios={scenarios}
@@ -966,8 +969,8 @@ export function App() {
           <Panel active={activeTab === "docs"}>
             <DocumentationTab
               schemas={schemas}
-              initialSection={docTarget?.section ?? null}
-              initialAnchor={docTarget?.anchor ?? null}
+              initialSection={query.get("guide")==="intelligence"?"intelligence":docTarget?.section ?? null}
+              initialAnchor={query.get("guide")==="intelligence"?"signal-manual":docTarget?.anchor ?? null}
               onSectionFocused={clearDocTarget}
             />
           </Panel>

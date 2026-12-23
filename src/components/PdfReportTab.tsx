@@ -44,13 +44,14 @@ import { BriefingsAndLimitationsSection } from "./pdf/BriefingsAndLimitationsSec
 import { TrajectoryUncertaintySection } from "./pdf/TrajectoryUncertaintySection";
 
 export function PdfReportTab({
-  experiments,feeds,scenarios,
+  discoveryScope,experiments,feeds,scenarios,
   initialData,
   loadError,
   customPhaseSpace,
   onCustomPhaseSpaceChange,
   onRefreshWorkspace,
 }: {
+  discoveryScope?:string;
   experiments?:ResearchData["experiments"];
   feeds?:ResearchData["feeds"];scenarios?:ResearchData["scenarios"];
   initialData?: ReportDataPayload | null;
@@ -233,7 +234,7 @@ export function PdfReportTab({
       }
       await flushArtifacts();
       const canonical=config.includeControlledStressTests?await fetch("/api/reports/canonical-presets/latest").then(r=>r.ok?r.json():undefined).catch(()=>undefined):undefined;
-      const research:ResearchData={canonical,experiments,feeds,scenarios,ladder:readArtifact("ladder"),paired:readArtifact("paired"),composition:readArtifact("topology"),controlled:readArtifact("controlled"),interpolation:readArtifact("interpolation"),simulation:readArtifact("simulation")};
+      const research:ResearchData={discovery:JSON.parse(localStorage.getItem("digest:"+discoveryScope)||"null"),canonical,experiments,feeds,scenarios,ladder:readArtifact("ladder"),signalImpact:readArtifact("signalImpact"),paired:readArtifact("paired"),composition:readArtifact("topology"),controlled:readArtifact("controlled"),interpolation:readArtifact("interpolation"),simulation:readArtifact("simulation")};
       const sweep=research.simulation?.data.report_summary;
       const simulation_lab_summary=sweep&&(!data.simulation_lab_summary||sweep.saved_at>data.simulation_lab_summary.saved_at)?sweep:data.simulation_lab_summary;
       const result = generateOasiosPdfReport({

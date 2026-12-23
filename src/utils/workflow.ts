@@ -8,6 +8,7 @@ export const workflows = {
     controlled: "Controlled Lab",
   },
   Inspect: {
+    discovery:"Global Signal Intelligence",
     scenarios: "Scenarios & Validation",
     "gate-collisions": "Gate & Collisions",
     signals: "Signal Feeds",
@@ -23,6 +24,7 @@ export const workflows = {
   Output: { "pdf-reports": "Reports", docs: "Documentation" },
 };
 export const guides: Record<string, string> = {
+  discovery:"Search in multiple languages, review event groups, compare hypotheses and test parameter changes in Controlled Lab. Scores are discovery heuristics.",
   overview: "Review workspace counts and recent experiments. Open a blocked batch to inspect its evidence.",
   storage: "Export a backup before importing. Preview the merge and review conflicts before committing.",
   experiments: "Select a generation method and seed. A gate badge opens that batch’s collision assessment.",

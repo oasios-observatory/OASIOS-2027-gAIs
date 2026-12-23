@@ -1,3 +1,4 @@
+import {IntelligenceGuide,guideKeywords} from "./IntelligenceGuide";
 import {getParameterLabel,parameterMeta} from "../utils/parameterLabels";
 import {guides,workflows,subGuides} from "../utils/workflow";
 import { useEffect, useMemo, useState } from "react";
@@ -24,6 +25,7 @@ interface SchemasPayload {
 }
 
 export type DocSectionId =
+  | "intelligence"
   | "workflow"
   | "overview"
   | "methodology"
@@ -43,6 +45,7 @@ interface DocSectionMeta {
 }
 
 const SECTIONS: DocSectionMeta[] = [
+ {id:"intelligence",title:"Global Signal Intelligence",summary:"Extended research manual with 12 chapters, examples and scoring formulas",keywords:guideKeywords,icon:BookOpen},
  {id:"workflow",title:"Workflow guide",summary:"Navigation, research and reports",keywords:Object.values(guides),icon:BookOpen},
   {
     id: "overview",
@@ -379,7 +382,7 @@ export function DocumentationTab({
                   <button
                     key={sec.id}
                     type="button"
-                    onClick={() => setActiveSection(sec.id)}
+                    onClick={() => {setActiveSection(sec.id);if(sec.id==="intelligence")setTimeout(()=>document.getElementById("signal-manual")?.scrollIntoView(),50)}}
                     className={`w-full rounded-md border p-2.5 text-left transition ${
                       active
                         ? "border-indigo-300 bg-indigo-50/70 text-indigo-900"
@@ -428,6 +431,7 @@ export function DocumentationTab({
       </aside>
 
       <section className="space-y-6 lg:col-span-8">
+        {activeSection==="intelligence"&&<IntelligenceGuide/>}
         {activeSection==="workflow"&&<section>{Object.entries(workflows).map(([group,items])=><div key={group} className="mb-8"><h2 className="text-xl font-bold">{group}</h2>{Object.entries(items).map(([key,label])=><article className="mt-4 scroll-mt-52 rounded-lg border border-slate-200 bg-white p-4" id={"guide-"+key} key={key}><h3 className="font-semibold text-indigo-700">{label}</h3><p>{guides[key]??"Search this guide or open a technical chapter."}</p>{Object.entries(subGuides[key]??{}).map(([id,text])=><p key={id} id={"guide-"+id} className="mt-3 scroll-mt-48 text-sm">{text}</p>)}</article>)}</div>)}</section>}
         {activeSection === "overview" && (
           <div className="space-y-5 rounded-lg border border-slate-200 bg-white p-6">

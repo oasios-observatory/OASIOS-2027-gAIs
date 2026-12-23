@@ -278,6 +278,7 @@ export function ControlledScenarioTab({
   onOpenSimulationLab: () => void;
 }) {
   const {query}=useRoute();
+  const signalTest=query.has("signal")?JSON.parse(sessionStorage.getItem("signal-test")||"null") as {id:string;title:string;path:string}|null:null;
   const modeKey=query.get("mode")??"presets";
   const mode:BuilderMode=["manual","presets","interpolation","ladder","paired_diff"].includes(modeKey)?modeKey as BuilderMode:"presets";
   const setMode=(v:BuilderMode)=>go("controlled","mode="+v);
@@ -995,6 +996,7 @@ export function ControlledScenarioTab({
       )}
 
       {/* MODE 2: MANUAL SCHEMA-DRIVEN EDITOR */}
+      {signalTest&&mode==="manual"&&<div className="rounded-lg bg-teal-50 p-4 text-sm"><strong>Signal impact · {signalTest.title}</strong><p>Suggested input · {getParameterLabel(signalTest.path)}. Record a baseline before editing the value. Compare saved results in Paired Diff.</p><button className="underline" onClick={()=>{setTitleHint(("Signal "+signalTest.id).slice(0,140));document.getElementById(signalTest.path)?.focus()}}>Approve reference and focus parameter</button> · <button className="underline" onClick={()=>go("controlled","mode=ladder&signal=1")}>Explore sensitivity in Ladder</button><ImpactPreview key={signalTest.id+signalTest.path} path={signalTest.path} signalId={signalTest.id} parameters={parameters} seed={randomSeed}/></div>}
       {mode === "manual" && (
         <section className="space-y-4">
           {/* Controls bar */}
@@ -1508,7 +1510,7 @@ export function ControlledScenarioTab({
 
       {/* MODE 4: ONE-FACTOR LADDER */}
       <Panel active={mode === "ladder"}>
-        <OneFactorLadderPanel
+        <OneFactorLadderPanel signalPath={signalTest?.path}
           presets={presets}
           scenarios={scenarios}
           impactMap={impactMap}
@@ -1781,4 +1783,36 @@ export function ControlledScenarioTab({
       </section>
     </div>
   );
+}
+
+function ImpactPreview({path,signalId,parameters,seed}:{path:string;signalId:string;parameters:ParameterConfig;seed:string}){
+ const [group,field]=path.split(".");
+ const base=parameters[group]?.[field];
+ const [value,change]=useState("");
+ const [feedback,show]=useState("");
+ const [busy,setBusy]=useState(false);
+ if(base===undefined)return null;
+ async function compare(){
+ setBusy(true);show("");
+ try{
+ const proposed=typeof base==="number"?Number(value):value;
+ if(proposed===base||!value.trim()||!Number.isFinite(Number(seed)))throw Error("Select a different value and a numeric seed.");
+ const alternate={...parameters,[group]:{...parameters[group],[field]:proposed}};
+ const results=await Promise.all([parameters,alternate].map(async params=>{
+ const response=await fetch("/api/controlled/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({parameters:params,parameters_locked:true,apply_auto_repair:false,use_ollama:false,persist:false,random_seed:Number(seed),experimental_role:"controlled_comparison"})});
+ const json=await response.json();if(!response.ok)throw Error(json.error||"Validation failed");
+ const t=json.scenario.assembled_data.trajectory;
+ if(!t)throw Error("Trajectory unavailable");
+ return t;
+ }));
+ const metrics=["max_alignment_lag","peak_flashpoint_risk","horizon_years"].map(k=>({label:k,a:String(results[0][k]),b:String(results[1][k]),delta:(results[1][k]-results[0][k]).toFixed(4)}));
+ const payload={a:"Signal "+signalId+" baseline",b:"Signal "+signalId+" variant",paramsA:parameters,paramsB:alternate,metrics};
+ await saveArtifact("signalImpact",payload,{path,signalId,seed,parameters,proposed},undefined,Number(seed));
+ show("Seed "+seed+" · "+base+" → "+proposed+"\n"+metrics.map(m=>m.label.replaceAll("_"," ")+" · "+m.a+" → "+m.b+" (change "+m.delta+")").join("\n"));
+ }catch(e){show(String(e))}finally{setBusy(false)}
+ }
+ return <div className="mt-3 space-y-2 rounded border bg-white p-3"><p>Use the current editor as baseline A. Both runs use the same seed and locked inputs. Results stay outside pooled statistics.</p>
+ <label>Baseline {base} · Proposed B {field==="hardware_bottleneck"?<select value={value} onChange={e=>change(e.target.value)}>{["","none","energy","semiconductor_supply","memory_bandwidth"].map(v=><option key={v} value={v}>{v.replaceAll("_"," ")||"Choose"}</option>)}</select>:<input className="w-24 border p-1" type="number" min="0" max="1" step=".01" value={value} onChange={e=>change(e.target.value)}/>}</label>
+ <button type="button" disabled={busy} className="ml-3 rounded bg-indigo-700 px-3 py-2 text-white" onClick={compare}>Approve and compare A/B</button>
+ <p className="whitespace-pre-wrap">{feedback}</p></div>
 }
