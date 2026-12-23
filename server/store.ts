@@ -294,9 +294,9 @@ export class OasiosStore {
         const check = validateParametersDetailed(ps.parameters);
         if (check.valid) {
           this.ingestParameterSet(ps);
-        } else if (check.schemaIssues.length === 0 && check.crossFieldIssues.length > 0) {
+        } else if (check.schemaIssues.length === 0 && check.hardIssues.length > 0) {
           const repaired = JSON.parse(JSON.stringify(ps.parameters)) as ParameterSetRecord["parameters"];
-          repairCrossFieldRules(repaired);
+          repairCrossFieldRules(repaired, ["hard"]);
           this.ingestParameterSet({ ...ps, parameters: repaired });
           legacyMigrated = true;
         } else {
@@ -365,10 +365,10 @@ export class OasiosStore {
           if (
             !isLockedControlled &&
             paramCheck.schemaIssues.length === 0 &&
-            paramCheck.crossFieldIssues.length > 0
+            paramCheck.hardIssues.length > 0
           ) {
             const repairedParams = JSON.parse(JSON.stringify(sc.structured_data)) as ScenarioRecord["structured_data"];
-            repairCrossFieldRules(repairedParams);
+            repairCrossFieldRules(repairedParams, ["hard"]);
             const revalidated = validateScenarioWithRepair(
               sc.assembled_data.scenario,
               repairedParams

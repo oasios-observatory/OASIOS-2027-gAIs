@@ -134,7 +134,7 @@ export const PARAMETER_IMPACT_LIST: readonly ParameterImpactEntry[] = [
       "trajectoryEngine.dominantDriver",
       "trajectoryEngine.inflectionEvents",
     ],
-    note: "Triggers uncoordinated_regulatory_landscape tag (laissez_faire) and narrative text.",
+    note: "Triggers uncoordinated_regulatory_landscape tag (laissez_faire), uncertainty structuralRules flag, and narrative text; no direct numeric curve term (Morris effects arise indirectly via LAISSEZ_FAIRE_ENFORCEMENT_CAP clamping enforcement_capacity).",
   },
   {
     path: "governance_regime.enforcement_capacity",
@@ -180,7 +180,7 @@ export const PARAMETER_IMPACT_LIST: readonly ParameterImpactEntry[] = [
       "trajectoryEngine.inflectionEvents",
       "simulationSweepEngine",
     ],
-    note: "Sets corrigibility gate severity and dominant_corrigibility in sweeps; no numeric curve term.",
+    note: "Sets corrigibility gate severity, uncertainty structuralRules flag, and dominant_corrigibility in sweeps; no direct numeric curve term (Morris effects arise indirectly via VERIFIED_CORRIGIBLE_DECEPTION_CAP clamping deception_risk).",
   },
   {
     path: "alignment_and_control.deception_risk",

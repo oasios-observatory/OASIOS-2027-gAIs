@@ -408,7 +408,7 @@ export function DocumentationTab({
           <dl className="mt-2 space-y-1.5 font-mono text-[11px]">
             <div className="flex justify-between">
               <dt className="text-slate-500">Framework</dt>
-              <dd className="text-slate-900">OASIOS v0.1.0</dd>
+              <dd className="text-slate-900">OASIOS v0.3.0</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-slate-500">Schema Version</dt>

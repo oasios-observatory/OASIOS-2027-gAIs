@@ -13,6 +13,7 @@ interface CanonicalPresetRunResult {
   intent: string;
   validator_valid: boolean;
   validator_errors: string[];
+  rule_warnings: number;
   auto_repaired: boolean;
   repaired_rules: string[];
   scenario_status: string;
@@ -57,6 +58,7 @@ async function main() {
       intent: preset.intent,
       validator_valid: check.valid,
       validator_errors: check.errors,
+      rule_warnings: check.softIssues.length,
       auto_repaired: out.generation_metadata.auto_repaired,
       repaired_rules: out.generation_metadata.repaired_rules,
       scenario_status: out.scenario.status,

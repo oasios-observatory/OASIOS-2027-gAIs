@@ -53,6 +53,12 @@ export interface ControlledGenerationMetadata {
   requested_parameters?: Record<string, Record<string, string | number>>;
   applied_parameters?: Record<string, Record<string, string | number>>;
   repair_diff?: ParameterDiffRecord[];
+  rule_warnings?: Array<{
+    code: string;
+    message: string;
+    path: string;
+    severity: "hard" | "soft" | "hypothesis";
+  }>;
 }
 
 export type AsiOriginType =

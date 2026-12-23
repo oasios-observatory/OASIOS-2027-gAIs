@@ -14,6 +14,12 @@ import {
   buildDiscoveryBackup,
   parseDiscoveryBackup,
 } from "../utils/discoveryBackup";
+import {
+  readDiscoveryDigest,
+  readDiscoveryState,
+  writeDiscoveryDigest,
+  writeDiscoveryState,
+} from "../services/discoveryStorage";
 type Watch = {
   query: string;
   source: string;
@@ -49,14 +55,8 @@ export function Discovery({
   scope: string;
   active: boolean;
 }) {
-  const key = "discovery-v1:" + scope;
-  const [state, set] = useState<State>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(key) || "null") ?? empty;
-    } catch {
-      return empty;
-    }
-  });
+  const [state, set] = useState<State>(empty);
+  const [hydratedScope, setHydratedScope] = useState<string | null>(null);
   const [neighbors, near] = useState<Record<string, string>>({});
   const [msg, status] = useState(""),
     [q, search] = useState(""),
@@ -77,12 +77,28 @@ export function Discovery({
   const busy = useRef(false);
   const importRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(state));
-    } catch {
-      status("Browser storage full. Export your results before leaving.");
-    }
-  }, [key, state]);
+    let cancelled = false;
+    setHydratedScope(null);
+    void readDiscoveryState<State>(scope, empty).then((res) => {
+      if (cancelled) return;
+      set(res.data ?? empty);
+      setHydratedScope(scope);
+      if (res.migrated) {
+        status("Migrated Discovery data from browser localStorage into IndexedDB.");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [scope]);
+  useEffect(() => {
+    if (hydratedScope !== scope) return;
+    void writeDiscoveryState(scope, state).then((backend) => {
+      if (backend === "memory") {
+        status("Browser storage full. Export your results before leaving.");
+      }
+    });
+  }, [hydratedScope, scope, state]);
   const docs = useMemo(
     () =>
       [...signals, ...state.docs].map((d) => ({
@@ -268,14 +284,8 @@ export function Discovery({
       ),
     );
   }
-  function download() {
-    let digest: Record<string, unknown> | null = null;
-    try {
-      const rawDigest = localStorage.getItem("digest:" + scope);
-      if (rawDigest) digest = JSON.parse(rawDigest) as Record<string, unknown>;
-    } catch {
-      digest = null;
-    }
+  async function download() {
+    const digest = await readDiscoveryDigest<Record<string, unknown>>(scope);
     const payload = buildDiscoveryBackup({
       scope,
       state,
@@ -306,11 +316,7 @@ export function Discovery({
       search(restored.query);
       cut(restored.cutoff);
       if (restored.digest) {
-        try {
-          localStorage.setItem("digest:" + scope, JSON.stringify(restored.digest));
-        } catch {
-          // ignore digest quota error; state restore still succeeded
-        }
+        await writeDiscoveryDigest(scope, restored.digest);
       }
       status(
         `Imported ${restored.schemaVersion} backup (${restored.state.docs.length} doc(s), ${restored.state.watch.length} watchlist(s)${restored.digest ? ", digest restored" : ""}).`,
@@ -363,38 +369,36 @@ export function Discovery({
         ))}
         <button
           onClick={() => {
-            try {
-              localStorage.setItem(
-                "digest:" + scope,
-                JSON.stringify({
-                  date: new Date().toISOString(),
-                  query: q,
-                  metrics,
-                  top: top.map((r) => [
-                    r.d.title,
-                    r.lang,
-                    r.priority,
-                    r.d.confidence_score,
-                    state.notes[r.d.id]?.stage || "Collected",
-                  ]),
-                  pairs: [...pairs].sort((a, b) => b[1] - a[1]).slice(0, 6),
-                  watch: state.watch.map((w) => [
-                    w.source,
-                    w.query,
-                    w.hours || "Manual",
-                  ]),
-                  log: state.log.slice(0, 4),
-                }),
-              );
-              status("Saved for Signal Intelligence Digest and Deep Dive");
-            } catch {
-              status("Storage unavailable");
-            }
+            void writeDiscoveryDigest(scope, {
+              date: new Date().toISOString(),
+              query: q,
+              metrics,
+              top: top.map((r) => [
+                r.d.title,
+                r.lang,
+                r.priority,
+                r.d.confidence_score,
+                state.notes[r.d.id]?.stage || "Collected",
+              ]),
+              pairs: [...pairs].sort((a, b) => b[1] - a[1]).slice(0, 6),
+              watch: state.watch.map((w) => [
+                w.source,
+                w.query,
+                w.hours || "Manual",
+              ]),
+              log: state.log.slice(0, 4),
+            }).then((backend) => {
+              if (backend === "memory") {
+                status("Storage unavailable");
+              } else {
+                status("Saved for Signal Intelligence Digest and Deep Dive");
+              }
+            });
           }}
         >
           Save digest snapshot
         </button>
-        <button onClick={download}>Export JSON</button>
+        <button onClick={() => void download()}>Export JSON</button>
         <button type="button" onClick={() => importRef.current?.click()}>
           Import JSON
         </button>

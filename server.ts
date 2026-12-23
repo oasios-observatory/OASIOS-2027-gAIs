@@ -148,12 +148,28 @@ export function enforceSameOriginForMutations(
     res.status(403).json({ error: "Cross-origin state-changing request rejected." });
     return;
   }
-  const trustProxy = process.env.TRUST_PROXY === "true";
-  const forwardedHost = trustProxy
-    ? req.get("x-forwarded-host")?.split(",")[0]?.trim()
-    : undefined;
-  const expectedHost = (forwardedHost || req.get("host") || "").trim().toLowerCase();
-  if (!expectedHost || originHost !== expectedHost) {
+  const trustProxy =
+    process.env.TRUST_PROXY === "true" ||
+    (process.env.TRUST_PROXY !== "false" && Boolean(process.env.K_SERVICE));
+  const allowedHosts = new Set<string>();
+  const rawHost = req.get("host")?.trim().toLowerCase();
+  if (rawHost) allowedHosts.add(rawHost);
+  if (process.env.APP_URL) {
+    try {
+      allowedHosts.add(new URL(process.env.APP_URL).host.toLowerCase());
+    } catch {
+      // Ignore malformed APP_URL
+    }
+  }
+  if (trustProxy) {
+    const forwardedHost = req
+      .get("x-forwarded-host")
+      ?.split(",")[0]
+      ?.trim()
+      .toLowerCase();
+    if (forwardedHost) allowedHosts.add(forwardedHost);
+  }
+  if (allowedHosts.size === 0 || !allowedHosts.has(originHost)) {
     res.status(403).json({
       error: "Cross-origin state-changing request rejected.",
     });

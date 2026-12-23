@@ -1935,7 +1935,7 @@ export function buildAnalysisSuite(input: {
         : {};
     })(),
     attribution: {
-      author: "Mikhail Bukhtoyarov",
+      author: "OASIOS team",
       license: "MIT License",
     },
   };

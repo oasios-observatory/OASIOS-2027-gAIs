@@ -53,6 +53,12 @@ export interface ControlledGenerationMetadata {
   requested_parameters?: ParameterConfig;
   applied_parameters?: ParameterConfig;
   repair_diff?: ParameterDiffRecord[];
+  rule_warnings?: Array<{
+    code: string;
+    message: string;
+    path: string;
+    severity: "hard" | "soft" | "hypothesis";
+  }>;
 }
 export type ExperimentStatus = "pending" | "running" | "completed" | "failed" | "cancelled";
 export type ScenarioStatus = "draft" | "validated" | "rejected" | "archived";

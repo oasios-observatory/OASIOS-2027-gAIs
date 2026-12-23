@@ -2,7 +2,7 @@
     "_description": "General application settings.",
     "application": {
         "name": "OASIOS",
-        "version": "0.1.0",
+        "version": "0.3.0",
         "environment": "development"
     },
     "logging": {

@@ -1,5 +1,6 @@
 import {extras,resolveReportPreset,titles,type ReportMode} from "../utils/reportPresets";
 import {flushArtifacts,readArtifact} from "../utils/artifacts";
+import {readDiscoveryDigest} from "../services/discoveryStorage";
 import {go,useRoute} from "../utils/workflow";
 import type {ResearchData} from "../utils/pdfSections/audience";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -85,7 +86,7 @@ export function PdfReportTab({
     title: "OASIOS Observatory Trajectory & Signal Intelligence Report",
     subtitle:
       "Full-Corpus Statistical Synthesis, Multi-Method Visualizations & Curated Exemplar Dossier",
-    author: "Mikhail Bukhtoyarov",
+    author: "OASIOS team",
     methodFilter: "all",
     exemplarCount: 6,
   });
@@ -218,7 +219,7 @@ export function PdfReportTab({
     try {
       let logoDataUrl: string | null = null;
       try {
-        const res = await fetch("/assets/aistudio/oasios_logo1_544b16e4.png");
+        const res = await fetch("/assets/aistudio/oasios-logo-720_79a70a2b.png");
         if (res.ok) {
           const blob = await res.blob();
           logoDataUrl = await new Promise<string | null>((resolve) => {
@@ -234,7 +235,7 @@ export function PdfReportTab({
       }
       await flushArtifacts();
       const canonical=config.includeControlledStressTests?await fetch("/api/reports/canonical-presets/latest").then(r=>r.ok?r.json():undefined).catch(()=>undefined):undefined;
-      const research:ResearchData={discovery:JSON.parse(localStorage.getItem("digest:"+discoveryScope)||"null"),canonical,experiments,feeds,scenarios,ladder:readArtifact("ladder"),signalImpact:readArtifact("signalImpact"),paired:readArtifact("paired"),composition:readArtifact("topology"),controlled:readArtifact("controlled"),interpolation:readArtifact("interpolation"),simulation:readArtifact("simulation")};
+      const research:ResearchData={discovery:discoveryScope?((await readDiscoveryDigest<NonNullable<ResearchData["discovery"]>>(discoveryScope))??undefined):undefined,canonical,experiments,feeds,scenarios,ladder:readArtifact("ladder"),signalImpact:readArtifact("signalImpact"),paired:readArtifact("paired"),composition:readArtifact("topology"),controlled:readArtifact("controlled"),interpolation:readArtifact("interpolation"),simulation:readArtifact("simulation")};
       const sweep=research.simulation?.data.report_summary;
       const simulation_lab_summary=sweep&&(!data.simulation_lab_summary||sweep.saved_at>data.simulation_lab_summary.saved_at)?sweep:data.simulation_lab_summary;
       const result = generateOasiosPdfReport({
@@ -762,9 +763,9 @@ export function PdfReportTab({
                 <p className="mt-2 text-sm text-slate-300">{config.subtitle}</p>
               </div>
               <img
-                src="/assets/aistudio/oasios_logo1_544b16e4.png"
+                src="/assets/aistudio/oasios-logo-720_79a70a2b.png"
                 alt="OASIOS Observatory logo"
-                className="h-20 w-20 shrink-0 rounded-lg border border-slate-700/80 bg-black object-cover sm:h-24 sm:w-24"
+                className="h-20 w-20 shrink-0 rounded-lg border border-slate-700/80 bg-black object-contain p-1 sm:h-24 sm:w-24"
               />
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-800 pt-3 font-mono text-[11px] text-slate-300">

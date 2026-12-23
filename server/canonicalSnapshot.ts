@@ -60,6 +60,7 @@ export async function latestCanonical(dir = path.resolve("reports")) {
           validator_valid,
           scenario_status,
           target_horizon_years,
+          rule_warnings,
           max_alignment_lag,
           peak_flashpoint_risk,
           transition_regime,
@@ -84,6 +85,9 @@ export async function latestCanonical(dir = path.resolve("reports")) {
           validator_valid,
           scenario_status,
           target_horizon_years,
+          ...(typeof rule_warnings === "number" && Number.isFinite(rule_warnings)
+            ? { rule_warnings }
+            : {}),
           ...(typeof max_alignment_lag === "number" && Number.isFinite(max_alignment_lag)
             ? { max_alignment_lag }
             : {}),

@@ -8,9 +8,12 @@ test("latest canonical snapshot uses validated timestamps and flags incompatible
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "canonical-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   assert.equal((await latestCanonical(dir)).snapshot, null);
-  const seed = JSON.parse(
+  const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")) as { version: string };
+  const rawSeed = JSON.parse(
     fs.readFileSync("reports/canonical-presets-2026-12-22T12-12-00-998Z.json", "utf8"),
   );
+  // Keep historical snapshot files intact; stamp the temp-dir fixture with the current engine version.
+  const seed = { ...rawSeed, engine_version: pkg.version };
   const write = (name: string, value: unknown) =>
     fs.writeFileSync(path.join(dir, "canonical-presets-" + name + ".json"), JSON.stringify(value));
   write("z", seed);

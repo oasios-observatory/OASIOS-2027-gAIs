@@ -75,32 +75,39 @@ describe("controlled scenarios (Step 1)", () => {
     conflicting.technological_concentration.market_structure = "monopoly";
     conflicting.technological_concentration.frontier_actor_count = 12;
 
+    // Built-in cross-field rules are now "soft": preview stays valid and surfaces warnings
+    // rather than blocking locked counterfactual exploration.
     const preview = validateControlledParameters(conflicting);
-    assert.equal(preview.valid, false);
-    assert.ok(preview.errors.length >= 1);
-    assert.ok(preview.diff.length >= 1);
-    assert.equal(preview.repaired_parameters?.technological_concentration.frontier_actor_count, 2);
+    assert.equal(preview.valid, true);
+    assert.equal(preview.errors.length, 0);
+    assert.ok(preview.rule_warnings.some((w) => w.code === "MONOPOLY_ACTOR_CAP"));
 
-    await assert.rejects(
-      () =>
-        generateControlledScenarioStateless({
-          configuration_mode: "manual",
-          parameters: conflicting,
-          parameters_locked: true,
-          apply_auto_repair: false,
-          use_ollama: false,
-        }),
-      (err: unknown) =>
-        err instanceof ControlledValidationError &&
-        err.status === 400 &&
-        err.conflicts.length >= 1
+    const lockedOut = await generateControlledScenarioStateless({
+      configuration_mode: "manual",
+      parameters: conflicting,
+      parameters_locked: true,
+      apply_auto_repair: false,
+      use_ollama: false,
+    });
+    assert.equal(lockedOut.generation_metadata.auto_repaired, false);
+    assert.equal(
+      lockedOut.scenario.structured_data.technological_concentration.frontier_actor_count,
+      12,
+    );
+    assert.ok(
+      (lockedOut.generation_metadata.rule_warnings ?? []).some(
+        (w) => w.code === "MONOPOLY_ACTOR_CAP",
+      ),
     );
 
+    // Schema violations still block locked generation with HTTP 400.
+    const schemaBroken = clone(conflicting) as unknown as Record<string, Record<string, unknown>>;
+    schemaBroken.technological_concentration.frontier_actor_count = 999;
     await assert.rejects(
       () =>
         generateControlledScenarioStateless({
           configuration_mode: "manual",
-          parameters: conflicting,
+          parameters: schemaBroken as unknown as ParameterConfig,
           parameters_locked: true,
           apply_auto_repair: true,
           use_ollama: false,
@@ -108,7 +115,7 @@ describe("controlled scenarios (Step 1)", () => {
       (err: unknown) =>
         err instanceof ControlledValidationError &&
         err.status === 400 &&
-        err.conflicts.length >= 1
+        err.schema_issues.length >= 1
     );
   });
 
@@ -572,9 +579,10 @@ describe("controlled scenarios hardening & research add-ons (Parts A & B)", () =
     callerConflict.alignment_and_control.deception_risk = 0.88;
     const callerSnapshot = clone(callerConflict);
 
+    // Built-in rules are soft: default preview reports rule_warnings without mutating or repairing.
     const preview = validateControlledParameters(callerConflict);
-    assert.equal(preview.valid, false);
-    assert.ok(preview.diff.length >= 1);
+    assert.equal(preview.valid, true);
+    assert.ok(preview.rule_warnings.some((w) => w.code === "VERIFIED_CORRIGIBLE_DECEPTION_CAP"));
     assert.deepEqual(callerConflict, callerSnapshot, "validateControlledParameters mutated caller object");
 
     const gen = await generateControlledScenarioStateless({

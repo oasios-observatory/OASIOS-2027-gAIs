@@ -10,15 +10,26 @@ export interface SchemaValidationIssue {
   keyword: string;
 }
 
+export type RuleSeverity = "hard" | "soft" | "hypothesis";
+
+export interface RuleRationale {
+  status: "undocumented" | "documented";
+  text?: string;
+  source?: string;
+}
+
 export interface CrossFieldRuleViolation {
   code: string;
   message: string;
   path: string;
+  severity: RuleSeverity;
 }
 
-interface CrossFieldRule {
+export interface CrossFieldRule {
   code: string;
   path: string;
+  severity: RuleSeverity;
+  rationale: RuleRationale;
   check: (params: ParameterConfig) => string | null;
   repair: (params: ParameterConfig) => string | null;
 }
@@ -156,6 +167,8 @@ export const CROSS_FIELD_RULES: readonly CrossFieldRule[] = [
   {
     code: "MONOPOLY_ACTOR_CAP",
     path: "technological_concentration.frontier_actor_count",
+    severity: "soft",
+    rationale: { status: "undocumented" },
     check: (p) =>
       p.technological_concentration.market_structure === "monopoly" &&
       p.technological_concentration.frontier_actor_count > 2
@@ -175,6 +188,8 @@ export const CROSS_FIELD_RULES: readonly CrossFieldRule[] = [
   {
     code: "DECENTRALIZED_MESH_ACTOR_FLOOR",
     path: "technological_concentration.frontier_actor_count",
+    severity: "soft",
+    rationale: { status: "undocumented" },
     check: (p) =>
       p.technological_concentration.market_structure === "decentralized_mesh" &&
       p.technological_concentration.frontier_actor_count < 3
@@ -194,6 +209,8 @@ export const CROSS_FIELD_RULES: readonly CrossFieldRule[] = [
   {
     code: "UNIPOLAR_ACTOR_CAP",
     path: "technological_concentration.frontier_actor_count",
+    severity: "soft",
+    rationale: { status: "undocumented" },
     check: (p) =>
       p.geopolitical_competition.polarity === "unipolar" &&
       p.technological_concentration.frontier_actor_count > 6
@@ -214,6 +231,8 @@ export const CROSS_FIELD_RULES: readonly CrossFieldRule[] = [
   {
     code: "VERIFIED_CORRIGIBLE_DECEPTION_CAP",
     path: "alignment_and_control.deception_risk",
+    severity: "soft",
+    rationale: { status: "undocumented" },
     check: (p) =>
       p.alignment_and_control.corrigibility === "verified_corrigible" &&
       p.alignment_and_control.deception_risk > 0.5
@@ -233,6 +252,8 @@ export const CROSS_FIELD_RULES: readonly CrossFieldRule[] = [
   {
     code: "HIGH_ALIGNMENT_HIGH_DECEPTION",
     path: "alignment_and_control.deception_risk",
+    severity: "soft",
+    rationale: { status: "undocumented" },
     check: (p) =>
       p.alignment_and_control.alignment_maturity >= 0.7 &&
       p.alignment_and_control.deception_risk > 0.6
@@ -252,6 +273,8 @@ export const CROSS_FIELD_RULES: readonly CrossFieldRule[] = [
   {
     code: "SOFT_MULTI_DECADE_HORIZON_FLOOR",
     path: "ai_capability_progression.horizon_years",
+    severity: "soft",
+    rationale: { status: "undocumented" },
     check: (p) =>
       p.asi_emergence.takeoff_speed === "soft_multi_decade" &&
       p.ai_capability_progression.horizon_years < 10
@@ -271,6 +294,8 @@ export const CROSS_FIELD_RULES: readonly CrossFieldRule[] = [
   {
     code: "LAISSEZ_FAIRE_ENFORCEMENT_CAP",
     path: "governance_regime.enforcement_capacity",
+    severity: "soft",
+    rationale: { status: "undocumented" },
     check: (p) =>
       p.governance_regime.regulatory_model === "laissez_faire" &&
       p.governance_regime.enforcement_capacity > 0.55
@@ -290,6 +315,8 @@ export const CROSS_FIELD_RULES: readonly CrossFieldRule[] = [
   {
     code: "DISCONTINUOUS_PACE_HORIZON_CAP",
     path: "ai_capability_progression.horizon_years",
+    severity: "soft",
+    rationale: { status: "undocumented" },
     check: (p) =>
       p.ai_capability_progression.pace === "discontinuous" &&
       p.ai_capability_progression.horizon_years > 20
@@ -309,25 +336,32 @@ export const CROSS_FIELD_RULES: readonly CrossFieldRule[] = [
 ];
 
 export function validateCrossFieldRules(
-  parameters: ParameterConfig
+  parameters: ParameterConfig,
+  rules: readonly CrossFieldRule[] = CROSS_FIELD_RULES
 ): CrossFieldRuleViolation[] {
   const violations: CrossFieldRuleViolation[] = [];
-  for (const rule of CROSS_FIELD_RULES) {
+  for (const rule of rules) {
     const msg = rule.check(parameters);
     if (msg) {
       violations.push({
         code: rule.code,
         message: msg,
         path: rule.path,
+        severity: rule.severity,
       });
     }
   }
   return violations;
 }
 
-export function repairCrossFieldRules(parameters: ParameterConfig): string[] {
+export function repairCrossFieldRules(
+  parameters: ParameterConfig,
+  severities: readonly RuleSeverity[] = ["hard", "soft", "hypothesis"]
+): string[] {
+  const allowed = new Set<RuleSeverity>(severities);
   const repairs: string[] = [];
   for (const rule of CROSS_FIELD_RULES) {
+    if (!allowed.has(rule.severity)) continue;
     const applied = rule.repair(parameters);
     if (applied) {
       repairs.push(applied);
@@ -336,19 +370,25 @@ export function repairCrossFieldRules(parameters: ParameterConfig): string[] {
   return repairs;
 }
 
-export function validateParametersDetailed(parameters: unknown): {
+export function validateParametersDetailed(
+  parameters: unknown,
+  rules: readonly CrossFieldRule[] = CROSS_FIELD_RULES
+): {
   valid: boolean;
   schemaIssues: SchemaValidationIssue[];
   crossFieldIssues: CrossFieldRuleViolation[];
+  hardIssues: CrossFieldRuleViolation[];
+  softIssues: CrossFieldRuleViolation[];
+  hypothesisFlags: CrossFieldRuleViolation[];
   errors: string[];
   warnings: string[];
 } {
   const schemaCheck = validateParameterSchema(parameters);
   const crossFieldIssues =
     parameters && typeof parameters === "object" && !Array.isArray(parameters) && schemaCheck.valid
-      ? validateCrossFieldRules(parameters as ParameterConfig)
+      ? validateCrossFieldRules(parameters as ParameterConfig, rules)
       : schemaCheck.issues.length === 0
-      ? validateCrossFieldRules(parameters as ParameterConfig)
+      ? validateCrossFieldRules(parameters as ParameterConfig, rules)
       : (() => {
           // Even if an enum/extra property failed schema validation, still check cross-field rules when sub-objects are shaped safely
           try {
@@ -361,7 +401,7 @@ export function validateParametersDetailed(parameters: unknown): {
               p.ai_capability_progression &&
               p.governance_regime
             ) {
-              return validateCrossFieldRules(p as ParameterConfig);
+              return validateCrossFieldRules(p as ParameterConfig, rules);
             }
           } catch {
             // Ignore malformed sub-objects already reported by schemaCheck
@@ -369,17 +409,25 @@ export function validateParametersDetailed(parameters: unknown): {
           return [] as CrossFieldRuleViolation[];
         })();
 
+  const hardIssues = crossFieldIssues.filter((i) => i.severity === "hard");
+  const softIssues = crossFieldIssues.filter((i) => i.severity === "soft");
+  const hypothesisFlags = crossFieldIssues.filter((i) => i.severity === "hypothesis");
+
   const errors = [
     ...schemaCheck.issues.map((i) => i.message),
-    ...crossFieldIssues.map((i) => i.message),
+    ...hardIssues.map((i) => i.message),
   ];
+  const warnings = softIssues.map((i) => i.message);
 
   return {
     valid: errors.length === 0,
     schemaIssues: schemaCheck.issues,
     crossFieldIssues,
+    hardIssues,
+    softIssues,
+    hypothesisFlags,
     errors,
-    warnings: [],
+    warnings,
   };
 }
 

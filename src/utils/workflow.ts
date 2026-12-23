@@ -26,7 +26,7 @@ export const workflows = {
 export const guides: Record<string, string> = {
   discovery:"Search in multiple languages, review event groups, compare hypotheses and test parameter changes in Controlled Lab. Scores are discovery heuristics.",
   overview: "Review workspace counts and recent experiments. Open a blocked batch to inspect its evidence.",
-  storage: "Export a backup before importing. Preview the merge and review conflicts before committing.",
+  storage: "Manage Google sign-in, Local-First or Cloud Sync mode, manual Firestore push/pull, and JSON backup export/import. Export a backup before importing and review conflicts before committing.",
   experiments: "Select a generation method and seed. A gate badge opens that batch’s collision assessment.",
   evolution:
     "Select parents and mutation settings. Inherited sections are recorded separately from unrelated collisions.",

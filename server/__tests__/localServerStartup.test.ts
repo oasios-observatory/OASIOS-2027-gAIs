@@ -208,7 +208,11 @@ test("renderNarrativePrompt loads prompts/speculative_narrative.txt and substitu
 
 test("state-changing requests enforce same-origin checks while allowing absent Origin and gating x-forwarded-host behind TRUST_PROXY", async () => {
   const prevTrustProxy = process.env.TRUST_PROXY;
+  const prevKService = process.env.K_SERVICE;
+  const prevAppUrl = process.env.APP_URL;
   delete process.env.TRUST_PROXY;
+  delete process.env.K_SERVICE;
+  delete process.env.APP_URL;
   const app = createOasiosApp({ isProd: true, distDir: os.tmpdir() });
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
@@ -288,11 +292,12 @@ test("state-changing requests enforce same-origin checks while allowing absent O
     });
     assert.equal(crossGet.status, 200);
   } finally {
-    if (prevTrustProxy === undefined) {
-      delete process.env.TRUST_PROXY;
-    } else {
-      process.env.TRUST_PROXY = prevTrustProxy;
-    }
+    if (prevTrustProxy === undefined) delete process.env.TRUST_PROXY;
+    else process.env.TRUST_PROXY = prevTrustProxy;
+    if (prevKService === undefined) delete process.env.K_SERVICE;
+    else process.env.K_SERVICE = prevKService;
+    if (prevAppUrl === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = prevAppUrl;
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });

@@ -7,14 +7,11 @@ import {
   BarChart3,
   BookOpen,
   Cloud,
-  CloudDownload,
-  CloudUpload,
   Compass,
   FlaskConical,
   HardDrive,
   Layers,
   LogIn,
-  LogOut,
   X,
 } from "lucide-react";
 import { OverviewTab } from "./components/OverviewTab";
@@ -579,9 +576,9 @@ export function App() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
             <img
-              src="/assets/aistudio/oasios_logo1_544b16e4.png"
+              src="/assets/aistudio/oasios-logo-720_79a70a2b.png"
               alt="OASIOS Observatory logo"
-              className="h-10 w-10 shrink-0 rounded-md border border-slate-200 bg-slate-950 object-cover"
+              className="h-10 w-10 shrink-0 rounded-md border border-slate-200 bg-slate-950 object-contain p-0.5"
             />
             <div>
               <div className="flex items-center gap-2.5">
@@ -598,85 +595,20 @@ export function App() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {authReady &&
-              (user ? (
-                <>
-                  <div
-                    className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 text-[11px]"
-                    title="Choose Local-First (zero Firestore usage) or write-through Cloud Sync"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => handleToggleStorageMode("local")}
-                      className={`inline-flex items-center gap-1 rounded px-2 py-1 font-medium whitespace-nowrap shrink-0 transition ${
-                        storageMode === "local"
-                          ? "bg-white text-emerald-700 shadow-xs"
-                          : "text-slate-500 hover:text-slate-800"
-                      }`}
-                    >
-                      <HardDrive className="h-3 w-3" />
-                      Local-First
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleStorageMode("cloud")}
-                      className={`inline-flex items-center gap-1 rounded px-2 py-1 font-medium whitespace-nowrap shrink-0 transition ${
-                        storageMode === "cloud"
-                          ? "bg-white text-indigo-700 shadow-xs"
-                          : "text-slate-500 hover:text-slate-800"
-                      }`}
-                    >
-                      <Cloud className="h-3 w-3" />
-                      Cloud Sync
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={cloudSyncBusy !== null}
-                    onClick={() => void handlePushToCloud()}
-                    title="Upload new local records to Firestore (skips existing docs to save quota)"
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
-                  >
-                    <CloudUpload className="h-3.5 w-3.5 text-slate-500" />
-                    {cloudSyncBusy === "push" ? "Pushing..." : pendingCloudSync ? "Push*" : "Push"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={cloudSyncBusy !== null}
-                    onClick={() => void handlePullFromCloud()}
-                    title="Replace local browser workspace with latest Firestore records"
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
-                  >
-                    <CloudDownload className="h-3.5 w-3.5 text-slate-500" />
-                    {cloudSyncBusy === "pull" ? "Pulling..." : "Pull"}
-                  </button>
-                  <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs">
-                    <span className="max-w-[140px] truncate font-medium text-slate-700 whitespace-nowrap">
-                      {user.displayName || user.email || "Workspace"}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={authBusy}
-                      onClick={() => void handleSignOut()}
-                      className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0"
-                    >
-                      <LogOut className="h-3 w-3" />
-                      Sign Out
-                    </button>
-                  </div>
-                </>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => go("storage")}
+              title="Open Database & Storage to manage account, Local-First / Cloud Sync, and backups"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50/70 hover:text-indigo-700 whitespace-nowrap shrink-0"
+            >
+              {user && storageMode === "cloud" ? (
+                <Cloud className="h-3.5 w-3.5 text-indigo-600" />
               ) : (
-                <button
-                  type="button"
-                  disabled={authBusy}
-                  onClick={() => void handleSignIn()}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap shrink-0"
-                >
-                  <LogIn className="h-3.5 w-3.5" />
-                  {authBusy ? "Signing in..." : "Sign in with Google"}
-                </button>
-              ))}
+                <HardDrive className="h-3.5 w-3.5 text-slate-500" />
+              )}
+              Storage &amp; Cloud
+            </button>
           </div>
         </div>
 
@@ -819,6 +751,16 @@ export function App() {
           <Panel active={view === "storage"}>
             <DatabaseTransferPanel
               user={user}
+              authReady={authReady}
+              authBusy={authBusy}
+              storageMode={storageMode}
+              cloudSyncBusy={cloudSyncBusy}
+              pendingCloudSync={pendingCloudSync}
+              onSignIn={handleSignIn}
+              onSignOut={handleSignOut}
+              onToggleStorageMode={handleToggleStorageMode}
+              onPushToCloud={handlePushToCloud}
+              onPullFromCloud={handlePullFromCloud}
               experiments={experiments}
               parameterSets={parameterSets}
               scenarios={scenarios}

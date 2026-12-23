@@ -550,13 +550,13 @@ Scenario generation and scenario evaluation are treated as distinct processes, a
 
 **Development Stage:** Active full-stack TypeScript implementation.
 
-All five pipelines (`speculative`, `evidence_based` via `bounded_bayesian_log_odds_v1`, NSGA-II `genetic` evolution, 2–12 actor `multi_asi` synthesis, and statistically isolated `controlled` exploration with locked parameters, 11 versioned canonical presets, One-Factor Ladder, Paired A/B Diff, and A → B linear interpolation), along with Draft-07 schema parity checks, 3-stage semantic/consistency validation with targeted repair, diagnostic publication gates, temporal trajectories, uncertainty quantification, structured wildcard branching, cross-feed event clustering, interactive 30D scenario & 8D signal phase-space visualizations, Simulation Lab & Time-Series Research panels, lazy-loaded tab bundles, PDF/HTML reporting, duplicate-checked database export/import merge, versioned Discovery JSON backup/import, **Local-First** IndexedDB/JSON persistence, optional Ollama LLM synthesis, opt-in Firestore Cloud Sync, and `TRUST_PROXY`-gated forwarded-host origin checks are implemented and covered by **194 automated tests** (194 passing, 0 `todo`; 18/18 negative controls detected) via `npm test` across 26 backend test files (`server/__tests__/`) and 5 frontend test files (`src/__tests__/`), plus Firestore emulator security-rule tests (`npm run test:rules`).
+All five pipelines (`speculative`, `evidence_based` via `bounded_bayesian_log_odds_v1`, NSGA-II `genetic` evolution, 2–12 actor `multi_asi` synthesis, and statistically isolated `controlled` exploration with locked parameters, 11 versioned canonical presets, One-Factor Ladder, Paired A/B Diff, and A → B linear interpolation), along with Draft-07 schema parity checks, 3-stage semantic/consistency validation with targeted repair, diagnostic publication gates, temporal trajectories, uncertainty quantification, structured wildcard branching, cross-feed event clustering, interactive 30D scenario & 8D signal phase-space visualizations, Simulation Lab & Time-Series Research panels, lazy-loaded tab bundles, PDF/HTML reporting, duplicate-checked database export/import merge, versioned Discovery JSON backup/import, **Local-First** IndexedDB v2 per-record & Discovery persistence (with automatic legacy migration), optional Ollama LLM synthesis, opt-in Firestore Cloud Sync (controls consolidated inside Database & Storage), and `TRUST_PROXY`-gated forwarded-host origin checks are implemented and covered by **198 automated tests** (198 passing, 0 `todo`; 18/18 negative controls detected) via `npm test` across 26 backend test files (`server/__tests__/`) and 6 frontend test files (`src/__tests__/`), plus Firestore emulator security-rule tests (`npm run test:rules`).
 
 ---
 
 # 14. License & Attribution
 
-**Author:** Mikhail Bukhtoyarov  
+**Author:** OASIOS team  
 **License:** MIT (`Copyright (c) 2026 Mikhail Bukhtoyarov`, see [LICENSE](LICENSE))
 
 ---

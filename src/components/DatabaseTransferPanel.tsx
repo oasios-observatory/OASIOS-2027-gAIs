@@ -3,10 +3,16 @@ import type { User } from "firebase/auth";
 import {
   AlertTriangle,
   CheckCircle2,
+  Cloud,
+  CloudDownload,
+  CloudUpload,
   Database,
   Download,
   FileJson,
   GitMerge,
+  HardDrive,
+  LogIn,
+  LogOut,
   RefreshCw,
   Upload,
 } from "lucide-react";
@@ -14,6 +20,7 @@ import {
   mergeDatabaseAdditionsToFirestore,
   type ParameterSetDoc,
 } from "../services/firestoreOasios";
+import type { StorageMode } from "../services/localWorkspaceStore";
 import type {
   ExperimentSummary,
   ScenarioItem,
@@ -82,6 +89,16 @@ interface MergePlanResponse {
 
 interface DatabaseTransferPanelProps {
   user: User | null;
+  authReady: boolean;
+  authBusy: boolean;
+  storageMode: StorageMode;
+  cloudSyncBusy: "push" | "pull" | null;
+  pendingCloudSync: boolean;
+  onSignIn: () => Promise<void>;
+  onSignOut: () => Promise<void>;
+  onToggleStorageMode: (next: StorageMode) => void;
+  onPushToCloud: () => Promise<void>;
+  onPullFromCloud: () => Promise<void>;
   experiments: ExperimentSummary[];
   parameterSets: ParameterSetDoc[];
   scenarios: ScenarioItem[];
@@ -106,6 +123,16 @@ function triggerJsonDownload(filename: string, payload: unknown): void {
 
 export function DatabaseTransferPanel({
   user,
+  authReady,
+  authBusy,
+  storageMode,
+  cloudSyncBusy,
+  pendingCloudSync,
+  onSignIn,
+  onSignOut,
+  onToggleStorageMode,
+  onPushToCloud,
+  onPullFromCloud,
   experiments,
   parameterSets,
   scenarios,
@@ -354,7 +381,113 @@ export function DatabaseTransferPanel({
     : 0;
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5">
+    <div className="space-y-5">
+      <section className="rounded-lg border border-slate-200 bg-white p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-2xl">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <Cloud className="h-4 w-4 text-indigo-600" />
+              Account &amp; Firebase Cloud Sync
+            </h2>
+            <p className="mt-1 text-xs text-slate-600">
+              {user
+                ? "Choose whether changes stay exclusively in this browser (Local-First, zero Firestore calls) or mirror to Firestore (Cloud Sync). Manual Push and Pull let you synchronize on demand."
+                : "Sign in with Google to unlock durable Local-First browser storage (IndexedDB) across reloads and optional Firestore cloud backup."}
+            </p>
+          </div>
+
+          {authReady &&
+            (user ? (
+              <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs">
+                <span className="max-w-[180px] truncate font-medium text-slate-700 whitespace-nowrap">
+                  {user.displayName || user.email || "Workspace"}
+                </span>
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => void onSignOut()}
+                  className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 whitespace-nowrap shrink-0"
+                >
+                  <LogOut className="h-3 w-3" />
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={() => void onSignIn()}
+                className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap shrink-0"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                {authBusy ? "Signing in..." : "Sign in with Google"}
+              </button>
+            ))}
+        </div>
+
+        {authReady && user && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+            <div
+              className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 text-xs"
+              title="Choose Local-First (zero Firestore usage) or write-through Cloud Sync"
+            >
+              <button
+                type="button"
+                onClick={() => onToggleStorageMode("local")}
+                className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 font-medium whitespace-nowrap shrink-0 transition ${
+                  storageMode === "local"
+                    ? "bg-white text-emerald-700 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                <HardDrive className="h-3.5 w-3.5" />
+                Local-First
+              </button>
+              <button
+                type="button"
+                onClick={() => onToggleStorageMode("cloud")}
+                className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 font-medium whitespace-nowrap shrink-0 transition ${
+                  storageMode === "cloud"
+                    ? "bg-white text-indigo-700 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                <Cloud className="h-3.5 w-3.5" />
+                Cloud Sync
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={cloudSyncBusy !== null}
+                onClick={() => void onPushToCloud()}
+                title="Upload new local records to Firestore (skips existing docs to save quota)"
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
+              >
+                <CloudUpload className="h-3.5 w-3.5 text-slate-500" />
+                {cloudSyncBusy === "push"
+                  ? "Pushing..."
+                  : pendingCloudSync
+                    ? "Push to Firestore*"
+                    : "Push to Firestore"}
+              </button>
+              <button
+                type="button"
+                disabled={cloudSyncBusy !== null}
+                onClick={() => void onPullFromCloud()}
+                title="Replace local browser workspace with latest Firestore records"
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
+              >
+                <CloudDownload className="h-3.5 w-3.5 text-slate-500" />
+                {cloudSyncBusy === "pull" ? "Pulling..." : "Pull from Firestore"}
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-lg border border-slate-200 bg-white p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
@@ -368,7 +501,12 @@ export function DatabaseTransferPanel({
           </p>
         </div>
         <span className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] text-slate-600">
-          Target: {user ? "Firestore Cloud Workspace" : "Local Server Store"}
+          Target:{" "}
+          {user
+            ? storageMode === "local"
+              ? "Local-First Browser Workspace"
+              : "Cloud Sync (Local + Firestore)"
+            : "Local Server Store"}
         </span>
       </div>
 
@@ -619,6 +757,7 @@ export function DatabaseTransferPanel({
           )}
         </div>
       )}
-    </section>
+      </section>
+    </div>
   );
 }
