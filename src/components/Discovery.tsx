@@ -10,6 +10,10 @@ import {
 } from "../utils/discovery";
 import { go } from "../utils/workflow";
 import { getParameterLabel } from "../utils/parameterLabels";
+import {
+  buildDiscoveryBackup,
+  parseDiscoveryBackup,
+} from "../utils/discoveryBackup";
 type Watch = {
   query: string;
   source: string;
@@ -71,6 +75,7 @@ export function Discovery({
     [hyp, hypothesis] = useState(""),
     [phase, stage] = useState("");
   const busy = useRef(false);
+  const importRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     try {
       localStorage.setItem(key, JSON.stringify(state));
@@ -264,31 +269,57 @@ export function Discovery({
     );
   }
   function download() {
+    let digest: Record<string, unknown> | null = null;
+    try {
+      const rawDigest = localStorage.getItem("digest:" + scope);
+      if (rawDigest) digest = JSON.parse(rawDigest) as Record<string, unknown>;
+    } catch {
+      digest = null;
+    }
+    const payload = buildDiscoveryBackup({
+      scope,
+      state,
+      digest,
+      query: q,
+      cutoff: date,
+      results: result.map((r) => ({
+        ...r,
+        set: undefined,
+        terms: undefined,
+      })),
+    });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
-      new Blob(
-        [
-          JSON.stringify(
-            {
-              state,
-              query: q,
-              cutoff: date,
-              results: result.map((r) => ({
-                ...r,
-                set: undefined,
-                terms: undefined,
-              })),
-            },
-            null,
-            2,
-          ),
-        ],
-        { type: "application/json" },
-      ),
+      new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
     );
-    a.download = "oasios-discovery.json";
+    a.download = "oasios-discovery-backup.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    status("Exported versioned Discovery backup (watchlists, notes, links, and digest).");
+  }
+  async function handleImport(file: File | undefined) {
+    if (!file) return;
+    try {
+      const raw = await file.text();
+      const restored = parseDiscoveryBackup(raw);
+      set(restored.state);
+      search(restored.query);
+      cut(restored.cutoff);
+      if (restored.digest) {
+        try {
+          localStorage.setItem("digest:" + scope, JSON.stringify(restored.digest));
+        } catch {
+          // ignore digest quota error; state restore still succeeded
+        }
+      }
+      status(
+        `Imported ${restored.schemaVersion} backup (${restored.state.docs.length} doc(s), ${restored.state.watch.length} watchlist(s)${restored.digest ? ", digest restored" : ""}).`,
+      );
+    } catch (err) {
+      status(err instanceof Error ? err.message : "Could not import discovery backup.");
+    } finally {
+      if (importRef.current) importRef.current.value = "";
+    }
   }
   const stages = [
     "Collected",
@@ -364,6 +395,16 @@ export function Discovery({
           Save digest snapshot
         </button>
         <button onClick={download}>Export JSON</button>
+        <button type="button" onClick={() => importRef.current?.click()}>
+          Import JSON
+        </button>
+        <input
+          ref={importRef}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          onChange={(e) => void handleImport(e.target.files?.[0])}
+        />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <input

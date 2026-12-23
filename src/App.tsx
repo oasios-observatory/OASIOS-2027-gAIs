@@ -1,14 +1,7 @@
-import {Discovery} from "./components/Discovery";
-import { useRef } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Panel } from "./components/Panel";
-import { GatePanel } from "./components/GatePanel";
-import { DatabaseTransferPanel } from "./components/DatabaseTransferPanel";
-import { SourceGovernancePanel } from "./components/SourceGovernancePanel";
-import { TimeSeriesResearchPanel } from "./components/TimeSeriesResearchPanel";
-import { SignalPhaseSpaceChart } from "./components/charts/SignalVisualizations";
 import { enrichSignalsForPhaseSpace } from "./utils/signalPhaseSpaceCatalog";
 import { workflows, go, useRoute } from "./utils/workflow";
-import { useCallback, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import {
   BarChart3,
@@ -24,17 +17,69 @@ import {
   LogOut,
   X,
 } from "lucide-react";
-import { AnalysisTab } from "./components/AnalysisTab";
-import { ControlledScenarioTab } from "./components/ControlledScenarioTab";
-import { DocumentationTab, type DocSectionId } from "./components/DocumentationTab";
-import { EvolutionTab } from "./components/EvolutionTab";
-import { ExperimentsTab } from "./components/ExperimentsTab";
-import { MultiAsiTab } from "./components/MultiAsiTab";
 import { OverviewTab } from "./components/OverviewTab";
-import { PdfReportTab } from "./components/PdfReportTab";
-import { ScenariosTab } from "./components/ScenariosTab";
-import { SignalsTab } from "./components/SignalsTab";
+import type { DocSectionId } from "./components/DocumentationTab";
 import { auth, signInWithGoogle, signOutUser } from "./firebase";
+
+const Discovery = lazy(() =>
+  import("./components/Discovery").then((m) => ({ default: m.Discovery })),
+);
+const GatePanel = lazy(() =>
+  import("./components/GatePanel").then((m) => ({ default: m.GatePanel })),
+);
+const DatabaseTransferPanel = lazy(() =>
+  import("./components/DatabaseTransferPanel").then((m) => ({
+    default: m.DatabaseTransferPanel,
+  })),
+);
+const SourceGovernancePanel = lazy(() =>
+  import("./components/SourceGovernancePanel").then((m) => ({
+    default: m.SourceGovernancePanel,
+  })),
+);
+const TimeSeriesResearchPanel = lazy(() =>
+  import("./components/TimeSeriesResearchPanel").then((m) => ({
+    default: m.TimeSeriesResearchPanel,
+  })),
+);
+const SignalPhaseSpaceChart = lazy(() =>
+  import("./components/charts/SignalVisualizations").then((m) => ({
+    default: m.SignalPhaseSpaceChart,
+  })),
+);
+const AnalysisTab = lazy(() =>
+  import("./components/AnalysisTab").then((m) => ({ default: m.AnalysisTab })),
+);
+const ControlledScenarioTab = lazy(() =>
+  import("./components/ControlledScenarioTab").then((m) => ({
+    default: m.ControlledScenarioTab,
+  })),
+);
+const DocumentationTab = lazy(() =>
+  import("./components/DocumentationTab").then((m) => ({
+    default: m.DocumentationTab,
+  })),
+);
+const EvolutionTab = lazy(() =>
+  import("./components/EvolutionTab").then((m) => ({ default: m.EvolutionTab })),
+);
+const ExperimentsTab = lazy(() =>
+  import("./components/ExperimentsTab").then((m) => ({
+    default: m.ExperimentsTab,
+  })),
+);
+const MultiAsiTab = lazy(() =>
+  import("./components/MultiAsiTab").then((m) => ({ default: m.MultiAsiTab })),
+);
+const PdfReportTab = lazy(() =>
+  import("./components/PdfReportTab").then((m) => ({ default: m.PdfReportTab })),
+);
+const ScenariosTab = lazy(() =>
+  import("./components/ScenariosTab").then((m) => ({ default: m.ScenariosTab })),
+);
+const SignalsTab = lazy(() =>
+  import("./components/SignalsTab").then((m) => ({ default: m.SignalsTab })),
+);
 import {
   isFirestoreQuotaError,
   loadOrBootstrapWorkspace,
@@ -768,7 +813,9 @@ export function App() {
         )}
 
         <div key={(user?.uid ?? "preview") + storageMode}>
-          <Discovery active={view==="discovery"} scope={(user?.uid??"preview")+storageMode} signals={signals}/>
+          <Suspense fallback={null}>
+            <Discovery active={view==="discovery"} scope={(user?.uid??"preview")+storageMode} signals={signals}/>
+          </Suspense>
           <Panel active={view === "storage"}>
             <DatabaseTransferPanel
               user={user}
@@ -781,14 +828,22 @@ export function App() {
             />
           </Panel>
           {view === "gate-collisions" && (
-            <GatePanel
-              signals={signals} validationRecords={validationRecords} sourceGovernanceOverrides={sourceGovernanceOverrides}
-              key={expQuery}
-              id={expQuery}
-              experiments={experiments}
-              scenarios={scenarios}
-              report={reportData?.diagnostic_gate ?? analysisSuite?.diagnostic_gate}
-            />
+            <Suspense
+              fallback={
+                <div className="rounded-lg border border-slate-200 bg-white px-5 py-10 text-center text-xs text-slate-500">
+                  Loading module…
+                </div>
+              }
+            >
+              <GatePanel
+                signals={signals} validationRecords={validationRecords} sourceGovernanceOverrides={sourceGovernanceOverrides}
+                key={expQuery}
+                id={expQuery}
+                experiments={experiments}
+                scenarios={scenarios}
+                report={reportData?.diagnostic_gate ?? analysisSuite?.diagnostic_gate}
+              />
+            </Suspense>
           )}
           <Panel active={view === "governance"}>
             <SourceGovernancePanel
@@ -812,13 +867,21 @@ export function App() {
             </div>
           )}
           {view === "phase-space" && signalMap && (
-            <SignalPhaseSpaceChart
-              data={enrichSignalsForPhaseSpace({
-                signals,
-                signalAnalysis: analysisSuite?.signal_analysis ?? null,
-                sourceGovernanceOverrides,
-              })}
-            />
+            <Suspense
+              fallback={
+                <div className="rounded-lg border border-slate-200 bg-white px-5 py-10 text-center text-xs text-slate-500">
+                  Loading chart…
+                </div>
+              }
+            >
+              <SignalPhaseSpaceChart
+                data={enrichSignalsForPhaseSpace({
+                  signals,
+                  signalAnalysis: analysisSuite?.signal_analysis ?? null,
+                  sourceGovernanceOverrides,
+                })}
+              />
+            </Suspense>
           )}
           {view==="overview"&&<a href="#/output/docs?guide=intelligence" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-4 hover:bg-indigo-100"><div><h2 className="font-semibold text-indigo-950">Global Signal Intelligence guide</h2><p className="text-sm text-slate-700">12 chapters on multilingual search, scoring, evidence review and scenario testing</p></div><span className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-medium text-white">Read the manual →</span></a>}
           <Panel active={activeTab === "overview"}>

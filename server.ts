@@ -148,7 +148,10 @@ export function enforceSameOriginForMutations(
     res.status(403).json({ error: "Cross-origin state-changing request rejected." });
     return;
   }
-  const forwardedHost = req.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const trustProxy = process.env.TRUST_PROXY === "true";
+  const forwardedHost = trustProxy
+    ? req.get("x-forwarded-host")?.split(",")[0]?.trim()
+    : undefined;
   const expectedHost = (forwardedHost || req.get("host") || "").trim().toLowerCase();
   if (!expectedHost || originHost !== expectedHost) {
     res.status(403).json({

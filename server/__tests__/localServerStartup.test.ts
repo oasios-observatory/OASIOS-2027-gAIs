@@ -206,7 +206,9 @@ test("renderNarrativePrompt loads prompts/speculative_narrative.txt and substitu
   assert.equal(rendered.includes("{prompt_context}"), false);
 });
 
-test("state-changing requests enforce same-origin checks while allowing absent Origin and matching x-forwarded-host", async () => {
+test("state-changing requests enforce same-origin checks while allowing absent Origin and gating x-forwarded-host behind TRUST_PROXY", async () => {
+  const prevTrustProxy = process.env.TRUST_PROXY;
+  delete process.env.TRUST_PROXY;
   const app = createOasiosApp({ isProd: true, distDir: os.tmpdir() });
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
@@ -255,8 +257,8 @@ test("state-changing requests enforce same-origin checks while allowing absent O
     });
     assert.equal(sameOrigin.status, 404);
 
-    // 5. Proxied request where Origin matches x-forwarded-host -> passes middleware (404 from router)
-    const proxied = await fetch(`${base}/api/nonexistent-mutation`, {
+    // 5a. Proxied request where Origin matches x-forwarded-host -> 403 when TRUST_PROXY is unset
+    const spoofedProxy = await fetch(`${base}/api/nonexistent-mutation`, {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
@@ -265,7 +267,20 @@ test("state-changing requests enforce same-origin checks while allowing absent O
       },
       body: JSON.stringify({}),
     });
-    assert.equal(proxied.status, 404);
+    assert.equal(spoofedProxy.status, 403);
+
+    // 5b. Proxied request where Origin matches x-forwarded-host -> passes middleware (404) when TRUST_PROXY=true
+    process.env.TRUST_PROXY = "true";
+    const trustedProxy = await fetch(`${base}/api/nonexistent-mutation`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://preview.example.run.app",
+        "x-forwarded-host": "preview.example.run.app",
+      },
+      body: JSON.stringify({}),
+    });
+    assert.equal(trustedProxy.status, 404);
 
     // 6. GET with cross-origin header is unaffected
     const crossGet = await fetch(`${base}/api/health`, {
@@ -273,6 +288,11 @@ test("state-changing requests enforce same-origin checks while allowing absent O
     });
     assert.equal(crossGet.status, 200);
   } finally {
+    if (prevTrustProxy === undefined) {
+      delete process.env.TRUST_PROXY;
+    } else {
+      process.env.TRUST_PROXY = prevTrustProxy;
+    }
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
