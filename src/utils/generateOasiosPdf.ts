@@ -2053,7 +2053,9 @@ function drawDiagnosticGateBanner(
     for (const r of gate.blocking_reasons) {
       detailLines.push(`[BLOCK: ${r.code}] ${r.message}`);
     }
-    if (gate.resample_recommended) {
+    if (gate.recovery_hint) {
+      detailLines.push(`Recovery path: ${gate.recovery_hint}`);
+    } else if (gate.resample_recommended) {
       detailLines.push(
         "Recovery path: Re-sample evidence cohort with domain stratification and reuse cap (blocked batch kept for audit)."
       );
@@ -2177,7 +2179,7 @@ function drawObservatoryHealthSection(
         [
           ...methodLines,
           `Pairs (${bb.pairs.total_colliding_pairs} total): parent-child=${bb.pairs.parent_child_pairs}, sibling=${bb.pairs.sibling_pairs}, unrelated=${bb.pairs.unrelated_pairs} | intra-exp=${bb.pairs.same_experiment_pairs}, cross-exp=${bb.pairs.cross_experiment_pairs}`,
-          `Collision mix: prose-only=${bb.pairs.prose_only_pairs}, wildcard-only=${bb.pairs.wildcard_only_pairs}, both=${bb.pairs.both_prose_and_wildcard_pairs} | Template-padded: ${bb.template_padded_scenarios} (${bb.template_padded_in_boilerplate} colliding)`,
+          `Collision mix: prose-only=${bb.pairs.prose_only_pairs}, wildcard-only=${bb.pairs.wildcard_only_pairs}, both=${bb.pairs.both_prose_and_wildcard_pairs}${(bb.pairs.template_overlap_pairs ?? 0) > 0 ? `, template-overlap-info=${bb.pairs.template_overlap_pairs}` : ""} | Template-padded: ${bb.template_padded_scenarios} (${bb.template_padded_in_boilerplate} colliding)`,
         ].join("\n")
       );
     }

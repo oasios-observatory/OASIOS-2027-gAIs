@@ -80,9 +80,11 @@ export function GatePanel({
         ? "Exact duplicate"
         : p.near_duplicate
           ? "Near duplicate"
-          : p.contributes_to_hard_gate
-            ? "Unrelated rate"
-            : "Inherited",
+          : p.template_overlap
+            ? "Template overlap (info)"
+            : p.contributes_to_hard_gate
+              ? "Unrelated rate"
+              : "Inherited",
     };
   }
   const rows = (gate?.colliding_pairs ?? [])
@@ -150,8 +152,11 @@ export function GatePanel({
               ? "unavailable"
               : m.unrelated_boilerplate_rate_pct + "%"}{" "}
             · Lineage{" "}
-            {m.lineage_boilerplate_rate_pct == null ? "unavailable" : m.lineage_boilerplate_rate_pct + "%"} ·
-            Limit {gate.thresholds.max_boilerplate_rate_pct}%
+            {m.lineage_boilerplate_rate_pct == null ? "unavailable" : m.lineage_boilerplate_rate_pct + "%"}
+            {m.template_overlap_rate_pct != null
+              ? ` · Template overlap ${m.template_overlap_rate_pct}% (${m.template_overlap_scenarios ?? 0} info)`
+              : ""}{" "}
+            · Limit {gate.thresholds.max_boilerplate_rate_pct}%
           </div>
           {gate.lineage_warning}
           <p>

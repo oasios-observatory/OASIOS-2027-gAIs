@@ -47,6 +47,7 @@ const DEFAULT_GATE_CONFIG: DiagnosticGateConfig = {
 };
 
 const ROUND1 = (n: number) => Math.round(n * 10) / 10;
+const DETERMINISTIC_TEMPLATE_MODEL = "oasios-deterministic-template-v2";
 
 export function resolveDiagnosticGateConfig(): DiagnosticGateConfig {
   try {
@@ -440,14 +441,17 @@ export function evaluateDiagnosticGate(input: {
     prose_only_pairs: 0,
     wildcard_only_pairs: 0,
     both_prose_and_wildcard_pairs: 0,
+    template_overlap_pairs: 0,
   };
 
   const lineage = new Set<string>();
+  const templateOverlapScenarioIds = new Set<string>();
   const pairs: import("./types.ts").CollisionPair[] = [];
   let duplicates = 0;
   // Pairwise cross-scenario boilerplate scan directly over scenario payloads:
   // - Intra-experiment (or batch scope): any single section or wildcard collision > batchDuplicateThreshold flags boilerplate.
-  // - Cross-experiment (report scope): flag when >= 3 sections (or >= 2 sections + wildcards) collide, catching copied scenarios across experiments without falsely flagging independent template batches.
+  // - Cross-experiment (report scope): flag when >= 3 sections (or >= 2 sections + wildcards) collide, catching copied scenarios across experiments.
+  // - Cross-experiment pairs where BOTH scenarios come from the deterministic offline template with distinct 30D parameters and non-duplicate prose (< 0.98) are tracked separately as informational template_overlap instead of inflating the blocking unrelated_boilerplate rate.
   if (totalScenarios >= 2) {
     const sectionMaps = scenarios.map(
       (sc) =>
@@ -460,6 +464,7 @@ export function evaluateDiagnosticGate(input: {
     const parentSets = scenarios.map(
       (sc) => new Set(Array.isArray(sc.parent_scenario_ids) ? sc.parent_scenario_ids : []),
     );
+    const profiles = scenarios.map(extractFullSpaceProfile);
     for (let i = 0; i < totalScenarios; i += 1) {
       for (let j = i + 1; j < totalScenarios; j += 1) {
         const sameExperiment =
@@ -489,40 +494,69 @@ export function evaluateDiagnosticGate(input: {
         if (isPairBoilerplate || identical || near) {
           const idA = scenarios[i].id;
           const idB = scenarios[j].id;
-          boilerplateScenarioIds.add(idA);
-          boilerplateScenarioIds.add(idB);
-          pairBreakdown.total_colliding_pairs += 1;
-
-          if (sameExperiment) {
-            pairBreakdown.same_experiment_pairs += 1;
-          } else {
-            pairBreakdown.cross_experiment_pairs += 1;
-          }
-
-          if (proseCollided && wildcardCollided) {
-            pairBreakdown.both_prose_and_wildcard_pairs += 1;
-          } else if (proseCollided) {
-            pairBreakdown.prose_only_pairs += 1;
-          } else {
-            pairBreakdown.wildcard_only_pairs += 1;
-          }
-
-          if (proseCollided) {
-            proseCollisionScenarioIds.add(idA);
-            proseCollisionScenarioIds.add(idB);
-          }
-          if (wildcardCollided) {
-            wildcardCollisionScenarioIds.add(idA);
-            wildcardCollisionScenarioIds.add(idB);
-          }
-
           const isParentChild = parentSets[i].has(idB) || parentSets[j].has(idA);
           const isSibling = !isParentChild && [...parentSets[i]].some((pid) => parentSets[j].has(pid));
-          if (isParentChild || isSibling) {
-            lineage.add(idA);
-            lineage.add(idB);
-          }
+          const bothDeterministicTemplate =
+            scenarios[i].model_name === DETERMINISTIC_TEMPLATE_MODEL &&
+            scenarios[j].model_name === DETERMINISTIC_TEMPLATE_MODEL;
+          const isCrossExperimentTemplateOverlap =
+            !sameExperiment &&
+            bothDeterministicTemplate &&
+            !identical &&
+            !near &&
+            !isParentChild &&
+            !isSibling &&
+            gowerMixedDistance(profiles[i], profiles[j]) > 0;
+
           if (identical || near) duplicates++;
+
+          if (isCrossExperimentTemplateOverlap) {
+            pairBreakdown.template_overlap_pairs = (pairBreakdown.template_overlap_pairs ?? 0) + 1;
+            templateOverlapScenarioIds.add(idA);
+            templateOverlapScenarioIds.add(idB);
+          } else {
+            boilerplateScenarioIds.add(idA);
+            boilerplateScenarioIds.add(idB);
+            pairBreakdown.total_colliding_pairs += 1;
+
+            if (sameExperiment) {
+              pairBreakdown.same_experiment_pairs += 1;
+            } else {
+              pairBreakdown.cross_experiment_pairs += 1;
+            }
+
+            if (proseCollided && wildcardCollided) {
+              pairBreakdown.both_prose_and_wildcard_pairs += 1;
+            } else if (proseCollided) {
+              pairBreakdown.prose_only_pairs += 1;
+            } else {
+              pairBreakdown.wildcard_only_pairs += 1;
+            }
+
+            if (proseCollided) {
+              proseCollisionScenarioIds.add(idA);
+              proseCollisionScenarioIds.add(idB);
+            }
+            if (wildcardCollided) {
+              wildcardCollisionScenarioIds.add(idA);
+              wildcardCollisionScenarioIds.add(idB);
+            }
+
+            if (isParentChild || isSibling) {
+              lineage.add(idA);
+              lineage.add(idB);
+            }
+            if (isParentChild) {
+              pairBreakdown.parent_child_pairs += 1;
+            } else if (isSibling) {
+              pairBreakdown.sibling_pairs += 1;
+            } else {
+              pairBreakdown.unrelated_pairs += 1;
+              unrelatedBoilerplateScenarioIds.add(idA);
+              unrelatedBoilerplateScenarioIds.add(idB);
+            }
+          }
+
           pairs.push({
             scenario_a_id: idA,
             scenario_b_id: idB,
@@ -539,21 +573,14 @@ export function evaluateDiagnosticGate(input: {
             max_similarity: Math.max(wSim, ...matched.map((m) => m.similarity)),
             exact_duplicate: identical,
             near_duplicate: near && !identical,
-            contributes_to_hard_gate: identical || near || !(isParentChild || isSibling),
+            contributes_to_hard_gate:
+              identical || near || (!isCrossExperimentTemplateOverlap && !(isParentChild || isSibling)),
+            ...(isCrossExperimentTemplateOverlap ? { template_overlap: true } : {}),
           });
           if (pairs.length > 100) {
             let min = 100;
             for (let k = 99; k >= 0; k--) if (pairs[k].max_similarity < pairs[min].max_similarity) min = k;
             pairs.splice(min, 1);
-          }
-          if (isParentChild) {
-            pairBreakdown.parent_child_pairs += 1;
-          } else if (isSibling) {
-            pairBreakdown.sibling_pairs += 1;
-          } else {
-            pairBreakdown.unrelated_pairs += 1;
-            unrelatedBoilerplateScenarioIds.add(idA);
-            unrelatedBoilerplateScenarioIds.add(idB);
           }
         }
       }
@@ -600,6 +627,7 @@ export function evaluateDiagnosticGate(input: {
       boilerplateScenarioIds.has(id),
     ).length,
     unrelated_boilerplate_scenarios: unrelatedBoilerplateScenarioIds.size,
+    template_overlap_scenarios: templateOverlapScenarioIds.size,
   };
 
   // Evaluate blocking and advisory gate rules
@@ -696,6 +724,7 @@ export function evaluateDiagnosticGate(input: {
 
   const unrelatedRate = (100 * unrelatedBoilerplateScenarioIds.size) / (totalScenarios || 1);
   const lineageRate = (100 * lineage.size) / (totalScenarios || 1);
+  const templateOverlapRate = (100 * templateOverlapScenarioIds.size) / (totalScenarios || 1);
   if (unrelatedRate > cfg.max_boilerplate_rate_pct) {
     blockingReasons.push({
       code: "BOILERPLATE_RATE_EXCEEDED",
@@ -800,7 +829,40 @@ export function evaluateDiagnosticGate(input: {
     blockingReasons.length > 0 ? "blocked" : flagReasons.length > 0 ? "flagged" : "cleared";
 
   const hasEvidence = evidenceScenarios > 0;
+  const hasEvidenceBlockingReason = blockingReasons.some(
+    (r) =>
+      r.code === "EVIDENCE_COHORT_LOW_N_EFF" ||
+      r.code === "BATCH_COHORT_LOW_N_EFF" ||
+      r.code === "TOP1_PROVENANCE_CAPTURE_EXCEEDED",
+  );
+  const resampleRecommended = hasEvidence && hasEvidenceBlockingReason;
   const canResample = hasEvidence && (publicationState === "blocked" || publicationState === "flagged");
+
+  const recoveryParts: string[] = [];
+  if (hasEvidenceBlockingReason) {
+    recoveryParts.push(
+      'Use "Re-sample" on blocked evidence experiments in the Experiments tab (preserves blocked batches for audit while generating a stratified batch).',
+    );
+  }
+  if (blockingReasons.some((r) => r.code === "DUPLICATE_NARRATIVE")) {
+    recoveryParts.push(
+      "Review and remove or archive exact/near-duplicate scenario pairs listed in Gate & Collisions.",
+    );
+  }
+  if (blockingReasons.some((r) => r.code === "BOILERPLATE_RATE_EXCEEDED")) {
+    recoveryParts.push(
+      "Evaluate boilerplate per experiment, deduplicate repeated structural inputs, or optionally regenerate prose with Ollama for finalist scenarios.",
+    );
+  }
+  if (blockingReasons.some((r) => r.code === "SEMANTIC_WARNINGS_ON_VALIDATED_EXCEEDED")) {
+    recoveryParts.push(
+      "Inspect and resolve semantic warnings on validated scenarios before clearing the report.",
+    );
+  }
+  const recoveryHint = recoveryParts.length > 0 ? recoveryParts.join(" ") : undefined;
+
+  const totalObservedPairs =
+    pairBreakdown.total_colliding_pairs + (pairBreakdown.template_overlap_pairs ?? 0);
 
   return {
     scope: input.scope,
@@ -816,17 +878,20 @@ export function evaluateDiagnosticGate(input: {
       advisory_min_n_eff: cfg.advisory_min_n_eff,
     },
     colliding_pairs: pairs.sort((a, b) => b.max_similarity - a.max_similarity),
-    colliding_pairs_total: pairBreakdown.total_colliding_pairs,
-    colliding_pairs_truncated: pairBreakdown.total_colliding_pairs > pairs.length,
+    colliding_pairs_total: totalObservedPairs,
+    colliding_pairs_truncated: totalObservedPairs > pairs.length,
     similarity_algorithm_version: "quantity-jaccard-v2",
     ...(lineage.size
       ? {
           lineage_warning: `Shared sections affect ${lineage.size} related scenarios. Review inherited prose.`,
         }
       : {}),
+    ...(recoveryHint ? { recovery_hint: recoveryHint } : {}),
     metrics: {
       unrelated_boilerplate_rate_pct: ROUND1(unrelatedRate),
       lineage_boilerplate_rate_pct: ROUND1(lineageRate),
+      template_overlap_rate_pct: ROUND1(templateOverlapRate),
+      template_overlap_scenarios: templateOverlapScenarioIds.size,
       total_scenarios: totalScenarios,
       validated_scenarios: validatedScenarios,
       rejected_scenarios: rejectedScenarios,
@@ -853,7 +918,7 @@ export function evaluateDiagnosticGate(input: {
     blocking_reasons: blockingReasons,
     flag_reasons: flagReasons,
     can_resample: canResample,
-    resample_recommended: hasEvidence && publicationState === "blocked",
+    resample_recommended: resampleRecommended,
     persisted_for_audit: input.persistedForAudit ?? true,
     resample_provenance: input.resampleProvenance ?? null,
   };

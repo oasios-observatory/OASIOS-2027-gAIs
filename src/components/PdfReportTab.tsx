@@ -1358,7 +1358,7 @@ export function PdfReportTab({
                               Overall collision breakdown by method and ancestry
                             </span>
                             <span className="font-mono text-[10px] text-slate-600 tabular-nums">
-                              Pairs: {bb.pairs.total_colliding_pairs} total ({bb.pairs.parent_child_pairs} parent-child · {bb.pairs.sibling_pairs} sibling · {bb.pairs.unrelated_pairs} unrelated) | Template-padded: {bb.template_padded_scenarios} ({bb.template_padded_in_boilerplate} colliding)
+                              Pairs: {bb.pairs.total_colliding_pairs} total ({bb.pairs.parent_child_pairs} parent-child · {bb.pairs.sibling_pairs} sibling · {bb.pairs.unrelated_pairs} unrelated){(bb.pairs.template_overlap_pairs ?? 0) > 0 ? ` · Template overlap (info): ${bb.pairs.template_overlap_pairs} pairs` : ""} | Template-padded: {bb.template_padded_scenarios} ({bb.template_padded_in_boilerplate} colliding)
                             </span>
                           </div>
                           {rows.length > 0 && (
@@ -1413,9 +1413,11 @@ export function PdfReportTab({
                             </li>
                           ))}
                         </ul>
-                        {data.diagnostic_gate.resample_recommended && (
+                        {(data.diagnostic_gate.recovery_hint || data.diagnostic_gate.resample_recommended) && (
                           <div className="pt-1 font-medium text-rose-950">
-                            Recovery path: Use &ldquo;Re-sample&rdquo; on blocked evidence experiments in the Experiments tab (preserves blocked batches for audit while generating a stratified batch).
+                            Recovery path:{" "}
+                            {data.diagnostic_gate.recovery_hint ??
+                              'Use "Re-sample" on blocked evidence experiments in the Experiments tab (preserves blocked batches for audit while generating a stratified batch).'}
                           </div>
                         )}
                       </div>

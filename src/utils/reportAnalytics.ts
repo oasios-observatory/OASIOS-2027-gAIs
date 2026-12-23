@@ -1945,17 +1945,25 @@ export function buildObservatoryHealth(
 
   if (gate && gate.publication_state === "blocked") {
     for (const reason of gate.blocking_reasons.slice(0, 2)) {
+      const isEvidenceReason =
+        reason.metric === "evidence_n_eff" || reason.metric === "top1_provenance_capture_pct";
+      const isDuplicateReason = reason.code === "DUPLICATE_NARRATIVE";
+      const isBoilerplateReason = reason.code === "BOILERPLATE_RATE_EXCEEDED";
       actions.unshift({
         priority: "P1",
         area: `Publication Gate (${reason.code})`,
         action:
-          gate.resample_recommended &&
-          (reason.metric === "evidence_n_eff" || reason.metric === "top1_provenance_capture_pct")
+          gate.resample_recommended && isEvidenceReason
             ? "Run programmatic Evidence Re-Sampling (domain-stratified with strict reuse cap) before clearing report"
-            : `Resolve blocking gate violation on ${reason.metric} (observed ${reason.observed}, threshold ${reason.operator === "<" ? ">=" : "<="} ${reason.threshold})`,
+            : isDuplicateReason
+              ? "Review and remove or archive exact/near-duplicate scenario pairs listed in Gate & Collisions"
+              : isBoilerplateReason
+                ? "Evaluate collisions per experiment, deduplicate repeated structural inputs, or optionally regenerate prose with Ollama for finalist scenarios"
+                : `Resolve blocking gate violation on ${reason.metric} (observed ${reason.observed}, threshold ${reason.operator === "<" ? ">=" : "<="} ${reason.threshold})`,
         rationale: reason.message,
-        tradeOff:
-          "Blocking prevents untrustworthy batches from entering cleared reports; re-sampling preserves the blocked batch for audit while generating a fresh stratified cohort.",
+        tradeOff: isEvidenceReason
+          ? "Blocking prevents under-diversified evidence batches from entering cleared reports; re-sampling preserves the blocked batch for audit while generating a fresh stratified cohort."
+          : "Cleaning duplicate pairs or regenerating finalist prose preserves healthy evidence metrics without unnecessarily re-sampling diverse batches.",
       });
     }
   }
