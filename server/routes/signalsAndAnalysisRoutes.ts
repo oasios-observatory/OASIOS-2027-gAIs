@@ -242,11 +242,21 @@ export function registerSignalsAndAnalysisRoutes(
   router.post("/signals/feeds/sync", async (req, res) => {
     const body = req.body as {
       feed_id?: string;
+      feed_ids?: string[];
+      older_than_hours?: number;
       limit?: number;
       arxiv_query?: string;
     };
     const limit = Math.max(1, Math.min(20, Math.trunc(body?.limit ?? 6)));
     const arxivQuery = body?.arxiv_query?.trim() || undefined;
+    const rawHours = body?.older_than_hours;
+    const olderThanHours =
+      typeof rawHours === "number" && Number.isFinite(rawHours) && rawHours > 0
+        ? Math.min(8760, rawHours)
+        : undefined;
+    const feedIds = Array.isArray(body?.feed_ids)
+      ? body.feed_ids.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+      : undefined;
 
     if (body?.feed_id) {
       const feed = store.feeds.get(body.feed_id);
@@ -281,9 +291,16 @@ export function registerSignalsAndAnalysisRoutes(
       }
     }
 
-    const summary = await store.syncEnabledFeeds({ limit, arxivQuery });
+    const summary = await store.syncEnabledFeeds({
+      limit,
+      arxivQuery,
+      olderThanHours,
+      feedIds,
+    });
+    const mode = olderThanHours !== undefined ? "stale" : feedIds?.length ? "selected" : "all";
     return res.json({
-      mode: "all",
+      mode,
+      older_than_hours: olderThanHours ?? null,
       ...summary,
       feeds: [...store.feeds.values()],
     });

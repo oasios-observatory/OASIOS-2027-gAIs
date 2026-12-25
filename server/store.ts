@@ -2071,6 +2071,8 @@ export class OasiosStore {
   async syncEnabledFeeds(options?: {
     limit?: number;
     arxivQuery?: string;
+    olderThanHours?: number;
+    feedIds?: string[];
   }): Promise<{
     results: Array<{
       feed_id: string;
@@ -2083,8 +2085,31 @@ export class OasiosStore {
     }>;
     total_ingested: number;
     total_duplicates: number;
+    selected_count: number;
   }> {
-    const enabled = [...this.feeds.values()].filter((f) => f.enabled);
+    const nowMs = Date.now();
+    const idSet =
+      Array.isArray(options?.feedIds) && options.feedIds.length > 0
+        ? new Set(options.feedIds)
+        : null;
+    const hours =
+      typeof options?.olderThanHours === "number" &&
+      Number.isFinite(options.olderThanHours) &&
+      options.olderThanHours > 0
+        ? options.olderThanHours
+        : null;
+
+    const enabled = [...this.feeds.values()].filter((f) => {
+      if (!f.enabled) return false;
+      if (idSet && !idSet.has(f.id)) return false;
+      if (hours !== null) {
+        if (!f.last_synced_at) return true;
+        const syncedMs = Date.parse(f.last_synced_at);
+        if (Number.isNaN(syncedMs)) return true;
+        return nowMs - syncedMs >= hours * 3_600_000;
+      }
+      return true;
+    });
     const settled = await Promise.all(
       enabled.map(async (feed) => {
         try {
@@ -2116,6 +2141,7 @@ export class OasiosStore {
       results: settled,
       total_ingested: settled.reduce((acc, r) => acc + r.ingested, 0),
       total_duplicates: settled.reduce((acc, r) => acc + r.duplicates, 0),
+      selected_count: enabled.length,
     };
   }
 

@@ -53,6 +53,7 @@ import {
   SourceIndependenceMatrixChart,
 } from "./charts/SignalVisualizations";
 import { enrichSignalsForPhaseSpace } from "../utils/signalPhaseSpaceCatalog.ts";
+import { selectStaleFeeds, STALE_SYNC_OPTIONS } from "../utils/feedStaleness.ts";
 
 const FEED_CATEGORY_ORDER: FeedCategory[] = [
   "Tech Company Blogs",
@@ -195,6 +196,8 @@ export function SignalsTab({
   const [syncingFeedId, setSyncingFeedId] = useState<string | null>(null);
   const [arxivQuery, setArxivQuery] = useState("");
   const [feedLimit, setFeedLimit] = useState("6");
+  const [staleHours, setStaleHours] = useState<number>(24);
+  const [syncingStale, setSyncingStale] = useState(false);
   const [feedMessage, setFeedMessage] = useState<string | null>(null);
   const [feedError, setFeedError] = useState<string | null>(null);
 
@@ -209,6 +212,10 @@ export function SignalsTab({
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const customFeeds = useMemo(() => feeds.filter((f) => !f.builtin), [feeds]);
+  const staleFeeds = useMemo(
+    () => selectStaleFeeds(feeds, staleHours),
+    [feeds, staleHours]
+  );
 
   // Manual ingest state
   const [title, setTitle] = useState("");
@@ -410,6 +417,80 @@ export function SignalsTab({
       setFeedError(err instanceof Error ? err.message : "Feed sync error");
     } finally {
       setSyncingAll(false);
+    }
+  }
+
+  async function handleSyncStale() {
+    setSyncingStale(true);
+    setFeedMessage(null);
+    setFeedError(null);
+    try {
+      const targetFeeds = selectStaleFeeds(feeds, staleHours);
+      if (targetFeeds.length === 0) {
+        setFeedMessage(
+          `All active feeds were already synced within the last ${staleHours} hour${staleHours === 1 ? "" : "s"}.`
+        );
+        return;
+      }
+      if (user) {
+        const res = await fetch("/api/pipeline/sync-feeds", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            feeds: targetFeeds,
+            limit: Number(feedLimit) || 6,
+            arxiv_query: arxivQuery.trim() || undefined,
+          }),
+        });
+        const json = (await res.json()) as {
+          error?: string;
+          fetched_signals?: SignalItem[];
+          updated_feeds?: FeedSourceItem[];
+        };
+        if (!res.ok) throw new Error(json.error || "Stale feed sync failed");
+
+        const { ingested, duplicates } = await saveNewSignals(
+          user.uid,
+          json.fetched_signals ?? [],
+          signals
+        );
+        const existingFeedIds = new Set(feeds.map((f) => f.id));
+        await upsertSyncedFeeds(user.uid, json.updated_feeds ?? [], existingFeedIds);
+
+        setFeedMessage(
+          `Synced ${targetFeeds.length} stale feed${targetFeeds.length === 1 ? "" : "s"} (>${staleHours}h): ${ingested.length} new signals saved, ${duplicates} duplicates skipped.`
+        );
+        await onRefresh();
+        return;
+      }
+
+      const res = await fetch("/api/signals/feeds/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          older_than_hours: staleHours,
+          limit: Number(feedLimit) || 6,
+          arxiv_query: arxivQuery.trim() || undefined,
+        }),
+      });
+      const json = (await res.json()) as {
+        error?: string;
+        feeds?: FeedSourceItem[];
+        selected_count?: number;
+        total_ingested?: number;
+        total_duplicates?: number;
+      };
+      if (!res.ok) throw new Error(json.error || "Stale feed sync failed");
+      if (Array.isArray(json.feeds)) setFeeds(json.feeds);
+      const count = json.selected_count ?? targetFeeds.length;
+      setFeedMessage(
+        `Synced ${count} stale feed${count === 1 ? "" : "s"} (>${staleHours}h): ${json.total_ingested ?? 0} new signals ingested, ${json.total_duplicates ?? 0} duplicates skipped.`
+      );
+      await onRefresh();
+    } catch (err) {
+      setFeedError(err instanceof Error ? err.message : "Stale feed sync error");
+    } finally {
+      setSyncingStale(false);
     }
   }
 
@@ -963,10 +1044,42 @@ export function SignalsTab({
               <Plus className="h-3.5 w-3.5" />
               {showAddFeed ? "Close Feed Form" : "Add RSS/Atom Feed"}
             </button>
+            <div className="inline-flex items-center rounded-md border border-slate-300 bg-white overflow-hidden">
+              <label htmlFor="oasios-stale-hours-select" className="sr-only">
+                Stale feed threshold
+              </label>
+              <select
+                id="oasios-stale-hours-select"
+                value={staleHours}
+                onChange={(e) => setStaleHours(Number(e.target.value))}
+                title="Select how long since a feed was last synced"
+                className="border-r border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-medium text-slate-700 focus:outline-none"
+              >
+                {STALE_SYNC_OPTIONS.map((opt) => (
+                  <option key={opt.hours} value={opt.hours}>
+                    &gt; {opt.label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={handleSyncStale}
+                disabled={syncingAll || syncingStale || staleFeeds.length === 0}
+                title={
+                  staleFeeds.length === 0
+                    ? `All active feeds were synced within the last ${staleHours} hours`
+                    : `Sync ${staleFeeds.length} active feed(s) never synced or older than ${staleHours} hours`
+                }
+                className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 text-xs font-medium text-teal-800 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${syncingStale ? "animate-spin" : ""}`} />
+                {syncingStale ? "Syncing..." : `Sync Stale (${staleFeeds.length})`}
+              </button>
+            </div>
             <button
               type="button"
               onClick={handleSyncAll}
-              disabled={syncingAll}
+              disabled={syncingAll || syncingStale}
               className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${syncingAll ? "animate-spin" : ""}`} />
