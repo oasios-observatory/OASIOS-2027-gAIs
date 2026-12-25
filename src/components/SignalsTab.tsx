@@ -1118,11 +1118,19 @@ export function SignalsTab({
           </div>
         </div>
 
+        <p className="mt-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+          <span className="font-semibold text-slate-700">RSS/Atom access policy:</span>{" "}
+          OASIOS indexes short excerpts only (title, summary up to 480 characters, date, and source link) — no full-text scraping or paywall bypass. Sync identifies itself as <span className="font-mono">OASIOS-Observatory</span>, checks <span className="font-mono">robots.txt</span> on RSS/Atom feeds, caps concurrency at 3 feeds, and spaces requests per host. Check publisher terms in Source Governance before adding or exporting feeds.
+        </p>
+
         {showAddFeed && (
           <form
             onSubmit={handleAddCustomFeed}
             className="mt-4 grid grid-cols-1 gap-3 rounded-md border border-slate-200 bg-slate-50 p-4 md:grid-cols-12"
           >
+            <p className="text-xs text-slate-600 md:col-span-12">
+              Only add public RSS/Atom feeds you are permitted to read. Feeds disallowed by <span className="font-mono">robots.txt</span> will be skipped automatically.
+            </p>
             <div className="md:col-span-3">
               <label className="mb-1 block text-xs font-medium text-slate-700">
                 Feed Name

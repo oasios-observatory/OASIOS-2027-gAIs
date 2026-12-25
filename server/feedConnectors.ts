@@ -474,11 +474,154 @@ export function getSourceGovernance(sourceName: string): SourceGovernanceEntry {
 }
 
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+const ROBOTS_MAX_BYTES = 64 * 1024;
+const ROBOTS_TIMEOUT_MS = 4000;
+const ROBOTS_CACHE_TTL_MS = 60 * 60 * 1000;
+const MIN_HOST_INTERVAL_MS = 1000;
 const FETCH_TIMEOUT_MS = 15000;
 const FETCH_MAX_RETRIES = 1;
 const FETCH_RETRY_DELAY_MS = 350;
 const MAX_REDIRECTS = 5;
 export const DEFAULT_FEED_SYNC_CONCURRENCY = 3;
+export const MAX_EXCERPT_LENGTH = 480;
+export const FEED_USER_AGENT =
+  "OASIOS-Observatory/1.0.0-rc.1 (RSS/Atom Metadata Reader; excerpt-only; respects robots.txt)";
+
+interface CachedRobots {
+  fetchedAt: number;
+  rules: RobotsRules;
+}
+
+export interface RobotsRules {
+  specific: Array<{ allow: boolean; path: string }>;
+  wildcard: Array<{ allow: boolean; path: string }>;
+}
+
+const robotsCache = new Map<string, CachedRobots>();
+const lastHostRequestAt = new Map<string, number>();
+
+export function clearRobotsCache(): void {
+  robotsCache.clear();
+}
+
+export function parseRobotsTxt(raw: string): RobotsRules {
+  const specific: Array<{ allow: boolean; path: string }> = [];
+  const wildcard: Array<{ allow: boolean; path: string }> = [];
+  let activeGroups: Array<"specific" | "wildcard"> = [];
+  let sawRuleInGroup = false;
+
+  for (const rawLine of raw.split(/\r?\n/)) {
+    const line = rawLine.split("#")[0].trim();
+    if (!line) continue;
+    const colon = line.indexOf(":");
+    if (colon === -1) continue;
+    const directive = line.slice(0, colon).trim().toLowerCase();
+    const value = line.slice(colon + 1).trim();
+
+    if (directive === "user-agent") {
+      if (sawRuleInGroup) {
+        activeGroups = [];
+        sawRuleInGroup = false;
+      }
+      const ua = value.toLowerCase();
+      if (ua === "oasios-observatory" || ua.startsWith("oasios-observatory/")) {
+        activeGroups.push("specific");
+      } else if (ua === "*") {
+        activeGroups.push("wildcard");
+      }
+      continue;
+    }
+
+    if ((directive === "disallow" || directive === "allow") && activeGroups.length > 0) {
+      sawRuleInGroup = true;
+      if (!value) continue; // empty Disallow means allow all
+      const rule = { allow: directive === "allow", path: value };
+      for (const group of activeGroups) {
+        if (group === "specific") specific.push(rule);
+        else wildcard.push(rule);
+      }
+    }
+  }
+
+  return { specific, wildcard };
+}
+
+function robotsPatternMatches(pattern: string, targetPath: string): boolean {
+  const anchoredEnd = pattern.endsWith("$");
+  const core = anchoredEnd ? pattern.slice(0, -1) : pattern;
+  const escaped = core
+    .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/\*/g, ".*");
+  const re = new RegExp(`^${escaped}${anchoredEnd ? "$" : ""}`);
+  return re.test(targetPath);
+}
+
+export function isPathAllowedByRobots(rules: RobotsRules, pathAndSearch: string): boolean {
+  const active = rules.specific.length > 0 ? rules.specific : rules.wildcard;
+  if (active.length === 0) return true;
+
+  let bestLength = -1;
+  let allowed = true;
+  for (const rule of active) {
+    if (!robotsPatternMatches(rule.path, pathAndSearch)) continue;
+    const score = rule.path.length;
+    if (score > bestLength || (score === bestLength && rule.allow)) {
+      bestLength = score;
+      allowed = rule.allow;
+    }
+  }
+  return allowed;
+}
+
+export async function isFeedUrlAllowedByRobots(
+  feedUrl: string,
+  options?: FetchTextOptions
+): Promise<boolean> {
+  let parsed: URL;
+  try {
+    parsed = new URL(feedUrl);
+  } catch {
+    return true;
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return true;
+  }
+
+  const origin = parsed.origin;
+  const pathAndSearch = `${parsed.pathname || "/"}${parsed.search}`;
+  const now = Date.now();
+  let cached = robotsCache.get(origin);
+
+  if (!cached || now - cached.fetchedAt >= ROBOTS_CACHE_TTL_MS) {
+    try {
+      const robotsBody = await fetchTextWithLimit(`${origin}/robots.txt`, "text/plain", {
+        ...options,
+        timeoutMs: ROBOTS_TIMEOUT_MS,
+        maxBytes: ROBOTS_MAX_BYTES,
+        retries: 0,
+        skipHostSpacing: true,
+      });
+      cached = { fetchedAt: now, rules: parseRobotsTxt(robotsBody) };
+    } catch {
+      // RFC 9309: treat missing (404) or unreachable robots.txt as no disallow rules.
+      cached = { fetchedAt: now, rules: { specific: [], wildcard: [] } };
+    }
+    robotsCache.set(origin, cached);
+  }
+
+  return isPathAllowedByRobots(cached.rules, pathAndSearch);
+}
+
+async function waitForHostSlot(origin: string): Promise<void> {
+  const now = Date.now();
+  const prev = lastHostRequestAt.get(origin) ?? 0;
+  const nextAllowed = Math.max(now, prev + MIN_HOST_INTERVAL_MS);
+  lastHostRequestAt.set(origin, nextAllowed);
+  const waitMs = nextAllowed - now;
+  if (waitMs > 0) {
+    await sleep(waitMs);
+  }
+}
 
 export async function mapWithConcurrency<T, R>(
   items: readonly T[],
@@ -579,6 +722,7 @@ export interface FetchTextOptions {
   maxBytes?: number;
   retries?: number;
   retryDelayMs?: number;
+  skipHostSpacing?: boolean;
   requestFn?: (req: SafeFetchRequest) => Promise<SafeFetchResponse>;
 }
 
@@ -903,9 +1047,12 @@ export async function fetchTextWithLimit(
   let currentUrl = url;
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
     const resolved = await resolveAndValidatePublicUrl(currentUrl, lookupFn);
+    if (!options?.skipHostSpacing) {
+      await waitForHostSlot(resolved.url.origin);
+    }
     const headers: Record<string, string> = {
       Host: resolved.url.host,
-      "User-Agent": "OASIOS-Observatory/0.1 (Signal Intelligence)",
+      "User-Agent": FEED_USER_AGENT,
       Accept: acceptHeader,
       Connection: "close",
     };
@@ -1036,7 +1183,7 @@ function normalizeDate(raw: string): string | null {
   return dt.toISOString().slice(0, 10);
 }
 
-function parseXmlFeed(
+export function parseXmlFeed(
   xml: string,
   sourceName: string,
   signalType: string,
@@ -1044,17 +1191,19 @@ function parseXmlFeed(
 ): RawFeedItem[] {
   const items: RawFeedItem[] = [];
 
-  // RSS 2.0 <item> (bounded exec loop to avoid scanning huge XML archives)
+  // RSS 2.0 <item> (bounded exec loop to avoid scanning huge XML archives).
+  // Prefer short publisher summaries (<description>/<summary>) before <content:encoded>
+  // and cap excerpts strictly at MAX_EXCERPT_LENGTH with attribution preserved.
   const rssRe = /<item\b[\s\S]*?<\/item>/gi;
   let rssMatch: RegExpExecArray | null;
   while (items.length < limit && (rssMatch = rssRe.exec(xml)) !== null) {
     const block = rssMatch[0];
     const title = stripHtmlAndCollapse(extractTagText(block, "title"), 220);
     const rawDesc =
-      extractTagText(block, "encoded") ||
       extractTagText(block, "description") ||
-      extractTagText(block, "summary");
-    const content = stripHtmlAndCollapse(rawDesc, 680);
+      extractTagText(block, "summary") ||
+      extractTagText(block, "encoded");
+    const content = stripHtmlAndCollapse(rawDesc, MAX_EXCERPT_LENGTH);
     const link = stripHtmlAndCollapse(extractTagText(block, "link"), 400);
     const pubDate = normalizeDate(
       extractTagText(block, "pubDate") || extractTagText(block, "date")
@@ -1082,9 +1231,9 @@ function parseXmlFeed(
     const title = stripHtmlAndCollapse(extractTagText(block, "title"), 220);
     const rawBody =
       extractTagText(block, "summary") ||
-      extractTagText(block, "content") ||
-      extractTagText(block, "subtitle");
-    const content = stripHtmlAndCollapse(rawBody, 680);
+      extractTagText(block, "subtitle") ||
+      extractTagText(block, "content");
+    const content = stripHtmlAndCollapse(rawBody, MAX_EXCERPT_LENGTH);
     const link = extractAtomLink(block);
     const pubDate = normalizeDate(
       extractTagText(block, "published") || extractTagText(block, "updated")
@@ -1177,7 +1326,7 @@ export function createBuiltinFeedCatalog(): FeedSourceRecord[] {
 
 export async function fetchFeedItems(
   feed: FeedSourceRecord,
-  options?: { limit?: number; arxivQuery?: string }
+  options?: { limit?: number; arxivQuery?: string } & FetchTextOptions
 ): Promise<RawFeedItem[]> {
   const limit = Math.max(1, Math.min(20, options?.limit ?? 6));
 
@@ -1320,9 +1469,14 @@ export async function fetchFeedItems(
   }
 
   // alignment_forum or custom/builtin rss_atom
+  const allowedByRobots = await isFeedUrlAllowedByRobots(feed.url, options);
+  if (!allowedByRobots) {
+    throw new Error("Blocked by site robots.txt policy for automated readers.");
+  }
   const xml = await fetchTextWithLimit(
     feed.url,
-    "application/rss+xml, application/atom+xml, application/xml, text/xml"
+    "application/rss+xml, application/atom+xml, application/xml, text/xml",
+    options
   );
   const sourceSlug =
     feed.source_slug ||
