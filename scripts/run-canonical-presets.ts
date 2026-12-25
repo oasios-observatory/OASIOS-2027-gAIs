@@ -1,3 +1,4 @@
+import { outputChecks } from "../server/researchIntegrity.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { generateControlledScenarioStateless } from "../server/controlledEngine.ts";
@@ -13,13 +14,17 @@ interface CanonicalPresetRunResult {
   intent: string;
   validator_valid: boolean;
   validator_errors: string[];
+  rule_warnings: number;
   auto_repaired: boolean;
   repaired_rules: string[];
   scenario_status: string;
-  empirical_coverage_ratio: number;
+  checks: ReturnType<typeof outputChecks>;
+  random_seed: number;
+  generation_manifest: unknown;
+  empirical_coverage_ratio: number | null;
   target_horizon_years: number;
-  max_alignment_lag: number;
-  peak_flashpoint_risk: number;
+  max_alignment_lag: number | null;
+  peak_flashpoint_risk: number | null;
   transition_regime: string;
   regime_tags: string[];
 }
@@ -57,13 +62,17 @@ async function main() {
       intent: preset.intent,
       validator_valid: check.valid,
       validator_errors: check.errors,
+      rule_warnings: check.softIssues.length,
       auto_repaired: out.generation_metadata.auto_repaired,
       repaired_rules: out.generation_metadata.repaired_rules,
       scenario_status: out.scenario.status,
-      empirical_coverage_ratio: uq?.empirical_coverage_ratio ?? 0,
+      random_seed: 10000 + i,
+      generation_manifest: out.scenario.assembled_data.provenance.generation_manifest,
+      checks: outputChecks(out.scenario.assembled_data),
+      empirical_coverage_ratio: uq?.empirical_coverage_ratio ?? null,
       target_horizon_years: out.scenario.structured_data.ai_capability_progression.horizon_years,
-      max_alignment_lag: tr?.max_alignment_lag ?? 0,
-      peak_flashpoint_risk: tr?.peak_flashpoint_risk ?? 0,
+      max_alignment_lag: tr?.max_alignment_lag ?? null,
+      peak_flashpoint_risk: tr?.peak_flashpoint_risk ?? null,
       transition_regime: tr?.transition_regime ?? "unknown",
       regime_tags: [...out.scenario.assembled_data.scenario.regime_tags],
     });
@@ -80,6 +89,8 @@ async function main() {
     generated_at: generatedAt,
     preset_count: results.length,
     all_valid: results.every((r) => r.validator_valid),
+    all_scenarios_validated: results.every(r => r.scenario_status === "validated"),
+    outputs_complete: results.every(r => Object.values(r.checks).every(Boolean)),
     coverage_counts: {
       coherent_extreme: results.filter((r) => r.coverage_group === "coherent_extreme").length,
       tail_risk: results.filter((r) => r.coverage_group === "tail_risk").length,
@@ -96,7 +107,7 @@ async function main() {
   console.log(
     `[canonical-presets] Wrote ${results.length} deterministic preset runs (all_valid=${snapshot.all_valid}) -> ${path.relative(process.cwd(), outPath)}`
   );
-  if (!snapshot.all_valid) {
+  if (!snapshot.all_valid || !snapshot.outputs_complete || !snapshot.all_scenarios_validated) {
     process.exitCode = 1;
   }
 }

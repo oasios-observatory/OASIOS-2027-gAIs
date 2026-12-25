@@ -1,3 +1,4 @@
+import { flashpointIndex, type FlashpointPhase } from "./flashpoint.ts";
 import type {
   DimensionUncertaintyEntry,
   EpistemicSource,
@@ -471,7 +472,13 @@ function capabilityCurve(
   return baseline + (ceiling - baseline) * norm;
 }
 
+// Keep raw values until serialization. Exact ties select the latest phase.
+export function selectRiskPeak(samples: { risk: number; year: number }[]) {
+  return samples.reduce((peak, next) => next.risk >= peak.risk ? next : peak);
+}
+
 export function buildScenarioTrajectory(input: {
+  observePhase?: (phase: FlashpointPhase) => void;
   parameters: ParameterConfig;
   uncertainty: ScenarioUncertaintyQuantification;
   createdAtIso?: string | null;
@@ -544,8 +551,7 @@ export function buildScenarioTrajectory(input: {
           ? 0.06
           : 0;
 
-  let peakFlashpointRisk = 0;
-  let peakFlashpointYear = startYear;
+  const riskSamples: { risk: number; year: number }[] = [];
   let maxAlignmentLag = 0;
 
   const phases: TrajectoryPoint[] = phaseDefs.map(({ phase_id, label, t }) => {
@@ -586,27 +592,19 @@ export function buildScenarioTrajectory(input: {
       0.98
     );
 
-    const capGovGap = Math.max(0, capVal - (alignVal * 0.55 + govVal * 0.45));
     const multiAsiFlashBonus =
       multiAsi?.ecosystem_metrics?.escalatory_flashpoint_risk != null
         ? (multiAsi.ecosystem_metrics.escalatory_flashpoint_risk - 0.35) * 0.28
         : 0;
-    const riskVal = CLAMP(
-      0.16 +
-        0.38 * capGovGap +
-        0.22 * geo.race_intensity * (0.4 + 0.6 * Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.85)) +
-        0.18 * align.deception_risk * Math.pow(t, 0.8) +
-        multiAsiFlashBonus -
-        0.14 * alignVal * t,
-      0.05,
-      0.97
-    );
+    const phase = {
+      t, capability: capVal, alignment: alignVal, governance: govVal,
+      race: geo.race_intensity, deception: align.deception_risk, multiBonus: multiAsiFlashBonus,
+    };
+    const riskVal = flashpointIndex(phase);
+    input.observePhase?.(phase);
 
-    if (riskVal >= peakFlashpointRisk) {
-      peakFlashpointRisk = ROUND3(riskVal);
-      peakFlashpointYear = year;
-    }
-    maxAlignmentLag = ROUND3(Math.max(maxAlignmentLag, Math.max(0, capVal - alignVal)));
+    riskSamples.push({ risk: riskVal, year });
+    maxAlignmentLag = Math.max(maxAlignmentLag, capVal - alignVal);
 
     let dominantDriver: string;
     if (phase_id === "baseline") {
@@ -635,6 +633,7 @@ export function buildScenarioTrajectory(input: {
     };
   });
 
+  const peak = selectRiskPeak(riskSamples);
   const accelPhase = phases[2];
   const inflPhase = phases[3];
   const stabPhase = phases[4];
@@ -766,9 +765,9 @@ export function buildScenarioTrajectory(input: {
     horizon_years: horizonYears,
     end_year: endYear,
     transition_regime: transitionRegime,
-    peak_flashpoint_risk: peakFlashpointRisk,
-    peak_flashpoint_year: peakFlashpointYear,
-    max_alignment_lag: maxAlignmentLag,
+    peak_flashpoint_risk: ROUND3(peak.risk),
+    peak_flashpoint_year: peak.year,
+    max_alignment_lag: ROUND3(maxAlignmentLag),
     phases,
     inflection_events: inflectionEvents,
     causal_links: causalLinks,
@@ -822,6 +821,11 @@ export function ensureScenarioTemporalAndUncertainty(
     ...scenario,
     assembled_data: {
       ...assembled,
+      provenance: {
+        ...assembled.provenance,
+        ...(!assembled.uncertainty_quantification ? { uncertainty_reconstructed: true } : {}),
+        ...(!assembled.trajectory ? { trajectory_reconstructed: true } : {}),
+      },
       uncertainty_quantification: uq,
       trajectory: traj,
       structured_wildcards: wildcards,

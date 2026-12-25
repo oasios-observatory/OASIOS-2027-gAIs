@@ -1,3 +1,5 @@
+import { EPISTEMIC_BASIS, UNCERTAINTY_INTERPRETATION } from "../utils/epistemicInterpretation";
+import { coverageLabel } from "../utils/researchIntegrity";
 import { useState } from "react";
 import { Activity, AlertCircle, ArrowRight, GitCommit, Layers, ShieldAlert } from "lucide-react";
 import type {
@@ -34,7 +36,7 @@ const SERIES_META = [
   },
   {
     key: "flashpoint_risk",
-    label: "Flashpoint Risk",
+    label: "Flashpoint risk index",
     color: "#e11d48",
     fill: "rgba(225, 29, 72, 0.12)",
   },
@@ -50,30 +52,25 @@ type SeriesKey = (typeof SERIES_META)[number]["key"];
 
 const EPISTEMIC_STYLE: Record<
   EpistemicSource,
-  { label: string; badgeClass: string; barClass: string }
+  { badgeClass: string; barClass: string }
 > = {
   empirical_signal: {
-    label: "Empirical Signal",
     badgeClass: "border-emerald-200 bg-emerald-50 text-emerald-800",
     barClass: "bg-emerald-500",
   },
   structural_prior: {
-    label: "Structural Prior",
     badgeClass: "border-sky-200 bg-sky-50 text-sky-800",
     barClass: "bg-sky-500",
   },
   evolved_hybrid: {
-    label: "Evolved Hybrid",
     badgeClass: "border-amber-200 bg-amber-50 text-amber-800",
     barClass: "bg-amber-500",
   },
   ecosystem_derived: {
-    label: "Ecosystem Derived",
     badgeClass: "border-violet-200 bg-violet-50 text-violet-800",
     barClass: "bg-violet-500",
   },
   speculative: {
-    label: "Speculative",
     badgeClass: "border-slate-200 bg-slate-100 text-slate-700",
     barClass: "bg-slate-400",
   },
@@ -167,7 +164,7 @@ export function ScenarioTrajectoryPanel({
                 Temporal Scenario Trajectory ({trajectory.start_year}–{trajectory.end_year})
               </h3>
               <p className="mt-1 text-xs text-slate-600">
-                Phased state-variable evolution with uncertainty envelopes (click any phase marker to inspect drivers).
+                Simulated state variables with model-defined envelopes. Select a phase marker to inspect its drivers.
               </p>
             </div>
             <div className="flex flex-wrap gap-2 font-mono text-[11px]">
@@ -181,7 +178,7 @@ export function ScenarioTrajectoryPanel({
                     : "border-amber-200 bg-amber-50 text-amber-800"
                 }`}
               >
-                peak_risk={Math.round(trajectory.peak_flashpoint_risk * 100)}% ({trajectory.peak_flashpoint_year})
+                Peak risk index {trajectory.peak_flashpoint_risk.toFixed(3)} ({trajectory.peak_flashpoint_year})
               </span>
               <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-700">
                 max_align_lag={trajectory.max_alignment_lag.toFixed(2)}
@@ -358,7 +355,7 @@ export function ScenarioTrajectoryPanel({
                     Gov={Math.round(activePhase.governance_enforcement.value * 100)}%
                   </span>
                   <span className="text-rose-700">
-                    Risk={Math.round(activePhase.flashpoint_risk.value * 100)}%
+                    Risk index {activePhase.flashpoint_risk.value.toFixed(3)}
                   </span>
                 </div>
               </div>
@@ -448,7 +445,7 @@ export function ScenarioTrajectoryPanel({
                 Parameter Uncertainty Quantification
               </h3>
               <p className="mt-1 text-xs text-slate-600">
-                Distinguishes signal-anchored parameters from structural priors and ungrounded speculation.
+                {UNCERTAINTY_INTERPRETATION}
               </p>
             </div>
             <div className="flex flex-wrap gap-2 font-mono text-[11px]">
@@ -456,13 +453,13 @@ export function ScenarioTrajectoryPanel({
                 regime={uncertainty.epistemic_regime}
               </span>
               <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-800">
-                empirical={Math.round(uncertainty.empirical_coverage_ratio * 100)}%
+                Empirical coverage {coverageLabel(uncertainty.empirical_coverage_ratio)}
               </span>
               <span className="rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-indigo-800">
-                confidence={Math.round(uncertainty.overall_confidence * 100)}%
+                Heuristic confidence {Math.round(uncertainty.overall_confidence * 100)}%
               </span>
               <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-700">
-                mean_width=±{Math.round(uncertainty.mean_interval_width * 50)}%
+                Mean normalized width {Math.round(uncertainty.mean_interval_width * 100)}%
               </span>
             </div>
           </div>
@@ -475,7 +472,7 @@ export function ScenarioTrajectoryPanel({
                   key={source}
                   className={`rounded border px-2 py-0.5 font-medium ${EPISTEMIC_STYLE[source].badgeClass}`}
                 >
-                  {EPISTEMIC_STYLE[source].label}: {count}
+                  {EPISTEMIC_BASIS[source].label}: {count}
                 </span>
               ))}
           </div>
@@ -486,9 +483,9 @@ export function ScenarioTrajectoryPanel({
                 <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
                   <th className="py-1.5 pr-3">Parameter</th>
                   <th className="px-2 py-1.5">Epistemic Basis</th>
-                  <th className="px-3 py-1.5">Credible Band</th>
+                  <th className="px-3 py-1.5">Model Band</th>
                   <th className="px-2 py-1.5 text-right">Low / Point / High</th>
-                  <th className="py-1.5 pl-2 text-right">Conf.</th>
+                  <th className="py-1.5 pl-2 text-right">Score</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -521,7 +518,7 @@ export function ScenarioTrajectoryPanel({
                         <span
                           className={`inline-block rounded border px-1.5 py-0.5 text-[10px] font-medium ${style.badgeClass}`}
                         >
-                          {style.label}
+                          {EPISTEMIC_BASIS[entry.epistemic_source].label}
                         </span>
                       </td>
                       <td className="min-w-[140px] px-3 py-2">

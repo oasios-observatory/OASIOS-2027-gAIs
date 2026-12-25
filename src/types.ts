@@ -53,6 +53,12 @@ export interface ControlledGenerationMetadata {
   requested_parameters?: Record<string, Record<string, string | number>>;
   applied_parameters?: Record<string, Record<string, string | number>>;
   repair_diff?: ParameterDiffRecord[];
+  rule_warnings?: Array<{
+    code: string;
+    message: string;
+    path: string;
+    severity: "hard" | "soft" | "hypothesis";
+  }>;
 }
 
 export type AsiOriginType =
@@ -234,6 +240,10 @@ export interface EvolutionLineageRecord {
 }
 
 export interface EvolutionProvenance {
+  parameter_trace?: import("../server/evidenceTrace").ParameterTrace[];
+  uncertainty_reconstructed?: boolean;
+  trajectory_reconstructed?: boolean;
+  generation_manifest?: Record<string, unknown>;
   generator_class?: string;
   generation?: number;
   operator?: "cross_bred_and_mutated" | "cross_bred" | "mutated";
@@ -370,6 +380,7 @@ export interface BoilerplatePairBreakdown {
   prose_only_pairs: number;
   wildcard_only_pairs: number;
   both_prose_and_wildcard_pairs: number;
+  template_overlap_pairs?: number;
 }
 
 export interface BoilerplateBreakdown {
@@ -378,6 +389,7 @@ export interface BoilerplateBreakdown {
   template_padded_scenarios: number;
   template_padded_in_boilerplate: number;
   unrelated_boilerplate_scenarios: number;
+  template_overlap_scenarios?: number;
 }
 
 export interface CollisionPair {
@@ -387,6 +399,7 @@ export interface CollisionPair {
   prose_collided:boolean; wildcard_collided:boolean; wildcard_similarity:number;
   matched_sections:{path:string;similarity:number}[];
   max_similarity:number; exact_duplicate:boolean; near_duplicate:boolean; contributes_to_hard_gate:boolean;
+  template_overlap?:boolean;
 }
 
 export interface DiagnosticGateAssessment {
@@ -395,6 +408,7 @@ export interface DiagnosticGateAssessment {
   colliding_pairs_truncated?: boolean;
   similarity_algorithm_version?: string;
   lineage_warning?: string;
+  recovery_hint?: string;
 
   scope: "batch" | "report";
   publication_state: PublicationState;
@@ -423,6 +437,8 @@ export interface DiagnosticGateAssessment {
     boilerplate_rate_pct: number;
     unrelated_boilerplate_rate_pct?: number;
     lineage_boilerplate_rate_pct?: number;
+    template_overlap_rate_pct?: number;
+    template_overlap_scenarios?: number;
     boilerplate_breakdown?: BoilerplateBreakdown;
     unverified_source_share_pct?: number;
     top1_unverified_source?: string | null;

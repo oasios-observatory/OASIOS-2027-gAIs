@@ -1,16 +1,37 @@
 # OASIOS research workflow
 
-The first row selects a workflow. The second row opens a view. Selecting a group restores its last location during the session. Use the Docs button to open the current view’s guide. Browser Back returns to the research panel.
+As of version 0.7, the first row selects a workspace and the second opens a view. Returning to a workspace restores its last location during the session. Select the OASIOS logo for the dashboard. **View guide** opens contextual documentation. Browser Back returns to the previous view.
 
-| Workflow | Views |
+| Workspace | Views |
 | --- | --- |
-| Home | Overview, Database & Storage |
-| Generate | Experiments, Evolution, Multi-ASI, Controlled Lab |
-| Inspect | Scenarios & Validation, Gate & Collisions, Signal Feeds, Source Governance, Time-Series Research |
-| Analyze | Calibration & Synthesis, Phase Space, Correlations & Provenance, Simulation Lab |
-| Output | Reports, Documentation |
+| Overview | Dashboard, Database & Storage |
+| Discover | Global Signal Intelligence, Signal Feeds |
+| Evidence | Source Governance, Time-Series Research, Gate & Collisions |
+| Design | Experiments, Controlled Lab, Evolution, Multi-ASI |
+| Explore | Scenarios & Validation, Compare trajectories, Calibration & Synthesis, Phase Space, Correlations & Provenance, Simulation Lab |
+| Publish | Reports, Documentation |
+
+Use **Find a view** or **Ctrl+K** (⌘K on macOS). Search by workspace, title or route name, use the arrow keys to move through matches and press Enter. Escape closes the finder. The original URL prefixes remain valid.
 
 Bookmark the address bar after selecting a view. Examples include `#/inspect/gate-collisions?experiment=ID`, `#/generate/controlled?mode=ladder`, `#/analyze/phase-space?view=signals` and `#/output/reports?mode=validation_sensitivity_report`. Replace ID with the experiment identifier.
+
+## Dashboard and research checks
+
+[Desktop dashboard preview with seed data](screenshots/dashboard-0.7.png)
+
+Select a point or use the scenario selector below the landscape to inspect a record. The horizontal axis shows years to horizon. The vertical axis shows a model-derived peak flashpoint index. The default vertical scale fits the selected method. Enable **Full 0–1 scale** when comparing different filters. Points can overlap. The selector lists each plotted record separately. Controlled counterfactuals use diamonds. The plot includes all statuses with usable coordinates. Records missing either coordinate stay in the workspace and are omitted from the plot.
+
+Open the check counts to review publication blocks, missing trajectories or rejected scenarios. **Clear** removes a dashboard review filter. The checks-passed card opens scenarios that passed the configured pipeline. Validation and empirical grounding remain separate. Recent experiments link to their associated scenarios.
+
+## Compare trajectories
+
+[Paired trajectory preview with seed data](screenshots/trajectory-comparison-0.7.png)
+
+Start at **Explore → Compare trajectories**, from the landscape or from a scenario detail. Choose two distinct records and one of five indices. A uses a solid line and circles. B uses a dashed line and squares. Swap the order to reverse the signed difference. Use the phase buttons below the chart to inspect individual values without a pointer.
+
+The comparison aligns the five named phases, even when horizons differ. Review the calendar years before interpreting differences. Model bands use the bounds stored on each phase. Missing, repeated or invalid measurements appear as gaps. The comparison does not interpolate missing observations. Controlled cases can be compared descriptively without entering pooled research statistics.
+
+**Link to this pair** puts both scenario identifiers, metric and band visibility in the URL. Recipients need access to the same records. **Export CSV** includes identifiers, generation methods, validation status, reconstruction flags when available, phase years, values, bounds and B minus A. Missing fields stay blank. The CSV always includes available bounds even when shading is hidden. Comparisons do not update saved records.
 
 ## Controlled Lab
 
@@ -30,7 +51,7 @@ The default unrelated limit is 10%. Equality passes this rule. Inherited partial
 
 ## Signals and sensitivity
 
-Review source verification and independence under Inspect. In Analyze, switch Phase Space between scenarios and signals. Confidence and relevance describe evidence quality. Marker size reflects event multiplicity. For Time-Series Research, check feed coverage and the rolling window before interpreting bursts. Lag correlations require sufficient overlap and cannot establish causation. The PDF uses the report corpus and its documented time window, which can differ from an interactive filter.
+Review source verification and independence under Evidence. In Explore, switch Phase Space between scenarios and signals. Confidence and relevance describe evidence quality. Marker size reflects event multiplicity. For Time-Series Research, check feed coverage and the rolling window before interpreting bursts. Lag correlations require sufficient overlap and cannot establish causation. The PDF uses the report corpus and its documented time window, which can differ from an interactive filter.
 
 Run Simulation Lab with recorded seeds and replication settings. Morris rankings estimate input influence, confidence intervals summarize repeated seeds, and normalized comparisons hold the generation method settings consistent. These measures describe model behavior. Use Save Summary to retain a named server snapshot.
 

@@ -22,6 +22,7 @@ import {
   CROSS_FIELD_RULES,
   validateParameterSchema,
   validateParameters,
+  validateParametersDetailed,
   validateScenarioSchema,
 } from "../parameterRules.ts";
 import { synthesizeScenarioPayload } from "../scenarioEngine.ts";
@@ -168,43 +169,40 @@ test("store.ingestScenario rejects extra properties (additionalProperties: false
   assert.equal(store.scenarios.has(extraPayloadScenario.id), false);
 });
 
-test("store.ingestScenario rejects cross-field contradictions including unipolar + >6 actors and high alignment + high deception", () => {
+test("store.ingestScenario accepts soft cross-field warnings while still reporting them via validateParametersDetailed", () => {
+  // Built-in cross-field rules are now "soft" plausibility heuristics, so ingestion
+  // preserves them instead of rejecting; Draft-07 schema errors remain hard rejections.
   const unipolarConflict = buildValidScenarioRecord(205);
   unipolarConflict.structured_data.geopolitical_competition.polarity = "unipolar";
   unipolarConflict.structured_data.technological_concentration.market_structure = "oligopoly";
   unipolarConflict.structured_data.technological_concentration.frontier_actor_count = 9;
-
-  assert.throws(
-    () => store.ingestScenario(unipolarConflict),
-    (err: unknown) => {
-      assert.ok(err instanceof Error);
-      assert.match(err.message, /polarity='unipolar'/);
-      assert.match(err.message, /frontier_actor_count=9/);
-      return true;
-    }
+  assert.doesNotThrow(() => store.ingestScenario(unipolarConflict));
+  assert.ok(
+    validateParametersDetailed(unipolarConflict.structured_data).softIssues.some(
+      (w) => w.code === "UNIPOLAR_ACTOR_CAP",
+    ),
   );
-  assert.equal(store.scenarios.has(unipolarConflict.id), false);
 
   const alignDecepConflict = buildValidScenarioRecord(206);
   alignDecepConflict.structured_data.alignment_and_control.alignment_maturity = 0.82;
   alignDecepConflict.structured_data.alignment_and_control.corrigibility = "conditionally_stable";
   alignDecepConflict.structured_data.alignment_and_control.deception_risk = 0.74;
-
-  assert.throws(
-    () => store.ingestScenario(alignDecepConflict),
-    (err: unknown) => {
-      assert.ok(err instanceof Error);
-      assert.match(err.message, /alignment_maturity/);
-      assert.match(err.message, /deception_risk/);
-      return true;
-    }
+  assert.doesNotThrow(() => store.ingestScenario(alignDecepConflict));
+  assert.ok(
+    validateParametersDetailed(alignDecepConflict.structured_data).softIssues.some(
+      (w) => w.code === "HIGH_ALIGNMENT_HIGH_DECEPTION",
+    ),
   );
-  assert.equal(store.scenarios.has(alignDecepConflict.id), false);
 
   const monopolyConflict = buildValidScenarioRecord(207);
   monopolyConflict.structured_data.technological_concentration.market_structure = "monopoly";
   monopolyConflict.structured_data.technological_concentration.frontier_actor_count = 5;
-  assert.throws(() => store.ingestScenario(monopolyConflict), /market_structure='monopoly'/);
+  assert.doesNotThrow(() => store.ingestScenario(monopolyConflict));
+  assert.ok(
+    validateParametersDetailed(monopolyConflict.structured_data).softIssues.some(
+      (w) => w.code === "MONOPOLY_ACTOR_CAP",
+    ),
+  );
 });
 
 test("runStructuralValidation and runConsistencyValidation enforce Draft-07 schemas and shared rules on structured_data", () => {
@@ -241,13 +239,14 @@ test("runStructuralValidation and runConsistencyValidation enforce Draft-07 sche
     consRes.errors.some((e) => e.code === "PARAMETER_SCHEMA_VIOLATION"),
     "Expected PARAMETER_SCHEMA_VIOLATION from Ajv re-check on structured_data"
   );
+  // Schema violations remain errors; soft cross-field rules emit warnings.
   assert.ok(
-    consRes.errors.some((e) => e.code === "PARAMETER_CONTRADICTION:UNIPOLAR_ACTOR_CAP"),
-    "Expected UNIPOLAR_ACTOR_CAP error from shared rules on structured_data"
+    consRes.warnings.some((w) => w.code === "PARAMETER_CONTRADICTION:UNIPOLAR_ACTOR_CAP"),
+    "Expected UNIPOLAR_ACTOR_CAP warning from soft shared rules on structured_data"
   );
   assert.ok(
-    consRes.errors.some((e) => e.code === "PARAMETER_CONTRADICTION:HIGH_ALIGNMENT_HIGH_DECEPTION"),
-    "Expected HIGH_ALIGNMENT_HIGH_DECEPTION error from shared rules on structured_data"
+    consRes.warnings.some((w) => w.code === "PARAMETER_CONTRADICTION:HIGH_ALIGNMENT_HIGH_DECEPTION"),
+    "Expected HIGH_ALIGNMENT_HIGH_DECEPTION warning from soft shared rules on structured_data"
   );
 });
 

@@ -479,7 +479,7 @@ export function drawAudience(
       box(
         c,
         "How to read the scan",
-        "Overall and lineage rates are descriptive. Unrelated reuse is evaluated against the unrounded limit. A single complete duplicate can block a batch. The provisional near-duplicate rule requires at least four narrative sections and at least 98% similarity in every section. Review the evidence in Inspect > Gate & Collisions.",
+        "Overall and lineage rates are descriptive. Unrelated reuse is evaluated against the unrounded limit. A single complete duplicate can block a batch. The provisional near-duplicate rule requires at least four narrative sections and at least 98% similarity in every section. Review the evidence in Evidence > Gate & Collisions.",
       );
     const breakdown = m?.boilerplate_breakdown;
     if (breakdown) {

@@ -82,14 +82,14 @@ export function drawTrajectoryAndUncertaintySection(
 
   drawKpiRow(c, [
     [
-      "Mean Confidence",
+      "Mean Heuristic Confidence",
       `${(summary.mean_overall_confidence * 100).toFixed(1)}%`,
       `Mean width = ${summary.mean_interval_width.toFixed(3)}`,
     ],
     [
       "Empirical Coverage",
       `${(summary.empirical_coverage_ratio * 100).toFixed(1)}%`,
-      "Signal + ecosystem share",
+      "Signal share + 0.7 x ecosystem share",
     ],
     [
       "Peak Flashpoint",
@@ -265,6 +265,6 @@ export function drawTrajectoryAndUncertaintySection(
   drawExplanationBox(
     c,
     "Epistemic & Temporal Methodological Note",
-    `Empirical coverage tracks the share of the 16 continuous ontology parameters anchored directly by weak-signal corpus feeds or multi-ASI ecosystem couplings rather than unanchored priors. Transition regimes in scope: ${regimeSummary}.`
+    `Empirical coverage weights signal-anchored inputs at 1.0 and simulated ecosystem-derived inputs at 0.7. Controlled scenarios have zero empirical coverage by design. Transition regimes in scope: ${regimeSummary}.`
   );
 }

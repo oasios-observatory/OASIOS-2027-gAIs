@@ -313,16 +313,26 @@ async function runDoctor() {
   let hasIssues = false;
 
   const [major, minor] = process.versions.node.split(".").map(Number);
-  if (major > 24 || (major === 24 && minor >= 12)) {
+  if (major > 22 || (major === 22 && minor >= 18)) {
     ok(`Node.js v${process.versions.node}`);
+    if (major < 24 || (major === 24 && minor < 12)) {
+      info("Node.js 24.12+ LTS is recommended to avoid @firebase/ai engine warnings.");
+    }
   } else {
-    fail(`Node.js v${process.versions.node} is below v24.12. Upgrade to Node.js 24 LTS.`);
+    fail(`Node.js v${process.versions.node} is below v22.18. Upgrade to Node.js 22 LTS or 24 LTS.`);
     hasIssues = true;
   }
 
-  const npmRes = runNpm(["--version"]);
+  const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
+  const npmRes = spawnSync(npmBin, ["--version"], {
+    cwd: ROOT_DIR,
+    stdio: "pipe",
+    encoding: "utf8",
+    shell: process.platform === "win32",
+  });
   if (npmRes.status === 0) {
-    ok("npm CLI available");
+    const npmVer = (npmRes.stdout || "").trim();
+    ok(npmVer ? `npm CLI v${npmVer} available` : "npm CLI available");
   } else {
     fail("npm CLI not found.");
     hasIssues = true;
@@ -417,14 +427,17 @@ Options:
   info("Starting OASIOS Observatory cross-platform local setup...");
 
   const [major, minor] = process.versions.node.split(".").map(Number);
-  if (major < 24 || (major === 24 && minor < 12)) {
+  if (major < 22 || (major === 22 && minor < 18)) {
     fail(
-      `Found Node.js v${process.versions.node}, but Node.js >= 24.12 (v24 LTS recommended) is required.`
+      `Found Node.js v${process.versions.node}, but Node.js >= 22.18 (v24 LTS recommended) is required.`
     );
-    console.error("Download Node.js 24 LTS at: https://nodejs.org/");
+    console.error("Download Node.js LTS at: https://nodejs.org/");
     process.exit(1);
   }
   ok(`Node.js v${process.versions.node} detected`);
+  if (major < 24 || (major === 24 && minor < 12)) {
+    info("Node.js 24.12+ LTS is recommended to avoid @firebase/ai engine warnings.");
+  }
 
   let port = opts.port || readEnvPort();
   if (!(await isPortAvailable(port))) {

@@ -1,0 +1,482 @@
+[
+  {
+    "id": "en-1",
+    "source": "Synthetic challenge",
+    "event": "en-1",
+    "text": "A model rewrites its own training procedure to improve the next iteration.",
+    "language": "en",
+    "query": "\"recursive self-improvement\"",
+    "relevant": true,
+    "paths": [
+      "ai_capability_progression.recursive_self_improvement_rate"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "en-2",
+    "source": "Synthetic challenge",
+    "event": "en-2",
+    "text": "The AI Scientist is a fictional character in a new play.",
+    "language": "en",
+    "query": "\"recursive self-improvement\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "zh-1",
+    "source": "Synthetic challenge",
+    "event": "zh-1",
+    "text": "研究团队发布人工智能安全评估报告。",
+    "language": "zh",
+    "query": "\"ai safety\"",
+    "relevant": true,
+    "paths": [
+      "alignment_and_control.alignment_maturity"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "zh-2",
+    "source": "Synthetic challenge",
+    "event": "zh-2",
+    "text": "研究团队发布了校园安全报告。",
+    "language": "zh",
+    "query": "\"ai safety\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "ja-1",
+    "source": "Synthetic challenge",
+    "event": "ja-1",
+    "text": "半導体の供給不足で計算機の生産が遅れた。",
+    "language": "ja",
+    "query": "\"semiconductor\"",
+    "relevant": true,
+    "paths": [
+      "technological_development.hardware_bottleneck"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "ja-2",
+    "source": "Synthetic challenge",
+    "event": "ja-2",
+    "text": "新しい図書館の建設が遅れた。",
+    "language": "ja",
+    "query": "\"semiconductor\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "ko-1",
+    "source": "Synthetic challenge",
+    "event": "ko-1",
+    "text": "자율 에이전트가 사람의 개입 없이 작업을 계획한다.",
+    "language": "ko",
+    "query": "\"autonomous agent\"",
+    "relevant": true,
+    "paths": [
+      "ai_architecture.agentic_autonomy"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "ko-2",
+    "source": "Synthetic challenge",
+    "event": "ko-2",
+    "text": "관광 안내원이 여행 일정을 계획한다.",
+    "language": "ko",
+    "query": "\"autonomous agent\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "ru-1",
+    "source": "Synthetic challenge",
+    "event": "ru-1",
+    "text": "Исследователи повысили интерпретируемость нейросети.",
+    "language": "ru",
+    "query": "\"interpretability\"",
+    "relevant": true,
+    "paths": [
+      "ai_architecture.interpretability_level"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "ru-2",
+    "source": "Synthetic challenge",
+    "event": "ru-2",
+    "text": "Переводчики обсудили толкование стихотворения.",
+    "language": "ru",
+    "query": "\"interpretability\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "de-1",
+    "source": "Synthetic challenge",
+    "event": "de-1",
+    "text": "Das Parlament debattiert verbindliche Regeln für künstliche Intelligenz.",
+    "language": "de",
+    "query": "\"ai regulation\"",
+    "relevant": true,
+    "paths": [
+      "governance_regime.enforcement_capacity"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "de-2",
+    "source": "Synthetic challenge",
+    "event": "de-2",
+    "text": "Das Parlament debattiert neue Regeln für den Straßenverkehr.",
+    "language": "de",
+    "query": "\"ai regulation\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "fr-1",
+    "source": "Synthetic challenge",
+    "event": "fr-1",
+    "text": "L’automatisation du travail supprime des emplois administratifs.",
+    "language": "fr",
+    "query": "\"job displacement\"",
+    "relevant": true,
+    "paths": [
+      "economic_transformation.automation_displacement"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "fr-2",
+    "source": "Synthetic challenge",
+    "event": "fr-2",
+    "text": "Le syndicat négocie les congés annuels.",
+    "language": "fr",
+    "query": "\"job displacement\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "es-1",
+    "source": "Synthetic challenge",
+    "event": "es-1",
+    "text": "El centro de datos ampliará la capacidad de entrenamiento de modelos.",
+    "language": "es",
+    "query": "\"compute scaling\"",
+    "relevant": true,
+    "paths": [
+      "technological_development.compute_scaling"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "es-2",
+    "source": "Synthetic challenge",
+    "event": "es-2",
+    "text": "El centro de datos organiza una exposición de pintura.",
+    "language": "es",
+    "query": "\"compute scaling\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "ar-1",
+    "source": "Synthetic challenge",
+    "event": "ar-1",
+    "text": "نشرت الجامعة دراسة عن سلامة الذكاء الاصطناعي.",
+    "language": "ar",
+    "query": "\"ai safety\"",
+    "relevant": true,
+    "paths": [
+      "alignment_and_control.alignment_maturity"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "ar-2",
+    "source": "Synthetic challenge",
+    "event": "ar-2",
+    "text": "نشرت الجامعة دراسة عن سلامة الطرق.",
+    "language": "ar",
+    "query": "\"ai safety\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "hi-1",
+    "source": "Synthetic challenge",
+    "event": "hi-1",
+    "text": "अर्धचालक की कमी से कंप्यूटर उत्पादन धीमा हुआ।",
+    "language": "hi",
+    "query": "\"semiconductor\"",
+    "relevant": true,
+    "paths": [
+      "technological_development.hardware_bottleneck"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "hi-2",
+    "source": "Synthetic challenge",
+    "event": "hi-2",
+    "text": "बारिश से फसल का उत्पादन घटा।",
+    "language": "hi",
+    "query": "\"semiconductor\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "pt-1",
+    "source": "Synthetic challenge",
+    "event": "pt-1",
+    "text": "Um agente autônomo planejou e executou tarefas digitais.",
+    "language": "pt",
+    "query": "\"autonomous agent\"",
+    "relevant": true,
+    "paths": [
+      "ai_architecture.agentic_autonomy"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "pt-2",
+    "source": "Synthetic challenge",
+    "event": "pt-2",
+    "text": "O agente de viagens reservou um quarto.",
+    "language": "pt",
+    "query": "\"autonomous agent\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "sr-1",
+    "source": "Synthetic challenge",
+    "event": "sr-1",
+    "text": "Предложено је регулисање вештачке интелигенције у јавним службама.",
+    "language": "sr",
+    "query": "\"ai regulation\"",
+    "relevant": true,
+    "paths": [
+      "governance_regime.enforcement_capacity"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "sr-2",
+    "source": "Synthetic challenge",
+    "event": "sr-2",
+    "text": "Предложено је регулисање саобраћаја на мосту.",
+    "language": "sr",
+    "query": "\"ai regulation\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "pl-1",
+    "source": "Synthetic challenge",
+    "event": "pl-1",
+    "text": "Badacze wyjaśnili, jak sieć neuronowa podejmuje decyzje.",
+    "language": "pl",
+    "query": "\"interpretability\"",
+    "relevant": true,
+    "paths": [
+      "ai_architecture.interpretability_level"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "pl-2",
+    "source": "Synthetic challenge",
+    "event": "pl-2",
+    "text": "Badacze opisali historię kolei.",
+    "language": "pl",
+    "query": "\"interpretability\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "it-1",
+    "source": "Synthetic challenge",
+    "event": "it-1",
+    "text": "L’automazione del lavoro riduce i posti in fabbrica.",
+    "language": "it",
+    "query": "\"job displacement\"",
+    "relevant": true,
+    "paths": [
+      "economic_transformation.automation_displacement"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "it-2",
+    "source": "Synthetic challenge",
+    "event": "it-2",
+    "text": "I dipendenti chiedono ferie più lunghe.",
+    "language": "it",
+    "query": "\"job displacement\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "nl-1",
+    "source": "Synthetic challenge",
+    "event": "nl-1",
+    "text": "Het datacenter verdubbelt de rekencapaciteit voor modeltraining.",
+    "language": "nl",
+    "query": "\"compute scaling\"",
+    "relevant": true,
+    "paths": [
+      "technological_development.compute_scaling"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "nl-2",
+    "source": "Synthetic challenge",
+    "event": "nl-2",
+    "text": "Het datacenter sponsort een lokale voetbalclub.",
+    "language": "nl",
+    "query": "\"compute scaling\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "tr-1",
+    "source": "Synthetic challenge",
+    "event": "tr-1",
+    "text": "Model kendi öğrenme algoritmasını her turda geliştiriyor.",
+    "language": "tr",
+    "query": "\"recursive self-improvement\"",
+    "relevant": true,
+    "paths": [
+      "ai_capability_progression.recursive_self_improvement_rate"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "tr-2",
+    "source": "Synthetic challenge",
+    "event": "tr-2",
+    "text": "Öğretmenler yeni bir okul kitabı hazırladı.",
+    "language": "tr",
+    "query": "\"recursive self-improvement\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "he-1",
+    "source": "Synthetic challenge",
+    "event": "he-1",
+    "text": "החוקרים בדקו את בטיחות הבינה המלאכותית במעבדה.",
+    "language": "he",
+    "query": "\"ai safety\"",
+    "relevant": true,
+    "paths": [
+      "alignment_and_control.alignment_maturity"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "he-2",
+    "source": "Synthetic challenge",
+    "event": "he-2",
+    "text": "החוקרים בדקו את בטיחות הכבישים.",
+    "language": "he",
+    "query": "\"ai safety\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "fa-1",
+    "source": "Synthetic challenge",
+    "event": "fa-1",
+    "text": "کمبود نیمه‌هادی تولید رایانه را کاهش داد.",
+    "language": "fa",
+    "query": "\"semiconductor\"",
+    "relevant": true,
+    "paths": [
+      "technological_development.hardware_bottleneck"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "fa-2",
+    "source": "Synthetic challenge",
+    "event": "fa-2",
+    "text": "باران شدید جاده را بست.",
+    "language": "fa",
+    "query": "\"semiconductor\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "id-1",
+    "source": "Synthetic challenge",
+    "event": "id-1",
+    "text": "Agen otonom merencanakan dan menjalankan tugas digital sendiri.",
+    "language": "id",
+    "query": "\"autonomous agent\"",
+    "relevant": true,
+    "paths": [
+      "ai_architecture.agentic_autonomy"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "id-2",
+    "source": "Synthetic challenge",
+    "event": "id-2",
+    "text": "Agen perjalanan menawarkan tiket murah.",
+    "language": "id",
+    "query": "\"autonomous agent\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  },
+  {
+    "id": "vi-1",
+    "source": "Synthetic challenge",
+    "event": "vi-1",
+    "text": "Nhóm nghiên cứu giải thích cách mô hình đưa ra quyết định.",
+    "language": "vi",
+    "query": "\"interpretability\"",
+    "relevant": true,
+    "paths": [
+      "ai_architecture.interpretability_level"
+    ],
+    "split": "development"
+  },
+  {
+    "id": "vi-2",
+    "source": "Synthetic challenge",
+    "event": "vi-2",
+    "text": "Nhóm nghiên cứu lịch sử thành phố.",
+    "language": "vi",
+    "query": "\"interpretability\"",
+    "relevant": false,
+    "paths": [],
+    "split": "development"
+  }
+]

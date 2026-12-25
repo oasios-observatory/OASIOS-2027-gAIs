@@ -852,3 +852,190 @@ test("lineage is advisory except complete duplicates, unrelated rates count uniq
  assert.equal(many.colliding_pairs_truncated,true);
  assert.equal(many.metrics.boilerplate_scenarios,16);
 });
+
+test("cross-experiment deterministic template pairs with distinct parameters track template_overlap without blocking", () => {
+  const seed = JSON.parse(fs.readFileSync("data/seed/oasios_store.json", "utf8"));
+  const base: ScenarioRecord = seed.scenarios[0];
+  const makeCross = (id: string, expId: string, horizon: number, altSummary: string): ScenarioRecord => {
+    const sc = structuredClone(base);
+    sc.id = id;
+    sc.experiment_id = expId;
+    sc.model_name = "oasios-deterministic-template-v2";
+    sc.parent_scenario_ids = [];
+    sc.structured_data.ai_capability_progression.horizon_years = horizon;
+    sc.assembled_data.scenario.executive_summary = altSummary;
+    // Also vary one additional section so similarity is below the 0.98 near-duplicate floor
+    // while keeping >= 3 sections overlapping (> 0.6) to exercise cross-experiment detection.
+    sc.assembled_data.scenario.implications.alignment =
+      horizon < 10
+        ? "Short-horizon safety evaluations focus on rapid containment benchmarks, runtime telemetry probes, and automated shutdown verification gates across frontier clusters."
+        : "Long-horizon institutional alignment governance emphasizes multi-decade interpretability auditing, international treaty verification, and durable human oversight compacts.";
+    return sc;
+  };
+  const a = makeCross(
+    "tmpl-a",
+    "exp-1",
+    6,
+    "Autonomous semiconductor consortia accelerate wafer lithography cycles across continental fabrication corridors under multilateral export tracking.",
+  );
+  const b = makeCross(
+    "tmpl-b",
+    "exp-2",
+    18,
+    "Decentralized photonic research guilds coordinate open inference standards through regional energy cooperatives and civic audit tribunals.",
+  );
+
+  const gate = evaluateDiagnosticGate({ scope: "report", scenarios: [a, b] });
+  assert.equal(gate.publication_state, "cleared");
+  assert.equal(gate.metrics.unrelated_boilerplate_rate_pct, 0);
+  assert.equal(gate.metrics.boilerplate_scenarios, 0);
+  assert.equal(gate.metrics.template_overlap_scenarios, 2);
+  assert.equal(gate.metrics.template_overlap_rate_pct, 100);
+  assert.equal(gate.metrics.boilerplate_breakdown?.pairs.template_overlap_pairs, 1);
+  assert.equal(gate.metrics.boilerplate_breakdown?.pairs.unrelated_pairs, 0);
+  assert.equal(gate.colliding_pairs_total, 1);
+  assert.equal(gate.colliding_pairs?.[0].template_overlap, true);
+  assert.equal(gate.colliding_pairs?.[0].contributes_to_hard_gate, false);
+  assert.ok(!gate.blocking_reasons.some((r) => r.code === "BOILERPLATE_RATE_EXCEEDED"));
+});
+
+test("exact and near-identical (>= 0.98) pairs always trigger DUPLICATE_NARRATIVE across models and ancestry", () => {
+  const seed = JSON.parse(fs.readFileSync("data/seed/oasios_store.json", "utf8"));
+  const base: ScenarioRecord = seed.scenarios[0];
+
+  const a = structuredClone(base);
+  a.id = "dup-a";
+  a.experiment_id = "exp-1";
+  a.model_name = "oasios-deterministic-template-v2";
+  a.parent_scenario_ids = [];
+  a.structured_data.ai_capability_progression.horizon_years = 5;
+
+  const b = structuredClone(base);
+  b.id = "dup-b";
+  b.experiment_id = "exp-2";
+  b.model_name = "oasios-deterministic-template-v2";
+  b.parent_scenario_ids = [];
+  b.structured_data.ai_capability_progression.horizon_years = 25;
+  b.assembled_data.scenario.executive_summary += "!";
+
+  const nearGate = evaluateDiagnosticGate({ scope: "report", scenarios: [a, b] });
+  assert.equal(nearGate.publication_state, "blocked");
+  assert.ok(nearGate.blocking_reasons.some((r) => r.code === "DUPLICATE_NARRATIVE"));
+  assert.equal(nearGate.colliding_pairs?.[0].near_duplicate, true);
+  assert.equal(nearGate.colliding_pairs?.[0].contributes_to_hard_gate, true);
+
+  // Also blocks for LLM parent-child exact duplicates across experiments
+  const c = structuredClone(base);
+  c.id = "dup-c";
+  c.experiment_id = "exp-3";
+  c.model_name = "llama3.1:8b";
+  c.parent_scenario_ids = ["dup-a"];
+  const exactLlmGate = evaluateDiagnosticGate({ scope: "report", scenarios: [a, c] });
+  assert.equal(exactLlmGate.publication_state, "blocked");
+  assert.ok(exactLlmGate.blocking_reasons.some((r) => r.code === "DUPLICATE_NARRATIVE"));
+  assert.equal(exactLlmGate.colliding_pairs?.[0].exact_duplicate, true);
+});
+
+test("intra-experiment template, cross-experiment LLM, and identical-parameter template collisions still block", () => {
+  const seed = JSON.parse(fs.readFileSync("data/seed/oasios_store.json", "utf8"));
+  const base: ScenarioRecord = seed.scenarios[0];
+  const makePair = (
+    expB: string,
+    modelA: string,
+    modelB: string,
+    horizonB: number,
+  ): [ScenarioRecord, ScenarioRecord] => {
+    const a = structuredClone(base);
+    a.id = "blk-a";
+    a.experiment_id = "exp-1";
+    a.model_name = modelA;
+    a.parent_scenario_ids = [];
+    a.assembled_data.scenario.executive_summary =
+      "Autonomous semiconductor consortia accelerate wafer lithography cycles across continental fabrication corridors under multilateral export tracking.";
+    const b = structuredClone(base);
+    b.id = "blk-b";
+    b.experiment_id = expB;
+    b.model_name = modelB;
+    b.parent_scenario_ids = [];
+    b.structured_data.ai_capability_progression.horizon_years = horizonB;
+    b.assembled_data.scenario.executive_summary =
+      "Decentralized photonic research guilds coordinate open inference standards through regional energy cooperatives and civic audit tribunals.";
+    b.assembled_data.scenario.implications.alignment =
+      "Long-horizon institutional alignment governance emphasizes multi-decade interpretability auditing, international treaty verification, and durable human oversight compacts.";
+    return [a, b];
+  };
+
+  // 1. Intra-experiment deterministic template collision
+  const intra = evaluateDiagnosticGate({
+    scope: "report",
+    scenarios: makePair("exp-1", "oasios-deterministic-template-v2", "oasios-deterministic-template-v2", 18),
+  });
+  assert.equal(intra.publication_state, "blocked");
+  assert.ok(intra.blocking_reasons.some((r) => r.code === "BOILERPLATE_RATE_EXCEEDED"));
+
+  // 2. Cross-experiment LLM collision (even with distinct parameters)
+  const crossLlm = evaluateDiagnosticGate({
+    scope: "report",
+    scenarios: makePair("exp-2", "gemma3:4b", "gemma3:4b", 18),
+  });
+  assert.equal(crossLlm.publication_state, "blocked");
+  assert.ok(crossLlm.blocking_reasons.some((r) => r.code === "BOILERPLATE_RATE_EXCEEDED"));
+
+  // 3. Cross-experiment deterministic template collision with IDENTICAL 30D parameters
+  const identicalParams = evaluateDiagnosticGate({
+    scope: "report",
+    scenarios: makePair(
+      "exp-2",
+      "oasios-deterministic-template-v2",
+      "oasios-deterministic-template-v2",
+      base.structured_data.ai_capability_progression.horizon_years,
+    ),
+  });
+  assert.equal(identicalParams.publication_state, "blocked");
+  assert.ok(identicalParams.blocking_reasons.some((r) => r.code === "BOILERPLATE_RATE_EXCEEDED"));
+});
+
+test("recovery_hint and resample_recommended match the actual blocking reason", () => {
+  const seed = JSON.parse(fs.readFileSync("data/seed/oasios_store.json", "utf8"));
+  const base: ScenarioRecord = seed.scenarios[0];
+
+  // Evidence-healthy cohort blocked ONLY by cross-experiment LLM boilerplate (not n_eff or top1)
+  const a = structuredClone(base);
+  a.id = "rh-a";
+  a.experiment_id = "exp-1";
+  a.generation_method = "evidence_based";
+  a.model_name = "gemma3:4b";
+  a.parent_scenario_ids = [];
+  a.assembled_data.scenario.executive_summary =
+    "Autonomous semiconductor consortia accelerate wafer lithography cycles across continental fabrication corridors under multilateral export tracking.";
+
+  const b = structuredClone(base);
+  b.id = "rh-b";
+  b.experiment_id = "exp-2";
+  b.generation_method = "evidence_based";
+  b.model_name = "gemma3:4b";
+  b.parent_scenario_ids = [];
+  b.structured_data.ai_capability_progression.horizon_years = 22;
+  b.assembled_data.scenario.executive_summary =
+    "Decentralized photonic research guilds coordinate open inference standards through regional energy cooperatives and civic audit tribunals.";
+  b.assembled_data.scenario.implications.alignment =
+    "Long-horizon institutional alignment governance emphasizes multi-decade interpretability auditing, international treaty verification, and durable human oversight compacts.";
+
+  const bpOnly = evaluateDiagnosticGate({ scope: "report", scenarios: [a, b] });
+  assert.equal(bpOnly.publication_state, "blocked");
+  assert.equal(bpOnly.resample_recommended, false);
+  assert.ok(bpOnly.recovery_hint);
+  assert.ok(!/re-sample/i.test(bpOnly.recovery_hint));
+  assert.ok(/ollama|per experiment|deduplicate/i.test(bpOnly.recovery_hint));
+
+  // Duplicate narrative only -> points to Gate & Collisions cleanup, not re-sampling
+  const c = structuredClone(a);
+  c.id = "rh-c";
+  c.experiment_id = "exp-3";
+  const dupOnly = evaluateDiagnosticGate({ scope: "report", scenarios: [a, c] });
+  assert.equal(dupOnly.resample_recommended, false);
+  assert.ok(dupOnly.recovery_hint);
+  assert.ok(!/re-sample/i.test(dupOnly.recovery_hint));
+  assert.ok(/duplicate/i.test(dupOnly.recovery_hint));
+});
+

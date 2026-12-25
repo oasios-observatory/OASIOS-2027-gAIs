@@ -1,3 +1,4 @@
+import { summarizeDirections, type Contribution, type ParameterTrace } from "./evidenceTrace.ts";
 import {
   getSourceGovernance,
   getSourceReviewWeightMultiplier,
@@ -373,6 +374,7 @@ export interface EvidenceOptions {
 }
 
 export interface EvidenceAccumulationSummary {
+  parameter_trace?: ParameterTrace[];
   scheme: "bounded_bayesian_log_odds_v1";
   log_odds_cap: number;
   evidence_weight: number;
@@ -740,6 +742,7 @@ export function generateEvidenceParameters(
   const independenceGroups = new Set<string>();
   const distinctClasses = new Set<string>();
 
+  const trace = new Map<string, Contribution[]>();
   const cueTextParts: string[] = [];
 
   for (const sig of selected) {
@@ -788,6 +791,18 @@ export function generateEvidenceParameters(
 
       const sign = dir === "positive" ? 1 : dir === "negative" ? -1 : 0;
       const effWeight = sigWeight * bootstrapFactor * Math.max(0.1, ann.strength) * weightFactor;
+
+      const path = ann.dimension === "horizon_years" ? "ai_capability_progression.horizon_years"
+        : ann.dimension === "productivity_multiplier" ? "economic_transformation.productivity_multiplier"
+        : `${ann.section}.${ann.dimension}`;
+      const contributions = trace.get(path) ?? [];
+      contributions.push({
+        signal_id: sig.id, title: sig.title, source: sig.source_name,
+        independence_group: gov.independence_group, direction: dir,
+        weight: sign === 0 ? 0 : effWeight,
+        rationale: dir === ann.direction ? ann.rationale : "Arms-control safeguard applied. " + ann.rationale,
+      });
+      trace.set(path, contributions);
 
       if (ann.dimension === "horizon_years") {
         if (sign !== 0) {
@@ -1219,6 +1234,18 @@ export function generateEvidenceParameters(
       distinct_classifications: distinctClasses.size,
       distinct_independence_groups: independenceGroups.size,
       dimension_summaries: dimensionSummaries,
+      parameter_trace: UNIT_FLOAT_PATHS.concat([
+        ["ai_capability_progression", "horizon_years"],
+        ["economic_transformation", "productivity_multiplier"],
+      ]).map(([section, field]) => {
+        const path = `${section}.${field}`;
+        const contributions = trace.get(path) ?? [];
+        return {
+          path, contributions, ...summarizeDirections(contributions),
+          prior: Number((priorParams[section] as Record<string, unknown>)[field]),
+          applied: Number((params[section] as Record<string, unknown>)[field]),
+        };
+      }),
     },
   };
 }

@@ -1,4 +1,20 @@
 # OASIOS Observatory
+[Milestone 0.9.4 · Prospective registry, forecast evaluation and multilingual audit](docs/evaluation-0.9.4.md)
+
+[Milestone 0.9.3 · Research methods and parameter audit](docs/methodology-0.9.3.md)
+
+[Version 0.9 · Historical backtests, reviewer adjudication and benchmark releases](docs/independent-evaluation.md)
+
+[Version 0.8 · Portable research packages, SQLite archive and offline replay](docs/research-packages.md)
+
+[Version 0.7 · Navigation, dashboard and trajectory comparison](docs/workflow-guide.md)
+
+[Version 0.6 · Model robustness and reproducible sensitivity studies](docs/model-robustness.md)
+
+[Version 0.5 · Evidence review and multilingual benchmarking](docs/empirical-foundations.md)
+
+[Version 0.4 · Research integrity and manifest verification](docs/research-integrity.md)
+
 [Global Signal Intelligence guide](docs/global-intelligence.md)
 
 ## Open Artificial Superintelligence Ontologies and Scenarios Observatory
@@ -334,7 +350,7 @@ oasios-observatory/
 │   └── __tests__/                   # Automated backend, modeling, and security tests
 │
 ├── src/
-│   ├── App.tsx                      # Workflow navigation for Home, Generate, Inspect, Analyze and Output
+│   ├── App.tsx                      # Six research workspaces with backward-compatible routes
 │   ├── firebase.ts                  # Optional Firebase Auth + Firestore initialization
 │   ├── types.ts
 │   ├── components/                  # Workspace tabs (incl. ControlledScenarioTab), SimulationLabPanel, TimeSeriesResearchPanel, MultiAsiTopology
@@ -464,7 +480,7 @@ oasios uninstall  # Remove launcher & services (add --purge to remove data)
 1. **Install Node.js >= 24.12** (`>= 24.12` if running `npm run test:rules`) from https://nodejs.org/
 2. **Install & configure**:
    ```bash
-   npm install
+   npm ci
    cp .env.example .env    # Windows PowerShell: Copy-Item .env.example .env
    npm run build
    ```
@@ -550,13 +566,13 @@ Scenario generation and scenario evaluation are treated as distinct processes, a
 
 **Development Stage:** Active full-stack TypeScript implementation.
 
-All five pipelines (`speculative`, `evidence_based` via `bounded_bayesian_log_odds_v1`, NSGA-II `genetic` evolution, 2–12 actor `multi_asi` synthesis, and statistically isolated `controlled` exploration with locked parameters, 6 extreme presets, and A → B linear interpolation), along with Draft-07 schema parity checks, 3-stage semantic/consistency validation with targeted repair, diagnostic publication gates, temporal trajectories, uncertainty quantification, structured wildcard branching, cross-feed event clustering, interactive 30D scenario & 8D signal phase-space visualizations, Simulation Lab & Time-Series Research panels, PDF/HTML reporting, duplicate-checked database export/import merge, **Local-First** IndexedDB/JSON persistence, optional Ollama LLM synthesis, and opt-in Firestore Cloud Sync are implemented and covered by **174 automated tests** (174 passing, 0 `todo`; 18/18 negative controls detected) via `npm test` across 22 backend test files (`server/__tests__/`) and 3 frontend test files (`src/__tests__/`), plus Firestore emulator security-rule tests (`npm run test:rules`).
+All five pipelines (`speculative`, `evidence_based` via `bounded_bayesian_log_odds_v1`, NSGA-II `genetic` evolution, 2–12 actor `multi_asi` synthesis, and statistically isolated `controlled` exploration with locked parameters, 11 versioned canonical presets, One-Factor Ladder, Paired A/B Diff, and A → B linear interpolation), along with Draft-07 schema parity checks, 3-stage semantic/consistency validation with targeted repair, diagnostic publication gates, temporal trajectories, uncertainty quantification, structured wildcard branching, cross-feed event clustering, interactive 30D scenario & 8D signal phase-space visualizations, Simulation Lab & Time-Series Research panels, lazy-loaded tab bundles, PDF/HTML reporting, duplicate-checked database export/import merge, versioned Discovery JSON backup/import, **Local-First** IndexedDB v2 per-record & Discovery persistence (with automatic legacy migration), optional Ollama LLM synthesis, opt-in Firestore Cloud Sync (controls consolidated inside Database & Storage), and `TRUST_PROXY`-gated forwarded-host origin checks are implemented and covered by **198 automated tests** (198 passing, 0 `todo`; 18/18 negative controls detected) via `npm test` across 26 backend test files (`server/__tests__/`) and 6 frontend test files (`src/__tests__/`), plus Firestore emulator security-rule tests (`npm run test:rules`).
 
 ---
 
 # 14. License & Attribution
 
-**Author:** Mikhail Bukhtoyarov  
+**Author:** OASIOS team  
 **License:** MIT (`Copyright (c) 2026 Mikhail Bukhtoyarov`, see [LICENSE](LICENSE))
 
 ---
@@ -567,3 +583,14 @@ All five pipelines (`speculative`, `evidence_based` via `bounded_bayesian_log_od
 Use one server process per data directory. The API waits for the background writer before confirming JSON responses. The worker writes a full JSON snapshot and atomically replaces the previous file. Large databases still require memory for a copy and disk space for a temporary snapshot.
 
 If startup rejects the database or the API returns a storage error, stop the server and copy data/processed/oasios_store.json to a safe location. Check disk space and permissions. Restore a verified backup if the file is damaged, then restart. A missing file initializes from seed data. An empty experiments array is valid. Keep independent backups before upgrades.
+
+### Inspect or copy a server snapshot
+
+Run the first command for a read-only inventory and relationship check. The second creates a new private copy and verifies its bytes. Supply a fresh filename each time.
+
+```bash
+npm run snapshot -- data/processed/oasios_store.json
+npm run snapshot -- data/processed/oasios_store.json data/backups/before-upgrade.json
+```
+
+Stop writers first for a consistent recovery point. The copy requires hard-link support in the destination directory. Keep independent off-machine backups. See the [0.9.2 technical audit](docs/technical-0.9.2.md) for scope and limitations.

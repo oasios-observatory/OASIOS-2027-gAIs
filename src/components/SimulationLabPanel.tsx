@@ -1,3 +1,4 @@
+import { RobustnessPanel } from "./RobustnessPanel";
 import {saveArtifact,readArtifact} from "../utils/artifacts";
 import {getParameterLabel} from "../utils/parameterLabels";
 import { useEffect, useState } from "react";
@@ -830,6 +831,7 @@ export function SimulationLabPanel({
 
   return (
     <div className="space-y-6">
+      <RobustnessPanel download={triggerFileDownload} />
       {/* Controls & Methodological Framing */}
       <div className="rounded-lg border border-slate-200 bg-white p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">

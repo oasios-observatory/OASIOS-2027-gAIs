@@ -495,3 +495,34 @@ test("weak-signal cues directly condition categorical governance, geopolitical, 
   );
 });
 
+
+test("numeric trace reconciles opposing directional mass and applied values without changing draws", async () => {
+  const signals = [
+    makeSignal({ title: "Deceptive Alignment and Sandbagging Failures in Frontier Agents",
+      content: "Red-teaming benchmarks document alignment failure, scheming, reward hacking, and oversight evasion across frontier reasoning models.",
+      source_name: "alignment_forum" }),
+    makeSignal({ title: "Mechanistic Interpretability Probes for Detecting Scheming in LLMs",
+      content: "Sparse autoencoder oversight and formal verification improve interpretability and alignment verification in recursive agents.",
+      source_name: "arxiv" }),
+  ];
+  const out = generateEvidenceParameters(signals, 500, {max_signals: 2});
+  const trace = out.evidenceSummary.parameter_trace!;
+  assert.equal(trace.length, 15);
+  for (const row of trace) {
+    const [section,field] = row.path.split(".");
+    assert.equal(row.applied, (out.parameters[section as keyof typeof out.parameters] as Record<string,unknown>)[field]);
+    const summary = out.evidenceSummary.dimension_summaries[row.path];
+    if (summary) {
+      assert.equal(Math.round(row.positive_mass*10000)/10000,summary.positive_mass);
+      assert.equal(Math.round(row.negative_mass*10000)/10000,summary.negative_mass);
+    }
+    if (!row.contributions.length) assert.equal(row.disagreement, null);
+  }
+  const alignment = trace.find(r=>r.path==="alignment_and_control.alignment_maturity")!;
+  assert.ok(alignment.positive_mass > 0 && alignment.negative_mass > 0);
+  assert.ok(alignment.disagreement && alignment.disagreement <= 1);
+  assert.deepEqual(new Set(alignment.contributions.map(c=>c.signal_id)),new Set(signals.map(s=>s.id)));
+  const run = await executeExperimentStateless({name:"trace", generation_method:"evidence_based", signals, count:1, random_seed:500, use_ollama:false});
+  assert.deepEqual(run.scenarios[0].assembled_data.provenance.parameter_trace,
+    (run.parameterSets[0].generation_metadata.evidence_summary as typeof out.evidenceSummary).parameter_trace);
+});

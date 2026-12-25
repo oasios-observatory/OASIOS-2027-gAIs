@@ -1,3 +1,7 @@
+import { DiscoveryScoring } from "./DiscoveryScoring";
+import { benchmarkQuerySupported, reviewPacket } from "../utils/discoveryBenchmark";
+import { ReviewEditor, ReviewLedger } from "./EvidenceReview";
+import { reviewGroups, reviewKey, reviews } from "../utils/evidenceReview";
 import { useEffect, useState, useMemo, useRef } from "react";
 import {
   rank,
@@ -10,6 +14,16 @@ import {
 } from "../utils/discovery";
 import { go } from "../utils/workflow";
 import { getParameterLabel } from "../utils/parameterLabels";
+import {
+  buildDiscoveryBackup,
+  parseDiscoveryBackup,
+} from "../utils/discoveryBackup";
+import {
+  readDiscoveryDigest,
+  readDiscoveryState,
+  writeDiscoveryDigest,
+  writeDiscoveryState,
+} from "../services/discoveryStorage";
 type Watch = {
   query: string;
   source: string;
@@ -45,14 +59,8 @@ export function Discovery({
   scope: string;
   active: boolean;
 }) {
-  const key = "discovery-v1:" + scope;
-  const [state, set] = useState<State>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(key) || "null") ?? empty;
-    } catch {
-      return empty;
-    }
-  });
+  const [state, set] = useState<State>(empty);
+  const [hydratedScope, setHydratedScope] = useState<string | null>(null);
   const [neighbors, near] = useState<Record<string, string>>({});
   const [msg, status] = useState(""),
     [q, search] = useState(""),
@@ -71,13 +79,30 @@ export function Discovery({
     [hyp, hypothesis] = useState(""),
     [phase, stage] = useState("");
   const busy = useRef(false);
+  const importRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(state));
-    } catch {
-      status("Browser storage full. Export your results before leaving.");
-    }
-  }, [key, state]);
+    let cancelled = false;
+    setHydratedScope(null);
+    void readDiscoveryState<State>(scope, empty).then((res) => {
+      if (cancelled) return;
+      set(res.data ?? empty);
+      setHydratedScope(scope);
+      if (res.migrated) {
+        status("Migrated Discovery data from browser localStorage into IndexedDB.");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [scope]);
+  useEffect(() => {
+    if (hydratedScope !== scope) return;
+    void writeDiscoveryState(scope, state).then((backend) => {
+      if (backend === "memory") {
+        status("Browser storage full. Export your results before leaving.");
+      }
+    });
+  }, [hydratedScope, scope, state]);
   const docs = useMemo(
     () =>
       [...signals, ...state.docs].map((d) => ({
@@ -90,6 +115,9 @@ export function Discovery({
     () => (active ? rank(docs, q, date, state.links) : []),
     [active, docs, q, date, state.links],
   );
+  const claims = useMemo(() => active && hydratedScope === scope
+    ? reviewGroups(docs,state.notes,state.links).rows.map(g => g.items[0].review) : [],
+    [active, hydratedScope, scope, docs, state.notes, state.links]);
   const events = new Set<string>();
   const result = rows
     .filter(
@@ -263,32 +291,48 @@ export function Discovery({
       ),
     );
   }
-  function download() {
+  async function download() {
+    const digest = await readDiscoveryDigest<Record<string, unknown>>(scope);
+    const payload = buildDiscoveryBackup({
+      scope,
+      state,
+      digest,
+      query: q,
+      cutoff: date,
+      results: result.map((r) => ({
+        ...r,
+        set: undefined,
+        terms: undefined,
+      })),
+    });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
-      new Blob(
-        [
-          JSON.stringify(
-            {
-              state,
-              query: q,
-              cutoff: date,
-              results: result.map((r) => ({
-                ...r,
-                set: undefined,
-                terms: undefined,
-              })),
-            },
-            null,
-            2,
-          ),
-        ],
-        { type: "application/json" },
-      ),
+      new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
     );
-    a.download = "oasios-discovery.json";
+    a.download = "oasios-discovery-backup.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    status("Exported versioned Discovery backup (watchlists, notes, links, and digest).");
+  }
+  async function handleImport(file: File | undefined) {
+    if (!file) return;
+    try {
+      const raw = await file.text();
+      const restored = parseDiscoveryBackup(raw);
+      set(restored.state);
+      search(restored.query);
+      cut(restored.cutoff);
+      if (restored.digest) {
+        await writeDiscoveryDigest(scope, restored.digest);
+      }
+      status(
+        `Imported ${restored.schemaVersion} backup (${restored.state.docs.length} doc(s), ${restored.state.watch.length} watchlist(s)${restored.digest ? ", digest restored" : ""}).`,
+      );
+    } catch (err) {
+      status(err instanceof Error ? err.message : "Could not import discovery backup.");
+    } finally {
+      if (importRef.current) importRef.current.value = "";
+    }
   }
   const stages = [
     "Collected",
@@ -320,6 +364,8 @@ export function Discovery({
           "Global atlas",
           "Emerging topics",
           "Hypotheses",
+          "Parameter evidence",
+          "Benchmark",
           "Replay",
         ].map((t) => (
           <button
@@ -332,38 +378,46 @@ export function Discovery({
         ))}
         <button
           onClick={() => {
-            try {
-              localStorage.setItem(
-                "digest:" + scope,
-                JSON.stringify({
-                  date: new Date().toISOString(),
-                  query: q,
-                  metrics,
-                  top: top.map((r) => [
-                    r.d.title,
-                    r.lang,
-                    r.priority,
-                    r.d.confidence_score,
-                    state.notes[r.d.id]?.stage || "Collected",
-                  ]),
-                  pairs: [...pairs].sort((a, b) => b[1] - a[1]).slice(0, 6),
-                  watch: state.watch.map((w) => [
-                    w.source,
-                    w.query,
-                    w.hours || "Manual",
-                  ]),
-                  log: state.log.slice(0, 4),
-                }),
-              );
-              status("Saved for Signal Intelligence Digest and Deep Dive");
-            } catch {
-              status("Storage unavailable");
-            }
+            void writeDiscoveryDigest(scope, {
+              date: new Date().toISOString(),
+              query: q,
+              metrics,
+              top: top.map((r) => [
+                r.d.title,
+                r.lang,
+                r.priority,
+                r.d.confidence_score,
+                state.notes[r.d.id]?.stage || "Collected",
+              ]),
+              pairs: [...pairs].sort((a, b) => b[1] - a[1]).slice(0, 6),
+              watch: state.watch.map((w) => [
+                w.source,
+                w.query,
+                w.hours || "Manual",
+              ]),
+              log: state.log.slice(0, 4),
+            }).then((backend) => {
+              if (backend === "memory") {
+                status("Storage unavailable");
+              } else {
+                status("Saved for Signal Intelligence Digest and Deep Dive");
+              }
+            });
           }}
         >
           Save digest snapshot
         </button>
-        <button onClick={download}>Export JSON</button>
+        <button onClick={() => void download()}>Export JSON</button>
+        <button type="button" onClick={() => importRef.current?.click()}>
+          Import JSON
+        </button>
+        <input
+          ref={importRef}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          onChange={(e) => void handleImport(e.target.files?.[0])}
+        />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <input
@@ -606,6 +660,33 @@ export function Discovery({
               : "Insufficient judgments for precision@10"}
           </p>
         </div>
+      )}
+      {tab === "Benchmark" && (
+        <section className="space-y-3 rounded-lg border p-4">
+          <h3>Multilingual discovery benchmark</h3>
+          <p>Enter a topic query above. Quote multiword concepts. Export all {rows.length} documents through the selected cutoff, including nonmatches. The packet omits predictions and reviewer notes.</p>
+          <p>Review the exported text before sharing. Assign each event to one split, collect two independent relevance judgments, then adjudicate the final language, relevance and concept paths.</p>
+          <button disabled={!benchmarkQuerySupported(q) || !rows.length || hydratedScope !== scope} className="disabled:opacity-50" onClick={() => {
+            const packet = reviewPacket(rows,q);
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(new Blob([JSON.stringify(packet,null,2)], {type:"application/json"}));
+            link.download = "oasios-review-packet.json";
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href),5000);
+          }}>Export unlabeled packet</button>
+          {q.trim() && !benchmarkQuerySupported(q) && <p role="alert">Use a query of up to 512 characters without domain, date or confidence filters. The review packet excludes these fields.</p>}
+          <DiscoveryScoring key={scope} />
+          <details><summary className="cursor-pointer">Scoring and concept paths</summary>
+            <p>Score completed labels in the project directory. Reserve heldout data for the final evaluation.</p>
+            <code className="block break-all">npm run benchmark:discovery -- labels.json development</code>
+            {packs.map(([path]) => <code className="block break-all" key={path}>{path}</code>)}
+          </details>
+        </section>
+      )}
+      {tab === "Parameter evidence" && hydratedScope === scope && (
+        <ReviewLedger docs={docs} notes={state.notes} links={state.links} inspect={key => {
+          search(""); filter(""); cut(""); stage(""); toggle(false); score({}); select(key); open("Search");
+        }} />
       )}
       {tab === "Hypotheses" && (
         <div>
@@ -883,6 +964,12 @@ export function Discovery({
                 Unverified model suggestion · {note.interpretation}
               </pre>
             )}
+            {hydratedScope === scope && <ReviewEditor key={JSON.stringify([scope,doc.id])}
+              claims={claims} raw={note[reviewKey]} suggested={packs[current.topics[0]]?.[0]}
+              hypothesis={note.hypothesis || hyp} save={review => {
+                annotate(reviewKey, JSON.stringify([...reviews(note[reviewKey]),review]));
+                status("Assessment recorded in Parameter evidence");
+              }}/>}
             <h3>Test signal impact</h3>
             {current.topics.length
               ? current.topics.map((i) => (

@@ -1,3 +1,6 @@
+import { EvaluationStatus } from "./EvaluationStatus";
+import { EpistemicLegend } from "./EpistemicLegend";
+import { HistoricalBacktest } from "./HistoricalBacktest";
 import {Panel} from "./Panel";
 import {go} from "../utils/workflow";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
@@ -135,6 +138,7 @@ export function AnalysisTab({
   const [scProb, setScProb] = useState("0.45");
   const [scCriteria, setScCriteria] = useState("");
   const [savingSc, setSavingSc] = useState(false);
+  const [resolutionSources,setResolutionSources]=useState<Record<string,string>>({});
   const [scError, setScError] = useState<string | null>(null);
 
   const views: Array<{ key: AnalysisView; label: string; icon: typeof Compass }> = [
@@ -394,6 +398,7 @@ export function AnalysisTab({
       return;
     }
     setScError(null);
+    const resolution_note=resolutionSources[card.id]?.trim() || card.resolution_note;
     const brier =
       nextStatus === "resolved_yes"
         ? Math.round((card.forecast_prob - 1) ** 2 * 10000) / 10000
@@ -404,7 +409,7 @@ export function AnalysisTab({
       if (user) {
         await updateForesightScorecardDoc(user.uid, card.id, {
           status: nextStatus,
-          resolution_note: card.resolution_note,
+          resolution_note,
           brier_score: brier,
           updated_at: new Date().toISOString(),
         });
@@ -412,7 +417,7 @@ export function AnalysisTab({
         const res = await fetch(`/api/validity/scorecards/${card.id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: nextStatus }),
+          body: JSON.stringify({ status: nextStatus, resolution_note }),
         });
         const json = (await res.json()) as { error?: string };
         if (!res.ok) throw new Error(json.error || "Failed to update scorecard status");
@@ -508,6 +513,7 @@ export function AnalysisTab({
           )}
         </div>
       </div>
+      <EpistemicLegend />
 
       {/* View 1: Comparative Synthesis */}
       {view === "synthesis" && (
@@ -1253,6 +1259,8 @@ export function AnalysisTab({
             </div>
           )}
 
+          <EvaluationStatus />
+          <HistoricalBacktest cards={activeScorecards}/>
           {/* Lightweight External Validity Layer: Foresight Scorecards & Brier Calibration */}
           <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1416,6 +1424,12 @@ export function AnalysisTab({
                       <tr key={card.id} className="hover:bg-slate-50">
                         <td className="px-3 py-2.5">
                           <div className="font-medium text-slate-900">{card.question}</div>
+                          {!isLocked ? <input aria-label={"Resolution evidence for "+card.question}
+                            placeholder="Optional resolution URL or DOI before locking" maxLength={500}
+                            className="mt-2 w-full rounded border p-2 text-xs"
+                            value={resolutionSources[card.id]??card.resolution_note??""}
+                            onChange={e=>setResolutionSources({...resolutionSources,[card.id]:e.target.value})}/>
+                            : <p className="break-all">{card.resolution_note}</p>}
                           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-slate-500">
                             <span>{card.domain}</span>
                             {(() => {

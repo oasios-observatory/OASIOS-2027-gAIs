@@ -294,9 +294,9 @@ export class OasiosStore {
         const check = validateParametersDetailed(ps.parameters);
         if (check.valid) {
           this.ingestParameterSet(ps);
-        } else if (check.schemaIssues.length === 0 && check.crossFieldIssues.length > 0) {
+        } else if (check.schemaIssues.length === 0 && check.hardIssues.length > 0) {
           const repaired = JSON.parse(JSON.stringify(ps.parameters)) as ParameterSetRecord["parameters"];
-          repairCrossFieldRules(repaired);
+          repairCrossFieldRules(repaired, ["hard"]);
           this.ingestParameterSet({ ...ps, parameters: repaired });
           legacyMigrated = true;
         } else {
@@ -365,10 +365,10 @@ export class OasiosStore {
           if (
             !isLockedControlled &&
             paramCheck.schemaIssues.length === 0 &&
-            paramCheck.crossFieldIssues.length > 0
+            paramCheck.hardIssues.length > 0
           ) {
             const repairedParams = JSON.parse(JSON.stringify(sc.structured_data)) as ScenarioRecord["structured_data"];
-            repairCrossFieldRules(repairedParams);
+            repairCrossFieldRules(repairedParams, ["hard"]);
             const revalidated = validateScenarioWithRepair(
               sc.assembled_data.scenario,
               repairedParams
@@ -1403,6 +1403,15 @@ export class OasiosStore {
             accumulation_scheme: evResult?.evidenceSummary.scheme ?? null,
             random_seed: seed,
             index,
+            sampling: isEvidence ? {
+              classification: options.classification ?? null,
+              min_relevance: options.min_relevance ?? null,
+              max_signals: options.max_signals ?? null,
+              evidence_weight: options.evidence_weight ?? null,
+              exclude_unverified_sources: options.exclude_unverified_sources ?? true,
+              focal_stratum_mode: options.focal_stratum_mode ?? null,
+              batch_size: runCount, batch_index: i, max_capture_share: 0.35, strict_reuse_cap: true,
+            } : null,
             corpus_sha256: corpusSha256,
             corpus_signal_count: allSignals.length,
             corpus_snapshot_at: corpusSnapshotAt,

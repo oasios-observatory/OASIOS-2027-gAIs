@@ -13,7 +13,7 @@
 5. **Strict Key & Size Enforcement**:
    - All collections enforce `data.keys().hasAll(...)` and `data.keys().hasOnly(...)` inside dedicated `isValid<Entity>` helpers.
    - Every `string` and `list` has an explicit `.size()` bound.
-   - `generation_method` across `Experiment`, `ParameterSet`, and `Scenario` is strictly constrained to `['speculative', 'evidence_based', 'genetic', 'multi_asi']`.
+   - `generation_method` across `Experiment`, `ParameterSet`, and `Scenario` is strictly constrained to `['speculative', 'evidence_based', 'genetic', 'multi_asi', 'controlled']`.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads
 1. **Unauthenticated Read**: `GET /users/uid_a/experiments/exp1` with `auth == null` -> `PERMISSION_DENIED`.

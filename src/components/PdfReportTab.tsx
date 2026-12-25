@@ -1,5 +1,7 @@
+import { EpistemicLegend } from "./EpistemicLegend";
 import {extras,resolveReportPreset,titles,type ReportMode} from "../utils/reportPresets";
 import {flushArtifacts,readArtifact} from "../utils/artifacts";
+import {readDiscoveryDigest} from "../services/discoveryStorage";
 import {go,useRoute} from "../utils/workflow";
 import type {ResearchData} from "../utils/pdfSections/audience";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -21,7 +23,6 @@ import {
   SignalQuadrantScatter,
   SignalSourceTimelineChart,
 } from "./charts/SignalVisualizations";
-import { generateOasiosPdfReport } from "../utils/generateOasiosPdf";
 import type { CustomPhaseSpaceConfig } from "../types";
 import {
   DEFAULT_CUSTOM_PHASE_SPACE_CONFIG,
@@ -85,7 +86,7 @@ export function PdfReportTab({
     title: "OASIOS Observatory Trajectory & Signal Intelligence Report",
     subtitle:
       "Full-Corpus Statistical Synthesis, Multi-Method Visualizations & Curated Exemplar Dossier",
-    author: "Mikhail Bukhtoyarov",
+    author: "OASIOS team",
     methodFilter: "all",
     exemplarCount: 6,
   });
@@ -218,7 +219,7 @@ export function PdfReportTab({
     try {
       let logoDataUrl: string | null = null;
       try {
-        const res = await fetch("/assets/aistudio/oasios_logo1_544b16e4.png");
+        const res = await fetch("/assets/aistudio/oasios-logo-720_79a70a2b.png");
         if (res.ok) {
           const blob = await res.blob();
           logoDataUrl = await new Promise<string | null>((resolve) => {
@@ -234,9 +235,10 @@ export function PdfReportTab({
       }
       await flushArtifacts();
       const canonical=config.includeControlledStressTests?await fetch("/api/reports/canonical-presets/latest").then(r=>r.ok?r.json():undefined).catch(()=>undefined):undefined;
-      const research:ResearchData={discovery:JSON.parse(localStorage.getItem("digest:"+discoveryScope)||"null"),canonical,experiments,feeds,scenarios,ladder:readArtifact("ladder"),signalImpact:readArtifact("signalImpact"),paired:readArtifact("paired"),composition:readArtifact("topology"),controlled:readArtifact("controlled"),interpolation:readArtifact("interpolation"),simulation:readArtifact("simulation")};
+      const research:ResearchData={discovery:discoveryScope?((await readDiscoveryDigest<NonNullable<ResearchData["discovery"]>>(discoveryScope))??undefined):undefined,canonical,experiments,feeds,scenarios,ladder:readArtifact("ladder"),signalImpact:readArtifact("signalImpact"),paired:readArtifact("paired"),composition:readArtifact("topology"),controlled:readArtifact("controlled"),interpolation:readArtifact("interpolation"),simulation:readArtifact("simulation")};
       const sweep=research.simulation?.data.report_summary;
       const simulation_lab_summary=sweep&&(!data.simulation_lab_summary||sweep.saved_at>data.simulation_lab_summary.saved_at)?sweep:data.simulation_lab_summary;
+      const { generateOasiosPdfReport } = await import("../utils/generateOasiosPdf");
       const result = generateOasiosPdfReport({
         research,
         data:{...data,simulation_lab_summary},
@@ -762,9 +764,9 @@ export function PdfReportTab({
                 <p className="mt-2 text-sm text-slate-300">{config.subtitle}</p>
               </div>
               <img
-                src="/assets/aistudio/oasios_logo1_544b16e4.png"
+                src="/assets/aistudio/oasios-logo-720_79a70a2b.png"
                 alt="OASIOS Observatory logo"
-                className="h-20 w-20 shrink-0 rounded-lg border border-slate-700/80 bg-black object-cover sm:h-24 sm:w-24"
+                className="h-20 w-20 shrink-0 rounded-lg border border-slate-700/80 bg-black object-contain p-1 sm:h-24 sm:w-24"
               />
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-800 pt-3 font-mono text-[11px] text-slate-300">
@@ -816,6 +818,7 @@ export function PdfReportTab({
           {(Object.keys(extras) as (keyof typeof extras)[]).filter(k=>config[k]).map(k=><p key={k}>{extras[k]}</p>)}
           {config.includeControlledStressTests&&<p>Non-empirical counterfactuals, excluded from pooled stats.</p>}
           {config.includeCollisionDiagnostics&&<p>Publication gate · {data.diagnostic_gate?.publication_state??"Unavailable"} · {data.diagnostic_gate?.colliding_pairs_total??"Unknown"} pairs</p>}</section>
+          <div className="px-5 pb-3"><EpistemicLegend /></div>
           {config.reportMode !== "deep_dive" && config.reportMode !== "executive_brief" ? <div className="border-t p-5 text-sm">
           {config.reportMode==="signal_intelligence_digest"?<p>{data.signal_analysis.summary.total_signals} signals · {data.signal_analysis.summary.active_sources} active sources · {data.signal_analysis.trends.length} ontology trends</p>:config.reportMode==="validation_sensitivity_report"?<p>{data.summary.validated_scenarios} validated · {data.summary.rejected_scenarios} rejected · {data.summary.total_repairs_applied} repairs</p>:<p>Controlled Lab results and regression coverage are checked at export. Missing analyses are identified in the PDF.</p>}</div> : config.reportMode === "executive_brief" ? (
             <div className="space-y-6 p-6 sm:p-8">
@@ -1357,7 +1360,7 @@ export function PdfReportTab({
                               Overall collision breakdown by method and ancestry
                             </span>
                             <span className="font-mono text-[10px] text-slate-600 tabular-nums">
-                              Pairs: {bb.pairs.total_colliding_pairs} total ({bb.pairs.parent_child_pairs} parent-child · {bb.pairs.sibling_pairs} sibling · {bb.pairs.unrelated_pairs} unrelated) | Template-padded: {bb.template_padded_scenarios} ({bb.template_padded_in_boilerplate} colliding)
+                              Pairs: {bb.pairs.total_colliding_pairs} total ({bb.pairs.parent_child_pairs} parent-child · {bb.pairs.sibling_pairs} sibling · {bb.pairs.unrelated_pairs} unrelated){(bb.pairs.template_overlap_pairs ?? 0) > 0 ? ` · Template overlap (info): ${bb.pairs.template_overlap_pairs} pairs` : ""} | Template-padded: {bb.template_padded_scenarios} ({bb.template_padded_in_boilerplate} colliding)
                             </span>
                           </div>
                           {rows.length > 0 && (
@@ -1412,9 +1415,11 @@ export function PdfReportTab({
                             </li>
                           ))}
                         </ul>
-                        {data.diagnostic_gate.resample_recommended && (
+                        {(data.diagnostic_gate.recovery_hint || data.diagnostic_gate.resample_recommended) && (
                           <div className="pt-1 font-medium text-rose-950">
-                            Recovery path: Use &ldquo;Re-sample&rdquo; on blocked evidence experiments in the Experiments tab (preserves blocked batches for audit while generating a stratified batch).
+                            Recovery path:{" "}
+                            {data.diagnostic_gate.recovery_hint ??
+                              'Use "Re-sample" on blocked evidence experiments in the Experiments tab (preserves blocked batches for audit while generating a stratified batch).'}
                           </div>
                         )}
                       </div>

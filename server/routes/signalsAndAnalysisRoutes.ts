@@ -1,3 +1,5 @@
+import { Worker } from "node:worker_threads";
+import { robustnessOptions } from "../robustness.ts";
 import fs from "node:fs";
 import path from "node:path";
 import type express from "express";
@@ -765,6 +767,41 @@ export function registerSignalsAndAnalysisRoutes(
       foresightScorecards: [...store.foresightScorecards.values()],
     });
     res.json(suite);
+  });
+
+  // Keep variance experiments isolated from the store and the request event loop.
+  let activeStudies = 0;
+  router.post("/analysis/robustness", async (req, res) => {
+    let settings;
+    try {
+      settings = robustnessOptions(req.body ?? {});
+    } catch (error) {
+      return res.status(400).json({ error: (error as Error).message });
+    }
+    if (activeStudies >= 2) {
+      return res.status(503).json({ error: "Two studies are already running. Retry shortly." });
+    }
+    activeStudies++;
+    try {
+      const result = await new Promise((resolve, reject) => {
+        const worker = new Worker(new URL("../robustnessWorker.ts", import.meta.url), {
+          workerData: settings,
+        });
+        // A disconnected client no longer needs a CPU-intensive study.
+        const cancel = () => { void worker.terminate(); };
+        res.once("close", cancel);
+        worker.once("exit", () => res.off("close", cancel));
+        if (res.destroyed) cancel();
+        worker.once("message", resolve);
+        worker.once("error", reject);
+        worker.once("exit", () => reject(new Error("Study exited before returning results.")));
+      });
+      if (!res.destroyed) return res.json(result);
+    } catch (error) {
+      if (!res.destroyed) return res.status(500).json({ error: (error as Error).message });
+    } finally {
+      activeStudies--;
+    }
   });
 
   // Unified Parameter Sweep, Replication Envelope, Manifest, Attractors, Morris Sensitivity, Robustness, Transitions, 2D Heatmap, Condition Rules & Method-Normalized Comparison

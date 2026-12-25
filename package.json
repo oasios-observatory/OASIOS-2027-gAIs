@@ -1,12 +1,12 @@
 {
   "name": "oasios-observatory",
-  "version": "0.1.0",
+  "version": "0.9.0",
   "license": "MIT",
-  "author": "Mikhail Bukhtoyarov",
+  "author": "OASIOS team",
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24.12.0"
+    "node": ">=22.18.0"
   },
   "scripts": {
     "dev": "tsx server.ts",
@@ -15,7 +15,16 @@
     "start:local": "node scripts/start-local.mjs",
     "setup": "node scripts/install.mjs",
     "doctor": "node scripts/install.mjs --check",
+    "snapshot": "tsx scripts/audit-snapshot.ts",
+    "audit:parameters": "tsx scripts/audit-parameter-contribution.ts",
+    "registry": "tsx scripts/forecast-registry.ts",
+    "audit:benchmark": "tsx scripts/benchmark-audit.ts",
     "check:schemas": "tsx scripts/check-schemas.ts",
+    "benchmark:discovery": "tsx scripts/benchmark-discovery.ts",
+    "evaluate": "tsx scripts/evaluate.ts",
+    "research": "tsx scripts/research.ts",
+    "verify:manifest": "tsx scripts/verify-manifest.ts",
+    "robustness": "tsx scripts/run-robustness.ts",
     "run:canonical": "tsx scripts/run-canonical-presets.ts",
     "test": "tsx --test server/__tests__/*.test.ts src/__tests__/*.test.ts",
     "test:rules": "firebase emulators:exec --only firestore \"tsx --test firestore.rules.test.ts\"",

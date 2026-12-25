@@ -193,10 +193,11 @@ test("semantic minimums require >=40 words for summary and >=25 words for sectio
   assert.ok(repaired.fieldsChanged.includes("executive_summary"));
   assert.ok(repaired.fieldsChanged.includes("narrative_arcs.catalyst"));
 
-  // Unrepairable scenario (contradictory structured_data parameters) respects max_correction_attempts cap and never alters parameters
+  // Unrepairable scenario (hard schema violation on structured_data) respects max_correction_attempts cap and never alters parameters.
+  // Soft cross-field rule violations are now warnings rather than blocking errors.
   const brokenParams = structuredClone(params);
   brokenParams.geopolitical_competition.polarity = "unipolar";
-  brokenParams.technological_concentration.frontier_actor_count = 10; // contradicts unipolar > 6 rule
+  brokenParams.technological_concentration.frontier_actor_count = 999; // violates Draft-07 maximum
   const brokenSnapshot = structuredClone(brokenParams);
 
   const unrepairable = validateScenarioWithRepair(shortPayload, brokenParams, {
@@ -210,7 +211,9 @@ test("semantic minimums require >=40 words for summary and >=25 words for sectio
     `Expected <= 2 passes when maxCorrectionAttempts=1, got ${unrepairable.reports.length}`
   );
   assert.ok(
-    unrepairable.conflictTypes.some((c) => c.startsWith("PARAMETER_CONTRADICTION:"))
+    unrepairable.conflictTypes.some(
+      (c) => c.startsWith("PARAMETER_SCHEMA_VIOLATION") || c.startsWith("PARAMETER_CONTRADICTION:"),
+    )
   );
 });
 

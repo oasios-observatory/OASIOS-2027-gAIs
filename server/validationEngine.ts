@@ -951,11 +951,12 @@ export function runConsistencyValidation(
     });
   }
   for (const ci of paramCheck.crossFieldIssues) {
+    if (ci.severity === "hypothesis") continue;
     issues.push({
       code: `PARAMETER_CONTRADICTION:${ci.code}`,
       message: ci.message,
       path: ci.path,
-      severity: "error",
+      severity: ci.severity === "hard" ? "error" : "warning",
     });
   }
 

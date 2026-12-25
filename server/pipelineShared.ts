@@ -1,3 +1,4 @@
+import { generationManifest } from "./researchIntegrity.ts";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -22,7 +23,7 @@ import {
   buildUncertaintyQuantification,
   type EvidenceDimensionSummaryInput,
 } from "./trajectoryEngine.ts";
-import { validateScenarioWithRepair } from "./validationEngine.ts";
+import { loadValidationSettings, validateScenarioWithRepair } from "./validationEngine.ts";
 import { buildStructuredWildcards } from "./wildcardShockBuilder.ts";
 
 export interface ExperimentDefaultsConfig {
@@ -372,6 +373,10 @@ export function buildScenarioRecordWithValidation(input: {
     validated_at: passed ? now : null,
   };
 
+  if (input.evidenceSummary && "parameter_trace" in input.evidenceSummary) {
+    provenance.parameter_trace = input.evidenceSummary.parameter_trace;
+  }
+  provenance.generation_manifest = generationManifest(scenario, loadValidationSettings());
   const validationRecords: ValidationRecord[] = [];
   for (const report of combinedReports) {
     for (const vr of report.results) {

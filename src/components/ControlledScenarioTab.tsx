@@ -1541,6 +1541,16 @@ export function ControlledScenarioTab({
                   ? ` · v${lastSingle.generation_metadata.preset_version ?? "1.0.0"} #${lastSingle.generation_metadata.preset_content_hash.slice(0, 8)}`
                   : ""}
               </p>
+              {lastSingle.generation_metadata.rule_warnings &&
+                lastSingle.generation_metadata.rule_warnings.length > 0 && (
+                  <p className="mt-1 text-[11px] font-medium text-amber-700">
+                    Soft rule warning
+                    {lastSingle.generation_metadata.rule_warnings.length === 1 ? "" : "s"}:{" "}
+                    {lastSingle.generation_metadata.rule_warnings
+                      .map((w) => w.code)
+                      .join(", ")}
+                  </p>
+                )}
               <h3 className="mt-0.5 text-base font-semibold text-slate-900">
                 {lastSingle.scenario.title}
               </h3>
@@ -1569,7 +1579,7 @@ export function ControlledScenarioTab({
 
           <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
             <span>
-              Status: <span className="font-medium text-slate-800">{lastSingle.scenario.status}</span>
+              Scenario checks · <span className="font-medium text-slate-800">{lastSingle.scenario.status === "validated" ? "Passed" : lastSingle.scenario.status}</span> · Controlled counterfactual · zero empirical coverage by design
             </span>
             <span aria-hidden="true">·</span>
             <span>

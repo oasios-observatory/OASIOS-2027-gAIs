@@ -1,0 +1,15 @@
+{
+  "schema_version": "oasios-backtest-v1",
+  "cutoff": "2025-12-31",
+  "asOf": "2026-12-23",
+  "total": 4,
+  "scored": 0,
+  "mean_brier": null,
+  "reference_probability": 0.5,
+  "skill_vs_half": null,
+  "excluded": {
+    "unregistered_or_retrospective": 4
+  },
+  "rows": [],
+  "input_sha256": "dcae580fe6f814cd5085ab3be4eea4a5550612cf8862072f75eeebad547f016c"
+}

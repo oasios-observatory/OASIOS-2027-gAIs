@@ -1,4 +1,4 @@
-import { auth } from "../firebase";
+import { auth } from "../firebaseAuth";
 import { getStorageMode, emitStorageNotice } from "../services/localWorkspaceStore";
 import { version } from "../../package.json";
 

@@ -10,6 +10,7 @@ import {
   repairCrossFieldRules,
   validateParametersDetailed,
   type CrossFieldRuleViolation,
+  type RuleSeverity,
   type SchemaValidationIssue,
 } from "./parameterRules.ts";
 import {
@@ -43,8 +44,10 @@ export interface ParameterDiffEntry {
 export interface ControlledValidationResponse {
   valid: boolean;
   errors: string[];
+  warnings: string[];
   schema_issues: SchemaValidationIssue[];
   cross_field_issues: CrossFieldRuleViolation[];
+  rule_warnings: CrossFieldRuleViolation[];
   repaired_parameters: ParameterConfig | null;
   repaired_rules: string[];
   diff: ParameterDiffEntry[];
@@ -117,29 +120,22 @@ function areParametersEqual(a: ParameterConfig, b: ParameterConfig): boolean {
 }
 
 export function validateControlledParameters(
-  parameters: unknown
+  parameters: unknown,
+  options?: { repairSeverities?: readonly RuleSeverity[] }
 ): ControlledValidationResponse {
   const detailed = validateParametersDetailed(parameters);
-  if (detailed.valid) {
-    const cloned = cloneJson(parameters as ParameterConfig);
-    return {
-      valid: true,
-      errors: [],
-      schema_issues: [],
-      cross_field_issues: [],
-      repaired_parameters: cloned,
-      repaired_rules: [],
-      diff: [],
-    };
-  }
+  const repairSeverities = options?.repairSeverities ?? ["hard"];
+  const ruleWarnings = detailed.softIssues;
 
   // Only attempt cross-field rule repair when schema structure itself passes
   if (detailed.schemaIssues.length > 0) {
     return {
       valid: false,
       errors: detailed.errors,
+      warnings: detailed.warnings,
       schema_issues: detailed.schemaIssues,
       cross_field_issues: detailed.crossFieldIssues,
+      rule_warnings: ruleWarnings,
       repaired_parameters: null,
       repaired_rules: [],
       diff: [],
@@ -148,14 +144,30 @@ export function validateControlledParameters(
 
   const original = cloneJson(parameters as ParameterConfig);
   const candidate = cloneJson(parameters as ParameterConfig);
-  const repairedRules = repairCrossFieldRules(candidate);
+  const repairedRules = repairCrossFieldRules(candidate, repairSeverities);
   const diff = computeParameterDiff(original, candidate);
+
+  if (detailed.valid) {
+    return {
+      valid: true,
+      errors: [],
+      warnings: detailed.warnings,
+      schema_issues: [],
+      cross_field_issues: detailed.crossFieldIssues,
+      rule_warnings: ruleWarnings,
+      repaired_parameters: candidate,
+      repaired_rules: repairedRules,
+      diff,
+    };
+  }
 
   return {
     valid: false,
     errors: detailed.errors,
+    warnings: detailed.warnings,
     schema_issues: [],
     cross_field_issues: detailed.crossFieldIssues,
+    rule_warnings: ruleWarnings,
     repaired_parameters: candidate,
     repaired_rules: repairedRules,
     diff,
@@ -200,18 +212,41 @@ function resolveEffectiveParameters(input: {
   autoRepaired: boolean;
   repairedRules: string[];
   diff: ParameterDiffEntry[];
+  ruleWarnings: CrossFieldRuleViolation[];
 } {
   const prefix = input.contextLabel ? `${input.contextLabel}: ` : "";
   const requestedClone = cloneJson(input.parameters as ParameterConfig);
-  const validation = validateControlledParameters(requestedClone);
+  const repairSeverities: readonly RuleSeverity[] =
+    input.applyAutoRepair && !input.parametersLocked
+      ? ["hard", "soft", "hypothesis"]
+      : ["hard"];
+  const validation = validateControlledParameters(requestedClone, {
+    repairSeverities,
+  });
 
   if (validation.valid) {
+    if (
+      input.applyAutoRepair &&
+      !input.parametersLocked &&
+      validation.repaired_parameters &&
+      validation.repaired_rules.length > 0
+    ) {
+      return {
+        requestedParameters: requestedClone,
+        effectiveParameters: cloneJson(validation.repaired_parameters),
+        autoRepaired: true,
+        repairedRules: validation.repaired_rules,
+        diff: validation.diff,
+        ruleWarnings: validation.rule_warnings,
+      };
+    }
     return {
       requestedParameters: requestedClone,
       effectiveParameters: cloneJson(requestedClone),
       autoRepaired: false,
       repairedRules: [],
       diff: [],
+      ruleWarnings: validation.rule_warnings,
     };
   }
 
@@ -270,6 +305,7 @@ function resolveEffectiveParameters(input: {
     autoRepaired: validation.repaired_rules.length > 0,
     repairedRules: validation.repaired_rules,
     diff: validation.diff,
+    ruleWarnings: validation.rule_warnings,
   };
 }
 
@@ -329,6 +365,7 @@ export async function generateControlledScenarioStateless(
     requested_parameters: cloneJson(resolved.requestedParameters),
     applied_parameters: cloneJson(effectiveParams),
     repair_diff: resolved.diff,
+    rule_warnings: resolved.ruleWarnings,
   };
 
   const presetLabel = presetMeta?.label ?? input.preset_id ?? null;
@@ -624,6 +661,7 @@ export async function interpolateControlledScenariosStateless(
       requested_parameters: cloneJson(pointResolved.requestedParameters),
       applied_parameters: cloneJson(pointResolved.effectiveParameters),
       repair_diff: pointResolved.diff,
+      rule_warnings: pointResolved.ruleWarnings,
     };
 
     // Interpolation always runs deterministically by default (no LLM call overhead)
@@ -899,11 +937,14 @@ export function runOneFactorLadderStateless(
   const points: OneFactorLadderPoint[] = values.map((val, idx) => {
     const candidate = cloneJson(baseSafe);
     (candidate[section as keyof ParameterConfig] as Record<string, unknown>)[field] = val;
-    const preview = validateControlledParameters(candidate);
-    const effective =
-      preview.valid || !input.apply_auto_repair || !preview.repaired_parameters
-        ? candidate
-        : preview.repaired_parameters;
+    const preview = validateControlledParameters(candidate, {
+      repairSeverities: input.apply_auto_repair ? ["hard", "soft", "hypothesis"] : ["hard"],
+    });
+    const repairedOnOptIn =
+      Boolean(input.apply_auto_repair) &&
+      preview.repaired_parameters !== null &&
+      preview.repaired_rules.length > 0;
+    const effective = repairedOnOptIn ? preview.repaired_parameters! : candidate;
 
     const uq = buildUncertaintyQuantification({
       parameters: effective,
@@ -919,9 +960,8 @@ export function runOneFactorLadderStateless(
       step_index: idx,
       value: val,
       valid: preview.valid,
-      auto_repaired: !preview.valid && Boolean(input.apply_auto_repair) && preview.repaired_rules.length > 0,
-      repaired_rules:
-        !preview.valid && Boolean(input.apply_auto_repair) ? preview.repaired_rules : [],
+      auto_repaired: repairedOnOptIn,
+      repaired_rules: repairedOnOptIn ? preview.repaired_rules : [],
       target_horizon_years: effective.ai_capability_progression.horizon_years,
       max_alignment_lag: traj.max_alignment_lag,
       peak_flashpoint_risk: traj.peak_flashpoint_risk,

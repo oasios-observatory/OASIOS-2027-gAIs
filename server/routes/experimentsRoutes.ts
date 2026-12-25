@@ -1,3 +1,4 @@
+import { experimentManifest } from "../../src/utils/researchIntegrity.ts";
 import type express from "express";
 import {
   ControlledValidationError,
@@ -39,6 +40,9 @@ export function registerExperimentsAndScenariosRoutes(
         parameter_sets: store.parameterSets.size,
         scenarios: store.scenarios.size,
         signals: store.signals.size,
+      },
+      runtime: {
+        ephemeral: Boolean(process.env.K_SERVICE),
       },
     });
   });
@@ -303,6 +307,21 @@ export function registerExperimentsAndScenariosRoutes(
       const msg = err instanceof Error ? err.message : "Re-sampling failed.";
       return res.status(500).json({ error: msg });
     }
+  });
+
+  router.get("/experiments/:id/manifest", (req, res) => {
+    const exp = store.experiments.get(req.params.id);
+    if (!exp) return res.status(404).json({ error: "Experiment not found." });
+    const rows = [...store.scenarios.values()].filter(s => s.experiment_id === exp.id);
+    const ids = new Set(rows.map(s => s.id));
+    const manifest = experimentManifest(
+      exp, rows, [...store.parameterSets.values()], store.validationResults
+    );
+    manifest.inventory.expected_scenarios = rows.length;
+    return res.attachment("oasios-manifest-" + encodeURIComponent(exp.id) + ".json").json({
+      ...manifest,
+      scenario_signal_links: store.scenarioSignals.filter(link => ids.has(link.scenario_id)),
+    });
   });
 
   router.delete("/experiments/:id", (req, res) => {

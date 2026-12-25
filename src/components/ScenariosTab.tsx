@@ -1,8 +1,12 @@
+import { methods } from "../utils/trajectoryComparison";
+import { routeHref } from "../utils/workflow";
+import { TracePanel } from "./EvidenceReview";
 import {getParameterLabel,parameterMeta,formatParameterValue} from "../utils/parameterLabels";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "firebase/auth";
 import {
   AlertTriangle,
+  ArrowUpDown,
   CheckCircle2,
   Dna,
   FileSearch,
@@ -27,6 +31,8 @@ import type {
   ValidationRecord,
 } from "../types";
 
+import { coverageLabel } from "../utils/researchIntegrity";
+
 interface ScenarioDetailResponse {
   scenario: ScenarioItem;
   validation_history: ValidationRecord[];
@@ -43,7 +49,9 @@ export function ScenariosTab({
   signals,
   validationRecords,
   selectedScenarioId,
+  linkedScenario,
   experimentFilter,
+  reviewScope,
   onClearExperimentFilter,
   onSelectScenario,
   onRefresh,
@@ -53,12 +61,31 @@ export function ScenariosTab({
   signals: SignalItem[];
   validationRecords: ValidationRecord[];
   selectedScenarioId: string | null;
+  linkedScenario?: string | null;
   experimentFilter: string | null;
+  reviewScope?: "missing" | "validated" | "rejected" | null;
   onClearExperimentFilter: () => void;
   onSelectScenario: (id: string) => void;
   onRefresh?: () => Promise<void> | void;
 }) {
   const [methodFilter, setMethodFilter] = useState<string>("all");
+  const [generatorFilter, setGeneratorFilter] = useState<
+    "all" | "llm" | "template" | "fallback"
+  >("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [takeoffFilter, setTakeoffFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [sortBy, setSortBy] = useState<
+    | "default"
+    | "created_at"
+    | "horizon_years"
+    | "peak_flashpoint_risk"
+    | "max_alignment_lag"
+    | "deception_risk"
+    | "alignment_maturity"
+    | "frontier_actor_count"
+  >("default");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [detail, setDetail] = useState<ScenarioDetailResponse | null>(null);
   const [auditMessage, setAuditMessage] = useState<string | null>(null);
   const [branchingKey, setBranchingKey] = useState<string | null>(null);
@@ -71,11 +98,112 @@ export function ScenariosTab({
   } | null>(null);
   const [trajectoryLoading, setTrajectoryLoading] = useState(false);
 
-  const filtered = scenarios.filter((s) => {
-    if (experimentFilter && s.experiment_id !== experimentFilter) return false;
-    if (methodFilter !== "all" && s.generation_method !== methodFilter) return false;
-    return true;
-  });
+  const classifyGenerator = (s: ScenarioItem): "llm" | "template" | "fallback" => {
+    const isTemplate = /deterministic|template|mock|synthesizer/i.test(s.model_name);
+    if (!isTemplate) return "llm";
+    return s.assembled_data.provenance?.ollama_fallback_triggered ? "fallback" : "template";
+  };
+
+  const takeoffOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of scenarios) {
+      const val = s.structured_data.asi_emergence?.takeoff_speed;
+      if (val !== undefined && val !== null && String(val).length > 0) {
+        set.add(String(val));
+      }
+    }
+    return [...set].sort();
+  }, [scenarios]);
+
+  const hasActiveControls =
+    methodFilter !== "all" ||
+    generatorFilter !== "all" ||
+    statusFilter !== "all" ||
+    takeoffFilter !== "all" ||
+    searchQuery.trim() !== "" ||
+    sortBy !== "default";
+
+  // An explicit deep link must be able to reveal its target after a filtered visit.
+  const pendingSelection = useRef<string | null>(null);
+  useEffect(() => {
+    const fromList = linkedScenario && linkedScenario === pendingSelection.current;
+    pendingSelection.current = null;
+    if (fromList) return;
+    if (!reviewScope && !experimentFilter && !linkedScenario) return;
+    setMethodFilter("all");
+    setGeneratorFilter("all");
+    setStatusFilter("all");
+    setTakeoffFilter("all");
+    setSearchQuery("");
+  }, [reviewScope, experimentFilter, linkedScenario]);
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = scenarios.filter((s) => {
+      if (reviewScope === "missing" ? s.assembled_data.trajectory?.phases?.length
+        : reviewScope && s.status !== reviewScope) return false;
+      if (experimentFilter && s.experiment_id !== experimentFilter) return false;
+      if (methodFilter !== "all" && s.generation_method !== methodFilter) return false;
+      if (generatorFilter !== "all") {
+        const kind = classifyGenerator(s);
+        if (generatorFilter === "template" && kind === "llm") return false;
+        if (generatorFilter === "llm" && kind !== "llm") return false;
+        if (generatorFilter === "fallback" && kind !== "fallback") return false;
+      }
+      if (statusFilter !== "all" && s.status !== statusFilter) return false;
+      if (
+        takeoffFilter !== "all" &&
+        s.structured_data.asi_emergence?.takeoff_speed !== takeoffFilter
+      ) {
+        return false;
+      }
+      if (q) {
+        const haystack = [
+          s.title,
+          s.model_name,
+          s.generation_method,
+          ...(s.assembled_data.scenario.regime_tags ?? []),
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (sortBy === "default") return list;
+    const dir = sortDir === "asc" ? 1 : -1;
+    const numericVal = (s: ScenarioItem): number => {
+      switch (sortBy) {
+        case "created_at":
+          return Date.parse(s.created_at) || 0;
+        case "horizon_years":
+          return s.assembled_data.scenario.target_horizon_years ?? s.structured_data.ai_capability_progression.horizon_years;
+        case "peak_flashpoint_risk":
+          return s.assembled_data.trajectory?.peak_flashpoint_risk ?? -1;
+        case "max_alignment_lag":
+          return s.assembled_data.trajectory?.max_alignment_lag ?? -1;
+        case "deception_risk":
+          return Number(s.structured_data.alignment_and_control.deception_risk);
+        case "alignment_maturity":
+          return Number(s.structured_data.alignment_and_control.alignment_maturity);
+        case "frontier_actor_count":
+          return Number(s.structured_data.technological_concentration.frontier_actor_count);
+      }
+    };
+    return [...list].sort((a, b) => (numericVal(a) - numericVal(b)) * dir);
+  }, [
+    scenarios,
+    experimentFilter,
+    reviewScope,
+    methodFilter,
+    generatorFilter,
+    statusFilter,
+    takeoffFilter,
+    searchQuery,
+    sortBy,
+    sortDir,
+  ]);
 
   const activeId =
     selectedScenarioId && filtered.some((s) => s.id === selectedScenarioId)
@@ -149,10 +277,12 @@ export function ScenariosTab({
     }
 
     setTrajectoryLoading(false);
-    fetch(`/api/scenarios/${activeId}`)
+    const controller = new AbortController();
+    fetch(`/api/scenarios/${encodeURIComponent(activeId)}`, {signal:controller.signal})
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: ScenarioDetailResponse | null) => setDetail(data))
-      .catch(() => setDetail(null));
+      .then((data: ScenarioDetailResponse | null) => { if(!controller.signal.aborted) setDetail(data); })
+      .catch(() => { if(!controller.signal.aborted) setDetail(null); });
+    return () => controller.abort();
   }, [activeId, user, scenarios, signals, validationRecords]);
 
   async function handleReAudit() {
@@ -251,28 +381,146 @@ export function ScenariosTab({
     }
   }
 
+  const data = detail?.scenario.assembled_data;
+  const fallback = trajectoryFallback && trajectoryFallback.scenarioId === detail?.scenario.id
+    ? trajectoryFallback : null;
+  const trajectory = data?.trajectory ?? fallback?.trajectory;
+  const uncertainty = data?.uncertainty_quantification ?? fallback?.uncertainty;
+  const trajectorySource = !trajectory ? "Unavailable" :
+    !data?.trajectory || data.provenance?.trajectory_reconstructed ? "Reconstructed" : "Recorded";
+  const uncertaintySource = !uncertainty ? "Unavailable" :
+    !data?.uncertainty_quantification || data.provenance?.uncertainty_reconstructed ? "Reconstructed" : "Recorded";
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div className="space-y-3 lg:col-span-4">
+      <div className="min-w-0 space-y-3 lg:col-span-4">
         <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-slate-900">
               Scenarios ({filtered.length})
             </h2>
-            <select
-              value={methodFilter}
-              onChange={(e) => setMethodFilter(e.target.value)}
-              className="rounded border border-slate-300 px-2 py-1 text-xs"
-            >
-              <option value="all">All methods</option>
-              <option value="speculative">speculative</option>
-              <option value="evidence_based">evidence_based</option>
-              <option value="genetic">genetic</option>
-              <option value="controlled">Controlled Lab</option>
-              <option value="multi_asi">multi_asi</option>
-            </select>
+            {hasActiveControls && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMethodFilter("all");
+                  setGeneratorFilter("all");
+                  setStatusFilter("all");
+                  setTakeoffFilter("all");
+                  setSearchQuery("");
+                  setSortBy("default");
+                  setSortDir("desc");
+                }}
+                className="text-[11px] font-medium text-indigo-600 hover:underline"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+          <div className="mb-3 space-y-2">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search title, tag, or model…"
+              className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+            />
+            <div className="grid grid-cols-2 gap-1.5 [&_select]:min-w-0">
+              <select
+                aria-label="Filter by generation method"
+                value={methodFilter}
+                onChange={(e) => setMethodFilter(e.target.value)}
+                className="rounded border border-slate-300 px-2 py-1 text-xs"
+              >
+                <option value="all">All methods</option>
+                <option value="speculative">speculative</option>
+                <option value="evidence_based">evidence_based</option>
+                <option value="genetic">genetic</option>
+                <option value="controlled">Controlled Lab</option>
+                <option value="multi_asi">multi_asi</option>
+              </select>
+              <select
+                aria-label="Filter by generator type"
+                value={generatorFilter}
+                onChange={(e) =>
+                  setGeneratorFilter(
+                    e.target.value as "all" | "llm" | "template" | "fallback",
+                  )
+                }
+                className="rounded border border-slate-300 px-2 py-1 text-xs"
+              >
+                <option value="all">All generators</option>
+                <option value="llm">LLM (Ollama)</option>
+                <option value="template">Template (incl. fallback)</option>
+                <option value="fallback">Offline fallback only</option>
+              </select>
+              <select
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="rounded border border-slate-300 px-2 py-1 text-xs"
+              >
+                <option value="all">All statuses</option>
+                <option value="validated">Checks passed</option>
+                <option value="draft">draft</option>
+                <option value="rejected">rejected</option>
+                <option value="archived">archived</option>
+              </select>
+              <select
+                aria-label="Filter by takeoff speed"
+                value={takeoffFilter}
+                onChange={(e) => setTakeoffFilter(e.target.value)}
+                className="rounded border border-slate-300 px-2 py-1 text-xs"
+              >
+                <option value="all">All takeoff speeds</option>
+                {takeoffOptions.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt.replace(/_/g, " ")}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <select
+                aria-label="Sort scenarios by"
+                value={sortBy}
+                onChange={(e) => {
+                  const next = e.target.value as typeof sortBy;
+                  setSortBy(next);
+                  if (next === "horizon_years" || next === "frontier_actor_count") {
+                    setSortDir("asc");
+                  } else {
+                    setSortDir("desc");
+                  }
+                }}
+                className="flex-1 rounded border border-slate-300 px-2 py-1 text-xs"
+              >
+                <option value="default">Sort: Default order</option>
+                <option value="created_at">Sort: Created date</option>
+                <option value="horizon_years">Sort: Horizon (takeoff years)</option>
+                <option value="peak_flashpoint_risk">Sort: Peak flashpoint risk</option>
+                <option value="max_alignment_lag">Sort: Max alignment lag</option>
+                <option value="deception_risk">Sort: Deception risk</option>
+                <option value="alignment_maturity">Sort: Alignment maturity</option>
+                <option value="frontier_actor_count">Sort: Frontier actors</option>
+              </select>
+              <button
+                type="button"
+                disabled={sortBy === "default"}
+                onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+                title={sortDir === "asc" ? "Ascending — click for descending" : "Descending — click for ascending"}
+                className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap shrink-0"
+              >
+                <ArrowUpDown className="h-3 w-3" />
+                {sortDir === "asc" ? "Asc" : "Desc"}
+              </button>
+            </div>
           </div>
           <a className="mb-3 block rounded bg-indigo-50 p-2 text-xs text-indigo-800" href={"#/inspect/gate-collisions"+(experimentFilter?"?experiment="+encodeURIComponent(experimentFilter):"")}>Gate &amp; Collisions →</a>
+          {reviewScope && <div className="mb-3 flex items-center justify-between rounded bg-teal-50 p-2 text-xs text-teal-900">
+            {reviewScope === "missing" ? "Missing trajectories" : reviewScope === "validated" ? "Checks passed" : "Rejected scenarios"}
+            <a href={routeHref("scenarios")} className="font-medium underline">Clear</a>
+          </div>}
           {experimentFilter && (
             <div className="mb-3 flex items-center justify-between rounded bg-indigo-50 px-2.5 py-1.5 text-xs text-indigo-800">
               <span>Filtered to 1 experiment</span>
@@ -285,38 +533,66 @@ export function ScenariosTab({
               </button>
             </div>
           )}
-          <div className="max-h-[640px] space-y-2 overflow-y-auto pr-1">
+          <div className="max-h-[50vh] space-y-2 overflow-y-auto pr-1 lg:max-h-[640px]">
             {filtered.map((sc) => {
               const selected = sc.id === activeId;
               return (
                 <button
                   key={sc.id}
                   type="button"
-                  onClick={() => onSelectScenario(sc.id)}
+                  aria-pressed={selected}
+                  onClick={() => { pendingSelection.current = sc.id; onSelectScenario(sc.id); }}
                   className={`w-full rounded-md border p-3 text-left transition ${
                     selected
-                      ? "border-indigo-500 bg-indigo-50/50"
+                      ? "border-teal-600 bg-teal-50/50"
                       : "border-slate-200 hover:bg-slate-50"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-900">
+                    <span className="min-w-0 break-words text-sm font-semibold text-slate-900">
                       {sc.title}
                     </span>
                     <span
-                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                      className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${
                         sc.status === "validated"
                           ? "bg-emerald-100 text-emerald-800"
                           : "bg-rose-100 text-rose-800"
                       }`}
                     >
-                      {sc.status}
+                      {sc.status === "validated" ? "Checks passed" : sc.status}
                     </span>
                   </div>
-                  <div className="mt-1.5 flex flex-wrap gap-2 font-mono text-[11px] text-slate-500">
-                    <span>{sc.generation_method}</span>
+                  <div className="mt-1.5 flex flex-wrap gap-2 text-xs text-slate-600">
+                    <span>{methods[sc.generation_method]}</span>
                     <span>seed={sc.random_seed ?? "—"}</span>
                     <span>{sc.assembled_data.scenario.target_horizon_years}y</span>
+                    {sortBy === "peak_flashpoint_risk" &&
+                      sc.assembled_data.trajectory?.peak_flashpoint_risk !== undefined && (
+                        <span className="text-indigo-700">
+                          risk={sc.assembled_data.trajectory.peak_flashpoint_risk.toFixed(2)}
+                        </span>
+                      )}
+                    {sortBy === "max_alignment_lag" &&
+                      sc.assembled_data.trajectory?.max_alignment_lag !== undefined && (
+                        <span className="text-indigo-700">
+                          lag={sc.assembled_data.trajectory.max_alignment_lag.toFixed(2)}
+                        </span>
+                      )}
+                    {sortBy === "deception_risk" && (
+                      <span className="text-indigo-700">
+                        decep={Number(sc.structured_data.alignment_and_control.deception_risk).toFixed(2)}
+                      </span>
+                    )}
+                    {sortBy === "alignment_maturity" && (
+                      <span className="text-indigo-700">
+                        align={Number(sc.structured_data.alignment_and_control.alignment_maturity).toFixed(2)}
+                      </span>
+                    )}
+                    {sortBy === "frontier_actor_count" && (
+                      <span className="text-indigo-700">
+                        actors={sc.structured_data.technological_concentration.frontier_actor_count}
+                      </span>
+                    )}
                     <span className="truncate">
                       {sc.model_name}
                       {typeof sc.assembled_data.provenance?.llm_temperature === "number" &&
@@ -332,19 +608,21 @@ export function ScenariosTab({
         </div>
       </div>
 
-      <div className="lg:col-span-8">
-        {!detail ? (
+      <div className="min-w-0 lg:col-span-8">
+        {!detail || detail.scenario.id !== activeId ? (
           <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-            Select a scenario to inspect its narrative, 10-dimension parameters, provenance, and validation record.
+            {filtered.length ? "Select a scenario to inspect its narrative, parameters, provenance and validation record." : "No scenarios match this view. Clear filters or choose another workspace view."}
           </div>
         ) : (
           <div className="space-y-5">
             <div className="rounded-lg border border-slate-200 bg-white p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-slate-500">
-                    <span>{detail.scenario.generation_method}</span>
-                    <span>•</span>
+                <div className="min-w-0 flex-1 basis-96">
+                  <p className="text-xs font-semibold text-teal-800">{methods[detail.scenario.generation_method]} · {detail.scenario.assembled_data.scenario.target_horizon_years} years</p>
+                  <h2 className="mt-1 break-words text-xl font-semibold text-slate-900">{detail.scenario.assembled_data.scenario.title}</h2>
+                  <details className="mt-2 text-xs text-slate-600">
+                    <summary className="cursor-pointer font-medium">Generator, seed and prompt</summary>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 break-all font-mono text-xs text-slate-600">
                     <span>seed={detail.scenario.random_seed ?? "none"}</span>
                     <span>•</span>
                     <span>
@@ -371,10 +649,10 @@ export function ScenariosTab({
                     <span>•</span>
                     <span>prompt={detail.scenario.prompt_version}</span>
                   </div>
-                  <h2 className="mt-1 text-lg font-semibold text-slate-900">
-                    {detail.scenario.assembled_data.scenario.title}
-                  </h2>
+                  </details>
                 </div>
+                <a className="rounded-md bg-teal-800 px-3 py-2 text-xs font-medium text-white hover:bg-teal-900"
+                  href={routeHref("compare", new URLSearchParams({a:detail.scenario.id}).toString())}>Compare trajectories</a>
                 <button
                   type="button"
                   onClick={handleReAudit}
@@ -385,6 +663,29 @@ export function ScenariosTab({
                 </button>
               </div>
 
+              <section aria-label="Research integrity" className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                <div className="flex flex-wrap gap-x-5 gap-y-2 font-medium">
+                  <span>Scenario checks · {detail.scenario.status === "validated" ? "Passed" : detail.scenario.status}</span>
+                  <span>Empirical coverage · {coverageLabel(uncertainty?.empirical_coverage_ratio)}</span>
+                  <span>Uncertainty · {uncertaintySource}</span>
+                  <span>Trajectory · {trajectorySource}</span>
+                </div>
+                <p className="mt-2">Checks assess internal consistency. The generated narrative describes a hypothetical scenario. The simulated flashpoint index measures modeled stress on a 0–1 scale. Event probabilities are uncalibrated.</p>
+                {detail.scenario.generation_method === "controlled" && <p className="mt-1 font-medium">Controlled counterfactual · zero coverage by design · excluded from pooled statistics</p>}
+                {detail.scenario.assembled_data.provenance?.generation_manifest ?
+                  <details className="mt-2"><summary className="cursor-pointer text-indigo-700">Generation manifest</summary>
+                    <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all">{JSON.stringify(detail.scenario.assembled_data.provenance.generation_manifest, null, 2)}</pre>
+                  </details> : <p className="mt-2">Generation manifest unavailable for this record.</p>}
+              </section>
+
+              {detail.scenario.generation_method === "evidence_based" &&
+                <TracePanel
+                  key={detail.scenario.id}
+                  trace={detail.scenario.assembled_data.provenance?.parameter_trace}
+                  uncertainty={uncertainty}
+                  uncertaintySource={uncertaintySource}
+                  signals={detail.linked_signals}
+                />}
               {auditMessage && (
                 <div className="mt-3 rounded border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-800">
                   {auditMessage}
@@ -601,18 +902,8 @@ export function ScenariosTab({
             </div>
 
             <ScenarioTrajectoryPanel
-              trajectory={
-                detail.scenario.assembled_data.trajectory ??
-                (trajectoryFallback?.scenarioId === detail.scenario.id
-                  ? trajectoryFallback.trajectory
-                  : undefined)
-              }
-              uncertainty={
-                detail.scenario.assembled_data.uncertainty_quantification ??
-                (trajectoryFallback?.scenarioId === detail.scenario.id
-                  ? trajectoryFallback.uncertainty
-                  : undefined)
-              }
+              trajectory={trajectory}
+              uncertainty={uncertainty}
               loading={trajectoryLoading}
             />
 

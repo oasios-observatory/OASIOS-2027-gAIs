@@ -5,7 +5,7 @@ import { getParameterLabel } from "../utils/parameterLabels";
 const chapters = [
   [
     "First investigation",
-    "Start in Inspect → Global Signal Intelligence. The inbox combines workspace signals and browser-collected documents. Use the seven views to move from discovery to review. Search filters carry across views.",
+    "Start in Discover → Global Signal Intelligence. The inbox combines workspace signals and browser-collected documents. Use the workspace views to move from discovery to review. Search filters carry across views.",
     'Try "data center" OR semiconductor. Leave Group events selected. Choose a result, open the original source and check whether the report describes an observed change, a planned investment or a prediction. Record that distinction in Rationale.',
     "Open Radar to compare its priority with other candidates. In Global atlas, check when this event first appeared in each language. Record shared sources before treating a second article as corroboration. Save a digest snapshot when you are ready to report.",
   ],
@@ -70,7 +70,7 @@ const chapters = [
   ],
   [
     "Reports, export and storage",
-    "Select Save digest snapshot after checking the active query and filters. In Output → Reports choose Signal Intelligence Digest or Deep Dive and download the PDF. The snapshot includes priority candidates, convergence and watchlists. Save again after changes.",
+    "Select Save digest snapshot after checking the active query and filters. In Publish → Reports choose Signal Intelligence Digest or Deep Dive and download the PDF. The snapshot includes priority candidates, convergence and watchlists. Save again after changes.",
     "Export JSON to preserve the research state and filtered results. Check the file for private notes, query wording and source text before sharing. Review data, translations, watchlists and snapshots use local browser storage scoped by account and storage mode. They are outside standard database transfer and cloud sync.",
     "If storage fills, export before leaving or clearing site data. If results disappear, verify the browser profile, account, storage mode, language, review stage and Replay date. Clear filters before concluding that a signal is absent.",
   ],

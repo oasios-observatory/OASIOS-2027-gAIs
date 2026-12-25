@@ -1,3 +1,5 @@
+import {portablePackage} from "../utils/packageEncoding";
+import { experimentManifest } from "../utils/researchIntegrity";
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "firebase/auth";
 import { Play, Plus, RotateCcw, Trash2 } from "lucide-react";
@@ -138,6 +140,50 @@ export function ExperimentsTab({
   onRefresh: () => Promise<void>;
   onInspectExperimentScenarios: (experimentId: string) => void;
 }) {
+  function manifestButton(exp: ExperimentSummary) {
+    return <div className="space-y-1">
+      {manifestDownload(exp)}
+      <button type="button" className="block text-xs font-medium text-teal-800 hover:underline"
+        onClick={async () => {
+          try {
+            const data = user ? experimentManifest(exp,scenarios,parameterSets,validationRecords)
+              : await fetch("/api/experiments/"+encodeURIComponent(exp.id)+"/manifest").then(r=>{
+                if(!r.ok)throw Error("Cannot load this experiment");
+                return r.json();
+              });
+            if(!data.scenarios.length || (data.inventory.expected_scenarios != null &&
+              data.inventory.expected_scenarios !== data.scenarios.length)) throw Error("A complete, nonempty scenario inventory is required.");
+            const pkg=await portablePackage(data);
+            const link=document.createElement("a");
+            link.href=URL.createObjectURL(new Blob([JSON.stringify(pkg,null,2)],{type:"application/json"}));
+            link.download="oasios-package-"+pkg.sha256.slice(0,12)+".json";
+            link.click();
+            setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+          } catch(e) {setErrorMsg((e as Error).message);}
+        }}>Download research package</button>
+    </div>;
+  }
+  function manifestDownload(exp: ExperimentSummary) {
+    if (!user) return (
+      <a className="block text-xs font-medium text-indigo-700 hover:underline"
+        href={`/api/experiments/${encodeURIComponent(exp.id)}/manifest`} download
+        aria-label={`Download research manifest for ${exp.name}`}>Download manifest</a>
+    );
+    return (
+      <button type="button" className="block text-xs font-medium text-indigo-700 hover:underline"
+        aria-label={`Download research manifest for ${exp.name}`}
+        onClick={() => {
+          const manifest = experimentManifest(exp, scenarios, parameterSets, validationRecords);
+          const url = URL.createObjectURL(new Blob([JSON.stringify(manifest, null, 2)], {type: "application/json"}));
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = `oasios-manifest-${exp.id}.json`;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }}>Download manifest</button>
+    );
+  }
+
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [method, setMethod] = useState<GenerationMethod>("speculative");
@@ -1166,8 +1212,9 @@ export function ExperimentsTab({
                         className="text-left text-[11px] font-medium text-indigo-600 hover:underline tabular-nums"
                       >
                         {exp.counts?.scenarios_validated ?? 0} /{" "}
-                        {exp.counts?.scenarios_total ?? 0} valid
+                        {exp.counts?.scenarios_total ?? 0} passed checks
                       </button>
+                      {manifestButton(exp)}
                     </td>
                     <td className="px-4 py-3 align-top text-right">
                       <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
@@ -1328,8 +1375,9 @@ export function ExperimentsTab({
                     className="font-mono text-[11px] font-medium text-indigo-600 hover:underline tabular-nums"
                   >
                     {exp.counts?.scenarios_validated ?? 0} /{" "}
-                    {exp.counts?.scenarios_total ?? 0} valid
+                    {exp.counts?.scenarios_total ?? 0} passed checks
                   </button>
+                  {manifestButton(exp)}
                   <div className="flex items-center gap-1.5">
                     {gateInfo.canResample && (() => {
                       const lowSampleOnly =

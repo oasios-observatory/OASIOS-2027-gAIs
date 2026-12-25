@@ -1,40 +1,74 @@
-import {Discovery} from "./components/Discovery";
-import { useRef } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Panel } from "./components/Panel";
-import { GatePanel } from "./components/GatePanel";
-import { DatabaseTransferPanel } from "./components/DatabaseTransferPanel";
-import { SourceGovernancePanel } from "./components/SourceGovernancePanel";
-import { TimeSeriesResearchPanel } from "./components/TimeSeriesResearchPanel";
-import { SignalPhaseSpaceChart } from "./components/charts/SignalVisualizations";
 import { enrichSignalsForPhaseSpace } from "./utils/signalPhaseSpaceCatalog";
 import { workflows, go, useRoute } from "./utils/workflow";
-import { useCallback, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
-import {
-  BarChart3,
-  BookOpen,
-  Cloud,
-  CloudDownload,
-  CloudUpload,
-  Compass,
-  FlaskConical,
-  HardDrive,
-  Layers,
-  LogIn,
-  LogOut,
-  X,
-} from "lucide-react";
-import { AnalysisTab } from "./components/AnalysisTab";
-import { ControlledScenarioTab } from "./components/ControlledScenarioTab";
-import { DocumentationTab, type DocSectionId } from "./components/DocumentationTab";
-import { EvolutionTab } from "./components/EvolutionTab";
-import { ExperimentsTab } from "./components/ExperimentsTab";
-import { MultiAsiTab } from "./components/MultiAsiTab";
+import { LogIn, X } from "lucide-react";
+import { WorkspaceHeader } from "./components/WorkspaceHeader";
 import { OverviewTab } from "./components/OverviewTab";
-import { PdfReportTab } from "./components/PdfReportTab";
-import { ScenariosTab } from "./components/ScenariosTab";
-import { SignalsTab } from "./components/SignalsTab";
-import { auth, signInWithGoogle, signOutUser } from "./firebase";
+import type { DocSectionId } from "./components/DocumentationTab";
+import { auth, signInWithGoogle, signOutUser } from "./firebaseAuth";
+
+const Comparison = lazy(() => import("./components/TrajectoryComparison"));
+const Discovery = lazy(() =>
+  import("./components/Discovery").then((m) => ({ default: m.Discovery })),
+);
+const GatePanel = lazy(() =>
+  import("./components/GatePanel").then((m) => ({ default: m.GatePanel })),
+);
+const DatabaseTransferPanel = lazy(() =>
+  import("./components/DatabaseTransferPanel").then((m) => ({
+    default: m.DatabaseTransferPanel,
+  })),
+);
+const SourceGovernancePanel = lazy(() =>
+  import("./components/SourceGovernancePanel").then((m) => ({
+    default: m.SourceGovernancePanel,
+  })),
+);
+const TimeSeriesResearchPanel = lazy(() =>
+  import("./components/TimeSeriesResearchPanel").then((m) => ({
+    default: m.TimeSeriesResearchPanel,
+  })),
+);
+const SignalPhaseSpaceChart = lazy(() =>
+  import("./components/charts/SignalVisualizations").then((m) => ({
+    default: m.SignalPhaseSpaceChart,
+  })),
+);
+const AnalysisTab = lazy(() =>
+  import("./components/AnalysisTab").then((m) => ({ default: m.AnalysisTab })),
+);
+const ControlledScenarioTab = lazy(() =>
+  import("./components/ControlledScenarioTab").then((m) => ({
+    default: m.ControlledScenarioTab,
+  })),
+);
+const DocumentationTab = lazy(() =>
+  import("./components/DocumentationTab").then((m) => ({
+    default: m.DocumentationTab,
+  })),
+);
+const EvolutionTab = lazy(() =>
+  import("./components/EvolutionTab").then((m) => ({ default: m.EvolutionTab })),
+);
+const ExperimentsTab = lazy(() =>
+  import("./components/ExperimentsTab").then((m) => ({
+    default: m.ExperimentsTab,
+  })),
+);
+const MultiAsiTab = lazy(() =>
+  import("./components/MultiAsiTab").then((m) => ({ default: m.MultiAsiTab })),
+);
+const PdfReportTab = lazy(() =>
+  import("./components/PdfReportTab").then((m) => ({ default: m.PdfReportTab })),
+);
+const ScenariosTab = lazy(() =>
+  import("./components/ScenariosTab").then((m) => ({ default: m.ScenariosTab })),
+);
+const SignalsTab = lazy(() =>
+  import("./components/SignalsTab").then((m) => ({ default: m.SignalsTab })),
+);
 import {
   isFirestoreQuotaError,
   loadOrBootstrapWorkspace,
@@ -135,12 +169,9 @@ function buildOverviewFromSnapshot(snapshot: WorkspaceSnapshot): Parameters<type
 
 export function App() {
   const { view, group, query } = useRoute();
+  useEffect(() => { window.scrollTo(0,0); }, [view]);
   const activeTab = group === "Analyze" ? "analysis" : view;
   const setActiveTab = (tab: TabKey) => go(tab);
-  const last = useRef<Record<string, string>>({});
-  useEffect(() => {
-    last.current[group] = location.hash || "#/home/overview";
-  }, [group, view, query]);
   const [govOpen, setGovOpen] = useState(true);
   const signalMap = query.get("view") === "signals";
   const analysisView =
@@ -158,6 +189,7 @@ export function App() {
   const [user, setUser] = useState<User | null>(auth.currentUser);
   const [authReady, setAuthReady] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
+  const [isEphemeralPreview, setIsEphemeralPreview] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [workspaceSyncing, setWorkspaceSyncing] = useState(false);
   const [storageMode, setStorageModeState] = useState<StorageMode>(() => getStorageMode());
@@ -196,6 +228,8 @@ export function App() {
     loadStoredCustomPhaseSpaceConfig(),
   );
   const openAnalysisSubView = (v: string) => go(v);
+  const review = query.get("review");
+  const reviewScope = review === "missing" || review === "rejected" || review === "validated" ? review : null;
   const expQuery = query.get("experiment");
   const scQuery = query.get("scenario");
   useEffect(() => {
@@ -227,6 +261,21 @@ export function App() {
       setAuthReady(true);
     });
     return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/health")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { runtime?: { ephemeral?: boolean } } | null) => {
+        if (!cancelled && typeof json?.runtime?.ephemeral === "boolean") {
+          setIsEphemeralPreview(json.runtime.ephemeral);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -500,11 +549,6 @@ export function App() {
     }
   }
 
-  const navItems = Object.keys(workflows).map((key, i) => ({
-    key,
-    label: key,
-    icon: [Compass, FlaskConical, Layers, BarChart3, BookOpen][i],
-  }));
   const currentLabel = Object.entries(workflows[group]).find(([k]) => k === view)?.[1];
   const detailGuide =
     view === "controlled"
@@ -530,172 +574,12 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="no-print border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <img
-              src="/assets/aistudio/oasios_logo1_544b16e4.png"
-              alt="OASIOS Observatory logo"
-              className="h-10 w-10 shrink-0 rounded-md border border-slate-200 bg-slate-950 object-cover"
-            />
-            <div>
-              <div className="flex items-center gap-2.5">
-                <span className="rounded bg-indigo-600 px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-white">
-                  OASIOS
-                </span>
-                <h1 className="text-base font-semibold text-slate-900">
-                  ASI Ontologies & Scenarios Observatory
-                </h1>
-              </div>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Speculative, evidence-based, and validated Artificial Superintelligence trajectory workbench
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {authReady &&
-              (user ? (
-                <>
-                  <div
-                    className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 text-[11px]"
-                    title="Choose Local-First (zero Firestore usage) or write-through Cloud Sync"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => handleToggleStorageMode("local")}
-                      className={`inline-flex items-center gap-1 rounded px-2 py-1 font-medium whitespace-nowrap shrink-0 transition ${
-                        storageMode === "local"
-                          ? "bg-white text-emerald-700 shadow-xs"
-                          : "text-slate-500 hover:text-slate-800"
-                      }`}
-                    >
-                      <HardDrive className="h-3 w-3" />
-                      Local-First
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleStorageMode("cloud")}
-                      className={`inline-flex items-center gap-1 rounded px-2 py-1 font-medium whitespace-nowrap shrink-0 transition ${
-                        storageMode === "cloud"
-                          ? "bg-white text-indigo-700 shadow-xs"
-                          : "text-slate-500 hover:text-slate-800"
-                      }`}
-                    >
-                      <Cloud className="h-3 w-3" />
-                      Cloud Sync
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={cloudSyncBusy !== null}
-                    onClick={() => void handlePushToCloud()}
-                    title="Upload new local records to Firestore (skips existing docs to save quota)"
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
-                  >
-                    <CloudUpload className="h-3.5 w-3.5 text-slate-500" />
-                    {cloudSyncBusy === "push" ? "Pushing..." : pendingCloudSync ? "Push*" : "Push"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={cloudSyncBusy !== null}
-                    onClick={() => void handlePullFromCloud()}
-                    title="Replace local browser workspace with latest Firestore records"
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
-                  >
-                    <CloudDownload className="h-3.5 w-3.5 text-slate-500" />
-                    {cloudSyncBusy === "pull" ? "Pulling..." : "Pull"}
-                  </button>
-                  <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs">
-                    <span className="max-w-[140px] truncate font-medium text-slate-700 whitespace-nowrap">
-                      {user.displayName || user.email || "Workspace"}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={authBusy}
-                      onClick={() => void handleSignOut()}
-                      className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0"
-                    >
-                      <LogOut className="h-3 w-3" />
-                      Sign Out
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  disabled={authBusy}
-                  onClick={() => void handleSignIn()}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap shrink-0"
-                >
-                  <LogIn className="h-3.5 w-3.5" />
-                  {authBusy ? "Signing in..." : "Sign in with Google"}
-                </button>
-              ))}
-          </div>
-        </div>
-
-        <div className="border-t border-slate-100 bg-white">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between px-4 py-2 sm:px-6">
-            <nav className="flex flex-wrap gap-1">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = group === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => {
-                      location.hash =
-                        last.current[item.key] ||
-                        "/" +
-                          item.key.toLowerCase() +
-                          "/" +
-                          Object.keys(workflows[item.key as keyof typeof workflows])[0];
-                    }}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition ${
-                      active
-                        ? "bg-indigo-50 text-indigo-700"
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    {item.label}
-                  </button>
-                );
-              })}
-            </nav>
-            {workspaceSyncing && (
-              <span className="font-mono text-[11px] text-slate-500 whitespace-nowrap shrink-0">
-                Syncing workspace...
-              </span>
-            )}
-          </div>
-        </div>
-        <nav
-          aria-label="Workflow views"
-          className="mx-auto flex max-w-7xl flex-wrap gap-2 border-t border-slate-100 px-4 py-2 sm:px-6"
-        >
-          {Object.entries(workflows[group]).map(([key, label]) => (
-            <button
-              key={key}
-              aria-current={view === key ? "page" : undefined}
-              className={
-                "rounded-full px-3 py-1.5 text-xs font-medium " +
-                (view === key
-                  ? "bg-indigo-700 text-white"
-                  : "bg-slate-100 text-slate-700 hover:bg-indigo-100")
-              }
-              onClick={() => go(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-      </header>
-
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        {authReady && !user && (
+      <WorkspaceHeader key={(user?.uid ?? "preview") + storageMode} view={view}
+        cloud={!!user && storageMode === "cloud"} syncing={workspaceSyncing}
+        docs={focus ? detailMap[focus] : currentLabel ?? view}
+        openGuide={() => view==="discovery"?go("docs","guide=intelligence"):openDocs("workflow", "guide-" + (focus ?? view))} />
+      <main id="main-workspace" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        {authReady && !user && isEphemeralPreview && (
           <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-950">
             <div>
               <span className="font-semibold">Ephemeral Preview Mode:</span> Sign in with Google to enable
@@ -754,24 +638,23 @@ export function App() {
           </div>
         )}
 
-        {activeTab !== "docs" && (
-          <div className="no-print mb-4 flex items-center justify-end">
-            <button
-              type="button"
-              onClick={() => view==="discovery"?go("docs","guide=intelligence"):openDocs("workflow", "guide-" + (focus ?? view))}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50/70 hover:text-indigo-700"
-            >
-              <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
-              Docs: {focus ? detailMap[focus] : currentLabel}
-            </button>
-          </div>
-        )}
-
         <div key={(user?.uid ?? "preview") + storageMode}>
-          <Discovery active={view==="discovery"} scope={(user?.uid??"preview")+storageMode} signals={signals}/>
+          <Suspense fallback={null}>
+            <Discovery active={view==="discovery"} scope={(user?.uid??"preview")+storageMode} signals={signals}/>
+          </Suspense>
           <Panel active={view === "storage"}>
             <DatabaseTransferPanel
               user={user}
+              authReady={authReady}
+              authBusy={authBusy}
+              storageMode={storageMode}
+              cloudSyncBusy={cloudSyncBusy}
+              pendingCloudSync={pendingCloudSync}
+              onSignIn={handleSignIn}
+              onSignOut={handleSignOut}
+              onToggleStorageMode={handleToggleStorageMode}
+              onPushToCloud={handlePushToCloud}
+              onPullFromCloud={handlePullFromCloud}
               experiments={experiments}
               parameterSets={parameterSets}
               scenarios={scenarios}
@@ -781,14 +664,22 @@ export function App() {
             />
           </Panel>
           {view === "gate-collisions" && (
-            <GatePanel
-              signals={signals} validationRecords={validationRecords} sourceGovernanceOverrides={sourceGovernanceOverrides}
-              key={expQuery}
-              id={expQuery}
-              experiments={experiments}
-              scenarios={scenarios}
-              report={reportData?.diagnostic_gate ?? analysisSuite?.diagnostic_gate}
-            />
+            <Suspense
+              fallback={
+                <div className="rounded-lg border border-slate-200 bg-white px-5 py-10 text-center text-xs text-slate-500">
+                  Loading module…
+                </div>
+              }
+            >
+              <GatePanel
+                signals={signals} validationRecords={validationRecords} sourceGovernanceOverrides={sourceGovernanceOverrides}
+                key={expQuery}
+                id={expQuery}
+                experiments={experiments}
+                scenarios={scenarios}
+                report={reportData?.diagnostic_gate ?? analysisSuite?.diagnostic_gate}
+              />
+            </Suspense>
           )}
           <Panel active={view === "governance"}>
             <SourceGovernancePanel
@@ -812,15 +703,25 @@ export function App() {
             </div>
           )}
           {view === "phase-space" && signalMap && (
-            <SignalPhaseSpaceChart
-              data={enrichSignalsForPhaseSpace({
-                signals,
-                signalAnalysis: analysisSuite?.signal_analysis ?? null,
-                sourceGovernanceOverrides,
-              })}
-            />
+            <Suspense
+              fallback={
+                <div className="rounded-lg border border-slate-200 bg-white px-5 py-10 text-center text-xs text-slate-500">
+                  Loading chart…
+                </div>
+              }
+            >
+              <SignalPhaseSpaceChart
+                data={enrichSignalsForPhaseSpace({
+                  signals,
+                  signalAnalysis: analysisSuite?.signal_analysis ?? null,
+                  sourceGovernanceOverrides,
+                })}
+              />
+            </Suspense>
           )}
-          {view==="overview"&&<a href="#/output/docs?guide=intelligence" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-4 hover:bg-indigo-100"><div><h2 className="font-semibold text-indigo-950">Global Signal Intelligence guide</h2><p className="text-sm text-slate-700">12 chapters on multilingual search, scoring, evidence review and scenario testing</p></div><span className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-medium text-white">Read the manual →</span></a>}
+          {view === "compare" && <Suspense fallback={<p>Loading comparison…</p>}>
+            <Comparison scenarios={scenarios} query={query} />
+          </Suspense>}
           <Panel active={activeTab === "overview"}>
             <OverviewTab
               data={overview}
@@ -859,7 +760,9 @@ export function App() {
               scenarios={scenarios}
               signals={signals}
               validationRecords={validationRecords}
-              selectedScenarioId={selectedScenarioId}
+              selectedScenarioId={scQuery ?? selectedScenarioId}
+              linkedScenario={view === "scenarios" ? scQuery : null}
+              reviewScope={reviewScope}
               experimentFilter={experimentFilter}
               onClearExperimentFilter={() => {
                 setExperimentFilter(null);
@@ -871,6 +774,7 @@ export function App() {
                   "scenarios",
                   new URLSearchParams({
                     ...(experimentFilter ? { experiment: experimentFilter } : {}),
+                    ...(reviewScope ? { review: reviewScope } : {}),
                     scenario: id,
                   }).toString(),
                 );

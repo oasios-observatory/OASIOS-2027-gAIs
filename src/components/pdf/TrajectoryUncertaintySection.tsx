@@ -1,3 +1,4 @@
+import { EPISTEMIC_BASIS } from "../../utils/epistemicInterpretation";
 import type { TrajectoryUncertaintyReportSummary } from "../../types";
 import type { ExemplarScenarioItem } from "../../utils/reportAnalytics";
 
@@ -36,16 +37,16 @@ export function TrajectoryUncertaintySection({
   );
   const epistemicRows = (
     [
-      ["empirical_signal", "Empirical Signal Anchor", "#059669"],
-      ["ecosystem_derived", "Multi-ASI Ecosystem Derived", "#7c3aed"],
-      ["structural_prior", "Cross-Field Structural Prior", "#4f46e5"],
-      ["evolved_hybrid", "Evolutionary Crossover/Mutation", "#d97706"],
-      ["speculative", "Speculative Unanchored Prior", "#64748b"],
+      ["empirical_signal", "#059669"],
+      ["ecosystem_derived", "#7c3aed"],
+      ["structural_prior", "#4f46e5"],
+      ["evolved_hybrid", "#d97706"],
+      ["speculative", "#64748b"],
     ] as const
   )
-    .map(([key, label, color]) => ({
+    .map(([key, color]) => ({
       key,
-      label,
+      label: EPISTEMIC_BASIS[key].label,
       color,
       count: summary.epistemic_source_counts[key] ?? 0,
       pct: Math.round(((summary.epistemic_source_counts[key] ?? 0) / totalDims) * 1000) / 10,
@@ -67,7 +68,7 @@ export function TrajectoryUncertaintySection({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded border border-slate-200 bg-slate-50/70 p-3">
           <div className="font-mono text-[10px] uppercase tracking-wide text-slate-500">
-            Mean Confidence
+            Mean Heuristic Confidence
           </div>
           <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900">
             {(summary.mean_overall_confidence * 100).toFixed(1)}%
@@ -85,7 +86,7 @@ export function TrajectoryUncertaintySection({
             {(summary.empirical_coverage_ratio * 100).toFixed(1)}%
           </div>
           <div className="mt-0.5 font-mono text-[11px] text-slate-500">
-            Signal + ecosystem share
+            Signal share + 0.7 × ecosystem share
           </div>
         </div>
 
@@ -185,7 +186,7 @@ export function TrajectoryUncertaintySection({
                 <tr>
                   <th className="px-3 py-2 font-medium">Method</th>
                   <th className="px-3 py-2 text-right font-medium">Scenarios</th>
-                  <th className="px-3 py-2 text-right font-medium">Confidence</th>
+                  <th className="px-3 py-2 text-right font-medium">Heuristic score</th>
                   <th className="px-3 py-2 text-right font-medium">Empirical Cov.</th>
                   <th className="px-3 py-2 text-right font-medium">Peak Flashpoint</th>
                   <th className="px-3 py-2 text-right font-medium">Alignment Lag</th>
@@ -241,7 +242,7 @@ export function TrajectoryUncertaintySection({
                   <th className="px-3 py-2 font-medium">Regime</th>
                   <th className="px-3 py-2 text-right font-medium">Peak Risk (Year)</th>
                   <th className="px-3 py-2 text-right font-medium">Align. Lag</th>
-                  <th className="px-3 py-2 text-right font-medium">Confidence</th>
+                  <th className="px-3 py-2 text-right font-medium">Heuristic score</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">

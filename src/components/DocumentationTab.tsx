@@ -1,6 +1,7 @@
+import { MethodologyPanel } from "./MethodologyPanel";
 import {IntelligenceGuide,guideKeywords} from "./IntelligenceGuide";
 import {getParameterLabel,parameterMeta} from "../utils/parameterLabels";
-import {guides,workflows,subGuides} from "../utils/workflow";
+import {guides,workspaceMenus as workflows,subGuides} from "../utils/workflow";
 import { useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
@@ -70,7 +71,7 @@ const SECTIONS: DocSectionMeta[] = [
     summary: "Speculative, Evidence-Based, Genetic, and Multi-ASI workflows plus end-to-end execution stages.",
     icon: GitMerge,
     keywords: [
-      "speculative",
+      "epistemic", "parameter audit", "uncertainty", "methodology", "speculative",
       "evidence_based",
       "genetic",
       "multi_asi",
@@ -408,7 +409,7 @@ export function DocumentationTab({
           <dl className="mt-2 space-y-1.5 font-mono text-[11px]">
             <div className="flex justify-between">
               <dt className="text-slate-500">Framework</dt>
-              <dd className="text-slate-900">OASIOS v0.1.0</dd>
+              <dd className="text-slate-900">OASIOS v0.9.0</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-slate-500">Schema Version</dt>
@@ -511,9 +512,10 @@ export function DocumentationTab({
               </h2>
               <p className="mt-1 text-xs text-slate-600">
                 All generation methods share a common parameter ontology and downstream validation
-                pipeline so outputs remain directly comparable across experiments.
+                pipeline. Compare results only after checking inputs, sampling, engine version and evidence coverage.
               </p>
             </div>
+            <MethodologyPanel />
 
             <div className="rounded border border-slate-200 bg-slate-900 p-4 font-mono text-[11px] leading-relaxed text-slate-100">
               <div>EXPERIMENT CONFIGURATION (method, base_seed, count, filters)</div>
@@ -1080,6 +1082,14 @@ export function DocumentationTab({
                 Simulation Lab &amp; Independent Baselines
               </h2>
               <p className="mt-1 text-xs text-slate-600">
+                Open Model robustness to compare three flashpoint formulations on identical
+                inputs. The Jansen study varies six numeric inputs and five heuristic coefficients
+                independently. Inspect first-order effects, total effects and paired bootstrap
+                intervals. The preset audit varies one coefficient at a time and tests a chosen
+                decision threshold. Download the JSON report to replay the study using
+                <code> npm run robustness -- --verify report.json</code>.
+              </p>
+              <p className="mt-1 text-xs text-slate-600">
                 Unified deterministic sweep engine (<code>POST /api/analysis/sweep</code>) for
                 exploring how the 30-parameter OASIOS schema, cross-field repair rules, trajectory
                 dynamics, and two structurally independent analytical baselines behave under
@@ -1483,7 +1493,7 @@ export function DocumentationTab({
               </div>
               <div className="space-y-1.5 text-slate-600">
                 <p>
-                  Run locally on Linux, macOS, or Windows with <strong>Node.js 24.12+</strong>. Signed-in workspaces default to a <strong>Local-First</strong> browser policy (IndexedDB with <code>localStorage</code> fallback) for zero automatic Firestore quota usage, with an optional <strong>Cloud Sync</strong> toggle and explicit idempotent <strong>Push / Pull</strong> actions in the header. Signed-out preview state persists in <code>data/processed/oasios_store.json</code> (seeded from <code>data/seed/oasios_store.json</code>), with cross-machine JSON export/import merge in <strong>Home → Database &amp; Storage</strong>. Without Ollama running, OASIOS executes deterministically via <code>oasios-deterministic-template-v2</code>.
+                  Run locally on Linux, macOS, or Windows with <strong>Node.js 24.12+</strong>. Signed-in workspaces default to a <strong>Local-First</strong> browser policy (IndexedDB with <code>localStorage</code> fallback) for zero automatic Firestore quota usage, with an optional <strong>Cloud Sync</strong> toggle and explicit idempotent <strong>Push / Pull</strong> actions in the header. Signed-out preview state persists in <code>data/processed/oasios_store.json</code> (seeded from <code>data/seed/oasios_store.json</code>), with cross-machine JSON export/import merge in <strong>Overview → Database &amp; Storage</strong>. Without Ollama running, OASIOS executes deterministically via <code>oasios-deterministic-template-v2</code>.
                 </p>
                 <pre className="overflow-x-auto rounded border border-slate-200 bg-white p-2.5 font-mono text-[11px] text-slate-800">{`# Cross-platform guided setup & health check (Linux / macOS / Windows):
 npm run setup

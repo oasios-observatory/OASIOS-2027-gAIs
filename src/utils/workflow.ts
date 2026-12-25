@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 export const workflows = {
-  Home: { overview: "Overview", storage: "Database & Storage" },
+  Home: { overview: "Dashboard", storage: "Database & Storage" },
   Generate: {
     experiments: "Experiments",
     evolution: "Evolution",
@@ -10,6 +10,7 @@ export const workflows = {
   Inspect: {
     discovery:"Global Signal Intelligence",
     scenarios: "Scenarios & Validation",
+    compare: "Compare trajectories",
     "gate-collisions": "Gate & Collisions",
     signals: "Signal Feeds",
     governance: "Source Governance",
@@ -23,10 +24,29 @@ export const workflows = {
   },
   Output: { "pdf-reports": "Reports", docs: "Documentation" },
 };
+// Presentation groups are independent of stable URL prefixes and legacy deep links.
+export const workspaceViews = {
+  Overview: ["overview","storage"],
+  Discover: ["discovery","signals"],
+  Evidence: ["governance","time-series","gate-collisions"],
+  Design: ["experiments","controlled","evolution","multi-asi"],
+  Explore: ["scenarios","compare","analysis","phase-space","correlations","simulation-lab"],
+  Publish: ["pdf-reports","docs"],
+} as const;
+export const destinations = Object.entries(workspaceViews).flatMap(([workspace,views]) =>
+  views.map(key => ({
+    workspace, key, label: (workflows[groupOf(key)!] as Record<string,string>)[key],
+  }))
+);
+export const workspaceMenus = Object.fromEntries(Object.keys(workspaceViews).map(workspace => [
+  workspace, Object.fromEntries(destinations.filter(item=>item.workspace===workspace).map(item=>[item.key,item.label]))
+]));
 export const guides: Record<string, string> = {
   discovery:"Search in multiple languages, review event groups, compare hypotheses and test parameter changes in Controlled Lab. Scores are discovery heuristics.",
-  overview: "Review workspace counts and recent experiments. Open a blocked batch to inspect its evidence.",
-  storage: "Export a backup before importing. Preview the merge and review conflicts before committing.",
+  overview: "Review workspace counts, inspect the scenario landscape and open recent experiments. Select a point to inspect its scenario or compare trajectories.",
+  compare: "Choose two saved trajectories and a metric. Phases align by development stage. The table shows each scenario’s calendar years and the difference B minus A. Use the band toggle to see model uncertainty.",
+  docs: "Search research guides or choose a technical chapter.",
+  storage: "Manage Google sign-in, Local-First or Cloud Sync mode, manual Firestore push/pull, and JSON backup export/import. Export a backup before importing and review conflicts before committing.",
   experiments: "Select a generation method and seed. A gate badge opens that batch’s collision assessment.",
   evolution:
     "Select parents and mutation settings. Inherited sections are recorded separately from unrelated collisions.",
@@ -56,13 +76,15 @@ export function groupOf(view: string) {
   return Object.keys(workflows).find((k) => Object.hasOwn(workflows[k as keyof typeof workflows], view)) as
     keyof typeof workflows | undefined;
 }
-export function go(view: string, query = "") {
-  location.hash =
-    "/" +
+export function routeHref(view: string, query = "") {
+  return "#/" +
     (groupOf(view) ?? "Home").toLowerCase() +
     "/" +
     (view === "pdf-reports" ? "reports" : view) +
     (query ? "?" + query : "");
+}
+export function go(view: string, query = "") {
+  location.hash = routeHref(view, query);
 }
 function subscribe(f: () => void) {
   window.addEventListener("hashchange", f);

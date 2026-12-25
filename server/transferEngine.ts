@@ -897,8 +897,8 @@ export function planAndValidateDatabaseMerge(input: {
     if (typeof r.id === "string" && r.parameters && typeof r.parameters === "object") {
       const clonedParams = JSON.parse(JSON.stringify(r.parameters)) as ParameterConfig;
       const check = validateParametersDetailed(clonedParams);
-      if (!check.valid && check.schemaIssues.length === 0 && check.crossFieldIssues.length > 0) {
-        repairCrossFieldRules(clonedParams);
+      if (!check.valid && check.schemaIssues.length === 0 && check.hardIssues.length > 0) {
+        repairCrossFieldRules(clonedParams, ["hard"]);
       }
       const method = VALID_METHODS.has(r.generation_method as GenerationMethod)
         ? (r.generation_method as GenerationMethod)

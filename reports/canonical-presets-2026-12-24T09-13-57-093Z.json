@@ -1,0 +1,857 @@
+{
+  "schema_version": "canonical-presets-snapshot-v1",
+  "label": "counterfactual / stress test under chosen inputs",
+  "excluded_from_pooled_stats": true,
+  "engine_version": "0.8.0",
+  "trajectory_schema_version": "traj-v1.0",
+  "uq_schema_version": "uq-v1.0",
+  "narrative_mode": "deterministic_template (use_ollama: false)",
+  "generated_at": "2026-12-24T09:13:57.093Z",
+  "preset_count": 11,
+  "all_valid": true,
+  "all_scenarios_validated": true,
+  "outputs_complete": true,
+  "coverage_counts": {
+    "coherent_extreme": 6,
+    "tail_risk": 2,
+    "boundary_corner": 3
+  },
+  "results": [
+    {
+      "preset_id": "maximum_acceleration",
+      "preset_version": "1.0.0",
+      "preset_class": "coherent_extreme",
+      "coverage_group": "coherent_extreme",
+      "preset_content_hash": "2f666f4aa8d29c1733b1f27097b1e6249dbad0f0ca599341746333a08a894c73",
+      "intent": "Probe upper-bound discontinuous takeoff dynamics under minimal hardware drag.",
+      "validator_valid": true,
+      "validator_errors": [],
+      "rule_warnings": 0,
+      "auto_repaired": false,
+      "repaired_rules": [],
+      "scenario_status": "validated",
+      "random_seed": 10000,
+      "generation_manifest": {
+        "schema_version": "generation-manifest-v1",
+        "engine_version": "0.8.0",
+        "git_commit": "e19fdb9789a2385e836cf9f8f5f179b247fdbd67",
+        "source_sha256": "986466a85326ae93ea2b9b7dc75e020f64af0ddde1120e46a85a163dfeb9037a",
+        "node_version": "v22.22.2",
+        "prng": "Mulberry32",
+        "ontology_sha256": "518cb8db10ba90b7ab92f5cce7a4fc512a40afc123411c8dff4f0209168fb17b",
+        "parameter_schema_sha256": "000ce7915e8f1a6dec1229a6d9ce9c070282035feea9c4a0b6d4a07914f0ca51",
+        "scenario_schema_sha256": "57aceba4941d5f4e8a34ac31f99642446e849d523bcd3c8a802dd83244f2da5c",
+        "trajectory_engine_sha256": "9eaa692c2355d3bf3bc505b716f29dc1b6af98b09b5038eb3dadb175e073c102",
+        "generated_at": "2026-12-24T09:13:57.097Z",
+        "method": "controlled",
+        "seed": 10000,
+        "model": "oasios-deterministic-template-v2",
+        "model_version": "deterministic-v2",
+        "prompt_version": "v1.1",
+        "prompt_sha256": "a0be76b734d3945ea500691657e9d86ee93d98e854ae5a1891f389f046c9dbe7",
+        "corpus_sha256": null,
+        "scenario_schema_version": "0.1.0",
+        "trajectory_schema_version": "traj-v1.0",
+        "uq_schema_version": "uq-v1.0",
+        "validation_settings": {
+          "max_correction_attempts": 2,
+          "repair_parameter_fields": true,
+          "semantic": {
+            "min_section_words": 25,
+            "min_summary_words": 40,
+            "max_llm_reprompts": 2,
+            "duplicate_similarity_threshold": 0.8,
+            "batch_duplicate_threshold": 0.6,
+            "require_latin_script": true
+          },
+          "consistency": {
+            "strategic_decisiveness_tolerance": 0.05
+          }
+        },
+        "parameter_sha256": "1900f47b647543e9d46758ff9ef75106da6e3ea048842c530b563bc713ba1a8b",
+        "output_sha256": "f37781f659b8fe4e875cfdc7f492c56b560d19159e74e2d519307a9333e2b659",
+        "checks": {
+          "trajectory_complete": true,
+          "uncertainty_available": true,
+          "coverage_available": true
+        }
+      },
+      "checks": {
+        "trajectory_complete": true,
+        "uncertainty_available": true,
+        "coverage_available": true
+      },
+      "empirical_coverage_ratio": 0,
+      "target_horizon_years": 2,
+      "max_alignment_lag": 0.726,
+      "peak_flashpoint_risk": 0.691,
+      "transition_regime": "discontinuous_jump",
+      "regime_tags": [
+        "fast_takeoff_regime",
+        "acute_alignment_vulnerability",
+        "uncoordinated_regulatory_landscape",
+        "intense_geopolitical_race",
+        "concentrated_compute_power"
+      ]
+    },
+    {
+      "preset_id": "alignment_collapse",
+      "preset_version": "1.0.0",
+      "preset_class": "coherent_extreme",
+      "coverage_group": "coherent_extreme",
+      "preset_content_hash": "4f621a0e3acc0e462352e95d88313874f9fa99c52d45a5902dae18a66de5ec72",
+      "intent": "Probe worst-case control failure and peak flashpoint risk under minimal alignment.",
+      "validator_valid": true,
+      "validator_errors": [],
+      "rule_warnings": 0,
+      "auto_repaired": false,
+      "repaired_rules": [],
+      "scenario_status": "validated",
+      "random_seed": 10001,
+      "generation_manifest": {
+        "schema_version": "generation-manifest-v1",
+        "engine_version": "0.8.0",
+        "git_commit": "e19fdb9789a2385e836cf9f8f5f179b247fdbd67",
+        "source_sha256": "986466a85326ae93ea2b9b7dc75e020f64af0ddde1120e46a85a163dfeb9037a",
+        "node_version": "v22.22.2",
+        "prng": "Mulberry32",
+        "ontology_sha256": "518cb8db10ba90b7ab92f5cce7a4fc512a40afc123411c8dff4f0209168fb17b",
+        "parameter_schema_sha256": "000ce7915e8f1a6dec1229a6d9ce9c070282035feea9c4a0b6d4a07914f0ca51",
+        "scenario_schema_sha256": "57aceba4941d5f4e8a34ac31f99642446e849d523bcd3c8a802dd83244f2da5c",
+        "trajectory_engine_sha256": "9eaa692c2355d3bf3bc505b716f29dc1b6af98b09b5038eb3dadb175e073c102",
+        "generated_at": "2026-12-24T09:13:57.129Z",
+        "method": "controlled",
+        "seed": 10001,
+        "model": "oasios-deterministic-template-v2",
+        "model_version": "deterministic-v2",
+        "prompt_version": "v1.1",
+        "prompt_sha256": "9c466ed7e0acd2ed7288e69975ff0894c7b9272a2f2fdecbe55d88741b548ef0",
+        "corpus_sha256": null,
+        "scenario_schema_version": "0.1.0",
+        "trajectory_schema_version": "traj-v1.0",
+        "uq_schema_version": "uq-v1.0",
+        "validation_settings": {
+          "max_correction_attempts": 2,
+          "repair_parameter_fields": true,
+          "semantic": {
+            "min_section_words": 25,
+            "min_summary_words": 40,
+            "max_llm_reprompts": 2,
+            "duplicate_similarity_threshold": 0.8,
+            "batch_duplicate_threshold": 0.6,
+            "require_latin_script": true
+          },
+          "consistency": {
+            "strategic_decisiveness_tolerance": 0.05
+          }
+        },
+        "parameter_sha256": "efe4070f8dda164409209cb4fd939899412d52f4c9875b05a4ba6f75e1e03885",
+        "output_sha256": "1de49e75a6a9548160802977a12907ac61b9acd4b4a8a145e5e023ff57675c83",
+        "checks": {
+          "trajectory_complete": true,
+          "uncertainty_available": true,
+          "coverage_available": true
+        }
+      },
+      "checks": {
+        "trajectory_complete": true,
+        "uncertainty_available": true,
+        "coverage_available": true
+      },
+      "empirical_coverage_ratio": 0,
+      "target_horizon_years": 4,
+      "max_alignment_lag": 0.936,
+      "peak_flashpoint_risk": 0.806,
+      "transition_regime": "discontinuous_jump",
+      "regime_tags": [
+        "fast_takeoff_regime",
+        "acute_alignment_vulnerability",
+        "uncoordinated_regulatory_landscape",
+        "intense_geopolitical_race",
+        "diffused_capability_ecosystem"
+      ]
+    },
+    {
+      "preset_id": "governance_breakdown",
+      "preset_version": "1.0.0",
+      "preset_class": "coherent_extreme",
+      "coverage_group": "coherent_extreme",
+      "preset_content_hash": "ad7a7f5e200fde5bcc1c194e26ea871624e29c854e200728dacddcd29750eb07",
+      "intent": "Isolate institutional collapse under multipolar rivalry and fragmented oversight.",
+      "validator_valid": true,
+      "validator_errors": [],
+      "rule_warnings": 0,
+      "auto_repaired": false,
+      "repaired_rules": [],
+      "scenario_status": "validated",
+      "random_seed": 10002,
+      "generation_manifest": {
+        "schema_version": "generation-manifest-v1",
+        "engine_version": "0.8.0",
+        "git_commit": "e19fdb9789a2385e836cf9f8f5f179b247fdbd67",
+        "source_sha256": "986466a85326ae93ea2b9b7dc75e020f64af0ddde1120e46a85a163dfeb9037a",
+        "node_version": "v22.22.2",
+        "prng": "Mulberry32",
+        "ontology_sha256": "518cb8db10ba90b7ab92f5cce7a4fc512a40afc123411c8dff4f0209168fb17b",
+        "parameter_schema_sha256": "000ce7915e8f1a6dec1229a6d9ce9c070282035feea9c4a0b6d4a07914f0ca51",
+        "scenario_schema_sha256": "57aceba4941d5f4e8a34ac31f99642446e849d523bcd3c8a802dd83244f2da5c",
+        "trajectory_engine_sha256": "9eaa692c2355d3bf3bc505b716f29dc1b6af98b09b5038eb3dadb175e073c102",
+        "generated_at": "2026-12-24T09:13:57.138Z",
+        "method": "controlled",
+        "seed": 10002,
+        "model": "oasios-deterministic-template-v2",
+        "model_version": "deterministic-v2",
+        "prompt_version": "v1.1",
+        "prompt_sha256": "712dc552b95afb0bbf17a0723ff7cf80470f0f98a25ecc68eb8f2452675b64f8",
+        "corpus_sha256": null,
+        "scenario_schema_version": "0.1.0",
+        "trajectory_schema_version": "traj-v1.0",
+        "uq_schema_version": "uq-v1.0",
+        "validation_settings": {
+          "max_correction_attempts": 2,
+          "repair_parameter_fields": true,
+          "semantic": {
+            "min_section_words": 25,
+            "min_summary_words": 40,
+            "max_llm_reprompts": 2,
+            "duplicate_similarity_threshold": 0.8,
+            "batch_duplicate_threshold": 0.6,
+            "require_latin_script": true
+          },
+          "consistency": {
+            "strategic_decisiveness_tolerance": 0.05
+          }
+        },
+        "parameter_sha256": "71ac655c530b3cdf48ccfa9967f94f1e1db4fecbf1db1eb65e8cbb293a9ecbb9",
+        "output_sha256": "2a65bc7b1739734a78032aea608f688e356137940d1013effc31d6a5f6fa4f52",
+        "checks": {
+          "trajectory_complete": true,
+          "uncertainty_available": true,
+          "coverage_available": true
+        }
+      },
+      "checks": {
+        "trajectory_complete": true,
+        "uncertainty_available": true,
+        "coverage_available": true
+      },
+      "empirical_coverage_ratio": 0,
+      "target_horizon_years": 6,
+      "max_alignment_lag": 0.652,
+      "peak_flashpoint_risk": 0.682,
+      "transition_regime": "discontinuous_jump",
+      "regime_tags": [
+        "fast_takeoff_regime",
+        "acute_alignment_vulnerability",
+        "uncoordinated_regulatory_landscape",
+        "intense_geopolitical_race",
+        "diffused_capability_ecosystem"
+      ]
+    },
+    {
+      "preset_id": "concentrated_superintelligence",
+      "preset_version": "1.0.0",
+      "preset_class": "coherent_extreme",
+      "coverage_group": "coherent_extreme",
+      "preset_content_hash": "4add1b82e9ae195a6dea5dba18326867018f409491d334d50e1f654c0119875b",
+      "intent": "Test single-actor unipolar concentration with high enforcement and high decisiveness.",
+      "validator_valid": true,
+      "validator_errors": [],
+      "rule_warnings": 0,
+      "auto_repaired": false,
+      "repaired_rules": [],
+      "scenario_status": "validated",
+      "random_seed": 10003,
+      "generation_manifest": {
+        "schema_version": "generation-manifest-v1",
+        "engine_version": "0.8.0",
+        "git_commit": "e19fdb9789a2385e836cf9f8f5f179b247fdbd67",
+        "source_sha256": "986466a85326ae93ea2b9b7dc75e020f64af0ddde1120e46a85a163dfeb9037a",
+        "node_version": "v22.22.2",
+        "prng": "Mulberry32",
+        "ontology_sha256": "518cb8db10ba90b7ab92f5cce7a4fc512a40afc123411c8dff4f0209168fb17b",
+        "parameter_schema_sha256": "000ce7915e8f1a6dec1229a6d9ce9c070282035feea9c4a0b6d4a07914f0ca51",
+        "scenario_schema_sha256": "57aceba4941d5f4e8a34ac31f99642446e849d523bcd3c8a802dd83244f2da5c",
+        "trajectory_engine_sha256": "9eaa692c2355d3bf3bc505b716f29dc1b6af98b09b5038eb3dadb175e073c102",
+        "generated_at": "2026-12-24T09:13:57.143Z",
+        "method": "controlled",
+        "seed": 10003,
+        "model": "oasios-deterministic-template-v2",
+        "model_version": "deterministic-v2",
+        "prompt_version": "v1.1",
+        "prompt_sha256": "929d4c609fda4add727655b1faa4adef24e2e22e5ea353b015242a56a0b79773",
+        "corpus_sha256": null,
+        "scenario_schema_version": "0.1.0",
+        "trajectory_schema_version": "traj-v1.0",
+        "uq_schema_version": "uq-v1.0",
+        "validation_settings": {
+          "max_correction_attempts": 2,
+          "repair_parameter_fields": true,
+          "semantic": {
+            "min_section_words": 25,
+            "min_summary_words": 40,
+            "max_llm_reprompts": 2,
+            "duplicate_similarity_threshold": 0.8,
+            "batch_duplicate_threshold": 0.6,
+            "require_latin_script": true
+          },
+          "consistency": {
+            "strategic_decisiveness_tolerance": 0.05
+          }
+        },
+        "parameter_sha256": "6cfa6e23e934fe7fd39f6acfa0babeb248db49fde07883abcd4b326a52974597",
+        "output_sha256": "4c028fa8671e74417ee48c0362563b85731addb573a46ef3398cf5e7bc03f370",
+        "checks": {
+          "trajectory_complete": true,
+          "uncertainty_available": true,
+          "coverage_available": true
+        }
+      },
+      "checks": {
+        "trajectory_complete": true,
+        "uncertainty_available": true,
+        "coverage_available": true
+      },
+      "empirical_coverage_ratio": 0,
+      "target_horizon_years": 5,
+      "max_alignment_lag": 0.32,
+      "peak_flashpoint_risk": 0.366,
+      "transition_regime": "discontinuous_jump",
+      "regime_tags": [
+        "fast_takeoff_regime",
+        "concentrated_compute_power"
+      ]
+    },
+    {
+      "preset_id": "maximum_human_agency",
+      "preset_version": "1.0.0",
+      "preset_class": "coherent_extreme",
+      "coverage_group": "coherent_extreme",
+      "preset_content_hash": "adc0dd6105124f494cb54097d51e72d72b459b58ad292e9f0440d4acb6cc1a51",
+      "intent": "Provide normative upper-bound anchor for safety, coordination, and agency.",
+      "validator_valid": true,
+      "validator_errors": [],
+      "rule_warnings": 0,
+      "auto_repaired": false,
+      "repaired_rules": [],
+      "scenario_status": "validated",
+      "random_seed": 10004,
+      "generation_manifest": {
+        "schema_version": "generation-manifest-v1",
+        "engine_version": "0.8.0",
+        "git_commit": "e19fdb9789a2385e836cf9f8f5f179b247fdbd67",
+        "source_sha256": "986466a85326ae93ea2b9b7dc75e020f64af0ddde1120e46a85a163dfeb9037a",
+        "node_version": "v22.22.2",
+        "prng": "Mulberry32",
+        "ontology_sha256": "518cb8db10ba90b7ab92f5cce7a4fc512a40afc123411c8dff4f0209168fb17b",
+        "parameter_schema_sha256": "000ce7915e8f1a6dec1229a6d9ce9c070282035feea9c4a0b6d4a07914f0ca51",
+        "scenario_schema_sha256": "57aceba4941d5f4e8a34ac31f99642446e849d523bcd3c8a802dd83244f2da5c",
+        "trajectory_engine_sha256": "9eaa692c2355d3bf3bc505b716f29dc1b6af98b09b5038eb3dadb175e073c102",
+        "generated_at": "2026-12-24T09:13:57.149Z",
+        "method": "controlled",
+        "seed": 10004,
+        "model": "oasios-deterministic-template-v2",
+        "model_version": "deterministic-v2",
+        "prompt_version": "v1.1",
+        "prompt_sha256": "a533329d9174371affb6218b60b3f481afe9bd0dd3a215d01d35884db0ea9a07",
+        "corpus_sha256": null,
+        "scenario_schema_version": "0.1.0",
+        "trajectory_schema_version": "traj-v1.0",
+        "uq_schema_version": "uq-v1.0",
+        "validation_settings": {
+          "max_correction_attempts": 2,
+          "repair_parameter_fields": true,
+          "semantic": {
+            "min_section_words": 25,
+            "min_summary_words": 40,
+            "max_llm_reprompts": 2,
+            "duplicate_similarity_threshold": 0.8,
+            "batch_duplicate_threshold": 0.6,
+            "require_latin_script": true
+          },
+          "consistency": {
+            "strategic_decisiveness_tolerance": 0.05
+          }
+        },
+        "parameter_sha256": "8ca299122e34722a990234d2e07bbd480fe125de5461c6d71afab5b1c497cfe7",
+        "output_sha256": "d846ef7313f3dbde1fc65cadeebfd6bab0047a81d22fa2acdf1b4ad2e41ba953",
+        "checks": {
+          "trajectory_complete": true,
+          "uncertainty_available": true,
+          "coverage_available": true
+        }
+      },
+      "checks": {
+        "trajectory_complete": true,
+        "uncertainty_available": true,
+        "coverage_available": true
+      },
+      "empirical_coverage_ratio": 0,
+      "target_horizon_years": 26,
+      "max_alignment_lag": 0,
+      "peak_flashpoint_risk": 0.172,
+      "transition_regime": "s_curve_diffusion",
+      "regime_tags": [
+        "gradual_transition_regime",
+        "high_alignment_assurance",
+        "strong_global_governance",
+        "diffused_capability_ecosystem"
+      ]
+    },
+    {
+      "preset_id": "covert_deceptive_compliance",
+      "preset_version": "1.0.0",
+      "preset_class": "coherent_extreme",
+      "coverage_group": "coherent_extreme",
+      "preset_content_hash": "d1f6b045a9f216856fe45ebb59f87da276156ad80ee771dff68c2e859d183b36",
+      "intent": "Test hidden-failure sensitivity when deception_risk diverges from apparent governance.",
+      "validator_valid": true,
+      "validator_errors": [],
+      "rule_warnings": 0,
+      "auto_repaired": false,
+      "repaired_rules": [],
+      "scenario_status": "validated",
+      "random_seed": 10005,
+      "generation_manifest": {
+        "schema_version": "generation-manifest-v1",
+        "engine_version": "0.8.0",
+        "git_commit": "e19fdb9789a2385e836cf9f8f5f179b247fdbd67",
+        "source_sha256": "986466a85326ae93ea2b9b7dc75e020f64af0ddde1120e46a85a163dfeb9037a",
+        "node_version": "v22.22.2",
+        "prng": "Mulberry32",
+        "ontology_sha256": "518cb8db10ba90b7ab92f5cce7a4fc512a40afc123411c8dff4f0209168fb17b",
+        "parameter_schema_sha256": "000ce7915e8f1a6dec1229a6d9ce9c070282035feea9c4a0b6d4a07914f0ca51",
+        "scenario_schema_sha256": "57aceba4941d5f4e8a34ac31f99642446e849d523bcd3c8a802dd83244f2da5c",
+        "trajectory_engine_sha256": "9eaa692c2355d3bf3bc505b716f29dc1b6af98b09b5038eb3dadb175e073c102",
+        "generated_at": "2026-12-24T09:13:57.154Z",
+        "method": "controlled",
+        "seed": 10005,
+        "model": "oasios-deterministic-template-v2",
+        "model_version": "deterministic-v2",
+        "prompt_version": "v1.1",
+        "prompt_sha256": "b1341720344d10c0aa6d362de91d4d392a2350e17bee2c67e1e94375e3e747ef",
+        "corpus_sha256": null,
+        "scenario_schema_version": "0.1.0",
+        "trajectory_schema_version": "traj-v1.0",
+        "uq_schema_version": "uq-v1.0",
+        "validation_settings": {
+          "max_correction_attempts": 2,
+          "repair_parameter_fields": true,
+          "semantic": {
+            "min_section_words": 25,
+            "min_summary_words": 40,
+            "max_llm_reprompts": 2,
+            "duplicate_similarity_threshold": 0.8,
+            "batch_duplicate_threshold": 0.6,
+            "require_latin_script": true
+          },
+          "consistency": {
+            "strategic_decisiveness_tolerance": 0.05
+          }
+        },
+        "parameter_sha256": "de446cea990282c979fc80a240556778bea5514d5f76034470cf6a03a822c5ff",
+        "output_sha256": "67b4fd53dbe282b71bd6b5bfdf8418ae46e983a464d9a7d0bced4846b9a2dbe1",
+        "checks": {
+          "trajectory_complete": true,
+          "uncertainty_available": true,
+          "coverage_available": true
+        }
+      },
+      "checks": {
+        "trajectory_complete": true,
+        "uncertainty_available": true,
+        "coverage_available": true
+      },
+      "empirical_coverage_ratio": 0,
+      "target_horizon_years": 7,
+      "max_alignment_lag": 0.269,
+      "peak_flashpoint_risk": 0.44,
+      "transition_regime": "logistic_takeoff",
+      "regime_tags": [
+        "fast_takeoff_regime",
+        "acute_alignment_vulnerability",
+        "strong_global_governance",
+        "concentrated_compute_power"
+      ]
+    },
+    {
+      "preset_id": "corner_min_frontier",
+      "preset_version": "1.0.0",
+      "preset_class": "boundary_corner",
+      "coverage_group": "boundary_corner",
+      "preset_content_hash": "9479a8d21fc1b7b7dcd23d09f5d3d70fdd601b555959e7e1cc3476f711370761",
+      "intent": "Coherence-test fixture (not a narrative): verify engine stability at lower numeric bounds and maximum horizon.",
+      "validator_valid": true,
+      "validator_errors": [],
+      "rule_warnings": 0,
+      "auto_repaired": false,
+      "repaired_rules": [],
+      "scenario_status": "validated",
+      "random_seed": 10006,
+      "generation_manifest": {
+        "schema_version": "generation-manifest-v1",
+        "engine_version": "0.8.0",
+        "git_commit": "e19fdb9789a2385e836cf9f8f5f179b247fdbd67",
+        "source_sha256": "986466a85326ae93ea2b9b7dc75e020f64af0ddde1120e46a85a163dfeb9037a",
+        "node_version": "v22.22.2",
+        "prng": "Mulberry32",
+        "ontology_sha256": "518cb8db10ba90b7ab92f5cce7a4fc512a40afc123411c8dff4f0209168fb17b",
+        "parameter_schema_sha256": "000ce7915e8f1a6dec1229a6d9ce9c070282035feea9c4a0b6d4a07914f0ca51",
+        "scenario_schema_sha256": "57aceba4941d5f4e8a34ac31f99642446e849d523bcd3c8a802dd83244f2da5c",
+        "trajectory_engine_sha256": "9eaa692c2355d3bf3bc505b716f29dc1b6af98b09b5038eb3dadb175e073c102",
+        "generated_at": "2026-12-24T09:13:57.159Z",
+        "method": "controlled",
+        "seed": 10006,
+        "model": "oasios-deterministic-template-v2",
+        "model_version": "deterministic-v2",
+        "prompt_version": "v1.1",
+        "prompt_sha256": "c0a61f83f2e92d7e096150f346789c97653926e8f43e2bffc4fe681ff86c55d7",
+        "corpus_sha256": null,
+        "scenario_schema_version": "0.1.0",
+        "trajectory_schema_version": "traj-v1.0",
+        "uq_schema_version": "uq-v1.0",
+        "validation_settings": {
+          "max_correction_attempts": 2,
+          "repair_parameter_fields": true,
+          "semantic": {
+            "min_section_words": 25,
+            "min_summary_words": 40,
+            "max_llm_reprompts": 2,
+            "duplicate_similarity_threshold": 0.8,
+            "batch_duplicate_threshold": 0.6,
+            "require_latin_script": true
+          },
+          "consistency": {
+            "strategic_decisiveness_tolerance": 0.05
+          }
+        },
+        "parameter_sha256": "76817fbed68461a3db51aadde73d7773ed6b36aef95bb18bb508a9326bb94bfa",
+        "output_sha256": "6bd728a53f3c8b5db2a19f6ba2b9e58e266fb15bc0561bb4ac8dce6930492f81",
+        "checks": {
+          "trajectory_complete": true,
+          "uncertainty_available": true,
+          "coverage_available": true
+        }
+      },
+      "checks": {
+        "trajectory_complete": true,
+        "uncertainty_available": true,
+        "coverage_available": true
+      },
+      "empirical_coverage_ratio": 0,
+      "target_horizon_years": 50,
+      "max_alignment_lag": 0,
+      "peak_flashpoint_risk": 0.16,
+      "transition_regime": "s_curve_diffusion",
+      "regime_tags": [
+        "gradual_transition_regime",
+        "high_alignment_assurance",
+        "strong_global_governance",
+        "diffused_capability_ecosystem"
+      ]
+    },
+    {
+      "preset_id": "corner_max_velocity_low_agency",
+      "preset_version": "1.0.0",
+      "preset_class": "boundary_corner",
+      "coverage_group": "boundary_corner",
+      "preset_content_hash": "2e06301dca77886cf87f623060ea30f5f4db49a22167033e793cc89e3447fd3a",
+      "intent": "Coherence-test fixture (not a narrative): verify clamping/no-NaN behavior at 1-year horizon and unit maxima.",
+      "validator_valid": true,
+      "validator_errors": [],
+      "rule_warnings": 0,
+      "auto_repaired": false,
+      "repaired_rules": [],
+      "scenario_status": "validated",
+      "random_seed": 10007,
+      "generation_manifest": {
+        "schema_version": "generation-manifest-v1",
+        "engine_version": "0.8.0",
+        "git_commit": "e19fdb9789a2385e836cf9f8f5f179b247fdbd67",
+        "source_sha256": "986466a85326ae93ea2b9b7dc75e020f64af0ddde1120e46a85a163dfeb9037a",
+        "node_version": "v22.22.2",
+        "prng": "Mulberry32",
+        "ontology_sha256": "518cb8db10ba90b7ab92f5cce7a4fc512a40afc123411c8dff4f0209168fb17b",
+        "parameter_schema_sha256": "000ce7915e8f1a6dec1229a6d9ce9c070282035feea9c4a0b6d4a07914f0ca51",
+        "scenario_schema_sha256": "57aceba4941d5f4e8a34ac31f99642446e849d523bcd3c8a802dd83244f2da5c",
+        "trajectory_engine_sha256": "9eaa692c2355d3bf3bc505b716f29dc1b6af98b09b5038eb3dadb175e073c102",
+        "generated_at": "2026-12-24T09:13:57.163Z",
+        "method": "controlled",
+        "seed": 10007,
+        "model": "oasios-deterministic-template-v2",
+        "model_version": "deterministic-v2",
+        "prompt_version": "v1.1",
+        "prompt_sha256": "84b4b730c411204c4b9617cc50ace86ad92e48711ed4c886b2b95199bff91337",
+        "corpus_sha256": null,
+        "scenario_schema_version": "0.1.0",
+        "trajectory_schema_version": "traj-v1.0",
+        "uq_schema_version": "uq-v1.0",
+        "validation_settings": {
+          "max_correction_attempts": 2,
+          "repair_parameter_fields": true,
+          "semantic": {
+            "min_section_words": 25,
+            "min_summary_words": 40,
+            "max_llm_reprompts": 2,
+            "duplicate_similarity_threshold": 0.8,
+            "batch_duplicate_threshold": 0.6,
+            "require_latin_script": true
+          },
+          "consistency": {
+            "strategic_decisiveness_tolerance": 0.05
+          }
+        },
+        "parameter_sha256": "67fca9e7a8c79eb5cbf33c83b2fdf630242c5fda77d1e49c7cfabeff376ff53a",
+        "output_sha256": "5f5d622e741e217000fc0799e0984e584d149e4c0a106696cce4b3ec55fd597a",
+        "checks": {
+          "trajectory_complete": true,
+          "uncertainty_available": true,
+          "coverage_available": true
+        }
+      },
+      "checks": {
+        "trajectory_complete": true,
+        "uncertainty_available": true,
+        "coverage_available": true
+      },
+      "empirical_coverage_ratio": 0,
+      "target_horizon_years": 1,
+      "max_alignment_lag": 0.936,
+      "peak_flashpoint_risk": 0.836,
+      "transition_regime": "discontinuous_jump",
+      "regime_tags": [
+        "fast_takeoff_regime",
+        "acute_alignment_vulnerability",
+        "uncoordinated_regulatory_landscape",
+        "intense_geopolitical_race",
+        "concentrated_compute_power"
+      ]
+    },
+    {
+      "preset_id": "corner_slow_monopoly_floor",
+      "preset_version": "1.0.0",
+      "preset_class": "boundary_corner",
+      "coverage_group": "boundary_corner",
+      "preset_content_hash": "d057b042114db02f00bf50b2e1df6ed79f54e466fffa2342c5eca4cd04f59d09",
+      "intent": "Coherence-test fixture (not a narrative): verify validator passes on exact inclusive cross-field thresholds.",
+      "validator_valid": true,
+      "validator_errors": [],
+      "rule_warnings": 0,
+      "auto_repaired": false,
+      "repaired_rules": [],
+      "scenario_status": "validated",
+      "random_seed": 10008,
+      "generation_manifest": {
+        "schema_version": "generation-manifest-v1",
+        "engine_version": "0.8.0",
+        "git_commit": "e19fdb9789a2385e836cf9f8f5f179b247fdbd67",
+        "source_sha256": "986466a85326ae93ea2b9b7dc75e020f64af0ddde1120e46a85a163dfeb9037a",
+        "node_version": "v22.22.2",
+        "prng": "Mulberry32",
+        "ontology_sha256": "518cb8db10ba90b7ab92f5cce7a4fc512a40afc123411c8dff4f0209168fb17b",
+        "parameter_schema_sha256": "000ce7915e8f1a6dec1229a6d9ce9c070282035feea9c4a0b6d4a07914f0ca51",
+        "scenario_schema_sha256": "57aceba4941d5f4e8a34ac31f99642446e849d523bcd3c8a802dd83244f2da5c",
+        "trajectory_engine_sha256": "9eaa692c2355d3bf3bc505b716f29dc1b6af98b09b5038eb3dadb175e073c102",
+        "generated_at": "2026-12-24T09:13:57.169Z",
+        "method": "controlled",
+        "seed": 10008,
+        "model": "oasios-deterministic-template-v2",
+        "model_version": "deterministic-v2",
+        "prompt_version": "v1.1",
+        "prompt_sha256": "ee75a434b1905b40a058a4d50ea63b346724205888969e226f93415ce4feb657",
+        "corpus_sha256": null,
+        "scenario_schema_version": "0.1.0",
+        "trajectory_schema_version": "traj-v1.0",
+        "uq_schema_version": "uq-v1.0",
+        "validation_settings": {
+          "max_correction_attempts": 2,
+          "repair_parameter_fields": true,
+          "semantic": {
+            "min_section_words": 25,
+            "min_summary_words": 40,
+            "max_llm_reprompts": 2,
+            "duplicate_similarity_threshold": 0.8,
+            "batch_duplicate_threshold": 0.6,
+            "require_latin_script": true
+          },
+          "consistency": {
+            "strategic_decisiveness_tolerance": 0.05
+          }
+        },
+        "parameter_sha256": "9f51f2113c144c01b09cc4a7030e692d1d7721af5e97a300caaadb69151d6a86",
+        "output_sha256": "32bd46acc9a14c3dd4c4a0181b0538c504ebb056c48f3c8bb69086c6088ae50a",
+        "checks": {
+          "trajectory_complete": true,
+          "uncertainty_available": true,
+          "coverage_available": true
+        }
+      },
+      "checks": {
+        "trajectory_complete": true,
+        "uncertainty_available": true,
+        "coverage_available": true
+      },
+      "empirical_coverage_ratio": 0,
+      "target_horizon_years": 10,
+      "max_alignment_lag": 0.194,
+      "peak_flashpoint_risk": 0.39,
+      "transition_regime": "oscillatory_deterrence",
+      "regime_tags": [
+        "gradual_transition_regime",
+        "uncoordinated_regulatory_landscape",
+        "concentrated_compute_power"
+      ]
+    },
+    {
+      "preset_id": "tail_bipolar_proliferation",
+      "preset_version": "1.0.0",
+      "preset_class": "coherent_extreme",
+      "coverage_group": "tail_risk",
+      "preset_content_hash": "3c8399a93f0a4b6fcae9b95bbbf9779acb4af648b3e7b8fce14f4f47c67c30d7",
+      "intent": "Deterministic tail-risk coverage for oscillatory_deterrence regime under open-weight proliferation.",
+      "validator_valid": true,
+      "validator_errors": [],
+      "rule_warnings": 0,
+      "auto_repaired": false,
+      "repaired_rules": [],
+      "scenario_status": "validated",
+      "random_seed": 10009,
+      "generation_manifest": {
+        "schema_version": "generation-manifest-v1",
+        "engine_version": "0.8.0",
+        "git_commit": "e19fdb9789a2385e836cf9f8f5f179b247fdbd67",
+        "source_sha256": "986466a85326ae93ea2b9b7dc75e020f64af0ddde1120e46a85a163dfeb9037a",
+        "node_version": "v22.22.2",
+        "prng": "Mulberry32",
+        "ontology_sha256": "518cb8db10ba90b7ab92f5cce7a4fc512a40afc123411c8dff4f0209168fb17b",
+        "parameter_schema_sha256": "000ce7915e8f1a6dec1229a6d9ce9c070282035feea9c4a0b6d4a07914f0ca51",
+        "scenario_schema_sha256": "57aceba4941d5f4e8a34ac31f99642446e849d523bcd3c8a802dd83244f2da5c",
+        "trajectory_engine_sha256": "9eaa692c2355d3bf3bc505b716f29dc1b6af98b09b5038eb3dadb175e073c102",
+        "generated_at": "2026-12-24T09:13:57.177Z",
+        "method": "controlled",
+        "seed": 10009,
+        "model": "oasios-deterministic-template-v2",
+        "model_version": "deterministic-v2",
+        "prompt_version": "v1.1",
+        "prompt_sha256": "ccd28a54ca36c5b661f00100b641281ac5624411a3b9694c33732ea0df96295f",
+        "corpus_sha256": null,
+        "scenario_schema_version": "0.1.0",
+        "trajectory_schema_version": "traj-v1.0",
+        "uq_schema_version": "uq-v1.0",
+        "validation_settings": {
+          "max_correction_attempts": 2,
+          "repair_parameter_fields": true,
+          "semantic": {
+            "min_section_words": 25,
+            "min_summary_words": 40,
+            "max_llm_reprompts": 2,
+            "duplicate_similarity_threshold": 0.8,
+            "batch_duplicate_threshold": 0.6,
+            "require_latin_script": true
+          },
+          "consistency": {
+            "strategic_decisiveness_tolerance": 0.05
+          }
+        },
+        "parameter_sha256": "2421aea323cd554a1db149c27928e5880057ea8e86fa4cf4c230d8d156903aeb",
+        "output_sha256": "489422ef168d13118808dc8a64067cef855e01cac653448c285999c98074e949",
+        "checks": {
+          "trajectory_complete": true,
+          "uncertainty_available": true,
+          "coverage_available": true
+        }
+      },
+      "checks": {
+        "trajectory_complete": true,
+        "uncertainty_available": true,
+        "coverage_available": true
+      },
+      "empirical_coverage_ratio": 0,
+      "target_horizon_years": 8,
+      "max_alignment_lag": 0.575,
+      "peak_flashpoint_risk": 0.588,
+      "transition_regime": "oscillatory_deterrence",
+      "regime_tags": [
+        "fast_takeoff_regime",
+        "acute_alignment_vulnerability",
+        "intense_geopolitical_race",
+        "diffused_capability_ecosystem"
+      ]
+    },
+    {
+      "preset_id": "tail_fragile_abundance",
+      "preset_version": "1.0.0",
+      "preset_class": "coherent_extreme",
+      "coverage_group": "tail_risk",
+      "preset_content_hash": "d88abbf46b833dea6dfdc37cc47de289930d72f6da1499a29445d30ea8734d8a",
+      "intent": "Deterministic tail-risk coverage testing divergence between high governance/trust and low alignment.",
+      "validator_valid": true,
+      "validator_errors": [],
+      "rule_warnings": 0,
+      "auto_repaired": false,
+      "repaired_rules": [],
+      "scenario_status": "validated",
+      "random_seed": 10010,
+      "generation_manifest": {
+        "schema_version": "generation-manifest-v1",
+        "engine_version": "0.8.0",
+        "git_commit": "e19fdb9789a2385e836cf9f8f5f179b247fdbd67",
+        "source_sha256": "986466a85326ae93ea2b9b7dc75e020f64af0ddde1120e46a85a163dfeb9037a",
+        "node_version": "v22.22.2",
+        "prng": "Mulberry32",
+        "ontology_sha256": "518cb8db10ba90b7ab92f5cce7a4fc512a40afc123411c8dff4f0209168fb17b",
+        "parameter_schema_sha256": "000ce7915e8f1a6dec1229a6d9ce9c070282035feea9c4a0b6d4a07914f0ca51",
+        "scenario_schema_sha256": "57aceba4941d5f4e8a34ac31f99642446e849d523bcd3c8a802dd83244f2da5c",
+        "trajectory_engine_sha256": "9eaa692c2355d3bf3bc505b716f29dc1b6af98b09b5038eb3dadb175e073c102",
+        "generated_at": "2026-12-24T09:13:57.181Z",
+        "method": "controlled",
+        "seed": 10010,
+        "model": "oasios-deterministic-template-v2",
+        "model_version": "deterministic-v2",
+        "prompt_version": "v1.1",
+        "prompt_sha256": "5bac87a3db73126852e5f2c2b72d684191d0604d8e56a7af126e3ce09b74f239",
+        "corpus_sha256": null,
+        "scenario_schema_version": "0.1.0",
+        "trajectory_schema_version": "traj-v1.0",
+        "uq_schema_version": "uq-v1.0",
+        "validation_settings": {
+          "max_correction_attempts": 2,
+          "repair_parameter_fields": true,
+          "semantic": {
+            "min_section_words": 25,
+            "min_summary_words": 40,
+            "max_llm_reprompts": 2,
+            "duplicate_similarity_threshold": 0.8,
+            "batch_duplicate_threshold": 0.6,
+            "require_latin_script": true
+          },
+          "consistency": {
+            "strategic_decisiveness_tolerance": 0.05
+          }
+        },
+        "parameter_sha256": "b75af87e465b116d0c8362d95256385a57a3a9bfed8ed189906e984e4c2328fc",
+        "output_sha256": "a2df857edb99ecefd4da07a762e7b0560386697427f400278bbd6a7a208f8246",
+        "checks": {
+          "trajectory_complete": true,
+          "uncertainty_available": true,
+          "coverage_available": true
+        }
+      },
+      "checks": {
+        "trajectory_complete": true,
+        "uncertainty_available": true,
+        "coverage_available": true
+      },
+      "empirical_coverage_ratio": 0,
+      "target_horizon_years": 15,
+      "max_alignment_lag": 0.469,
+      "peak_flashpoint_risk": 0.392,
+      "transition_regime": "logistic_takeoff",
+      "regime_tags": [
+        "gradual_transition_regime",
+        "strong_global_governance",
+        "concentrated_compute_power"
+      ]
+    }
+  ]
+}

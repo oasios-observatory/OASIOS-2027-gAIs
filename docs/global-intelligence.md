@@ -1,6 +1,6 @@
 # Global Signal Intelligence
 
-Open **Inspect → Global Signal Intelligence** or bookmark `#/inspect/discovery`. The original feeds, governance, event clusters and time series remain available. This workspace also stores a separate research inbox. Its contents do not silently enter pooled statistics or alter model parameters.
+Open **Discover → Global Signal Intelligence** or bookmark `#/inspect/discovery`. The original feeds, governance, event clusters and time series remain available. This workspace also stores a separate research inbox. Its contents do not silently enter pooled statistics or alter model parameters.
 
 ## Finding evidence
 

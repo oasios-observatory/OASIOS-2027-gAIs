@@ -11,9 +11,10 @@ export function createApiRouter(): express.Router {
   const router = express.Router();
 
   store.enableBackgroundWrites();
-  router.use(async (_req, res, next) => {
+  router.use(async (req, res, next) => {
     const send = res.json.bind(res);
     const unavailable = () => {
+      if (res.headersSent) return res;
       res.status(503);
       return send({ error: "Storage unavailable. Changes may be unsaved. Check disk and restart." });
     };
@@ -23,10 +24,16 @@ export function createApiRouter(): express.Router {
       unavailable();
       return;
     }
-    res.json = (body) => {
-      void store.flush().then(() => send(body), unavailable);
-      return res;
-    };
+    const isReadOnly =
+      req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS";
+    if (!isReadOnly) {
+      res.json = (body) => {
+        void store.flush().then(() => {
+          if (!res.headersSent) send(body);
+        }, unavailable);
+        return res;
+      };
+    }
     next();
   });
 
