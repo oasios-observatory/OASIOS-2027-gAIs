@@ -2014,7 +2014,7 @@ export class OasiosStore {
 
   async syncFeed(
     feedId: string,
-    options?: { limit?: number; arxivQuery?: string }
+    options?: { limit?: number; arxivQuery?: string; skipClusterRecompute?: boolean }
   ): Promise<{
     feed: FeedSourceRecord;
     fetched: number;
@@ -2043,7 +2043,7 @@ export class OasiosStore {
         }
       }
 
-      if (ingested > 0) {
+      if (ingested > 0 && !options?.skipClusterRecompute) {
         this.recomputeEventClusters();
       }
       feed.last_synced_at = new Date().toISOString();
@@ -2052,7 +2052,9 @@ export class OasiosStore {
       feed.last_fetched_count = items.length;
       feed.last_ingested_count = ingested;
       feed.last_duplicate_count = duplicates;
-      this.saveToDisk();
+      if (!options?.skipClusterRecompute) {
+        this.saveToDisk();
+      }
 
       return {
         feed,
@@ -2064,7 +2066,9 @@ export class OasiosStore {
     } catch (err) {
       feed.last_status = "error";
       feed.last_error = err instanceof Error ? err.message : "Sync failed.";
-      this.saveToDisk();
+      if (!options?.skipClusterRecompute) {
+        this.saveToDisk();
+      }
       throw err;
     }
   }
@@ -2116,7 +2120,10 @@ export class OasiosStore {
       DEFAULT_FEED_SYNC_CONCURRENCY,
       async (feed) => {
         try {
-          const out = await this.syncFeed(feed.id, options);
+          const out = await this.syncFeed(feed.id, {
+            ...options,
+            skipClusterRecompute: true,
+          });
           return {
             feed_id: feed.id,
             name: feed.name,
@@ -2140,9 +2147,17 @@ export class OasiosStore {
       }
     );
 
+    const totalIngested = settled.reduce((acc, r) => acc + r.ingested, 0);
+    if (totalIngested > 0) {
+      this.recomputeEventClusters();
+    }
+    if (enabled.length > 0) {
+      this.saveToDisk();
+    }
+
     return {
       results: settled,
-      total_ingested: settled.reduce((acc, r) => acc + r.ingested, 0),
+      total_ingested: totalIngested,
       total_duplicates: settled.reduce((acc, r) => acc + r.duplicates, 0),
       selected_count: enabled.length,
     };

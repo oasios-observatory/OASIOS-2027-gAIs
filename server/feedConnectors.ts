@@ -982,8 +982,18 @@ function executePinnedHttpRequest(reqCfg: SafeFetchRequest): Promise<SafeFetchRe
 
     const req = transport.request(reqOptions, (res) => {
       const statusCode = res.statusCode ?? 0;
+      const acceptVal = String(headers.Accept ?? "").toLowerCase();
+      const isXmlFeedRequest =
+        acceptVal.includes("rss+xml") ||
+        acceptVal.includes("atom+xml") ||
+        acceptVal.includes("application/xml") ||
+        acceptVal.includes("text/xml");
       const contentLength = Number(res.headers["content-length"] ?? "0");
-      if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      if (
+        !isXmlFeedRequest &&
+        Number.isFinite(contentLength) &&
+        contentLength > maxBytes
+      ) {
         req.destroy();
         finishReject(new Error("Feed response exceeds maximum 4 MB size limit."));
         return;

@@ -1702,13 +1702,85 @@ export function clusterSignalEvents(signals: SignalRecord[]): {
     }
   }
 
-  // 2. Pairwise MinHash + TF-cosine near-duplicate merge for syndicated items lacking explicit IDs
+  // 2. Candidate-pruned MinHash + TF-cosine near-duplicate merge (avoids O(N^2) full-corpus scans).
+  //    - 32 bands x 2 hashes on the 64-hash MinHash signature collides with >99.99% probability
+  //      when mh >= 0.52 and >98% when mh >= 0.35.
+  //    - Title inverted index (skipping stop/generic terms in >20% of corpus) surfaces shared-title pairs.
+  //    - Also cap per-bucket fan-out gracefully when a generic phrase hits hundreds of identical items.
+  const candidateSets = new Map<number, Set<number>>();
+  const addCandidatePair = (a: number, b: number): void => {
+    const i = a < b ? a : b;
+    const j = a < b ? b : a;
+    if (i === j || find(i) === find(j)) return;
+    let set = candidateSets.get(i);
+    if (!set) {
+      set = new Set<number>();
+      candidateSets.set(i, set);
+    }
+    set.add(j);
+  };
+
+  // 2a. LSH banding (32 bands x 2 hashes) over minHashes
+  const BANDS = 32;
+  const ROWS = 2;
+  for (let b = 0; b < BANDS; b += 1) {
+    const start = b * ROWS;
+    const buckets = new Map<string, number[]>();
+    for (let i = 0; i < n; i += 1) {
+      const mh = minHashes[i];
+      if (mh.length < start + ROWS) continue;
+      if (mh[start] === 0 && mh[start + 1] === 0) continue;
+      const key = `${mh[start]}:${mh[start + 1]}`;
+      let list = buckets.get(key);
+      if (!list) {
+        list = [];
+        buckets.set(key, list);
+      }
+      list.push(i);
+    }
+    for (const list of buckets.values()) {
+      if (list.length < 2) continue;
+      const first = list[0];
+      for (let k = 1; k < list.length; k += 1) {
+        // Check against bucket representative; union-find merges the full cluster transitively.
+        addCandidatePair(first, list[k]);
+        if (k < 12) {
+          for (let m = 1; m < k; m += 1) {
+            addCandidatePair(list[m], list[k]);
+          }
+        }
+      }
+    }
+  }
+
+  // 2b. Title inverted index (skip ultra-common tokens appearing in >20% of docs)
+  const titleDfLimit = Math.max(40, Math.floor(n * 0.2));
+  const titlePostings = new Map<string, number[]>();
   for (let i = 0; i < n; i += 1) {
-    for (let j = i + 1; j < n; j += 1) {
+    for (const term of titleVecs[i].counts.keys()) {
+      let list = titlePostings.get(term);
+      if (!list) {
+        list = [];
+        titlePostings.set(term, list);
+      }
+      list.push(i);
+    }
+  }
+  for (const list of titlePostings.values()) {
+    if (list.length < 2 || list.length > titleDfLimit) continue;
+    for (let a = 0; a < list.length; a += 1) {
+      for (let b = a + 1; b < list.length; b += 1) {
+        addCandidatePair(list[a], list[b]);
+      }
+    }
+  }
+
+  // 2c. Full-text similarity check on exact candidates
+  for (const [i, targets] of candidateSets.entries()) {
+    for (const j of targets) {
       if (find(i) === find(j)) continue;
       const tSim = computeTokenCosineSimilarity(titleVecs[i], titleVecs[j]);
       if (tSim < 0.45) {
-        // Fast reject unless full abstract text itself is virtually identical
         const fSim = computeTokenCosineSimilarity(fullVecs[i], fullVecs[j]);
         if (fSim < 0.76) continue;
         const mh = minHashSimilarity(minHashes[i], minHashes[j]);
