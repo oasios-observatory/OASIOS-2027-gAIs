@@ -21,7 +21,7 @@ function createMemoryStorage(): Pick<Storage, "getItem" | "setItem"> {
 }
 
 test("0.9.6 revision metadata separates UI revision from frozen engine version", () => {
-  assert.match(APP_REVISION, /^0\.9\.\d+$/);
+  assert.match(APP_REVISION, /^(?:0\.9\.\d+|1\.0\.\d+(?:-rc\.\d+)?)$/);
   assert.equal(APP_REVISION_LABEL, `v${APP_REVISION}`);
   assert.equal(ENGINE_COMPAT_VERSION, "0.9.0");
 });

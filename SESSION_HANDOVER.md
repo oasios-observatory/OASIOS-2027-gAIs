@@ -6,7 +6,14 @@ Updated 2026-12-25. Start in the directory containing this file and package.json
 
 Follow [AGENTS.md](AGENTS.md) for model assignments and independent review. Continue in OASIOS-coding-session-24.12. The sibling 0.3.0 checkout and Git HEAD alone lack pending project work. Inspect Git status and preserve all edits, untracked files and ignored data. Do not reset or clean the worktree.
 
-**Last checkpoint — [0.9.7 reproducibility, reporting and documentation](docs/README.md)** (building on [0.9.6 visual system and accessibility](docs/visual-system.md), 0.9.5 research workflow and usability, [0.9.4 prospective forecasts and external benchmark review](docs/evaluation-0.9.4.md), and [0.9.3 research methodology and transparency](docs/methodology-0.9.3.md)). Keep `package.json` version, ontology schemas, seeds, equations, and `reports/robustness-v0.9.0.json` at `0.9.0`.
+**Last checkpoint — [1.0.0-rc.1 feature freeze & release candidate audit](docs/release-candidate-1.0.0-rc.1.md)** (building on `0.9.7` [docs index](docs/README.md), [0.9.6 visual system and accessibility](docs/visual-system.md), 0.9.5 research workflow and usability, [0.9.4 prospective forecasts and external benchmark review](docs/evaluation-0.9.4.md), and [0.9.3 research methodology and transparency](docs/methodology-0.9.3.md)). Keep `package.json` version, ontology schemas, seeds, equations, and `reports/robustness-v0.9.0.json` at `0.9.0`.
+
+What `1.0.0-rc.1` verified (2026-12-25, Node `v22.24.0`, single-model session `gemini-helium`, no new features added):
+- **Revision `v1.0.0-rc.1`**: updated `src/constants/version.ts` (header badge, Documentation tab, PDF/Print/JSON provenance) while keeping `ENGINE_COMPAT_VERSION = "0.9.0"`.
+- **Golden verification passed**: `npm run robustness -- --verify reports/robustness-v0.9.0.json` (exit `0`, `3886f553d650ff8bcce103b28302421993cd7450f500130afa9f3bb9af31559e`), `npm run evaluate -- verify config/benchmarks/discovery-challenge-v1.json reports/synthetic-development-v0.9.0.json` (exit `0`), `parameterAudit.json` (**0 summary diffs across 30 parameters / 1,331 contrasts**), isolated `/tmp` `oasios-package-v1` + SQLite archive round-trip (`deterministically_regenerated`, `0` issues), `npm run doctor` (Express 5 boot + `/api/health` + SPA), **18** markdown files (**0 broken links**), `check:schemas`, `tsc --noEmit`, `eslint .`, `vite build`, and **289/289** tests.
+- **Open GA gates before tagging `1.0.0`** (detailed in [docs/release-candidate-1.0.0-rc.1.md](docs/release-candidate-1.0.0-rc.1.md)): independent fresh `Astra` review, local `npm run test:rules` (needs Java + Firestore emulator), manual multi-viewport/keyboard/`axe-core`/screen-reader & 7-PDF visual inspection, `package-lock.json` for `npm ci`, and isolated browser IndexedDB/Discovery/Source Governance backup check.
+
+Prior checkpoint — [0.9.7 reproducibility, reporting and documentation](docs/README.md):
 
 What `0.9.7` added:
 - **Revision `v0.9.7` metadata** (`src/constants/version.ts`): header badge, Documentation tab, PDF/Print/JSON provenance, and `docs/workflow-guide.md` now show `v0.9.7` while keeping `ENGINE_COMPAT_VERSION = "0.9.0"`.

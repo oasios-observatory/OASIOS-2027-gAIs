@@ -17,8 +17,8 @@ import { executeExperimentStateless } from "../../server/pipelineStateless.ts";
 import { experimentManifest } from "../utils/researchIntegrity.ts";
 
 test("0.9.7 revision metadata advances UI revision while preserving frozen 0.9.0 engine compatibility", () => {
-  assert.equal(APP_REVISION, "0.9.7");
-  assert.equal(APP_REVISION_LABEL, "v0.9.7");
+  assert.match(APP_REVISION, /^(?:0\.9\.\d+|1\.0\.\d+(?:-rc\.\d+)?)$/);
+  assert.equal(APP_REVISION_LABEL, `v${APP_REVISION}`);
   assert.equal(ENGINE_COMPAT_VERSION, "0.9.0");
 });
 
@@ -159,7 +159,7 @@ test("0.9.7 optional oasios-package-v1 metadata remains backward compatible with
     workingState: "untracked_snapshot",
   });
   assert.equal(metadata.metadata_version, "1");
-  assert.equal(metadata.app_revision, "0.9.7");
+  assert.equal(metadata.app_revision, APP_REVISION);
   assert.equal(metadata.engine_version, "0.9.0");
   assert.equal(metadata.verification_results.offline_replay_executed, false);
   assert.equal(metadata.verification_results.external_attestation, null);
@@ -169,7 +169,7 @@ test("0.9.7 optional oasios-package-v1 metadata remains backward compatible with
   assert.deepEqual(enrichedBrowser, enrichedServer);
   assert.notEqual(enrichedServer.sha256, legacyServer.sha256);
   assert.equal(verify(enrichedServer).experiment.id, r.experiment.id);
-  assert.equal(verifyWithMetadata(enrichedServer).metadata?.app_revision, "0.9.7");
+  assert.equal(verifyWithMetadata(enrichedServer).metadata?.app_revision, APP_REVISION);
 
   const rows = replay(enrichedServer);
   assert.ok(rows.every((row) => row.issues.length === 0));
@@ -182,7 +182,7 @@ test("0.9.7 optional oasios-package-v1 metadata remains backward compatible with
 
 test("0.9.7 standardized report metadata and core documentation files exist and align", () => {
   const meta = buildStandardReportMetadata();
-  assert.equal(meta.app_revision, "0.9.7");
+  assert.equal(meta.app_revision, APP_REVISION);
   assert.equal(meta.engine_version, "0.9.0");
   assert.equal(meta.package_schema_version, "oasios-package-v1");
   assert.equal(meta.manifest_schema_version, "experiment-manifest-v1");

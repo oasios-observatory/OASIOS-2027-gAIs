@@ -2,7 +2,7 @@
 
 This index organizes all existing OASIOS documentation by research topic **without moving files**, keeping historical links and bookmarks intact.
 
-Current revision: **v0.9.7** (frozen engine/schema **0.9.0**). See [../CHANGELOG.md](../CHANGELOG.md) for milestone history.
+Current revision: **v1.0.0-rc.1** (frozen engine/schema **0.9.0**). See [Release Candidate 1.0.0-rc.1 Audit Report](release-candidate-1.0.0-rc.1.md) and [../CHANGELOG.md](../CHANGELOG.md).
 
 ## Getting Started
 - [Project Overview & Setup](../README.md)

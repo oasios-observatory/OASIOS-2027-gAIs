@@ -1,4 +1,6 @@
 # OASIOS Observatory
+[Release Candidate 1.0.0-rc.1 · Feature freeze & acceptance audit report](docs/release-candidate-1.0.0-rc.1.md)
+
 [Milestone 0.9.7 · Reproducibility, reporting, methods & documentation index](docs/README.md) · [Methods & Limitations](docs/methods-and-limitations.md) · [Changelog](CHANGELOG.md)
 
 [Milestone 0.9.6 · Visual system, density modes and accessibility](docs/visual-system.md)
