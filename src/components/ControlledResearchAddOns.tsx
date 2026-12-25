@@ -52,7 +52,7 @@ const IMPACT_LABELS: Record<ParameterImpactClass, string> = {
 };
 
 const IMPACT_STYLES: Record<ParameterImpactClass, string> = {
-  trajectory: "border-indigo-200 bg-indigo-50 text-indigo-800",
+  trajectory: "border-teal-200 bg-teal-50 text-teal-900",
   regime_narrative: "border-amber-200 bg-amber-50 text-amber-800",
   inert: "border-slate-200 bg-slate-100 text-slate-600",
 };
@@ -132,7 +132,7 @@ function LadderSvgChart({ points }: { points: OneFactorLadderPoint[] }) {
         </span>
         <div className="flex items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-3 bg-indigo-600" />
+            <span className="h-0.5 w-3 bg-teal-700" />
             Max Alignment Lag
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -336,7 +336,7 @@ export function OneFactorLadderPanel({
           <select
             value={effectiveBaseKey}
             onChange={(e) => setBaseKey(e.target.value)}
-            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
           >
             {presets.length > 0 && (
               <optgroup label="Canonical Presets">
@@ -364,7 +364,7 @@ export function OneFactorLadderPanel({
           <select
             value={parameterPath}
             onChange={(e) => setParameterPath(e.target.value)}
-            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
           >
             {parameterOptions.map((opt) => (
               <option key={opt.path} value={opt.path}>
@@ -379,7 +379,7 @@ export function OneFactorLadderPanel({
           <select
             value={steps}
             onChange={(e) => setSteps(Number(e.target.value))}
-            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs font-mono text-slate-900 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs font-mono text-slate-900 focus:border-teal-600 focus:outline-none"
           >
             <option value={5}>5 steps</option>
             <option value={7}>7 steps</option>
@@ -402,7 +402,7 @@ export function OneFactorLadderPanel({
           type="button"
           disabled={running || !effectiveBaseKey}
           onClick={() => void handleRunLadder()}
-          className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50 whitespace-nowrap shrink-0"
         >
           {running ? (
             <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -673,7 +673,7 @@ export function PairedVariantsDiffPanel({
               <select
                 value={effectiveAId}
                 onChange={(e) => setScenarioAId(e.target.value)}
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
               >
                 {sortedScenarios.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -688,7 +688,7 @@ export function PairedVariantsDiffPanel({
               <select
                 value={effectiveBId}
                 onChange={(e) => setScenarioBId(e.target.value)}
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
               >
                 {sortedScenarios.map((s) => (
                   <option key={s.id} value={s.id}>

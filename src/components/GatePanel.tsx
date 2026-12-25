@@ -103,7 +103,7 @@ export function GatePanel({
       <h2 className="text-xl font-semibold">Gate &amp; Collisions</h2>
       {id && (
         <a
-          className="block text-indigo-700 underline"
+          className="block text-teal-800 underline"
           href={"#/inspect/scenarios?experiment=" + encodeURIComponent(id)}
         >
           Inspect batch scenarios
@@ -194,11 +194,11 @@ export function GatePanel({
               </thead>
               <tbody>
                 {rows.map((p, i) => (
-                  <tr className="border-t hover:bg-indigo-50" key={i} onClick={() => select(p)}>
+                  <tr className="border-t hover:bg-teal-50" key={i} onClick={() => select(p)}>
                     {Object.values(cells(p)).map((v, j) => (
                       <td className="p-2" key={j}>
                         {j === 0 ? (
-                          <button className="text-indigo-700 underline" onClick={() => select(p)}>
+                          <button className="text-teal-800 underline" onClick={() => select(p)}>
                             {v}
                           </button>
                         ) : typeof v === "number" ? (

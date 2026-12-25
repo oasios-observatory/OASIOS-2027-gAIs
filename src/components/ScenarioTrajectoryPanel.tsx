@@ -160,7 +160,7 @@ export function ScenarioTrajectoryPanel({
           <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                <Activity className="h-3.5 w-3.5 text-indigo-600" />
+                <Activity className="h-3.5 w-3.5 text-teal-700" />
                 Temporal Scenario Trajectory ({trajectory.start_year}–{trajectory.end_year})
               </h3>
               <p className="mt-1 text-xs text-slate-600">
@@ -313,7 +313,7 @@ export function ScenarioTrajectoryPanel({
                     y={height - padBottom + 14}
                     textAnchor="middle"
                     className={`font-mono text-[10px] ${
-                      i === clampedPhaseIdx ? "fill-indigo-700 font-bold" : "fill-slate-600"
+                      i === clampedPhaseIdx ? "fill-teal-800 font-bold" : "fill-slate-600"
                     }`}
                   >
                     {pt.year}
@@ -323,7 +323,7 @@ export function ScenarioTrajectoryPanel({
                     y={height - padBottom + 26}
                     textAnchor="middle"
                     className={`text-[9px] ${
-                      i === clampedPhaseIdx ? "fill-indigo-600 font-semibold" : "fill-slate-400"
+                      i === clampedPhaseIdx ? "fill-teal-700 font-semibold" : "fill-slate-400"
                     }`}
                   >
                     {pt.label}
@@ -335,7 +335,7 @@ export function ScenarioTrajectoryPanel({
 
           {/* Selected phase inspection card */}
           {activePhase && (
-            <div className="mt-3 rounded border border-indigo-100 bg-indigo-50/40 p-3 text-xs">
+            <div className="mt-3 rounded border border-teal-100 bg-teal-50/40 p-3 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-slate-900">
                   Phase: {activePhase.label} ({activePhase.year}, T+{activePhase.years_from_start}y)
@@ -367,7 +367,7 @@ export function ScenarioTrajectoryPanel({
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div>
               <h4 className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-                <GitCommit className="h-3.5 w-3.5 text-indigo-600" />
+                <GitCommit className="h-3.5 w-3.5 text-teal-700" />
                 Dated Transition &amp; Inflection Events
               </h4>
               <div className="space-y-2">
@@ -402,7 +402,7 @@ export function ScenarioTrajectoryPanel({
 
             <div>
               <h4 className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-                <ShieldAlert className="h-3.5 w-3.5 text-indigo-600" />
+                <ShieldAlert className="h-3.5 w-3.5 text-teal-700" />
                 Causal Feedback &amp; Dependency Edges
               </h4>
               <div className="space-y-2">
@@ -441,7 +441,7 @@ export function ScenarioTrajectoryPanel({
           <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                <Layers className="h-3.5 w-3.5 text-indigo-600" />
+                <Layers className="h-3.5 w-3.5 text-teal-700" />
                 Parameter Uncertainty Quantification
               </h3>
               <p className="mt-1 text-xs text-slate-600">
@@ -455,7 +455,7 @@ export function ScenarioTrajectoryPanel({
               <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-800">
                 Empirical coverage {coverageLabel(uncertainty.empirical_coverage_ratio)}
               </span>
-              <span className="rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-indigo-800">
+              <span className="rounded border border-teal-200 bg-teal-50 px-2 py-0.5 text-teal-900">
                 Heuristic confidence {Math.round(uncertainty.overall_confidence * 100)}%
               </span>
               <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-700">
@@ -562,7 +562,7 @@ export function ScenarioTrajectoryPanel({
               <button
                 type="button"
                 onClick={() => setShowAllIntervals((prev) => !prev)}
-                className="font-medium text-indigo-600 hover:text-indigo-800"
+                className="font-medium text-teal-700 hover:text-teal-900"
               >
                 {showAllIntervals
                   ? "Show top 8 parameters"

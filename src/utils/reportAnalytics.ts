@@ -363,6 +363,7 @@ export interface ReportTimeSeriesDynamics {
     best_lag_days: number | null;
     best_spearman_rho: number | null;
     best_pearson_r: number | null;
+    post_selection_warning?: boolean;
   }>;
   illustrative_seed_excluded_count: number;
   methodology_note: string;

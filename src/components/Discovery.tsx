@@ -345,7 +345,7 @@ export function Discovery({
     "Disconfirmed",
   ];
   return (
-    <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-700 [&_button]:rounded-lg [&_button]:border [&_button]:border-indigo-200 [&_button]:px-3 [&_button]:py-2 [&_button]:text-indigo-700 [&_button:hover]:bg-indigo-50 [&_input]:min-w-0 [&_input]:rounded [&_input]:border [&_input]:border-slate-300 [&_input]:p-2 [&_select]:max-w-full [&_select]:rounded [&_select]:border [&_select]:p-2 [&_h3]:font-semibold">
+    <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-700 [&_button]:rounded-lg [&_button]:border [&_button]:border-teal-200 [&_button]:px-3 [&_button]:py-2 [&_button]:text-teal-800 [&_button:hover]:bg-teal-50 [&_input]:min-w-0 [&_input]:rounded [&_input]:border [&_input]:border-slate-300 [&_input]:p-2 [&_select]:max-w-full [&_select]:rounded [&_select]:border [&_select]:p-2 [&_h3]:font-semibold">
       <header className="rounded-xl bg-slate-900 p-5 text-white">
         <small className="tracking-widest text-teal-300">
           OASIOS / HORIZON SCANNING
@@ -370,7 +370,7 @@ export function Discovery({
         ].map((t) => (
           <button
             key={t}
-            className={tab === t ? "bg-indigo-100 font-bold" : ""}
+            className={tab === t ? "bg-teal-100 font-bold" : ""}
             onClick={() => open(t)}
           >
             {t}
@@ -471,7 +471,7 @@ export function Discovery({
         </div>
       )}
       {msg && (
-        <p role="status" className="rounded bg-indigo-50 p-2">
+        <p role="status" className="rounded bg-teal-50 p-2">
           {msg}
         </p>
       )}
@@ -730,7 +730,7 @@ export function Discovery({
             {result.map((r) => (
               <button
                 className={
-                  "w-full text-left " + (r === current ? "bg-indigo-50" : "")
+                  "w-full text-left " + (r === current ? "bg-teal-50" : "")
                 }
                 key={r.d.id}
                 onClick={() => select(r.d.id)}

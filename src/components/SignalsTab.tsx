@@ -862,7 +862,7 @@ export function SignalsTab({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <Rss className="h-4 w-4 text-indigo-600" />
+              <Rss className="h-4 w-4 text-teal-700" />
               Live External Signal Feeds ({feeds.length})
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
@@ -914,7 +914,7 @@ export function SignalsTab({
               type="button"
               onClick={handleSyncAll}
               disabled={syncingAll}
-              className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${syncingAll ? "animate-spin" : ""}`} />
               {syncingAll ? "Syncing Feeds..." : "Sync All Active Feeds"}
@@ -932,7 +932,7 @@ export function SignalsTab({
               value={arxivQuery}
               onChange={(e) => setArxivQuery(e.target.value)}
               placeholder="e.g., mechanistic interpretability OR compute governance (leave blank for cs.AI/cs.LG/cs.CY latest)"
-              className="w-full rounded border border-slate-300 px-3 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-slate-300 px-3 py-1.5 text-xs focus:border-teal-600 focus:outline-none"
             />
           </div>
           <div>
@@ -1080,7 +1080,7 @@ export function SignalsTab({
                       checked={feed.enabled}
                       onChange={() => void handleToggleFeed(feed)}
                       aria-label={`Toggle ${feed.name}`}
-                      className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600"
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-teal-700"
                     />
                   </td>
                   <td className="px-3 py-2.5">
@@ -1097,7 +1097,7 @@ export function SignalsTab({
                         )
                       }
                       aria-label={`Category for ${feed.name}`}
-                      className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:border-slate-300 focus:border-indigo-500 focus:outline-none"
+                      className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:border-slate-300 focus:border-teal-600 focus:outline-none"
                     >
                       {FEED_CATEGORY_ORDER.map((cat) => (
                         <option key={cat} value={cat}>
@@ -1113,7 +1113,7 @@ export function SignalsTab({
                       ) : feed.kind === "github" || feed.kind === "hackernews" ? (
                         <span className="text-slate-500">unreviewed_crowd_artifact</span>
                       ) : feed.kind === "arxiv" || feed.kind === "huggingface" ? (
-                        <span className="text-indigo-700">open_preprint_index</span>
+                        <span className="text-teal-800">open_preprint_index</span>
                       ) : (
                         <span className="text-emerald-700">curated_lab_or_forum</span>
                       )}
@@ -1174,7 +1174,7 @@ export function SignalsTab({
         className="rounded-lg border border-slate-200 bg-white p-5"
       >
         <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <Plus className="h-4 w-4 text-indigo-600" />
+          <Plus className="h-4 w-4 text-teal-700" />
           Manual Weak Signal Entry
         </h2>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -1188,7 +1188,7 @@ export function SignalsTab({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Recursive Interpretability Audits for Autonomous Agents"
-              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
             />
           </div>
           <div>
@@ -1202,7 +1202,7 @@ export function SignalsTab({
               value={sourceName}
               onChange={(e) => setSourceName(e.target.value)}
               placeholder="e.g., arxiv, openai, custom_report"
-              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
             />
             <datalist id="manual-signal-source-options">
               {manualSourceSuggestions.map((src) => (
@@ -1222,7 +1222,7 @@ export function SignalsTab({
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder="Describe the technological, alignment, compute, governance, or geopolitical development..."
-              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
             />
           </div>
           <div>
@@ -1245,13 +1245,13 @@ export function SignalsTab({
           <button
             type="submit"
             disabled={ingesting}
-            className="rounded-md bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+            className="rounded-md bg-teal-700 px-4 py-2 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             {ingesting ? "Processing..." : "Process & Persist Signal"}
           </button>
         </div>
         {statusMsg && (
-          <div className="mt-3 rounded border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-800">
+          <div className="mt-3 rounded border border-teal-200 bg-teal-50 px-3 py-2 text-xs text-teal-900">
             {statusMsg}
           </div>
         )}
@@ -1263,7 +1263,7 @@ export function SignalsTab({
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <BarChart3 className="h-4 w-4 text-indigo-600" />
+                <BarChart3 className="h-4 w-4 text-teal-700" />
                 Signal Intelligence Visualizations
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -1329,7 +1329,7 @@ export function SignalsTab({
                   <button
                     type="button"
                     onClick={() => setGovernancePanelOpen(true)}
-                    className="font-sans text-[11px] font-medium text-indigo-700 hover:underline"
+                    className="font-sans text-[11px] font-medium text-teal-800 hover:underline"
                   >
                     Verify sources
                   </button>
@@ -1402,7 +1402,7 @@ export function SignalsTab({
           <div className="rounded-lg border border-slate-200 bg-white p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <Radio className="h-4 w-4 text-indigo-600" />
+                <Radio className="h-4 w-4 text-teal-700" />
                 Signal Corpus ({visibleSignals.length} of {signals.length})
               </h2>
               <div className="flex flex-wrap items-center gap-2">
@@ -1413,7 +1413,7 @@ export function SignalsTab({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Filter signals..."
-                    className="w-40 rounded border border-slate-300 py-1 pr-2.5 pl-7 text-xs focus:border-indigo-500 focus:outline-none"
+                    className="w-40 rounded border border-slate-300 py-1 pr-2.5 pl-7 text-xs focus:border-teal-600 focus:outline-none"
                   />
                 </div>
                 <select
@@ -1481,7 +1481,7 @@ export function SignalsTab({
                             href={sig.source_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-slate-900 hover:text-indigo-700 hover:underline"
+                            className="inline-flex items-center gap-1.5 text-slate-900 hover:text-teal-800 hover:underline"
                           >
                             <span>{sig.title}</span>
                             <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" />
@@ -1490,7 +1490,7 @@ export function SignalsTab({
                           sig.title
                         )}
                       </div>
-                      <span className="font-mono text-[11px] font-semibold tabular-nums text-indigo-700">
+                      <span className="font-mono text-[11px] font-semibold tabular-nums text-teal-800">
                         rel={sig.relevance_score.toFixed(3)}
                       </span>
                     </div>
@@ -1521,7 +1521,7 @@ export function SignalsTab({
           <div className="rounded-lg border border-slate-200 bg-white p-5">
             <div className="mb-3">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <TrendingUp className="h-4 w-4 text-indigo-600" />
+                <TrendingUp className="h-4 w-4 text-teal-700" />
                 Detected Thematic Trends
               </h2>
               <p className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
@@ -1568,7 +1568,7 @@ export function SignalsTab({
                         </div>
                       </div>
                       <div className="shrink-0 text-right font-mono text-[11px] tabular-nums">
-                        <div className="font-semibold text-indigo-700">
+                        <div className="font-semibold text-teal-800">
                           {t.signal_count} signals
                         </div>
                         <div className="text-slate-500">

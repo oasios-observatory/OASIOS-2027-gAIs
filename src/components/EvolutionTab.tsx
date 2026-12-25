@@ -111,8 +111,8 @@ function EvolutionConvergenceChart({
             <span className="inline-block h-2 w-3 bg-amber-600" />
             Best Fitness
           </span>
-          <span className="inline-flex items-center gap-1.5 text-indigo-700">
-            <span className="inline-block h-2 w-3 bg-indigo-600" />
+          <span className="inline-flex items-center gap-1.5 text-teal-800">
+            <span className="inline-block h-2 w-3 bg-teal-700" />
             Mean Fitness
           </span>
           <span className="inline-flex items-center gap-1.5 text-emerald-700">
@@ -533,7 +533,7 @@ export function EvolutionTab({
               value={parentSearch}
               onChange={(e) => setParentSearch(e.target.value)}
               placeholder="Filter parent title or regime tag..."
-              className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs focus:border-teal-600 focus:outline-none"
             />
             <select
               value={parentMethodFilter}
@@ -609,7 +609,7 @@ export function EvolutionTab({
         >
           <div className="space-y-4">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <GitBranch className="h-4 w-4 text-indigo-600" />
+              <GitBranch className="h-4 w-4 text-teal-700" />
               Breeding & Mutation Parameters
             </h3>
 
@@ -622,7 +622,7 @@ export function EvolutionTab({
                   type="text"
                   value={experimentName}
                   onChange={(e) => setExperimentName(e.target.value)}
-                  className="w-full rounded border border-slate-300 px-3 py-1.5 font-mono text-xs focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded border border-slate-300 px-3 py-1.5 font-mono text-xs focus:border-teal-600 focus:outline-none"
                 />
               </div>
               <div>
@@ -633,7 +633,7 @@ export function EvolutionTab({
                   type="number"
                   value={randomSeed}
                   onChange={(e) => setRandomSeed(e.target.value)}
-                  className="w-full rounded border border-slate-300 px-3 py-1.5 font-mono text-xs tabular-nums focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded border border-slate-300 px-3 py-1.5 font-mono text-xs tabular-nums focus:border-teal-600 focus:outline-none"
                 />
               </div>
             </div>
@@ -646,7 +646,7 @@ export function EvolutionTab({
                 type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full rounded border border-slate-300 px-3 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded border border-slate-300 px-3 py-1.5 text-xs focus:border-teal-600 focus:outline-none"
               />
             </div>
 
@@ -658,7 +658,7 @@ export function EvolutionTab({
                 <select
                   value={breedingMode}
                   onChange={(e) => setBreedingMode(e.target.value as BreedingMode)}
-                  className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs focus:border-teal-600 focus:outline-none"
                 >
                   <option value="crossover_and_mutation">Cross-Breed & Mutate</option>
                   <option value="crossover_only">Cross-Breed Only</option>
@@ -676,7 +676,7 @@ export function EvolutionTab({
                   onChange={(e) =>
                     setCrossoverStrategy(e.target.value as CrossoverStrategy)
                   }
-                  className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs disabled:bg-slate-100 focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs disabled:bg-slate-100 focus:border-teal-600 focus:outline-none"
                 >
                   <option value="two_point_domain">Two-Point Domain Splice</option>
                   <option value="uniform_domain">Uniform Domain Mix</option>
@@ -693,7 +693,7 @@ export function EvolutionTab({
                   onChange={(e) =>
                     setObjective(e.target.value as EvolutionObjective)
                   }
-                  className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs focus:border-teal-600 focus:outline-none"
                 >
                   <option value="balanced">Balanced Frontier</option>
                   <option value="max_novelty">Max Structural Novelty</option>
@@ -843,7 +843,7 @@ export function EvolutionTab({
                       <td className="px-2.5 py-1.5 font-semibold text-amber-700">
                         {g.best_fitness.toFixed(3)}
                       </td>
-                      <td className="px-2.5 py-1.5 text-indigo-700">
+                      <td className="px-2.5 py-1.5 text-teal-800">
                         {g.mean_fitness.toFixed(3)}
                       </td>
                       <td className="px-2.5 py-1.5 text-emerald-700">
@@ -905,7 +905,7 @@ export function EvolutionTab({
                   <button
                     type="button"
                     onClick={() => onSelectScenario(item.child_scenario_id)}
-                    className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-50 whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-50 whitespace-nowrap shrink-0"
                   >
                     Inspect Scenario
                     <ArrowRight className="h-3 w-3" />
@@ -980,7 +980,7 @@ export function EvolutionTab({
                         </div>
                       )}
                       {item.blended_domains.length > 0 && (
-                        <div className="pt-1 font-mono text-[10px] text-indigo-700">
+                        <div className="pt-1 font-mono text-[10px] text-teal-800">
                           Convex-blended across {item.blended_domains.length} domains
                         </div>
                       )}

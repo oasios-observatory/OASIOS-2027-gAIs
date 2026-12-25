@@ -481,7 +481,7 @@ export function SourceGovernancePanel({
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-xs font-medium text-indigo-700">
+        <div className="flex items-center gap-2 text-xs font-medium text-teal-800">
           <span>{expanded ? "Hide editor" : "Verify & edit sources"}</span>
           {expanded ? (
             <ChevronUp className="h-4 w-4" />
@@ -547,7 +547,7 @@ export function SourceGovernancePanel({
                 value={newSlug}
                 onChange={(e) => setNewSlug(e.target.value)}
                 placeholder="e.g. semianalysis, epoch_ai"
-                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-teal-600 focus:outline-none"
               />
             </div>
             <div className="md:col-span-3">
@@ -557,7 +557,7 @@ export function SourceGovernancePanel({
               <select
                 value={newStatus}
                 onChange={(e) => setNewStatus(e.target.value as SourceReviewStatus)}
-                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-teal-600 focus:outline-none"
               >
                 {STATUS_GROUPS.map((group) => (
                   <optgroup key={group.label} label={group.label}>
@@ -579,7 +579,7 @@ export function SourceGovernancePanel({
                 value={newLicense}
                 onChange={(e) => setNewLicense(e.target.value)}
                 placeholder="Optional license note"
-                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-teal-600 focus:outline-none"
               />
             </div>
             <div className="md:col-span-2">
@@ -591,7 +591,7 @@ export function SourceGovernancePanel({
                 value={newNote}
                 onChange={(e) => setNewNote(e.target.value)}
                 placeholder="Why verified"
-                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-teal-600 focus:outline-none"
               />
             </div>
             <div className="flex items-end md:col-span-2">
@@ -643,7 +643,7 @@ export function SourceGovernancePanel({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search sources..."
-                className="w-48 rounded border border-slate-300 py-1 pr-2.5 pl-7 text-xs focus:border-indigo-500 focus:outline-none"
+                className="w-48 rounded border border-slate-300 py-1 pr-2.5 pl-7 text-xs focus:border-teal-600 focus:outline-none"
               />
             </div>
           </div>
@@ -686,7 +686,7 @@ export function SourceGovernancePanel({
                               {row.display_name}
                             </span>
                             {row.is_override && (
-                              <span className="font-mono text-[10px] font-semibold text-indigo-700">
+                              <span className="font-mono text-[10px] font-semibold text-teal-800">
                                 [OVERRIDE]
                               </span>
                             )}
@@ -742,7 +742,7 @@ export function SourceGovernancePanel({
                             <button
                               type="button"
                               onClick={() => setExpandedMetaSlug(row.slug)}
-                              className="mt-1 text-[11px] text-slate-500 underline-offset-2 hover:text-indigo-700 hover:underline"
+                              className="mt-1 text-[11px] text-slate-500 underline-offset-2 hover:text-teal-800 hover:underline"
                             >
                               {row.license_terms}
                             </button>
@@ -772,7 +772,7 @@ export function SourceGovernancePanel({
                               })
                             }
                             aria-label={`Verification status for ${row.slug}`}
-                            className={`w-full max-w-[260px] rounded border px-2 py-1 text-xs focus:border-indigo-500 focus:outline-none ${
+                            className={`w-full max-w-[260px] rounded border px-2 py-1 text-xs focus:border-teal-600 focus:outline-none ${
                               isUnverified
                                 ? "border-amber-300 bg-amber-50/50 text-amber-900"
                                 : "border-slate-300 bg-white text-slate-800"
@@ -819,7 +819,7 @@ export function SourceGovernancePanel({
                                   editorial_note: draft.editorial_note,
                                 })
                               }
-                              className="inline-flex items-center gap-1 rounded bg-indigo-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+                              className="inline-flex items-center gap-1 rounded bg-teal-700 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
                             >
                               <Save className="h-3 w-3" />
                               {busy ? "..." : "Save"}

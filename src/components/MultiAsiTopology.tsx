@@ -32,7 +32,7 @@ const EDGE_COLORS: Record<AsiInteractionType, string> = {
 
 const ALIGNMENT_TEXT_CLASS: Record<AsiAlignmentPosture, string> = {
   verified_corrigible: "text-emerald-700",
-  conditionally_stable: "text-indigo-700",
+  conditionally_stable: "text-teal-800",
   fragile: "text-amber-700",
   deceptive_compliant: "text-rose-700",
   unaligned: "text-rose-800",
@@ -158,7 +158,7 @@ export function MultiAsiTopology({
             </span>
             <div className="flex flex-wrap items-center gap-3 font-mono text-[10px]">
               <span className="text-sky-700">company</span>
-              <span className="text-indigo-700">state</span>
+              <span className="text-teal-800">state</span>
               <span className="text-emerald-700">consortium</span>
               <span className="text-amber-700">open</span>
               <span className="text-rose-700">autonomous</span>
@@ -309,7 +309,7 @@ export function MultiAsiTopology({
                     {activeNode.sponsor_name} · {readable(activeNode.sponsor_type)}
                   </div>
                 </div>
-                <span className="font-mono text-[11px] font-semibold tabular-nums text-indigo-700">
+                <span className="font-mono text-[11px] font-semibold tabular-nums text-teal-800">
                   {Math.round(activeNode.capability_share * 100)}% share
                 </span>
               </div>
@@ -388,7 +388,7 @@ export function MultiAsiTopology({
                     onClick={() => setSelectedEdgeIdx(idx)}
                     className={`w-full rounded border px-2.5 py-2 text-left transition ${
                       isSelected
-                        ? "border-indigo-400 bg-indigo-50/50"
+                        ? "border-teal-400 bg-teal-50/50"
                         : "border-slate-200 hover:bg-slate-50"
                     }`}
                   >

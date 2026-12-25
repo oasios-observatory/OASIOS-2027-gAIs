@@ -355,7 +355,7 @@ export function DocumentationTab({
       <aside className="space-y-4 lg:col-span-4">
         <div className="rounded-lg border border-slate-200 bg-white p-4">
           <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <BookOpen className="h-4 w-4 text-indigo-600" />
+            <BookOpen className="h-4 w-4 text-teal-700" />
             OASIOS Documentation
           </div>
 
@@ -366,7 +366,7 @@ export function DocumentationTab({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter topics (e.g., validation, signal, seed)..."
-              className="w-full rounded border border-slate-300 py-1.5 pr-3 pl-8 text-xs focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-slate-300 py-1.5 pr-3 pl-8 text-xs focus:border-teal-600 focus:outline-none"
             />
           </div>
 
@@ -386,12 +386,12 @@ export function DocumentationTab({
                     onClick={() => {setActiveSection(sec.id);if(sec.id==="intelligence")setTimeout(()=>document.getElementById("signal-manual")?.scrollIntoView(),50)}}
                     className={`w-full rounded-md border p-2.5 text-left transition ${
                       active
-                        ? "border-indigo-300 bg-indigo-50/70 text-indigo-900"
+                        ? "border-teal-300 bg-teal-50/70 text-teal-900"
                         : "border-transparent hover:bg-slate-50"
                     }`}
                   >
                     <div className="flex items-center gap-2 text-xs font-semibold">
-                      <Icon className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                      <Icon className="h-3.5 w-3.5 shrink-0 text-teal-700" />
                       <span>{sec.title}</span>
                     </div>
                     <p className="mt-1 text-[11px] leading-snug text-slate-600">
@@ -433,7 +433,7 @@ export function DocumentationTab({
 
       <section className="space-y-6 lg:col-span-8">
         {activeSection==="intelligence"&&<IntelligenceGuide/>}
-        {activeSection==="workflow"&&<section>{Object.entries(workflows).map(([group,items])=><div key={group} className="mb-8"><h2 className="text-xl font-bold">{group}</h2>{Object.entries(items).map(([key,label])=><article className="mt-4 scroll-mt-52 rounded-lg border border-slate-200 bg-white p-4" id={"guide-"+key} key={key}><h3 className="font-semibold text-indigo-700">{label}</h3><p>{guides[key]??"Search this guide or open a technical chapter."}</p>{Object.entries(subGuides[key]??{}).map(([id,text])=><p key={id} id={"guide-"+id} className="mt-3 scroll-mt-48 text-sm">{text}</p>)}</article>)}</div>)}</section>}
+        {activeSection==="workflow"&&<section>{Object.entries(workflows).map(([group,items])=><div key={group} className="mb-8"><h2 className="text-xl font-bold">{group}</h2>{Object.entries(items).map(([key,label])=><article className="mt-4 scroll-mt-52 rounded-lg border border-slate-200 bg-white p-4" id={"guide-"+key} key={key}><h3 className="font-semibold text-teal-800">{label}</h3><p>{guides[key]??"Search this guide or open a technical chapter."}</p>{Object.entries(subGuides[key]??{}).map(([id,text])=><p key={id} id={"guide-"+id} className="mt-3 scroll-mt-48 text-sm">{text}</p>)}</article>)}</div>)}</section>}
         {activeSection === "overview" && (
           <div className="space-y-5 rounded-lg border border-slate-200 bg-white p-6">
             <div>
@@ -519,9 +519,9 @@ export function DocumentationTab({
 
             <div className="rounded border border-slate-200 bg-slate-900 p-4 font-mono text-[11px] leading-relaxed text-slate-100">
               <div>EXPERIMENT CONFIGURATION (method, base_seed, count, filters)</div>
-              <div className="text-indigo-400">  └─► PARAMETER GENERATION (Speculative | Evidence-Based | Genetic | Multi-ASI)</div>
-              <div className="text-indigo-400">  └─► PARAMETER VALIDATION & REPAIR (10-dimension bounds + cross-field invariants)</div>
-              <div className="text-indigo-400">  └─► MAPPING, UNCERTAINTY & TRAJECTORY (regime_tags, UQ bounds, causal phases)</div>
+              <div className="text-teal-400">  └─► PARAMETER GENERATION (Speculative | Evidence-Based | Genetic | Multi-ASI)</div>
+              <div className="text-teal-400">  └─► PARAMETER VALIDATION & REPAIR (10-dimension bounds + cross-field invariants)</div>
+              <div className="text-teal-400">  └─► MAPPING, UNCERTAINTY & TRAJECTORY (regime_tags, UQ bounds, causal phases)</div>
               <div className="text-emerald-400">  └─► NARRATIVE & WILDCARDS (Deterministic Template v2 or Optional Ollama LLM)</div>
               <div className="text-amber-300">  └─► 3-STAGE VALIDATION & BATCH AUDIT (Structural → Semantic → Consistency + Repair)</div>
               <div className="text-slate-300">  └─► DIAGNOSTIC GATE, PERSISTENCE & LINEAGE (provenance + validation history)</div>
@@ -531,7 +531,7 @@ export function DocumentationTab({
               <div className="rounded border border-slate-200 p-4 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-slate-900">1. Speculative Generation</span>
-                  <span className="rounded bg-indigo-50 px-2 py-0.5 font-mono text-[11px] text-indigo-700">
+                  <span className="rounded bg-teal-50 px-2 py-0.5 font-mono text-[11px] text-teal-800">
                     speculative
                   </span>
                 </div>
@@ -654,7 +654,7 @@ export function DocumentationTab({
                   key={dim.dimension}
                   className="rounded border border-slate-200 bg-slate-50 p-3.5 text-xs"
                 >
-                  <div className="font-mono font-semibold text-indigo-700">{parameterMeta(dim.fields[0].name)?.group}</div>
+                  <div className="font-mono font-semibold text-teal-800">{parameterMeta(dim.fields[0].name)?.group}</div>
                   <div className="mt-2 space-y-2">
                     {dim.fields.map((f) => (
                       <div key={f.name} className="border-t border-slate-200/70 pt-1.5">
@@ -750,7 +750,7 @@ export function DocumentationTab({
                     ["regime_tags", "ParameterMapper", "Derived lowercase snake_case analytical regime identifiers"],
                   ].map(([field, src, desc]) => (
                     <tr key={field}>
-                      <td className="px-3 py-2 font-mono font-semibold text-indigo-700">{field}</td>
+                      <td className="px-3 py-2 font-mono font-semibold text-teal-800">{field}</td>
                       <td className="px-3 py-2 font-mono text-slate-600">{src}</td>
                       <td className="px-3 py-2 text-slate-700">{desc}</td>
                     </tr>
@@ -765,21 +765,21 @@ export function DocumentationTab({
               </h3>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3 text-xs">
                 <div className="rounded border border-slate-200 bg-slate-50 p-3">
-                  <div className="font-mono font-semibold text-indigo-700">uncertainty_quantification</div>
+                  <div className="font-mono font-semibold text-teal-800">uncertainty_quantification</div>
                   <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
                     Decomposes parameters into epistemic (signal-backed), assumption-driven, and
                     speculative classes with plausible interval bounds.
                   </p>
                 </div>
                 <div className="rounded border border-slate-200 bg-slate-50 p-3">
-                  <div className="font-mono font-semibold text-indigo-700">trajectory</div>
+                  <div className="font-mono font-semibold text-teal-800">trajectory</div>
                   <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
                     Time-stepped capability/governance curves, alignment lag dynamics, causal graph
                     edges, and transition/inflection events.
                   </p>
                 </div>
                 <div className="rounded border border-slate-200 bg-slate-50 p-3">
-                  <div className="font-mono font-semibold text-indigo-700">structured_wildcards</div>
+                  <div className="font-mono font-semibold text-teal-800">structured_wildcards</div>
                   <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
                     Typed shock objects enabling computational counterfactual scenario branching via{" "}
                     <code>/api/scenarios/:id/branch-wildcard</code>.
@@ -870,7 +870,7 @@ export function DocumentationTab({
                     ["IDENTICAL_WILDCARDS", "Identical wildcard sets across peer scenarios in a batch (error)"],
                   ].map(([code, desc]) => (
                     <div key={code} className="rounded bg-slate-50 px-2.5 py-2 text-[11px]">
-                      <span className="font-mono font-semibold text-indigo-700">{code}</span>
+                      <span className="font-mono font-semibold text-teal-800">{code}</span>
                       <div className="mt-0.5 text-slate-600">{desc}</div>
                     </div>
                   ))}
@@ -966,7 +966,7 @@ export function DocumentationTab({
             <div className="space-y-4 rounded border border-slate-200 p-4 text-xs">
               <div>
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                  <ShieldCheck className="h-4 w-4 text-indigo-600" />
+                  <ShieldCheck className="h-4 w-4 text-teal-700" />
                   Source Verification Statuses &amp; Governance Tiers (
                   {SOURCE_REVIEW_STATUS_CATALOG.length} Types)
                 </h3>
@@ -1192,7 +1192,7 @@ export function DocumentationTab({
                           e.preventDefault();
                           document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
                         }}
-                        className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-medium text-indigo-700 hover:bg-indigo-100"
+                        className="rounded border border-teal-200 bg-teal-50 px-1.5 py-0.5 font-medium text-teal-800 hover:bg-teal-100"
                       >
                         {label}
                       </a>
@@ -1372,7 +1372,7 @@ export function DocumentationTab({
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3 text-[11px]">
                 <div className="rounded border border-slate-200 bg-slate-50 p-3">
                   <div className="font-semibold text-slate-900">Model A · OASIOS Structural</div>
-                  <div className="mt-0.5 font-mono text-[10px] text-indigo-700">
+                  <div className="mt-0.5 font-mono text-[10px] text-teal-800">
                     Rule-constrained trajectory
                   </div>
                   <p className="mt-1 text-slate-600">
@@ -1384,7 +1384,7 @@ export function DocumentationTab({
                   <div className="font-semibold text-slate-900">
                     Model B · Compute-Economics Takeoff
                   </div>
-                  <div className="mt-0.5 font-mono text-[10px] text-indigo-700">
+                  <div className="mt-0.5 font-mono text-[10px] text-teal-800">
                     Logarithmic OOM crossing-time
                   </div>
                   <p className="mt-1 text-slate-600">
@@ -1399,7 +1399,7 @@ export function DocumentationTab({
                   <div className="font-semibold text-slate-900">
                     Model C · Game-Theoretic Racing
                   </div>
-                  <div className="mt-0.5 font-mono text-[10px] text-indigo-700">
+                  <div className="mt-0.5 font-mono text-[10px] text-teal-800">
                     Logistic deterrence equilibrium
                   </div>
                   <p className="mt-1 text-slate-600">
@@ -1479,7 +1479,7 @@ export function DocumentationTab({
                     ["GET /api/ollama/models", "Check local Ollama runtime availability and list installed models"],
                   ].map(([endpoint, desc]) => (
                     <tr key={endpoint}>
-                      <td className="px-3 py-2 font-mono font-medium text-indigo-700">{endpoint}</td>
+                      <td className="px-3 py-2 font-mono font-medium text-teal-800">{endpoint}</td>
                       <td className="px-3 py-2 text-slate-700">{desc}</td>
                     </tr>
                   ))}
@@ -1508,19 +1508,19 @@ bash scripts/install-linux.sh --with-ollama --model Gemma3:4b --systemd`}</pre>
                 <div className="font-semibold text-slate-900">Environment Variables (.env.example)</div>
                 <div className="mt-1.5 grid grid-cols-1 gap-2 font-mono text-[11px] sm:grid-cols-2">
                   <div>
-                    <span className="text-indigo-700">HOST</span>=127.0.0.1 (bind address)
+                    <span className="text-teal-800">HOST</span>=127.0.0.1 (bind address)
                   </div>
                   <div>
-                    <span className="text-indigo-700">PORT</span>=3000 (Express + Vite port)
+                    <span className="text-teal-800">PORT</span>=3000 (Express + Vite port)
                   </div>
                   <div>
-                    <span className="text-indigo-700">OLLAMA_HOST</span>=http://localhost:11434 (optional LLM)
+                    <span className="text-teal-800">OLLAMA_HOST</span>=http://localhost:11434 (optional LLM)
                   </div>
                   <div>
-                    <span className="text-indigo-700">LOG_LEVEL</span>=INFO
+                    <span className="text-teal-800">LOG_LEVEL</span>=INFO
                   </div>
                   <div>
-                    <span className="text-indigo-700">OASIOS_AUTO_SYNC_ON_START</span>=false
+                    <span className="text-teal-800">OASIOS_AUTO_SYNC_ON_START</span>=false
                   </div>
                 </div>
               </div>

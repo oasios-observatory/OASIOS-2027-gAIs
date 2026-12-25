@@ -1227,7 +1227,7 @@ export function MultiAsiTab({
             <button
               type="button"
               onClick={() => onSelectScenario(activeScenarioToInspect.id)}
-              className="inline-flex items-center gap-1.5 rounded border border-slate-300 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded border border-slate-300 px-3 py-1.5 text-xs font-medium text-teal-800 hover:bg-teal-50 whitespace-nowrap shrink-0"
             >
               Inspect Full Dossier
               <ArrowRight className="h-3.5 w-3.5" />

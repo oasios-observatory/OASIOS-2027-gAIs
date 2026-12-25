@@ -37,8 +37,6 @@ function makeFixturePayload(): ReportDataPayload {
         top_p: null,
       },
       observed_models: [],
-      generation_mix: {},
-      data_origin_counts: {},
       signal_date_range: { min: "2026-01-01", max: "2026-12-23" },
       scenario_date_range: { min: "2026-01-01", max: "2026-12-23" },
       seeds_recorded: [],
@@ -427,3 +425,63 @@ test("buildPlainLanguageReport supports focused views and handles missing option
   const md = renderPlainLanguageMarkdown(signalsOnly);
   assert.doesNotMatch(md, /NaN|undefined/);
 });
+
+test("plain-language report emits lag post-selection warning when best_lag_days is present", () => {
+  const withLag = makeFixturePayload();
+  withLag.time_series_dynamics = {
+    parameters: {
+      bucket: "week",
+      window_days: 365,
+      rolling_window_bins: 4,
+      include_residual: false,
+      exclude_unverified: false,
+      z_threshold: 2.5,
+      cusum_threshold: 4,
+      max_lag_days: 60,
+      lag_step_days: 7,
+      min_overlap: 8,
+      data_origin_scope: "verified_external",
+    },
+    date_range: { start: "2026-01-01", end: "2026-12-23" },
+    summary: {
+      total_raw_signals: 20,
+      total_deduplicated_signals: 20,
+      total_duplicates_excluded: 0,
+      total_buckets: 12,
+      non_empty_buckets: 12,
+      mean_count_per_bucket: 1.7,
+      mean_diversity_adjusted_per_bucket: 1.5,
+      distinct_sources: 5,
+      distinct_independence_groups: 4,
+      unverified_share_pct: 0,
+      velocity_count: { slope_per_bucket: 0.1, slope_per_day: 0.01, r_squared: 0.2, direction: "up" },
+      velocity_diversity_adjusted: { slope_per_bucket: 0.1, slope_per_day: 0.01, r_squared: 0.2, direction: "up" },
+    },
+    series: [],
+    feed_coverage_bias: [],
+    changepoints: [],
+    cross_correlations: [
+      {
+        status: "ok",
+        reason: null,
+        indicator_id: "test_indicator",
+        data_origin: "verified_external",
+        max_overlap_n: 12,
+        min_overlap: 8,
+        best_lag_days: 14,
+        best_spearman_rho: 0.42,
+        best_pearson_r: 0.39,
+      },
+    ],
+    illustrative_seed_excluded_count: 0,
+    methodology_note: "test note",
+  };
+  const report = buildPlainLanguageReport(withLag);
+  const md = renderPlainLanguageMarkdown(report);
+  assert.match(md, /scanning many time lags/i);
+
+  withLag.time_series_dynamics.cross_correlations[0].post_selection_warning = false;
+  const suppressed = buildPlainLanguageReport(withLag);
+  assert.doesNotMatch(renderPlainLanguageMarkdown(suppressed), /scanning many time lags/i);
+});
+

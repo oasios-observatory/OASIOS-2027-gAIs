@@ -422,7 +422,7 @@ export function TracePanel({
                       {signal.publication_date && <p>Published {signal.publication_date}</p>}
                       {signal.description && <p>{signal.description}</p>}
                       {url && /^https?:\/\//i.test(url) && (
-                        <a className="text-indigo-700 underline" href={url} target="_blank" rel="noopener noreferrer">Open source</a>
+                        <a className="text-teal-800 underline" href={url} target="_blank" rel="noopener noreferrer">Open source</a>
                       )}
                     </details>
                   )}

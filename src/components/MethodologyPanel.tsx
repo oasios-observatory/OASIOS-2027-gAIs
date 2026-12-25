@@ -18,7 +18,7 @@ export function MethodologyPanel() {
     <h3 className="font-semibold text-slate-900">How to interpret a research claim</h3>
     <dl className="grid gap-3 sm:grid-cols-2">
       {Object.entries(RESEARCH_CLASSES).map(([label, text]) =>
-        <div key={label}><dt className="font-semibold text-indigo-800">{label}</dt><dd>{text}</dd></div>)}
+        <div key={label}><dt className="font-semibold text-teal-900">{label}</dt><dd>{text}</dd></div>)}
     </dl>
     <details className="rounded-lg border border-slate-200 p-3">
       <summary className="cursor-pointer font-semibold">What supports an individual input?</summary>
@@ -44,7 +44,7 @@ export function MethodologyPanel() {
         <thead className="bg-slate-100"><tr>{["Input","Evaluated","Trajectory","Tags or text","Uncertainty","Excluded"].map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody>{rows.map(r => <tr key={r.path} className="border-b border-slate-200">
           <th scope="row" className="min-w-48 font-medium">
-            <details><summary className="cursor-pointer text-indigo-800">{getParameterLabel(r.path)}</summary>
+            <details><summary className="cursor-pointer text-teal-900">{getParameterLabel(r.path)}</summary>
               <code className="break-all text-xs">{r.path}</code>
               <p>Declared · {r.declared_impact}</p>
               <p>Observed · {classes[r.observed_impact] ?? "Unavailable"}</p>

@@ -53,7 +53,7 @@ export function SignalClassificationChart({
         <span>Signal Volume Share vs. Mean Relevance & Confidence [0.00–1.00]</span>
         <div className="flex items-center gap-4 font-mono">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2 w-3 bg-indigo-600" /> Volume
+            <span className="inline-block h-2 w-3 bg-teal-700" /> Volume
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-2 w-3 bg-emerald-600" /> Relevance
@@ -75,7 +75,7 @@ export function SignalClassificationChart({
               onMouseLeave={() => setHovered(null)}
               className={`rounded border px-3 py-2.5 transition-colors ${
                 isHovered
-                  ? "border-indigo-300 bg-indigo-50/30"
+                  ? "border-teal-300 bg-teal-50/30"
                   : "border-slate-200 bg-white"
               }`}
             >
@@ -99,7 +99,7 @@ export function SignalClassificationChart({
                   <span className="w-12 shrink-0 text-[10px] text-slate-500">Volume</span>
                   <div className="h-2 flex-1 bg-slate-100">
                     <div
-                      className="h-full bg-indigo-600"
+                      className="h-full bg-teal-700"
                       style={{ width: `${Math.max(4, (c.count / maxCount) * 100)}%` }}
                     />
                   </div>
@@ -267,7 +267,7 @@ export function SignalQuadrantScatter({
             x={width - padR - 4}
             y={padT + 12}
             textAnchor="end"
-            className="fill-indigo-700 font-sans text-[9px] font-medium"
+            className="fill-teal-800 font-sans text-[9px] font-medium"
           >
             High-Impact Evidence Quadrant
           </text>
@@ -331,7 +331,7 @@ export function SignalQuadrantScatter({
             {selected.linked_scenarios > 0 && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-indigo-700">
+                <span className="text-teal-800">
                   linked to {selected.linked_scenarios} scenario(s)
                 </span>
               </>
@@ -458,7 +458,7 @@ export function SignalSourceTimelineChart({
                     {pt.count}
                   </span>
                   <div
-                    className="w-full max-w-[24px] bg-indigo-600 transition-opacity group-hover:opacity-80"
+                    className="w-full max-w-[24px] bg-teal-700 transition-opacity group-hover:opacity-80"
                     style={{ height: `${heightPct}%` }}
                   />
                   <span className="font-mono text-[9px] tabular-nums text-slate-400">
@@ -822,7 +822,7 @@ export function SignalPhaseSpaceChart({
         <button
           type="button"
           onClick={handleResetFilters}
-          className="ml-auto font-medium text-indigo-700 hover:underline"
+          className="ml-auto font-medium text-teal-800 hover:underline"
         >
           Reset
         </button>
@@ -982,7 +982,7 @@ export function SignalPhaseSpaceChart({
 
       {/* Inline Detail Card */}
       {selected ? (
-        <div className="rounded-md border border-indigo-200 bg-indigo-50/40 p-3 text-xs">
+        <div className="rounded-md border border-teal-200 bg-teal-50/40 p-3 text-xs">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <div className="font-semibold text-slate-900">
@@ -1015,7 +1015,7 @@ export function SignalPhaseSpaceChart({
                   href={selected.datum.source_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-indigo-700 hover:bg-slate-50"
+                  className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-teal-800 hover:bg-slate-50"
                 >
                   Open Source
                 </a>
@@ -1030,7 +1030,7 @@ export function SignalPhaseSpaceChart({
             </div>
           </div>
 
-          <div className="mt-2.5 grid grid-cols-1 gap-3 border-t border-indigo-100 pt-2.5 md:grid-cols-3">
+          <div className="mt-2.5 grid grid-cols-1 gap-3 border-t border-teal-100 pt-2.5 md:grid-cols-3">
             <div>
               <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
                 Coordinates &amp; Linkage
@@ -1274,7 +1274,7 @@ export function SourceIndependenceMatrixChart({
                 key={r.source_name}
                 className={
                   hoveredSource === r.source_name
-                    ? "bg-indigo-50/40"
+                    ? "bg-teal-50/40"
                     : r.over_represented_unverified
                       ? "bg-rose-50/40"
                       : ""
@@ -1424,7 +1424,7 @@ export function ClusterSyndicationViewer({
           <div className="text-[10px] uppercase tracking-wide text-slate-500">
             Multi-Source Clusters
           </div>
-          <div className="font-mono text-base font-semibold tabular-nums text-indigo-700">
+          <div className="font-mono text-base font-semibold tabular-nums text-teal-800">
             {view.multi_source_clusters.length}
           </div>
         </div>
@@ -1485,7 +1485,7 @@ export function ClusterSyndicationViewer({
                     onClick={() =>
                       setExpandedId(open ? null : cluster.event_cluster_id)
                     }
-                    className="text-[11px] font-medium text-indigo-700 hover:underline"
+                    className="text-[11px] font-medium text-teal-800 hover:underline"
                   >
                     {open ? "Hide members" : "Show members"}
                   </button>
@@ -1610,7 +1610,7 @@ export function ResidualTriagePanel({
                           href={item.datum.source_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="hover:text-indigo-700 hover:underline"
+                          className="hover:text-teal-800 hover:underline"
                         >
                           {item.datum.title}
                         </a>

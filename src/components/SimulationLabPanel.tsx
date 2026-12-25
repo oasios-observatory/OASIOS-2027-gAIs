@@ -837,7 +837,7 @@ export function SimulationLabPanel({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <Sliders className="h-4 w-4 text-indigo-600" />
+              <Sliders className="h-4 w-4 text-teal-700" />
               Unified Parameter Sweep &amp; Robustness Runner
             </h3>
             <p className="mt-1 text-xs text-slate-500">
@@ -849,9 +849,9 @@ export function SimulationLabPanel({
               <button
                 type="button"
                 onClick={() => onOpenDocs("simulation-lab")}
-                className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-600 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
               >
-                <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
+                <BookOpen className="h-3.5 w-3.5 text-teal-700" />
                 Guide
               </button>
             )}
@@ -891,7 +891,7 @@ export function SimulationLabPanel({
               type="button"
               disabled={loading}
               onClick={() => void runSweep()}
-              className="inline-flex items-center gap-1.5 rounded bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded bg-teal-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" />
               {loading ? "Running Sweep..." : "Run Sweep"}
@@ -997,7 +997,7 @@ export function SimulationLabPanel({
               type="checkbox"
               checked={includeMethodComp}
               onChange={(e) => setIncludeMethodComp(e.target.checked)}
-              className="rounded border-slate-300 text-indigo-600"
+              className="rounded border-slate-300 text-teal-700"
             />
             Include Method-Normalized Comparison Mode (deterministic local engine)
           </label>
@@ -1100,7 +1100,7 @@ export function SimulationLabPanel({
                         <td className="px-3 py-2 text-right font-semibold text-slate-900">{st.mean.toFixed(3)}</td>
                         <td className="px-3 py-2 text-right text-slate-700">{st.median.toFixed(3)}</td>
                         <td className="px-3 py-2 text-right text-slate-700">{st.iqr.toFixed(3)}</td>
-                        <td className="px-3 py-2 text-right text-indigo-700">
+                        <td className="px-3 py-2 text-right text-teal-800">
                           [{st.ci95_low.toFixed(3)}, {st.ci95_high.toFixed(3)}]
                         </td>
                         <td className="px-3 py-2 text-right text-slate-500">
@@ -1118,13 +1118,13 @@ export function SimulationLabPanel({
           <div className="rounded-lg border border-slate-200 bg-white p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <Layers className="h-4 w-4 text-indigo-600" />
+                <Layers className="h-4 w-4 text-teal-700" />
                 1. Scenario Attractors (30D Gower k-medoids Basins)
                 {onOpenDocs && (
                   <button
                     type="button"
                     onClick={() => onOpenDocs("simulation-lab", "sim-attractors")}
-                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
                   >
                     <BookOpen className="h-2.5 w-2.5" />
                     Docs
@@ -1174,7 +1174,7 @@ export function SimulationLabPanel({
                           <button
                             type="button"
                             onClick={() => onSelectScenario(b.medoid_id)}
-                            className="text-left font-medium text-indigo-700 hover:underline"
+                            className="text-left font-medium text-teal-800 hover:underline"
                           >
                             {b.medoid_title}
                           </button>
@@ -1193,13 +1193,13 @@ export function SimulationLabPanel({
           <div className="rounded-lg border border-slate-200 bg-white p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <Activity className="h-4 w-4 text-indigo-600" />
+                <Activity className="h-4 w-4 text-teal-700" />
                 2. Global Parameter Sensitivity (30D Morris Elementary Effects)
                 {onOpenDocs && (
                   <button
                     type="button"
                     onClick={() => onOpenDocs("simulation-lab", "sim-sensitivity")}
-                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
                   >
                     <BookOpen className="h-2.5 w-2.5" />
                     Docs
@@ -1253,7 +1253,7 @@ export function SimulationLabPanel({
                       <div className="h-2.5 w-full overflow-hidden rounded bg-slate-100">
                         <div
                           className={`h-full rounded ${
-                            r.param_type === "categorical" ? "bg-violet-600" : "bg-indigo-600"
+                            r.param_type === "categorical" ? "bg-violet-600" : "bg-teal-700"
                           }`}
                           style={{ width: `${Math.min(100, r.normalized_importance)}%` }}
                         />
@@ -1277,7 +1277,7 @@ export function SimulationLabPanel({
                   <button
                     type="button"
                     onClick={() => onOpenDocs("simulation-lab", "sim-robustness")}
-                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
                   >
                     <BookOpen className="h-2.5 w-2.5" />
                     Docs
@@ -1407,7 +1407,7 @@ export function SimulationLabPanel({
                     </div>
                     <div className="rounded border border-slate-200 bg-slate-50 p-3">
                       <div className="text-slate-500">Leave-Top-Source-Out Shift</div>
-                      <div className="mt-1 font-mono font-semibold text-indigo-700">
+                      <div className="mt-1 font-mono font-semibold text-teal-800">
                         {result.robustness.signal_robustness.top_class_shift_without_top_source_pct}% TVD
                       </div>
                       <div className="mt-0.5 text-slate-500">
@@ -1437,7 +1437,7 @@ export function SimulationLabPanel({
                   <button
                     type="button"
                     onClick={() => onOpenDocs("simulation-lab", "sim-transitions")}
-                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
                   >
                     <BookOpen className="h-2.5 w-2.5" />
                     Docs
@@ -1460,7 +1460,7 @@ export function SimulationLabPanel({
             <div className="rounded-lg border border-slate-200 bg-white p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                  <Grid className="h-4 w-4 text-indigo-600" />
+                  <Grid className="h-4 w-4 text-teal-700" />
                   4b. 2D Parameter Interaction Heatmap / Phase-Slice Scanner
                 </h3>
                 <span className="font-mono text-[11px] tabular-nums text-slate-600">
@@ -1609,9 +1609,9 @@ export function SimulationLabPanel({
                 </div>
 
                 <div className="space-y-3 text-[11px]">
-                  <div className="rounded border border-indigo-200 bg-indigo-50/60 p-3">
-                    <div className="font-semibold text-indigo-900">Ridge / Tipping Summary</div>
-                    <p className="mt-1 text-indigo-800">{result.heatmap.ridge_summary}</p>
+                  <div className="rounded border border-teal-200 bg-teal-50/60 p-3">
+                    <div className="font-semibold text-teal-900">Ridge / Tipping Summary</div>
+                    <p className="mt-1 text-teal-900">{result.heatmap.ridge_summary}</p>
                   </div>
                   <div className="rounded border border-slate-200 bg-slate-50 p-3">
                     <div className="font-semibold text-slate-800">Selected Cell Readout</div>
@@ -1654,13 +1654,13 @@ export function SimulationLabPanel({
           <div className="rounded-lg border border-slate-200 bg-white p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <GitBranch className="h-4 w-4 text-indigo-600" />
+                <GitBranch className="h-4 w-4 text-teal-700" />
                 5. Interpretable Condition Rules ({CONDITION_LABELS[result.conditions.target_label]})
                 {onOpenDocs && (
                   <button
                     type="button"
                     onClick={() => onOpenDocs("simulation-lab", "sim-conditions")}
-                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
                   >
                     <BookOpen className="h-2.5 w-2.5" />
                     Docs
@@ -1688,7 +1688,7 @@ export function SimulationLabPanel({
                       <td className="px-3 py-2 font-mono text-[10.5px] text-slate-700">
                         {r.conditions.join(" AND ")}
                       </td>
-                      <td className="px-3 py-2 font-semibold text-indigo-800">
+                      <td className="px-3 py-2 font-semibold text-teal-900">
                         {r.predicted_class.replace(/_/g, " ")}
                       </td>
                       <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-600">
@@ -1717,7 +1717,7 @@ export function SimulationLabPanel({
                     <button
                       type="button"
                       onClick={() => onOpenDocs("simulation-lab", "sim-independent")}
-                      className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                      className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
                     >
                       <BookOpen className="h-2.5 w-2.5" />
                       Docs
@@ -1738,7 +1738,7 @@ export function SimulationLabPanel({
                 {result.independent_models.model_descriptions.map((m) => (
                   <div key={m.id} className="rounded border border-slate-200 bg-slate-50 p-3 text-[11px]">
                     <div className="font-semibold text-slate-900">{m.name}</div>
-                    <div className="mt-0.5 font-mono text-[10px] text-indigo-700">{m.paradigm}</div>
+                    <div className="mt-0.5 font-mono text-[10px] text-teal-800">{m.paradigm}</div>
                     <div className="mt-1 text-slate-600">{m.core_assumptions}</div>
                   </div>
                 ))}
@@ -1824,7 +1824,7 @@ export function SimulationLabPanel({
                             <button
                               type="button"
                               onClick={() => onSelectScenario(row.id)}
-                              className="text-left text-indigo-700 hover:underline"
+                              className="text-left text-teal-800 hover:underline"
                             >
                               {row.title}
                             </button>
@@ -1895,7 +1895,7 @@ export function SimulationLabPanel({
                             <td className="px-3 py-2 text-right text-amber-700">{m.mean_peak_flashpoint_risk.toFixed(3)}</td>
                             <td className="px-3 py-2 text-right text-slate-700">{m.mean_deception_risk.toFixed(3)}</td>
                             <td className="px-3 py-2 text-right text-rose-700">{m.repair_rate_pct}%</td>
-                            <td className="px-3 py-2 text-right text-indigo-700">{m.mean_pairwise_gower.toFixed(3)}</td>
+                            <td className="px-3 py-2 text-right text-teal-800">{m.mean_pairwise_gower.toFixed(3)}</td>
                             <td className="px-3 py-2 font-sans text-slate-700">
                               {m.dominant_regime.replace(/_/g, " ")} ({m.regime_diversity} uniq)
                             </td>
@@ -1960,7 +1960,7 @@ export function SimulationLabPanel({
                         <td className="px-3 py-2 font-medium text-slate-900">
                           {sw.label}
                           {idx === 0 && (
-                            <span className="ml-2 rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-indigo-700">
+                            <span className="ml-2 rounded border border-teal-200 bg-teal-50 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-teal-800">
                               LATEST
                             </span>
                           )}

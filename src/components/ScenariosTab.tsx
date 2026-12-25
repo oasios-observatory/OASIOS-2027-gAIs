@@ -411,7 +411,7 @@ export function ScenariosTab({
                   setSortBy("default");
                   setSortDir("desc");
                 }}
-                className="text-[11px] font-medium text-indigo-600 hover:underline"
+                className="text-[11px] font-medium text-teal-700 hover:underline"
               >
                 Reset
               </button>
@@ -423,7 +423,7 @@ export function ScenariosTab({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search title, tag, or model…"
-              className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs focus:border-teal-600 focus:outline-none"
             />
             <div className="grid grid-cols-2 gap-1.5 [&_select]:min-w-0">
               <select
@@ -516,13 +516,13 @@ export function ScenariosTab({
               </button>
             </div>
           </div>
-          <a className="mb-3 block rounded bg-indigo-50 p-2 text-xs text-indigo-800" href={"#/inspect/gate-collisions"+(experimentFilter?"?experiment="+encodeURIComponent(experimentFilter):"")}>Gate &amp; Collisions →</a>
+          <a className="mb-3 block rounded bg-teal-50 p-2 text-xs text-teal-900" href={"#/inspect/gate-collisions"+(experimentFilter?"?experiment="+encodeURIComponent(experimentFilter):"")}>Gate &amp; Collisions →</a>
           {reviewScope && <div className="mb-3 flex items-center justify-between rounded bg-teal-50 p-2 text-xs text-teal-900">
             {reviewScope === "missing" ? "Missing trajectories" : reviewScope === "validated" ? "Checks passed" : "Rejected scenarios"}
             <a href={routeHref("scenarios")} className="font-medium underline">Clear</a>
           </div>}
           {experimentFilter && (
-            <div className="mb-3 flex items-center justify-between rounded bg-indigo-50 px-2.5 py-1.5 text-xs text-indigo-800">
+            <div className="mb-3 flex items-center justify-between rounded bg-teal-50 px-2.5 py-1.5 text-xs text-teal-900">
               <span>Filtered to 1 experiment</span>
               <button
                 type="button"
@@ -568,28 +568,28 @@ export function ScenariosTab({
                     <span>{sc.assembled_data.scenario.target_horizon_years}y</span>
                     {sortBy === "peak_flashpoint_risk" &&
                       sc.assembled_data.trajectory?.peak_flashpoint_risk !== undefined && (
-                        <span className="text-indigo-700">
+                        <span className="text-teal-800">
                           risk={sc.assembled_data.trajectory.peak_flashpoint_risk.toFixed(2)}
                         </span>
                       )}
                     {sortBy === "max_alignment_lag" &&
                       sc.assembled_data.trajectory?.max_alignment_lag !== undefined && (
-                        <span className="text-indigo-700">
+                        <span className="text-teal-800">
                           lag={sc.assembled_data.trajectory.max_alignment_lag.toFixed(2)}
                         </span>
                       )}
                     {sortBy === "deception_risk" && (
-                      <span className="text-indigo-700">
+                      <span className="text-teal-800">
                         decep={Number(sc.structured_data.alignment_and_control.deception_risk).toFixed(2)}
                       </span>
                     )}
                     {sortBy === "alignment_maturity" && (
-                      <span className="text-indigo-700">
+                      <span className="text-teal-800">
                         align={Number(sc.structured_data.alignment_and_control.alignment_maturity).toFixed(2)}
                       </span>
                     )}
                     {sortBy === "frontier_actor_count" && (
-                      <span className="text-indigo-700">
+                      <span className="text-teal-800">
                         actors={sc.structured_data.technological_concentration.frontier_actor_count}
                       </span>
                     )}
@@ -673,7 +673,7 @@ export function ScenariosTab({
                 <p className="mt-2">Checks assess internal consistency. The generated narrative describes a hypothetical scenario. The simulated flashpoint index measures modeled stress on a 0–1 scale. Event probabilities are uncalibrated.</p>
                 {detail.scenario.generation_method === "controlled" && <p className="mt-1 font-medium">Controlled counterfactual · zero coverage by design · excluded from pooled statistics</p>}
                 {detail.scenario.assembled_data.provenance?.generation_manifest ?
-                  <details className="mt-2"><summary className="cursor-pointer text-indigo-700">Generation manifest</summary>
+                  <details className="mt-2"><summary className="cursor-pointer text-teal-800">Generation manifest</summary>
                     <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all">{JSON.stringify(detail.scenario.assembled_data.provenance.generation_manifest, null, 2)}</pre>
                   </details> : <p className="mt-2">Generation manifest unavailable for this record.</p>}
               </section>
@@ -687,7 +687,7 @@ export function ScenariosTab({
                   signals={detail.linked_signals}
                 />}
               {auditMessage && (
-                <div className="mt-3 rounded border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-800">
+                <div className="mt-3 rounded border border-teal-200 bg-teal-50 px-3 py-2 text-xs text-teal-900">
                   {auditMessage}
                 </div>
               )}
@@ -712,7 +712,7 @@ export function ScenariosTab({
                               .counterfactual_branch!.parent_scenario_id
                           )
                         }
-                        className="font-medium text-indigo-700 hover:underline"
+                        className="font-medium text-teal-800 hover:underline"
                       >
                         {
                           detail.scenario.assembled_data.provenance
@@ -844,7 +844,7 @@ export function ScenariosTab({
                                       <p className="mt-0.5 text-slate-700">
                                         {shock.description}
                                       </p>
-                                      <div className="mt-1 font-mono text-[10px] text-indigo-700">
+                                      <div className="mt-1 font-mono text-[10px] text-teal-800">
                                         Deltas: {shock.deltas.map((d) => d.summary).join(" | ")}
                                       </div>
                                     </div>
@@ -854,7 +854,7 @@ export function ScenariosTab({
                                       onClick={() =>
                                         void handleBranchWildcard(shock, idx)
                                       }
-                                      className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50 whitespace-nowrap shrink-0"
+                                      className="inline-flex items-center gap-1 rounded border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-medium text-teal-800 transition hover:bg-teal-100 disabled:opacity-50 whitespace-nowrap shrink-0"
                                       title="Clone parameters, apply shock deltas, and generate a linked counterfactual scenario"
                                     >
                                       <GitBranch className="h-3 w-3" />
@@ -884,7 +884,7 @@ export function ScenariosTab({
                                     onClick={() =>
                                       void handleBranchWildcard(null, idx)
                                     }
-                                    className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 whitespace-nowrap shrink-0"
+                                    className="inline-flex items-center gap-1 rounded border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-100 disabled:opacity-50 whitespace-nowrap shrink-0"
                                   >
                                     <GitBranch className="h-3 w-3" />
                                     {isBusy ? "Branching..." : "Branch"}
@@ -948,7 +948,7 @@ export function ScenariosTab({
                                     <button
                                       type="button"
                                       onClick={() => onSelectScenario(parentId)}
-                                      className="text-indigo-700 hover:underline"
+                                      className="text-teal-800 hover:underline"
                                     >
                                       {pTitle}
                                     </button>
@@ -1048,7 +1048,7 @@ export function ScenariosTab({
                               key={sid}
                               type="button"
                               onClick={() => onSelectScenario(sid)}
-                              className="font-medium text-indigo-700 hover:underline"
+                              className="font-medium text-teal-800 hover:underline"
                             >
                               {src.title.slice(0, 32)}
                             </button>
@@ -1067,7 +1067,7 @@ export function ScenariosTab({
             {detail.linked_signals.length > 0 && (
               <div className="rounded-lg border border-slate-200 bg-white p-5">
                 <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  <Link2 className="h-3.5 w-3.5 text-indigo-600" />
+                  <Link2 className="h-3.5 w-3.5 text-teal-700" />
                   Evidence Signal Provenance ({detail.linked_signals.length})
                 </h3>
                 <div className="space-y-2">
@@ -1090,7 +1090,7 @@ export function ScenariosTab({
 
             <div className="rounded-lg border border-slate-200 bg-white p-5">
               <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
+                <ShieldCheck className="h-3.5 w-3.5 text-teal-700" />
                 Validation History ({detail.validation_history.length} stage checks)
               </h3>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -1131,7 +1131,7 @@ export function ScenariosTab({
                       key={section}
                       className="rounded border border-slate-200 bg-slate-50 p-3"
                     >
-                      <div className="font-mono text-[11px] font-semibold text-indigo-700">
+                      <div className="font-mono text-[11px] font-semibold text-teal-800">
                         {parameterMeta(Object.keys(values)[0])?.group??section}
                       </div>
                       <div className="mt-1.5 space-y-1 text-xs">

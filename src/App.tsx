@@ -580,7 +580,7 @@ export function App() {
         openGuide={() => view==="discovery"?go("docs","guide=intelligence"):openDocs("workflow", "guide-" + (focus ?? view))} />
       <main id="main-workspace" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {authReady && !user && isEphemeralPreview && (
-          <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-950">
+          <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs text-teal-950">
             <div>
               <span className="font-semibold">Ephemeral Preview Mode:</span> Sign in with Google to enable
               durable browser Local-First storage (IndexedDB) across reloads, with optional manual Cloud
@@ -590,7 +590,7 @@ export function App() {
               type="button"
               disabled={authBusy}
               onClick={() => void handleSignIn()}
-              className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               <LogIn className="h-3.5 w-3.5" />
               Enable Local-First Workspace
@@ -697,7 +697,7 @@ export function App() {
             <TimeSeriesResearchPanel />
           </Panel>
           {view === "phase-space" && (
-            <div className="mb-4 flex gap-4 text-sm text-indigo-700">
+            <div className="mb-4 flex gap-4 text-sm text-teal-800">
               <button onClick={() => go(view)}>Scenario projections</button>
               <button onClick={() => go(view, "view=signals")}>Signal phase space</button>
             </div>

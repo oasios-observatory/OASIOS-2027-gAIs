@@ -22,7 +22,7 @@ export function BriefingsAndLimitationsSection({
       {config.includeRecentScenarios && (
         <section className="space-y-6 border-t border-slate-200 pt-8">
           <div className="border-b border-slate-200 pb-2">
-            <div className="font-mono text-[11px] font-semibold tracking-wider text-indigo-600">
+            <div className="font-mono text-[11px] font-semibold tracking-wider text-teal-700">
               08. STRUCTURED SCENARIO BRIEFINGS
             </div>
             <h2 className="mt-0.5 text-lg font-semibold text-slate-900">
@@ -45,7 +45,7 @@ export function BriefingsAndLimitationsSection({
                   >
                     <div className="border-b border-slate-100 pb-3">
                       <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-slate-500">
-                        <span className="font-semibold text-indigo-700">
+                        <span className="font-semibold text-teal-800">
                           Briefing 0{idx + 1} · {sc.exemplar_role}
                         </span>
                         <span aria-hidden="true">·</span>
@@ -81,7 +81,7 @@ export function BriefingsAndLimitationsSection({
                       <p className="mt-1 text-xs text-slate-500">
                         Selection rationale: {sc.exemplar_rationale}
                       </p>
-                      <div className="mt-2 font-mono text-[11px] text-indigo-700">
+                      <div className="mt-2 font-mono text-[11px] text-teal-800">
                         Regimes: {sc.assembled_data.scenario.regime_tags.join(" · ")}
                       </div>
                       {sc.assembled_data.provenance?.multi_asi && (
@@ -103,7 +103,7 @@ export function BriefingsAndLimitationsSection({
                           className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-12"
                         >
                           <div className="sm:col-span-3">
-                            <div className="font-mono text-[11px] font-semibold text-indigo-700">
+                            <div className="font-mono text-[11px] font-semibold text-teal-800">
                               0{pIdx + 1}. {ph.phase}
                             </div>
                             <div className="mt-0.5 font-mono text-[10px] leading-snug text-slate-500 tabular-nums">
@@ -236,7 +236,7 @@ export function BriefingsAndLimitationsSection({
       {config.includeLimitationsGuide && (
         <section className="print-break-inside-avoid space-y-4 border-t border-slate-200 pt-8">
           <div className="border-b border-slate-200 pb-2">
-            <div className="font-mono text-[11px] font-semibold tracking-wider text-indigo-600">
+            <div className="font-mono text-[11px] font-semibold tracking-wider text-teal-700">
               09. LIMITATIONS & INTERPRETATION GUIDE
             </div>
             <h2 className="mt-0.5 text-lg font-semibold text-slate-900">
@@ -261,7 +261,7 @@ export function BriefingsAndLimitationsSection({
                   {item.limitation}
                 </p>
                 <div className="mt-2 border-t border-slate-200 pt-2 text-[11px] leading-relaxed text-slate-600">
-                  <span className="font-semibold text-indigo-700">
+                  <span className="font-semibold text-teal-800">
                     Interpretation rule:{" "}
                   </span>
                   {item.interpretationRule}
@@ -281,7 +281,7 @@ export function BriefingsAndLimitationsSection({
                     data.empirical_layer.summary_status === "adequate"
                       ? "text-emerald-700"
                       : data.empirical_layer.summary_status === "partial"
-                      ? "text-indigo-700"
+                      ? "text-teal-800"
                       : "text-amber-700"
                   }`}
                 >
@@ -327,7 +327,7 @@ export function BriefingsAndLimitationsSection({
                             ind.adequacy === "adequate"
                               ? "text-emerald-700"
                               : ind.adequacy === "partial"
-                              ? "text-indigo-700"
+                              ? "text-teal-800"
                               : "text-amber-700"
                           }`}
                         >
@@ -387,7 +387,7 @@ export function BriefingsAndLimitationsSection({
                 <h3 className="text-xs font-semibold text-slate-900">
                   External Validity &amp; Foresight Scorecards (Brier Calibration)
                 </h3>
-                <span className="font-mono text-[11px] font-semibold text-indigo-700 tabular-nums">
+                <span className="font-mono text-[11px] font-semibold text-teal-800 tabular-nums">
                   {data.external_validity.prospective_resolved_count ??
                     data.external_validity.resolved_count}{" "}
                   prospective · {data.external_validity.open_count} open
@@ -422,7 +422,7 @@ export function BriefingsAndLimitationsSection({
                       >
                         <div className="font-semibold text-slate-800">{bin.label}</div>
                         <div className="text-slate-500">n={bin.count}</div>
-                        <div className="text-indigo-700">
+                        <div className="text-teal-800">
                           {bin.empirical_yes_rate !== null
                             ? `${Math.round(bin.empirical_yes_rate * 100)}% YES`
                             : "—"}

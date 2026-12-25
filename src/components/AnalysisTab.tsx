@@ -452,7 +452,7 @@ export function AnalysisTab({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <BarChart3 className="h-4 w-4 text-indigo-600" />
+              <BarChart3 className="h-4 w-4 text-teal-700" />
               OASIOS Analytical & Visualization Suite
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
@@ -505,7 +505,7 @@ export function AnalysisTab({
                 };
                 onOpenDocs(target[view]);
               }}
-              className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 rounded border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-100 whitespace-nowrap shrink-0"
             >
               <BookOpen className="h-3 w-3" />
               View Docs
@@ -526,7 +526,7 @@ export function AnalysisTab({
                 </div>
                 <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-slate-900">
                   S={specSummary.within_group_dispersion.toFixed(3)}{" "}
-                  <span className="text-indigo-700">
+                  <span className="text-teal-800">
                     · E={evSummary.within_group_dispersion.toFixed(3)}
                   </span>{" "}
                   <span className="text-amber-700">
@@ -552,7 +552,7 @@ export function AnalysisTab({
                 </div>
                 <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-slate-900">
                   S={specSummary.avg_alignment_maturity.toFixed(2)}{" "}
-                  <span className="text-indigo-700">
+                  <span className="text-teal-800">
                     · E={evSummary.avg_alignment_maturity.toFixed(2)}
                   </span>{" "}
                   <span className="text-amber-700">
@@ -578,7 +578,7 @@ export function AnalysisTab({
                 </div>
                 <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-slate-900">
                   S={specSummary.avg_horizon.toFixed(1)}y{" "}
-                  <span className="text-indigo-700">
+                  <span className="text-teal-800">
                     · E={evSummary.avg_horizon.toFixed(1)}y
                   </span>{" "}
                   <span className="text-amber-700">
@@ -602,7 +602,7 @@ export function AnalysisTab({
                 <div className="text-[11px] font-medium text-slate-500">
                   Validated AI/AGI/ASI Trends
                 </div>
-                <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-indigo-700">
+                <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-teal-800">
                   {suite?.totals.validated_trends ?? 0}
                 </div>
                 <div className="mt-1 text-[11px] text-slate-500">
@@ -823,7 +823,7 @@ export function AnalysisTab({
                           <td
                             className={`px-4 py-3 font-semibold ${
                               method === "evidence_based"
-                                ? "text-indigo-700"
+                                ? "text-teal-800"
                                 : method === "genetic"
                                   ? "text-amber-700"
                                   : method === "multi_asi"
@@ -952,7 +952,7 @@ export function AnalysisTab({
                             {row.speculative.mean.toFixed(2)} ({row.speculative.min.toFixed(2)}–
                             {row.speculative.max.toFixed(2)})
                           </td>
-                          <td className="px-3 py-2 text-indigo-700">
+                          <td className="px-3 py-2 text-teal-800">
                             {row.evidence_based.mean.toFixed(2)} (
                             {row.evidence_based.min.toFixed(2)}–
                             {row.evidence_based.max.toFixed(2)})
@@ -1002,7 +1002,7 @@ export function AnalysisTab({
                     suite.empirical_layer.summary_status === "adequate"
                       ? "border-emerald-300 bg-emerald-50 text-emerald-800"
                       : suite.empirical_layer.summary_status === "partial"
-                      ? "border-indigo-300 bg-indigo-50 text-indigo-800"
+                      ? "border-teal-300 bg-teal-50 text-teal-900"
                       : "border-amber-300 bg-amber-50 text-amber-800"
                   }`}
                 >
@@ -1029,7 +1029,7 @@ export function AnalysisTab({
                           ind.adequacy === "adequate"
                             ? "text-emerald-700"
                             : ind.adequacy === "partial"
-                            ? "text-indigo-700"
+                            ? "text-teal-800"
                             : "text-amber-700"
                         }`}
                       >
@@ -1195,7 +1195,7 @@ export function AnalysisTab({
                           <td className="px-3 py-2 font-sans font-medium text-slate-900">
                             {obs.indicator_id}
                           </td>
-                          <td className="px-3 py-2 font-semibold text-indigo-700">
+                          <td className="px-3 py-2 font-semibold text-teal-800">
                             {obs.value} <span className="font-normal text-slate-500">{obs.unit}</span>
                           </td>
                           <td className="px-3 py-2 whitespace-nowrap">
@@ -1266,7 +1266,7 @@ export function AnalysisTab({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                  <CheckSquare className="h-4 w-4 text-indigo-600" />
+                  <CheckSquare className="h-4 w-4 text-teal-700" />
                   External Validity &amp; Foresight Scorecards (Brier Calibration)
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
@@ -1355,7 +1355,7 @@ export function AnalysisTab({
                 <button
                   type="submit"
                   disabled={savingSc}
-                  className="inline-flex w-full items-center justify-center gap-1 rounded bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap"
+                  className="inline-flex w-full items-center justify-center gap-1 rounded bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50 whitespace-nowrap"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   {savingSc ? "Logging..." : "Pre-Register"}
@@ -1389,7 +1389,7 @@ export function AnalysisTab({
                       >
                         <div className="font-semibold text-slate-800">{bin.label}</div>
                         <div className="text-slate-500">n={bin.count}</div>
-                        <div className="text-indigo-700">
+                        <div className="text-teal-800">
                           {bin.empirical_yes_rate !== null
                             ? `${Math.round(bin.empirical_yes_rate * 100)}% YES`
                             : "—"}
@@ -1458,7 +1458,7 @@ export function AnalysisTab({
                         <td className="px-3 py-2.5 font-mono tabular-nums text-slate-600 whitespace-nowrap">
                           {card.issued_date} → {card.target_date}
                         </td>
-                        <td className="px-3 py-2.5 font-mono font-semibold tabular-nums text-indigo-700">
+                        <td className="px-3 py-2.5 font-mono font-semibold tabular-nums text-teal-800">
                           {Math.round(card.forecast_prob * 100)}% ({card.forecast_prob.toFixed(2)})
                         </td>
                         <td className="px-3 py-2.5">
@@ -1540,7 +1540,7 @@ export function AnalysisTab({
                   <div className="text-[11px] font-medium text-slate-500">
                     High-Impact Quadrant
                   </div>
-                  <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-indigo-700">
+                  <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-teal-800">
                     {sigSummary?.high_impact_count ??
                       suite.signal_analysis.scatter_points.filter(
                         (p) => p.relevance_score >= 0.5 && p.confidence_score >= 0.55
@@ -1624,7 +1624,7 @@ export function AnalysisTab({
                       <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] tabular-nums text-slate-700">
                         <span>
                           Macro F1:{" "}
-                          <strong className="text-indigo-700">
+                          <strong className="text-teal-800">
                             {cb.macro_f1_pct}%
                             {cb.bootstrap_ci95
                               ? ` [${cb.bootstrap_ci95.macro_f1_pct[0]}–${cb.bootstrap_ci95.macro_f1_pct[1]}%]`
@@ -1689,7 +1689,7 @@ export function AnalysisTab({
                                 <td className="px-2 py-1 text-right text-slate-600">{row.support}</td>
                                 <td className="px-2 py-1 text-right text-slate-700">{row.precision_pct}%</td>
                                 <td className="px-2 py-1 text-right text-slate-700">{row.recall_pct}%</td>
-                                <td className="px-2 py-1 text-right font-semibold text-indigo-700">
+                                <td className="px-2 py-1 text-right font-semibold text-teal-800">
                                   {row.f1_pct}%
                                 </td>
                                 <td className="px-2 py-1 text-right text-slate-500">
@@ -1727,7 +1727,7 @@ export function AnalysisTab({
                                         key={cIdx}
                                         className={`px-1.5 py-1 ${
                                           rIdx === cIdx && val > 0
-                                            ? "bg-indigo-50 font-semibold text-indigo-800"
+                                            ? "bg-teal-50 font-semibold text-teal-900"
                                             : val > 0
                                             ? "text-amber-700"
                                             : "text-slate-300"
@@ -1823,7 +1823,7 @@ export function AnalysisTab({
                 Interactive Custom Scenario Phase Space (All 30 Parameters + Dot Size)
               </h3>
               {customPhaseSpace?.includeInReport && (
-                <span className="rounded bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-medium text-indigo-700">
+                <span className="rounded bg-teal-50 px-2 py-0.5 font-mono text-[11px] font-medium text-teal-800">
                   Added to PDF &amp; Preview Report
                 </span>
               )}
@@ -1986,7 +1986,7 @@ export function AnalysisTab({
           <div className="rounded-lg border border-slate-200 bg-white p-5">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <FileCheck2 className="h-4 w-4 text-indigo-600" />
+                <FileCheck2 className="h-4 w-4 text-teal-700" />
                 Historical Calibration Reports ({reports.length})
               </h3>
               <span className="text-xs text-slate-500">
@@ -2014,7 +2014,7 @@ export function AnalysisTab({
                     return (
                       <tr key={rep.filename} className="hover:bg-slate-50">
                         <td className="px-3 py-2.5 text-slate-900">{rep.filename}</td>
-                        <td className="px-3 py-2.5 text-indigo-700">{rep.model}</td>
+                        <td className="px-3 py-2.5 text-teal-800">{rep.model}</td>
                         <td className="px-3 py-2.5">
                           {rep.mock ? "mock" : "real-ollama"}
                         </td>

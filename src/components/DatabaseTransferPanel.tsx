@@ -386,7 +386,7 @@ export function DatabaseTransferPanel({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <Cloud className="h-4 w-4 text-indigo-600" />
+              <Cloud className="h-4 w-4 text-teal-700" />
               Account &amp; Firebase Cloud Sync
             </h2>
             <p className="mt-1 text-xs text-slate-600">
@@ -448,7 +448,7 @@ export function DatabaseTransferPanel({
                 onClick={() => onToggleStorageMode("cloud")}
                 className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 font-medium whitespace-nowrap shrink-0 transition ${
                   storageMode === "cloud"
-                    ? "bg-white text-indigo-700 shadow-xs"
+                    ? "bg-white text-teal-800 shadow-xs"
                     : "text-slate-500 hover:text-slate-800"
                 }`}
               >
@@ -491,7 +491,7 @@ export function DatabaseTransferPanel({
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <Database className="h-4 w-4 text-indigo-600" />
+            <Database className="h-4 w-4 text-teal-700" />
             Database Export &amp; Deduplicating Merge
           </h2>
           <p className="mt-1 text-xs text-slate-600">
@@ -515,7 +515,7 @@ export function DatabaseTransferPanel({
         <div className="rounded-md border border-slate-200 bg-slate-50/60 p-4">
           <div className="flex items-center justify-between">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-700">
-              <Download className="h-3.5 w-3.5 text-indigo-600" />
+              <Download className="h-3.5 w-3.5 text-teal-700" />
               Export Bundle
             </h3>
             <span className="font-mono text-[11px] text-slate-500">
@@ -532,7 +532,7 @@ export function DatabaseTransferPanel({
               aria-label="Export scope"
               value={exportScope}
               onChange={(e) => setExportScope(e.target.value as TransferScope)}
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
+              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-teal-600 focus:outline-none"
             >
               <option value="all">Full Database (Scenarios + Signals)</option>
               <option value="scenarios">Scenarios &amp; Lineage Only</option>
@@ -543,7 +543,7 @@ export function DatabaseTransferPanel({
               type="button"
               disabled={exportBusy}
               onClick={() => void handleExport()}
-              className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5" />
               {exportBusy ? "Packaging..." : "Download JSON Backup"}
@@ -555,7 +555,7 @@ export function DatabaseTransferPanel({
         <div className="rounded-md border border-slate-200 bg-slate-50/60 p-4">
           <div className="flex items-center justify-between">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-700">
-              <Upload className="h-3.5 w-3.5 text-indigo-600" />
+              <Upload className="h-3.5 w-3.5 text-teal-700" />
               Import &amp; Check Duplicates
             </h3>
             {selectedFilename && (
@@ -586,7 +586,7 @@ export function DatabaseTransferPanel({
               htmlFor="oasios-db-import-input"
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100"
             >
-              <FileJson className="h-3.5 w-3.5 text-indigo-600" />
+              <FileJson className="h-3.5 w-3.5 text-teal-700" />
               {selectedFilename ? selectedFilename : "Choose .json Bundle..."}
             </label>
 
@@ -594,7 +594,7 @@ export function DatabaseTransferPanel({
               aria-label="Import merge scope"
               value={importScope}
               onChange={(e) => void handleScopeChange(e.target.value as TransferScope)}
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
+              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-teal-600 focus:outline-none"
             >
               <option value="all">Merge All Sections</option>
               <option value="scenarios">Merge Scenarios Only</option>
@@ -613,7 +613,7 @@ export function DatabaseTransferPanel({
 
       {inspectBusy && (
         <div className="mt-4 flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700">
-          <RefreshCw className="h-3.5 w-3.5 animate-spin text-indigo-600" />
+          <RefreshCw className="h-3.5 w-3.5 animate-spin text-teal-700" />
           <span>Validating schemas and scanning target database for duplicates...</span>
         </div>
       )}
@@ -701,7 +701,7 @@ export function DatabaseTransferPanel({
               <button
                 type="button"
                 onClick={() => setShowDuplicateDetails((prev) => !prev)}
-                className="text-xs font-medium text-indigo-600 hover:text-indigo-800"
+                className="text-xs font-medium text-teal-700 hover:text-teal-900"
               >
                 {showDuplicateDetails
                   ? "Hide duplicate & validation details"

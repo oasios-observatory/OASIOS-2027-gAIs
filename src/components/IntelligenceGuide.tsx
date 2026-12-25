@@ -160,7 +160,7 @@ export function IntelligenceGuide() {
         <div className="grid gap-2 sm:grid-cols-2">
           {visible.map((c) => (
             <button
-              className="text-left text-indigo-700 hover:underline"
+              className="text-left text-teal-800 hover:underline"
               key={c[0]}
               onClick={() =>
                 document
@@ -195,7 +195,7 @@ export function IntelligenceGuide() {
             ))}
             {i === 2 && (
               <details>
-                <summary className="cursor-pointer font-semibold text-indigo-700">
+                <summary className="cursor-pointer font-semibold text-teal-800">
                   Explore {languages.length} languages and {packs.length} mapped
                   concepts
                 </summary>
@@ -227,7 +227,7 @@ export function IntelligenceGuide() {
               </dl>
             )}
             <button
-              className="text-xs font-semibold text-indigo-700"
+              className="text-xs font-semibold text-teal-800"
               onClick={() =>
                 document.getElementById("signal-manual")?.scrollIntoView()
               }

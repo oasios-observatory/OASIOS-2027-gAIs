@@ -15,7 +15,7 @@ export function EvaluationStatus() {
     <p className="my-3">These statements describe the 0.9.0 reference files. Private audits and external registries are separate.</p>
     <dl className="grid gap-3 sm:grid-cols-2">
       {stages.map(([name, description]) => <div key={name}>
-        <dt className="font-semibold text-indigo-800">{name}</dt><dd>{description}</dd>
+        <dt className="font-semibold text-teal-900">{name}</dt><dd>{description}</dd>
       </div>)}
     </dl>
     <p className="mt-3">For a frozen forecast history, use <code>npm run registry</code> offline.

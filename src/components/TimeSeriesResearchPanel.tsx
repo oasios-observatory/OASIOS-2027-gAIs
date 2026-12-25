@@ -514,7 +514,7 @@ export function TimeSeriesResearchPanel() {
             <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
               Diversity-Adj / Bin
             </div>
-            <div className="font-mono text-base font-semibold tabular-nums text-indigo-700">
+            <div className="font-mono text-base font-semibold tabular-nums text-teal-800">
               {tsData.summary.mean_diversity_adjusted_per_bucket}
             </div>
             <div className="text-[10px] text-slate-500">
@@ -578,7 +578,7 @@ export function TimeSeriesResearchPanel() {
               Bias-flagged bin
             </span>
             <span className="flex items-center gap-1">
-              <span className="inline-block h-0.5 w-3.5 bg-indigo-600" />
+              <span className="inline-block h-0.5 w-3.5 bg-teal-700" />
               Diversity-adj.
             </span>
             <span className="flex items-center gap-1">

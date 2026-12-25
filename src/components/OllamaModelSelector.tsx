@@ -97,13 +97,13 @@ export function OllamaModelSelector({
       ? "focus:border-amber-500"
       : accent === "violet"
       ? "focus:border-violet-500"
-      : "focus:border-indigo-500";
+      : "focus:border-teal-600";
   const accentText =
     accent === "amber"
       ? "text-amber-700"
       : accent === "violet"
       ? "text-violet-700"
-      : "text-indigo-700";
+      : "text-teal-800";
 
   return (
     <div className="space-y-2">
@@ -283,7 +283,7 @@ export function OllamaModelSelector({
                     isSelected
                       ? accent === "amber"
                         ? "border-amber-500 bg-amber-50 text-amber-950"
-                        : "border-indigo-500 bg-indigo-50 text-indigo-950"
+                        : "border-teal-600 bg-teal-50 text-teal-950"
                       : "border-slate-200 bg-white text-slate-800 hover:border-slate-300"
                   }`}
                 >

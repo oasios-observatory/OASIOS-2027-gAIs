@@ -782,7 +782,12 @@ export function buildPlainLanguageReport(
       "Too few live, forward-looking predictions have resolved to judge whether scenario probabilities are well calibrated against reality.",
     );
   }
-  if (data.time_series_dynamics && data.time_series_dynamics.cross_correlations.some((c) => c.post_selection_warning)) {
+  if (
+    data.time_series_dynamics &&
+    data.time_series_dynamics.cross_correlations.some(
+      (c) => c.post_selection_warning ?? (c.status === "ok" && c.best_lag_days !== null),
+    )
+  ) {
     limitations.push(
       "When scanning many time lags between signals and real-world indicators, the strongest-looking match can easily happen by chance. Treat time-lag links as leads to investigate, not proof.",
     );

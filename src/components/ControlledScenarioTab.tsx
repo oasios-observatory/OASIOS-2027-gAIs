@@ -702,7 +702,7 @@ export function ControlledScenarioTab({
               onClick={onOpenPhaseSpace}
               className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
             >
-              <Activity className="h-3.5 w-3.5 text-indigo-600" />
+              <Activity className="h-3.5 w-3.5 text-teal-700" />
               Open in Phase Space Explorer
             </button>
             <button
@@ -710,7 +710,7 @@ export function ControlledScenarioTab({
               onClick={onOpenSimulationLab}
               className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
             >
-              <FlaskConical className="h-3.5 w-3.5 text-indigo-600" />
+              <FlaskConical className="h-3.5 w-3.5 text-teal-700" />
               Open in Simulation Lab
             </button>
           </div>
@@ -760,7 +760,7 @@ export function ControlledScenarioTab({
                     handleCloneScenario(e.target.value);
                     e.target.value = "";
                   }}
-                  className="max-w-[260px] truncate rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
+                  className="max-w-[260px] truncate rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:border-teal-600 focus:outline-none"
                 >
                   <option value="">Select existing scenario...</option>
                   {scenarios.map((s) => (
@@ -809,7 +809,7 @@ export function ControlledScenarioTab({
                   type="number"
                   value={randomSeed}
                   onChange={(e) => setRandomSeed(e.target.value)}
-                  className="w-24 rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs tabular-nums text-slate-800 focus:border-indigo-500 focus:outline-none"
+                  className="w-24 rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs tabular-nums text-slate-800 focus:border-teal-600 focus:outline-none"
                 />
               </label>
             </div>
@@ -973,7 +973,7 @@ export function ControlledScenarioTab({
                             overrideLocked: true,
                           })
                         }
-                        className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50 whitespace-nowrap shrink-0"
                       >
                         <Play className="h-3 w-3" />
                         Generate Locked
@@ -1009,7 +1009,7 @@ export function ControlledScenarioTab({
                   placeholder="Optional label"
                   value={experimentName}
                   onChange={(e) => setExperimentName(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
                 />
               </label>
 
@@ -1020,7 +1020,7 @@ export function ControlledScenarioTab({
                   placeholder="Optional scenario title"
                   value={titleHint}
                   onChange={(e) => setTitleHint(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
                 />
               </label>
 
@@ -1031,7 +1031,7 @@ export function ControlledScenarioTab({
                   onChange={(e) =>
                     setExperimentalRole(e.target.value as ControlledExperimentalRole)
                   }
-                  className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
                 >
                   <option value="controlled_comparison">Controlled comparison</option>
                   <option value="boundary_stress_test">Boundary stress test</option>
@@ -1045,7 +1045,7 @@ export function ControlledScenarioTab({
                   type="number"
                   value={randomSeed}
                   onChange={(e) => setRandomSeed(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-teal-600 focus:outline-none"
                 />
               </label>
             </div>
@@ -1094,7 +1094,7 @@ export function ControlledScenarioTab({
                 type="button"
                 disabled={running || (parametersLocked && hasConflicts)}
                 onClick={() => void handleGenerateSingle()}
-                className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50 whitespace-nowrap shrink-0"
               >
                 {running ? (
                   <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -1281,7 +1281,7 @@ export function ControlledScenarioTab({
                                         : Math.round(clamped * 10000) / 10000
                                     );
                                   }}
-                                  className="w-20 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-right font-mono text-xs tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
+                                  className="w-20 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-right font-mono text-xs tabular-nums text-slate-900 focus:border-teal-600 focus:outline-none"
                                 />
                               </div>
                             </div>
@@ -1301,7 +1301,7 @@ export function ControlledScenarioTab({
                                     : Math.round(next * 10000) / 10000
                                 );
                               }}
-                              className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-indigo-600"
+                              className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-teal-700"
                             />
                           </div>
                         );
@@ -1331,7 +1331,7 @@ export function ControlledScenarioTab({
                             id={`${key}.${field}`}
                             value={String(val)}
                             onChange={(e) => updateField(key, field, e.target.value)}
-                            className="max-w-[230px] rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                            className="max-w-[230px] rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
                           >
                             {options.map((opt) => (
                               <option key={opt} value={opt}>
@@ -1370,7 +1370,7 @@ export function ControlledScenarioTab({
               <select
                 value={anchorAKey}
                 onChange={(e) => setAnchorAKey(e.target.value)}
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
               >
                 <optgroup label="Extreme Presets">
                   {presets.map((p) => (
@@ -1396,7 +1396,7 @@ export function ControlledScenarioTab({
               <select
                 value={anchorBKey}
                 onChange={(e) => setAnchorBKey(e.target.value)}
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
               >
                 <optgroup label="Extreme Presets">
                   {presets.map((p) => (
@@ -1432,7 +1432,7 @@ export function ControlledScenarioTab({
                     Math.max(2, Math.min(21, Math.trunc(Number(e.target.value) || 5)))
                   )
                 }
-                className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-teal-600 focus:outline-none"
               />
             </label>
 
@@ -1454,7 +1454,7 @@ export function ControlledScenarioTab({
                     )
                   )
                 }
-                className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-teal-600 focus:outline-none"
               />
             </label>
 
@@ -1465,7 +1465,7 @@ export function ControlledScenarioTab({
                 placeholder="Optional sweep label"
                 value={sweepName}
                 onChange={(e) => setSweepName(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
               />
             </label>
 
@@ -1475,7 +1475,7 @@ export function ControlledScenarioTab({
                 type="number"
                 value={sweepSeed}
                 onChange={(e) => setSweepSeed(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-teal-600 focus:outline-none"
               />
             </label>
           </div>
@@ -1495,7 +1495,7 @@ export function ControlledScenarioTab({
               type="button"
               disabled={running || presets.length === 0}
               onClick={() => void handleRunInterpolation()}
-              className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               {running ? (
                 <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -1685,7 +1685,7 @@ export function ControlledScenarioTab({
                         <button
                           type="button"
                           onClick={() => onSelectScenario(pt.scenario.id)}
-                          className="text-xs font-medium text-indigo-600 hover:underline whitespace-nowrap"
+                          className="text-xs font-medium text-teal-700 hover:underline whitespace-nowrap"
                         >
                           Open
                         </button>
@@ -1777,7 +1777,7 @@ export function ControlledScenarioTab({
                           <button
                             type="button"
                             onClick={() => onSelectScenario(sc.id)}
-                            className="text-xs font-medium text-indigo-600 hover:underline whitespace-nowrap"
+                            className="text-xs font-medium text-teal-700 hover:underline whitespace-nowrap"
                           >
                             Inspect
                           </button>
@@ -1823,6 +1823,6 @@ function ImpactPreview({path,signalId,parameters,seed}:{path:string;signalId:str
  }
  return <div className="mt-3 space-y-2 rounded border bg-white p-3"><p>Use the current editor as baseline A. Both runs use the same seed and locked inputs. Results stay outside pooled statistics.</p>
  <label>Baseline {base} · Proposed B {field==="hardware_bottleneck"?<select value={value} onChange={e=>change(e.target.value)}>{["","none","energy","semiconductor_supply","memory_bandwidth"].map(v=><option key={v} value={v}>{v.replaceAll("_"," ")||"Choose"}</option>)}</select>:<input className="w-24 border p-1" type="number" min="0" max="1" step=".01" value={value} onChange={e=>change(e.target.value)}/>}</label>
- <button type="button" disabled={busy} className="ml-3 rounded bg-indigo-700 px-3 py-2 text-white" onClick={compare}>Approve and compare A/B</button>
+ <button type="button" disabled={busy} className="ml-3 rounded bg-teal-800 px-3 py-2 text-white" onClick={compare}>Approve and compare A/B</button>
  <p className="whitespace-pre-wrap">{feedback}</p></div>
 }

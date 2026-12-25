@@ -165,12 +165,12 @@ export function ExperimentsTab({
   }
   function manifestDownload(exp: ExperimentSummary) {
     if (!user) return (
-      <a className="block text-xs font-medium text-indigo-700 hover:underline"
+      <a className="block text-xs font-medium text-teal-800 hover:underline"
         href={`/api/experiments/${encodeURIComponent(exp.id)}/manifest`} download
         aria-label={`Download research manifest for ${exp.name}`}>Download manifest</a>
     );
     return (
-      <button type="button" className="block text-xs font-medium text-indigo-700 hover:underline"
+      <button type="button" className="block text-xs font-medium text-teal-800 hover:underline"
         aria-label={`Download research manifest for ${exp.name}`}
         onClick={() => {
           const manifest = experimentManifest(exp, scenarios, parameterSets, validationRecords);
@@ -868,7 +868,7 @@ export function ExperimentsTab({
         className="rounded-lg border border-slate-200 bg-white p-5"
       >
         <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <Plus className="h-4 w-4 text-indigo-600" />
+          <Plus className="h-4 w-4 text-teal-700" />
           Configure & Run New Experiment
         </h2>
 
@@ -882,7 +882,7 @@ export function ExperimentsTab({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={formatDefaultExperimentName(method, seed || "200")}
-              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
             />
             <p className="mt-1 text-[10.5px] text-slate-400">
               Leave blank to auto-name from method, seed, and timestamp.
@@ -896,7 +896,7 @@ export function ExperimentsTab({
             <select
               value={method}
               onChange={(e) => setMethod(e.target.value as GenerationMethod)}
-              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
             >
               <option value="speculative">speculative</option>
               <option value="evidence_based">evidence_based</option>
@@ -914,7 +914,7 @@ export function ExperimentsTab({
                 type="number"
                 value={seed}
                 onChange={(e) => setSeed(e.target.value)}
-                className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
               />
             </div>
             <div>
@@ -927,7 +927,7 @@ export function ExperimentsTab({
                 max={20}
                 value={runCount}
                 onChange={(e) => setRunCount(e.target.value)}
-                className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
               />
             </div>
           </div>
@@ -943,7 +943,7 @@ export function ExperimentsTab({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Research hypothesis or ablation configuration"
-              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
             />
           </div>
 
@@ -956,7 +956,7 @@ export function ExperimentsTab({
                 <select
                   value={classification}
                   onChange={(e) => setClassification(e.target.value)}
-                  className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
                 >
                   <option value="">All classifications</option>
                   <option value="alignment_and_safety">alignment_and_safety</option>
@@ -997,13 +997,13 @@ export function ExperimentsTab({
                   />
                 </div>
               </div>
-              <div className="md:col-span-4 rounded border border-indigo-200 bg-indigo-50/60 px-3 py-2 text-xs text-slate-700">
+              <div className="md:col-span-4 rounded border border-teal-200 bg-teal-50/60 px-3 py-2 text-xs text-slate-700">
                 <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-800">
                   <input
                     type="checkbox"
                     checked={excludeUnverifiedSources}
                     onChange={(e) => setExcludeUnverifiedSources(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600"
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-teal-700"
                   />
                   Exclude unreviewed code repos & crowd aggregators (GitHub/HN) from Evidence priors
                 </label>
@@ -1035,7 +1035,7 @@ export function ExperimentsTab({
           <button
             type="submit"
             disabled={creating}
-            className="inline-flex items-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-md bg-teal-700 px-4 py-2 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" />
             {creating ? "Running Pipeline..." : "Create & Run Experiment"}
@@ -1180,7 +1180,7 @@ export function ExperimentsTab({
                           <button
                             type="button"
                             onClick={() => onInspectExperimentScenarios(exp.id)}
-                            className="text-[10.5px] font-medium text-indigo-600 hover:underline"
+                            className="text-[10.5px] font-medium text-teal-700 hover:underline"
                             title="Open this experiment's scenarios to inspect provenance, validation records, and re-run audit"
                           >
                             Audit in Scenarios →
@@ -1197,7 +1197,7 @@ export function ExperimentsTab({
                           <button
                             type="button"
                             onClick={() => onInspectExperimentScenarios(sourceId)}
-                            className="mt-1 block text-[10px] font-medium text-slate-500 hover:text-indigo-600 hover:underline"
+                            className="mt-1 block text-[10px] font-medium text-slate-500 hover:text-teal-700 hover:underline"
                             title="Open the original source batch's scenarios for audit"
                           >
                             Audit source batch →
@@ -1209,7 +1209,7 @@ export function ExperimentsTab({
                       <button
                         type="button"
                         onClick={() => onInspectExperimentScenarios(exp.id)}
-                        className="text-left text-[11px] font-medium text-indigo-600 hover:underline tabular-nums"
+                        className="text-left text-[11px] font-medium text-teal-700 hover:underline tabular-nums"
                       >
                         {exp.counts?.scenarios_validated ?? 0} /{" "}
                         {exp.counts?.scenarios_total ?? 0} passed checks
@@ -1346,7 +1346,7 @@ export function ExperimentsTab({
                     <button
                       type="button"
                       onClick={() => onInspectExperimentScenarios(exp.id)}
-                      className="font-medium text-indigo-600 hover:underline"
+                      className="font-medium text-teal-700 hover:underline"
                     >
                       Audit in Scenarios →
                     </button>
@@ -1362,7 +1362,7 @@ export function ExperimentsTab({
                     <button
                       type="button"
                       onClick={() => onInspectExperimentScenarios(sourceId)}
-                      className="block text-[10.5px] font-medium text-slate-500 hover:text-indigo-600 hover:underline"
+                      className="block text-[10.5px] font-medium text-slate-500 hover:text-teal-700 hover:underline"
                     >
                       Audit source batch →
                     </button>
@@ -1372,7 +1372,7 @@ export function ExperimentsTab({
                   <button
                     type="button"
                     onClick={() => onInspectExperimentScenarios(exp.id)}
-                    className="font-mono text-[11px] font-medium text-indigo-600 hover:underline tabular-nums"
+                    className="font-mono text-[11px] font-medium text-teal-700 hover:underline tabular-nums"
                   >
                     {exp.counts?.scenarios_validated ?? 0} /{" "}
                     {exp.counts?.scenarios_total ?? 0} passed checks
