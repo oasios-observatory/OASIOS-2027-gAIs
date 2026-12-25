@@ -47,8 +47,8 @@ export const STORAGE_BOUNDARIES: readonly StorageBoundaryInfo[] = [
 ];
 
 export const TRANSFER_OMISSIONS: readonly string[] = [
+  "Feeds and Source Governance verification overrides are omitted from standalone oasios-db-bundle files — use the Complete Setup Backup bundle or individual JSON controls above.",
   "Browser Discovery inbox, watchlists, translations, review notes, and digest snapshots (use Discovery's own JSON backup).",
-  "Source Governance verification overrides (use Source Governance → Export JSON / Import JSON).",
   "Browser cached analysis artifacts (re-run Simulation Lab / Time-Series after restoring).",
   "External SQLite research archives and CLI forecast-registry JSONL ledgers.",
 ];

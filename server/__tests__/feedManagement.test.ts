@@ -8,39 +8,55 @@ import { createBuiltinFeedCatalog, getSourceGovernance } from "../feedConnectors
 import { registerSignalsAndAnalysisRoutes } from "../routes/signalsAndAnalysisRoutes.ts";
 import { OasiosStore, store } from "../store.ts";
 
-test("all built-in feeds with All Rights Reserved license terms are in the All Rights Reserved category", () => {
+test("default built-in feed catalog contains only 4 official public-API feeds and excludes All Rights Reserved publishers", () => {
   const catalog = createBuiltinFeedCatalog();
-  const arrFeeds = catalog.filter((f) => {
-    const gov = getSourceGovernance(f.source_slug ?? f.name);
-    return /all rights reserved/i.test(gov.license_terms);
-  });
-  assert.ok(arrFeeds.length >= 2, "Expected at least MIT Tech Review and Ars Technica");
-  for (const feed of arrFeeds) {
-    assert.equal(
-      feed.category,
-      "All Rights Reserved",
-      `Expected ${feed.id} (${feed.name}) to be categorized as All Rights Reserved`
-    );
+  assert.equal(catalog.length, 4);
+  assert.deepEqual(
+    catalog.map((f) => f.id).sort(),
+    ["arxiv_cs_ai", "github_frontier", "hn_ai_signals", "huggingface_papers"]
+  );
+  for (const feed of catalog) {
+    assert.equal(feed.builtin, true);
+    assert.notEqual(feed.category, "All Rights Reserved");
+    assert.notEqual(feed.kind, "rss_atom");
+    const gov = getSourceGovernance(feed.source_slug ?? feed.name);
+    assert.equal(/all rights reserved/i.test(gov.license_terms), false);
   }
+  // Prior sources stay registered in SOURCE_GOVERNANCE_REGISTRY for historical signals and manual re-adds
+  assert.match(getSourceGovernance("mit_tech_review").license_terms, /all rights reserved/i);
+  assert.match(getSourceGovernance("ars_technica").license_terms, /all rights reserved/i);
 });
 
-test("store migrates persisted All Rights Reserved built-in feeds and remembers deleted preset feeds across reload", () => {
+test("store migrates persisted legacy All Rights Reserved built-in feeds and remembers deleted preset feeds across reload", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "oasios-feeds-"));
   const storePath = path.join(dir, "oasios_store.json");
   try {
     const first = new OasiosStore(storePath, null);
     first.ensureSeeded();
-    const mit = first.feeds.get("mit_tech_review");
-    assert.ok(mit);
-    assert.equal(mit.category, "All Rights Reserved");
+    assert.equal(first.feeds.size, 4);
+    assert.ok(first.feeds.has("arxiv_cs_ai"));
 
-    // Simulate legacy persisted store with mit_tech_review still in Tech & AI News
+    // Simulate legacy persisted store containing retired mit_tech_review in Tech & AI News
     const snapshot = JSON.parse(fs.readFileSync(storePath, "utf8")) as {
       feeds: Array<Record<string, unknown>>;
     };
-    const mitRow = snapshot.feeds.find((f) => f.id === "mit_tech_review");
-    assert.ok(mitRow);
-    mitRow.category = "Tech & AI News";
+    snapshot.feeds.push({
+      id: "mit_tech_review",
+      name: "MIT Technology Review AI",
+      category: "Tech & AI News",
+      kind: "rss_atom",
+      source_slug: "mit_tech_review",
+      url: "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+      description: "Legacy feed fixture.",
+      enabled: true,
+      builtin: true,
+      last_synced_at: null,
+      last_status: "idle",
+      last_error: null,
+      last_fetched_count: 0,
+      last_ingested_count: 0,
+      last_duplicate_count: 0,
+    });
     fs.writeFileSync(storePath, JSON.stringify(snapshot, null, 2), "utf8");
 
     const migrated = new OasiosStore(storePath, null);
@@ -50,19 +66,19 @@ test("store migrates persisted All Rights Reserved built-in feeds and remembers 
       "All Rights Reserved"
     );
 
-    // Move a feed to another category and delete a preset feed
-    const moved = migrated.setFeedCategory("bair_blog", "Academic & Preprints");
-    assert.equal(moved?.category, "Academic & Preprints");
-    assert.equal(migrated.deleteFeed("mit_tech_review"), true);
-    assert.equal(migrated.feeds.has("mit_tech_review"), false);
+    // Move an active default feed to another category and delete a preset feed
+    const moved = migrated.setFeedCategory("arxiv_cs_ai", "Research Labs");
+    assert.equal(moved?.category, "Research Labs");
+    assert.equal(migrated.deleteFeed("hn_ai_signals"), true);
+    assert.equal(migrated.feeds.has("hn_ai_signals"), false);
 
-    // Reload from disk and verify deletion and move both persist
+    // Reload from disk and verify deletion and move both persist (hn_ai_signals is NOT re-added)
     const reloaded = new OasiosStore(storePath, null);
     reloaded.ensureSeeded();
-    assert.equal(reloaded.feeds.has("mit_tech_review"), false);
+    assert.equal(reloaded.feeds.has("hn_ai_signals"), false);
     assert.equal(
-      reloaded.feeds.get("bair_blog")?.category,
-      "Academic & Preprints"
+      reloaded.feeds.get("arxiv_cs_ai")?.category,
+      "Research Labs"
     );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -84,7 +100,7 @@ test("feed routes support category updates, reject invalid categories, and delet
     assert.ok(addr && typeof addr === "object");
     const baseUrl = `http://127.0.0.1:${addr.port}/api`;
 
-    const preset = createBuiltinFeedCatalog().find((f) => f.id === "bair_blog")!;
+    const preset = createBuiltinFeedCatalog().find((f) => f.id === "arxiv_cs_ai")!;
     store.feeds.set(preset.id, { ...preset });
 
     const badPatch = await fetch(`${baseUrl}/signals/feeds/${preset.id}`, {
@@ -97,11 +113,11 @@ test("feed routes support category updates, reject invalid categories, and delet
     const okPatch = await fetch(`${baseUrl}/signals/feeds/${preset.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ category: "All Rights Reserved" }),
+      body: JSON.stringify({ category: "Research Labs" }),
     });
     assert.equal(okPatch.status, 200);
     const patchJson = (await okPatch.json()) as { feed: { category: string } };
-    assert.equal(patchJson.feed.category, "All Rights Reserved");
+    assert.equal(patchJson.feed.category, "Research Labs");
 
     const delRes = await fetch(`${baseUrl}/signals/feeds/${preset.id}`, {
       method: "DELETE",

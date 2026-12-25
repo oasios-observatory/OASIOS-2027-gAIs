@@ -875,6 +875,8 @@ export function App() {
               parameterSets={parameterSets}
               scenarios={scenarios}
               signals={signals}
+              feeds={feeds}
+              sourceGovernanceOverrides={sourceGovernanceOverrides}
               validationRecords={validationRecords}
               onRefresh={refreshAll}
             />

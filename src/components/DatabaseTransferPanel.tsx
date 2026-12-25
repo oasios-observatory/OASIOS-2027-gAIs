@@ -25,13 +25,30 @@ import {
 } from "lucide-react";
 import {
   mergeDatabaseAdditionsToFirestore,
+  saveSourceGovernanceOverrideDoc,
+  upsertSyncedFeeds,
   type ParameterSetDoc,
 } from "../services/firestoreOasios";
 import type { StorageMode } from "../services/localWorkspaceStore";
+import {
+  buildFeedsBackup,
+  buildSetupBundle,
+  parseFeedsBackup,
+  parseSetupBundle,
+  partitionIncomingFeeds,
+  type FeedBackupEntry,
+  type ParsedSetupBundle,
+} from "../utils/setupBackup";
+import {
+  buildSourceGovernanceBackup,
+  parseSourceGovernanceBackup,
+} from "../utils/sourceGovernanceBackup";
 import type {
   ExperimentSummary,
+  FeedSourceItem,
   ScenarioItem,
   SignalItem,
+  SourceGovernanceOverride,
   ValidationRecord,
 } from "../types";
 
@@ -110,6 +127,8 @@ interface DatabaseTransferPanelProps {
   parameterSets: ParameterSetDoc[];
   scenarios: ScenarioItem[];
   signals: SignalItem[];
+  feeds?: FeedSourceItem[];
+  sourceGovernanceOverrides?: SourceGovernanceOverride[];
   validationRecords: ValidationRecord[];
   onRefresh: () => Promise<void>;
 }
@@ -144,10 +163,25 @@ export function DatabaseTransferPanel({
   parameterSets,
   scenarios,
   signals,
+  feeds = [],
+  sourceGovernanceOverrides = [],
   validationRecords,
   onRefresh,
 }: DatabaseTransferPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const setupImportInputRef = useRef<HTMLInputElement | null>(null);
+  const feedsImportInputRef = useRef<HTMLInputElement | null>(null);
+  const govImportInputRef = useRef<HTMLInputElement | null>(null);
+  const [setupBusy, setSetupBusy] = useState(false);
+  const [setupError, setSetupError] = useState<string | null>(null);
+  const [setupStatus, setSetupStatus] = useState<string | null>(null);
+  const [setupPreview, setSetupPreview] = useState<{
+    filename: string;
+    parsed: ParsedSetupBundle;
+    dbSummary: MergePlanResponse["summary"] | null;
+    feedsToImport: FeedBackupEntry[];
+    feedsDupSkipped: number;
+  } | null>(null);
   const [exportScope, setExportScope] = useState<TransferScope>("all");
   const [importScope, setImportScope] = useState<TransferScope>("all");
   const [exportBusy, setExportBusy] = useState(false);
@@ -274,6 +308,361 @@ export function DatabaseTransferPanel({
       );
     } finally {
       setExportBusy(false);
+    }
+  }
+
+  async function buildCurrentDatabaseBundle(scope: TransferScope): Promise<Record<string, unknown>> {
+    if (!user) {
+      const res = await fetch(`/api/database/export?scope=${scope}`);
+      if (!res.ok) {
+        throw new Error("Failed to export local database bundle.");
+      }
+      return (await res.json()) as Record<string, unknown>;
+    }
+    const includeScenarios = scope === "all" || scope === "scenarios";
+    const includeSignals = scope === "all" || scope === "signals";
+    const exportedScenarios = includeScenarios ? scenarios : [];
+    const referencedExpIds = new Set(exportedScenarios.map((s) => s.experiment_id));
+    const referencedPsIds = new Set(exportedScenarios.map((s) => s.parameter_set_id));
+    const referencedScIds = new Set(exportedScenarios.map((s) => s.id));
+
+    const exportedExperiments = includeScenarios
+      ? experiments.filter((e) => referencedExpIds.has(e.id) || scope === "all")
+      : [];
+    const exportedParamSets = includeScenarios
+      ? parameterSets.filter((ps) => referencedPsIds.has(ps.id) || scope === "all")
+      : [];
+    const exportedValidations = includeScenarios
+      ? validationRecords.filter((vr) => referencedScIds.has(vr.scenario_id))
+      : [];
+    const exportedSignals = includeSignals ? signals : [];
+
+    return {
+      format: "oasios-db-bundle",
+      version: "1.0.0",
+      exported_at: new Date().toISOString(),
+      source_mode: "firestore",
+      scope,
+      counts: {
+        experiments: exportedExperiments.length,
+        parameter_sets: exportedParamSets.length,
+        scenarios: exportedScenarios.length,
+        validation_records: exportedValidations.length,
+        signals: exportedSignals.length,
+        parameter_set_signals: 0,
+        scenario_signals: 0,
+      },
+      experiments: exportedExperiments,
+      parameterSets: exportedParamSets,
+      scenarios: exportedScenarios,
+      validationRecords: exportedValidations,
+      signals: exportedSignals,
+      parameterSetSignals: [],
+      scenarioSignals: [],
+    };
+  }
+
+  async function importFeedEntriesAdditive(entries: FeedBackupEntry[]): Promise<{
+    imported: number;
+    duplicates: number;
+    failed: number;
+  }> {
+    const { toImport, duplicatesSkipped } = partitionIncomingFeeds(entries, feeds);
+    let imported = 0;
+    let failed = 0;
+    const addedCloudFeeds: FeedSourceItem[] = [];
+
+    for (const entry of toImport) {
+      try {
+        if (user) {
+          const res = await fetch("/api/pipeline/register-feed", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: entry.name,
+              url: entry.url,
+              description: entry.description,
+              category: entry.category,
+              sync_now: false,
+            }),
+          });
+          const json = (await res.json()) as { feed?: FeedSourceItem };
+          if (!res.ok || !json.feed) {
+            failed += 1;
+            continue;
+          }
+          addedCloudFeeds.push({
+            ...json.feed,
+            enabled: entry.enabled !== false,
+          });
+          imported += 1;
+        } else {
+          const res = await fetch("/api/signals/feeds", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: entry.name,
+              url: entry.url,
+              description: entry.description,
+              category: entry.category,
+              sync_now: false,
+            }),
+          });
+          const json = (await res.json()) as { feed?: FeedSourceItem };
+          if (!res.ok || !json.feed) {
+            failed += 1;
+            continue;
+          }
+          if (entry.enabled === false) {
+            await fetch(`/api/signals/feeds/${json.feed.id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ enabled: false }),
+            });
+          }
+          imported += 1;
+        }
+      } catch {
+        failed += 1;
+      }
+    }
+
+    if (user && addedCloudFeeds.length > 0) {
+      const existingIds = new Set(feeds.map((f) => f.id));
+      await upsertSyncedFeeds(user.uid, addedCloudFeeds, existingIds);
+    }
+
+    return { imported, duplicates: duplicatesSkipped, failed };
+  }
+
+  async function importGovernanceOverridesAdditive(overrides: SourceGovernanceOverride[]): Promise<{
+    saved: number;
+    failed: number;
+  }> {
+    let saved = 0;
+    let failed = 0;
+    for (const ov of overrides) {
+      try {
+        if (user) {
+          await saveSourceGovernanceOverrideDoc(user.uid, ov);
+          saved += 1;
+        } else {
+          const res = await fetch(`/api/signals/governance/${encodeURIComponent(ov.slug)}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              review_status: ov.review_status,
+              display_name: ov.display_name,
+              license_terms: ov.license_terms,
+              independence_group: ov.independence_group,
+              editorial_note: ov.editorial_note,
+            }),
+          });
+          if (!res.ok) failed += 1;
+          else saved += 1;
+        }
+      } catch {
+        failed += 1;
+      }
+    }
+    return { saved, failed };
+  }
+
+  async function handleExportSetupBundle() {
+    setSetupError(null);
+    setSetupStatus(null);
+    setSetupBusy(true);
+    try {
+      const db = await buildCurrentDatabaseBundle("all");
+      const bundle = buildSetupBundle({
+        database: db,
+        feeds,
+        sourceGovernanceOverrides,
+      });
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      triggerJsonDownload(`oasios-setup-bundle-${dateStamp}.json`, bundle);
+      setSetupStatus(
+        `Exported setup bundle: ${bundle.counts.scenarios} scenarios, ${bundle.counts.signals} signals, ${bundle.counts.feeds} feeds, and ${bundle.counts.source_governance_overrides} governance override(s).`,
+      );
+    } catch (err) {
+      setSetupError(err instanceof Error ? err.message : "Failed to export setup bundle.");
+    } finally {
+      setSetupBusy(false);
+    }
+  }
+
+  async function handleSelectSetupBundle(file: File | null) {
+    if (!file) return;
+    setSetupError(null);
+    setSetupStatus(null);
+    setSetupPreview(null);
+    setSetupBusy(true);
+    try {
+      const parsed = parseSetupBundle(await file.text());
+      let dbSummary: MergePlanResponse["summary"] | null = null;
+      if (parsed.database) {
+        const endpoint = user
+          ? "/api/pipeline/prepare-database-merge"
+          : "/api/database/import";
+        const body = user
+          ? {
+              existing: { experiments, parameterSets, scenarios, signals, validationRecords },
+              bundle: parsed.database,
+              scope: "all",
+              dry_run: true,
+            }
+          : { bundle: parsed.database, scope: "all", dry_run: true };
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const plan = (await res.json()) as MergePlanResponse & { error?: string };
+        if (!res.ok) {
+          throw new Error(plan.error || "Failed to inspect database section of setup bundle.");
+        }
+        dbSummary = plan.summary;
+      }
+      const { toImport, duplicatesSkipped } = partitionIncomingFeeds(parsed.feeds, feeds);
+      setSetupPreview({
+        filename: file.name,
+        parsed,
+        dbSummary,
+        feedsToImport: toImport,
+        feedsDupSkipped: duplicatesSkipped,
+      });
+    } catch (err) {
+      setSetupError(err instanceof Error ? err.message : "Invalid setup bundle JSON.");
+    } finally {
+      setSetupBusy(false);
+      if (setupImportInputRef.current) setupImportInputRef.current.value = "";
+    }
+  }
+
+  async function handleCommitSetupBundle() {
+    if (!setupPreview) return;
+    setSetupError(null);
+    setSetupStatus(null);
+    setSetupBusy(true);
+    try {
+      const parts: string[] = [];
+      if (setupPreview.parsed.database) {
+        if (user) {
+          const res = await fetch("/api/pipeline/prepare-database-merge", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              existing: { experiments, parameterSets, scenarios, signals, validationRecords },
+              bundle: setupPreview.parsed.database,
+              scope: "all",
+              dry_run: false,
+            }),
+          });
+          const plan = (await res.json()) as MergePlanResponse & { error?: string };
+          if (!res.ok) throw new Error(plan.error || "Failed to merge database section.");
+          if (plan.summary.total_new_records > 0) {
+            await mergeDatabaseAdditionsToFirestore(user.uid, plan.additions);
+          }
+          parts.push(
+            `${plan.summary.scenarios.to_import} scenarios & ${plan.summary.signals.to_import} signals merged (${plan.summary.total_duplicates_skipped} dup skipped)`,
+          );
+        } else {
+          const res = await fetch("/api/database/import", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              bundle: setupPreview.parsed.database,
+              scope: "all",
+              dry_run: false,
+            }),
+          });
+          const plan = (await res.json()) as MergePlanResponse & { error?: string };
+          if (!res.ok) throw new Error(plan.error || "Failed to merge database section.");
+          parts.push(
+            `${plan.summary.scenarios.to_import} scenarios & ${plan.summary.signals.to_import} signals merged (${plan.summary.total_duplicates_skipped} dup skipped)`,
+          );
+        }
+      }
+      if (setupPreview.parsed.feeds.length > 0) {
+        const fRes = await importFeedEntriesAdditive(setupPreview.parsed.feeds);
+        parts.push(
+          `${fRes.imported} feeds added (${fRes.duplicates} dup skipped${fRes.failed ? `, ${fRes.failed} failed` : ""})`,
+        );
+      }
+      if (setupPreview.parsed.governanceOverrides.length > 0) {
+        const gRes = await importGovernanceOverridesAdditive(setupPreview.parsed.governanceOverrides);
+        parts.push(
+          `${gRes.saved} governance overrides saved${gRes.failed ? ` (${gRes.failed} failed)` : ""}`,
+        );
+      }
+      setSetupPreview(null);
+      await onRefresh();
+      setSetupStatus(
+        parts.length > 0 ? `Setup import complete: ${parts.join("; ")}.` : "No sections to import.",
+      );
+    } catch (err) {
+      setSetupError(err instanceof Error ? err.message : "Setup import failed.");
+    } finally {
+      setSetupBusy(false);
+    }
+  }
+
+  function handleQuickExportFeeds() {
+    setSetupError(null);
+    const payload = buildFeedsBackup(feeds, "all");
+    triggerJsonDownload(`oasios-all-feeds-backup-${new Date().toISOString().slice(0, 10)}.json`, payload);
+    setSetupStatus(`Exported all ${feeds.length} feed(s) to JSON backup.`);
+  }
+
+  async function handleQuickImportFeeds(file: File | null) {
+    if (!file) return;
+    setSetupError(null);
+    setSetupStatus(null);
+    setSetupBusy(true);
+    try {
+      const { entries, invalidCount } = parseFeedsBackup(await file.text());
+      const res = await importFeedEntriesAdditive(entries);
+      if (res.imported > 0) await onRefresh();
+      setSetupStatus(
+        `Feeds import: ${res.imported} added, ${res.duplicates} duplicate(s) skipped${invalidCount ? `, ${invalidCount} invalid` : ""}${res.failed ? `, ${res.failed} failed` : ""}.`,
+      );
+    } catch (err) {
+      setSetupError(err instanceof Error ? err.message : "Failed to import feeds JSON.");
+    } finally {
+      setSetupBusy(false);
+      if (feedsImportInputRef.current) feedsImportInputRef.current.value = "";
+    }
+  }
+
+  function handleQuickExportGovernance() {
+    setSetupError(null);
+    const payload = buildSourceGovernanceBackup(sourceGovernanceOverrides);
+    triggerJsonDownload(
+      `oasios-source-governance-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      payload,
+    );
+    setSetupStatus(
+      `Exported ${payload.override_count} source governance override(s) to JSON backup.`,
+    );
+  }
+
+  async function handleQuickImportGovernance(file: File | null) {
+    if (!file) return;
+    setSetupError(null);
+    setSetupStatus(null);
+    setSetupBusy(true);
+    try {
+      const parsed = parseSourceGovernanceBackup(await file.text());
+      const res = await importGovernanceOverridesAdditive(parsed.overrides);
+      if (res.saved > 0) await onRefresh();
+      setSetupStatus(
+        `Source governance import: ${res.saved} override(s) saved${parsed.skipped.length ? `, ${parsed.skipped.length} skipped` : ""}${res.failed ? `, ${res.failed} failed` : ""}.`,
+      );
+    } catch (err) {
+      setSetupError(err instanceof Error ? err.message : "Failed to import source governance JSON.");
+    } finally {
+      setSetupBusy(false);
+      if (govImportInputRef.current) govImportInputRef.current.value = "";
     }
   }
 
@@ -573,6 +962,194 @@ export function DatabaseTransferPanel({
                 {cloudSyncBusy === "pull" ? "Pulling..." : "Pull from Firestore"}
               </button>
             </div>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-lg border border-slate-200 bg-white p-5">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="max-w-2xl">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <FileJson className="h-4 w-4 text-teal-700" />
+              Complete Setup Backup &amp; Restore
+            </h2>
+            <p className="mt-1 text-xs text-slate-600">
+              Export or restore all major OASIOS JSON datasets from one place —{" "}
+              <strong>signals &amp; scenarios</strong>, <strong>all RSS/API feeds</strong>, and{" "}
+              <strong>source governance overrides</strong> — without switching pages.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={setupImportInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => void handleSelectSetupBundle(e.target.files?.[0] ?? null)}
+              aria-label="Import complete OASIOS setup bundle JSON"
+            />
+            <button
+              type="button"
+              disabled={setupBusy}
+              onClick={() => void handleExportSetupBundle()}
+              className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {setupBusy ? "Working..." : "Export All Setup (1 Bundle)"}
+            </button>
+            <button
+              type="button"
+              disabled={setupBusy}
+              onClick={() => setupImportInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+            >
+              <Upload className="h-3.5 w-3.5 text-teal-700" />
+              Import Setup Bundle
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs">
+            <div>
+              <div className="font-semibold text-slate-800">Signal Feeds ({feeds.length})</div>
+              <div className="text-[11px] text-slate-600">All built-in &amp; custom feeds</div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <input
+                ref={feedsImportInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => void handleQuickImportFeeds(e.target.files?.[0] ?? null)}
+                aria-label="Import feeds JSON backup"
+              />
+              <button
+                type="button"
+                disabled={setupBusy || feeds.length === 0}
+                onClick={handleQuickExportFeeds}
+                className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+              >
+                <Download className="h-3 w-3" />
+                Export JSON
+              </button>
+              <button
+                type="button"
+                disabled={setupBusy}
+                onClick={() => feedsImportInputRef.current?.click()}
+                className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+              >
+                <Upload className="h-3 w-3" />
+                Import JSON
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs">
+            <div>
+              <div className="font-semibold text-slate-800">
+                Source Governance ({sourceGovernanceOverrides.length})
+              </div>
+              <div className="text-[11px] text-slate-600">Verification &amp; license overrides</div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <input
+                ref={govImportInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => void handleQuickImportGovernance(e.target.files?.[0] ?? null)}
+                aria-label="Import source governance overrides JSON backup"
+              />
+              <button
+                type="button"
+                disabled={setupBusy}
+                onClick={handleQuickExportGovernance}
+                className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+              >
+                <Download className="h-3 w-3" />
+                Export JSON
+              </button>
+              <button
+                type="button"
+                disabled={setupBusy}
+                onClick={() => govImportInputRef.current?.click()}
+                className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+              >
+                <Upload className="h-3 w-3" />
+                Import JSON
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {setupError && (
+          <div
+            role="alert"
+            className="mt-3 flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+          >
+            <AlertTriangle aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600" />
+            <span>{setupError}</span>
+          </div>
+        )}
+        {setupStatus && (
+          <div
+            role="status"
+            className="mt-3 flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900"
+          >
+            <CheckCircle2 aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
+            <span>{setupStatus}</span>
+          </div>
+        )}
+        {setupPreview && (
+          <div className="mt-3 rounded-md border border-slate-200 bg-slate-50/60 p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-semibold text-slate-900">
+                Setup Bundle Preview · <span className="font-mono font-normal">{setupPreview.filename}</span>
+                {setupPreview.parsed.appRevision && (
+                  <span className="ml-2 font-mono text-[11px] text-slate-500">
+                    v{setupPreview.parsed.appRevision}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={setupBusy}
+                  onClick={() => setSetupPreview(null)}
+                  className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Cancel (no changes)
+                </button>
+                <button
+                  type="button"
+                  disabled={setupBusy}
+                  onClick={() => void handleCommitSetupBundle()}
+                  className="inline-flex items-center gap-1 rounded bg-emerald-600 px-3 py-1 text-[11px] font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  <GitMerge className="h-3.5 w-3.5" />
+                  {setupBusy ? "Importing..." : "Merge Setup Bundle"}
+                </button>
+              </div>
+            </div>
+            <ul className="mt-2 grid grid-cols-1 gap-1 font-mono text-[11px] text-slate-700 sm:grid-cols-3">
+              <li>
+                Database:{" "}
+                {setupPreview.dbSummary
+                  ? `+${setupPreview.dbSummary.scenarios.to_import} sc, +${setupPreview.dbSummary.signals.to_import} sig (${setupPreview.dbSummary.total_duplicates_skipped} dup)`
+                  : "not included"}
+              </li>
+              <li>
+                Feeds: +{setupPreview.feedsToImport.length} new ({setupPreview.feedsDupSkipped} dup
+                {setupPreview.parsed.feedsInvalidCount
+                  ? `, ${setupPreview.parsed.feedsInvalidCount} invalid`
+                  : ""}
+                )
+              </li>
+              <li>
+                Governance: {setupPreview.parsed.governanceOverrides.length} override(s) to upsert
+              </li>
+            </ul>
           </div>
         )}
       </section>

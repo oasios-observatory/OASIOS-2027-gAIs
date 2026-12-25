@@ -114,7 +114,7 @@ function parseCustomFeedsBackup(rawText: string): {
 
   if (!list) {
     throw new Error(
-      "Invalid backup file: expected an OASIOS custom feeds backup JSON object or an array of feeds."
+      "Invalid backup file: expected an OASIOS feeds backup JSON object or an array of feeds."
     );
   }
 
@@ -638,6 +638,44 @@ export function SignalsTab({
     }
   }
 
+  function handleExportAllFeeds() {
+    setFeedError(null);
+    if (feeds.length === 0) {
+      setFeedError("No signal feeds to export yet.");
+      return;
+    }
+    const payload = {
+      format: "oasios-feeds-backup",
+      version: 1,
+      scope: "all",
+      exported_at: new Date().toISOString(),
+      feeds: feeds.map((f) => ({
+        name: f.name,
+        url: f.url,
+        category: f.category,
+        kind: f.kind,
+        ...(f.source_slug ? { source_slug: f.source_slug } : {}),
+        ...(f.description ? { description: f.description } : {}),
+        enabled: f.enabled,
+        builtin: Boolean(f.builtin),
+      })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objectUrl;
+    a.download = `oasios-all-feeds-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(objectUrl);
+    setFeedMessage(
+      `Exported all ${feeds.length} signal feed${feeds.length === 1 ? "" : "s"} (built-in and custom) to JSON backup.`
+    );
+  }
+
   function handleExportCustomFeeds() {
     setFeedError(null);
     if (customFeeds.length === 0) {
@@ -877,8 +915,22 @@ export function SignalsTab({
               accept=".json,application/json"
               onChange={handleImportCustomFeeds}
               className="hidden"
-              aria-label="Import custom RSS/Atom feeds JSON backup"
+              aria-label="Import RSS/Atom feeds JSON backup"
             />
+            <button
+              type="button"
+              onClick={handleExportAllFeeds}
+              disabled={feeds.length === 0}
+              title={
+                feeds.length === 0
+                  ? "No feeds to export"
+                  : `Export all ${feeds.length} feed(s) (built-in and custom) as JSON`
+              }
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export All ({feeds.length})
+            </button>
             <button
               type="button"
               onClick={handleExportCustomFeeds}
@@ -897,10 +949,11 @@ export function SignalsTab({
               type="button"
               onClick={() => importInputRef.current?.click()}
               disabled={importingFeeds}
+              title="Import OASIOS all-feeds or custom-feeds JSON backup"
               className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               <Upload className="h-3.5 w-3.5" />
-              {importingFeeds ? "Importing..." : "Import Custom"}
+              {importingFeeds ? "Importing..." : "Import Feeds"}
             </button>
             <button
               type="button"

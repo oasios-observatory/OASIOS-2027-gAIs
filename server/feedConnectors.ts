@@ -1032,141 +1032,16 @@ function makeBuiltinFeed(input: {
   };
 }
 
+/**
+ * Default built-in feed catalog restricted to official public API / open-metadata
+ * endpoints that explicitly permit automated programmatic access.
+ *
+ * All prior entries remain in SOURCE_GOVERNANCE_REGISTRY so historical signals
+ * and user-added feeds preserve their review status, license terms, and
+ * independence groups.
+ */
 export function createBuiltinFeedCatalog(): FeedSourceRecord[] {
   return [
-    // Tech Company Blogs
-    makeBuiltinFeed({
-      id: "openai_news",
-      name: "OpenAI News & Research",
-      category: "Tech Company Blogs",
-      kind: "rss_atom",
-      source_slug: "openai",
-      url: "https://openai.com/news/rss.xml",
-      description: "Official OpenAI model releases, safety frameworks, and policy updates.",
-    }),
-    makeBuiltinFeed({
-      id: "deepmind_blog",
-      name: "Google DeepMind Blog",
-      category: "Tech Company Blogs",
-      kind: "rss_atom",
-      source_slug: "deepmind",
-      url: "https://deepmind.google/blog/rss.xml",
-      description: "Frontier AI science, reasoning systems, and safety engineering from DeepMind.",
-    }),
-    makeBuiltinFeed({
-      id: "nvidia_blog",
-      name: "NVIDIA Technical & AI Blog",
-      category: "Tech Company Blogs",
-      kind: "rss_atom",
-      source_slug: "nvidia",
-      url: "https://blogs.nvidia.com/feed/",
-      description: "Compute clusters, GPU architectures, sovereign AI factories, and scaling systems.",
-    }),
-    makeBuiltinFeed({
-      id: "meta_engineering",
-      name: "Meta Engineering & AI",
-      category: "Tech Company Blogs",
-      kind: "rss_atom",
-      source_slug: "meta_engineering",
-      url: "https://engineering.fb.com/feed/",
-      description: "Large-scale distributed training, infrastructure, and open-weights engineering.",
-    }),
-    makeBuiltinFeed({
-      id: "aws_ml_blog",
-      name: "AWS Machine Learning Blog",
-      category: "Tech Company Blogs",
-      kind: "rss_atom",
-      source_slug: "aws_ml",
-      url: "https://aws.amazon.com/blogs/machine-learning/feed/",
-      description: "Enterprise AI infrastructure, agentic deployments, and cloud compute scaling.",
-    }),
-    makeBuiltinFeed({
-      id: "huggingface_blog",
-      name: "Hugging Face Community Blog",
-      category: "Tech Company Blogs",
-      kind: "rss_atom",
-      source_slug: "huggingface_blog",
-      url: "https://huggingface.co/blog/feed.xml",
-      description: "Open-source model weights, training evaluations, and tooling releases.",
-    }),
-
-    // Research Labs
-    makeBuiltinFeed({
-      id: "google_research",
-      name: "Google Research Blog",
-      category: "Research Labs",
-      kind: "rss_atom",
-      source_slug: "google_research",
-      url: "https://research.google/blog/rss/",
-      description: "Foundational machine learning, algorithms, and scientific discovery notes.",
-    }),
-    makeBuiltinFeed({
-      id: "microsoft_research",
-      name: "Microsoft Research Blog",
-      category: "Research Labs",
-      kind: "rss_atom",
-      source_slug: "microsoft_research",
-      url: "https://www.microsoft.com/en-us/research/feed/",
-      description: "AI systems research, reasoning agents, interpretability, and societal impact.",
-    }),
-    makeBuiltinFeed({
-      id: "bair_blog",
-      name: "Berkeley AI Research (BAIR)",
-      category: "Research Labs",
-      kind: "rss_atom",
-      source_slug: "bair",
-      url: "https://bair.berkeley.edu/blog/feed.xml",
-      description: "UC Berkeley research blog on RL, robotics, foundation models, and alignment.",
-    }),
-    makeBuiltinFeed({
-      id: "alignment_forum",
-      name: "AI Alignment Forum RSS",
-      category: "Research Labs",
-      kind: "alignment_forum",
-      source_slug: "alignment_forum",
-      url: "https://www.alignmentforum.org/feed.xml",
-      description: "Technical alignment, interpretability, corrigibility, and oversight essays.",
-    }),
-
-    // All Rights Reserved (metadata/abstract only)
-    makeBuiltinFeed({
-      id: "mit_tech_review",
-      name: "MIT Technology Review AI",
-      category: "All Rights Reserved",
-      kind: "rss_atom",
-      source_slug: "mit_tech_review",
-      url: "https://www.technologyreview.com/topic/artificial-intelligence/feed",
-      description: "Reporting on AI governance, geopolitics, energy bottlenecks, and deployment.",
-    }),
-    makeBuiltinFeed({
-      id: "ars_technica",
-      name: "Ars Technica Tech Lab",
-      category: "All Rights Reserved",
-      kind: "rss_atom",
-      source_slug: "ars_technica",
-      url: "https://feeds.arstechnica.com/arstechnica/technology-lab",
-      description: "Deep technical coverage of semiconductors, AI policy, and computing breakthroughs.",
-    }),
-    makeBuiltinFeed({
-      id: "import_ai",
-      name: "Import AI Newsletter",
-      category: "Tech & AI News",
-      kind: "rss_atom",
-      source_slug: "import_ai",
-      url: "https://importai.substack.com/feed",
-      description: "Weekly synthesis of frontier AI capability papers, policy shifts, and compute trends.",
-    }),
-    makeBuiltinFeed({
-      id: "hn_ai_signals",
-      name: "Hacker News AI & Safety",
-      category: "Tech & AI News",
-      kind: "hackernews",
-      source_slug: "hackernews",
-      url: "https://hn.algolia.com/api/v1/search?query=AI%20safety%20alignment&tags=story&hitsPerPage=10",
-      description: "Real-time developer and research community discussions via HN Algolia.",
-    }),
-
-    // Academic & Preprints
     makeBuiltinFeed({
       id: "arxiv_cs_ai",
       name: "arXiv AI & Society Preprints",
@@ -1174,7 +1049,7 @@ export function createBuiltinFeedCatalog(): FeedSourceRecord[] {
       kind: "arxiv",
       source_slug: "arxiv",
       url: "https://export.arxiv.org/api/query?search_query=cat:cs.AI+OR+cat:cs.CY+OR+cat:cs.LG&sortBy=submittedDate&sortOrder=descending&max_results=8",
-      description: "Live Atom feed of newest cs.AI, cs.LG, and cs.CY preprints from arXiv.",
+      description: "Official arXiv Atom API feed of newest cs.AI, cs.LG, and cs.CY preprints.",
     }),
     makeBuiltinFeed({
       id: "huggingface_papers",
@@ -1183,7 +1058,7 @@ export function createBuiltinFeedCatalog(): FeedSourceRecord[] {
       kind: "huggingface",
       source_slug: "huggingface",
       url: "https://huggingface.co/api/daily_papers?limit=10",
-      description: "Curated daily AI research papers and capability breakthroughs.",
+      description: "Official Hugging Face public JSON API for curated daily AI research papers.",
     }),
     makeBuiltinFeed({
       id: "github_frontier",
@@ -1192,7 +1067,16 @@ export function createBuiltinFeedCatalog(): FeedSourceRecord[] {
       kind: "github",
       source_slug: "github",
       url: "https://api.github.com/search/repositories?q=AI+alignment+OR+autonomous+agents+OR+interpretability&sort=updated&order=desc&per_page=8",
-      description: "Recently updated open-source repositories across alignment and agents.",
+      description: "Official GitHub REST API search for recently updated AI alignment and agent repositories.",
+    }),
+    makeBuiltinFeed({
+      id: "hn_ai_signals",
+      name: "Hacker News AI & Safety",
+      category: "Tech & AI News",
+      kind: "hackernews",
+      source_slug: "hackernews",
+      url: "https://hn.algolia.com/api/v1/search?query=AI%20safety%20alignment&tags=story&hitsPerPage=10",
+      description: "Official Hacker News Algolia Search API for AI safety and alignment discussions.",
     }),
   ];
 }
