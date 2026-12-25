@@ -836,7 +836,7 @@ export function buildAnalysisSuite(input: {
       top_spearman_pairs: [...pairs]
         .sort((a, b) => Math.abs(b.rho) - Math.abs(a.rho))
         .slice(0, 6)
-        .map((p) => ({ dim_a: p.dim_a, dim_b: p.dim_b, rho: p.rho })),
+        .map((p) => ({ dim_a: p.dim_a, dim_b: p.dim_b, r: p.r, rho: p.rho })),
     };
   };
 

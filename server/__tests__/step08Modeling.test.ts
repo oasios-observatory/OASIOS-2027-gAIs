@@ -455,6 +455,8 @@ test("30D Gower n_eff separates categorical variants while bootstrap percentile 
   );
   const topSpearman = suiteA.scenario_analysis.correlation_matrix.top_spearman_pairs[0];
   assert.ok(Math.abs(topSpearman.rho) >= 0.99);
+  assert.equal(typeof topSpearman.r, "number");
+  assert.ok(Number.isFinite(topSpearman.r));
 });
 
 // ── 5. Pipeline Unification & Shared Experiment Defaults ─────────────────────

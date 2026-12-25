@@ -6,6 +6,7 @@ export const workflows = {
     evolution: "Evolution",
     "multi-asi": "Multi-ASI",
     controlled: "Controlled Lab",
+    "ontology-lab": "Ontology Lab",
   },
   Inspect: {
     discovery:"Global Signal Intelligence",
@@ -29,7 +30,7 @@ export const workspaceViews = {
   Overview: ["overview","storage"],
   Discover: ["discovery","signals"],
   Evidence: ["governance","time-series","gate-collisions"],
-  Design: ["experiments","controlled","evolution","multi-asi"],
+  Design: ["experiments","controlled","ontology-lab","evolution","multi-asi"],
   Explore: ["scenarios","compare","analysis","phase-space","correlations","simulation-lab"],
   Publish: ["pdf-reports","docs"],
 } as const;
@@ -54,6 +55,8 @@ export const guides: Record<string, string> = {
     "Compare actors, topology and directed interactions. Save the run to include it in the dossier.",
   controlled:
     "Start with a versioned preset or manual inputs. Interpolate between endpoints, vary one parameter with Ladder or compare two scenarios with Paired Diff. Review repairs and the canonical regression snapshot in Reports. These counterfactuals are excluded from pooled statistics.",
+  "ontology-lab":
+    "Inspect the read-only 0.9.0 ontology dependency graph linking 10 subsystems (30 parameters) to 8 cross-field invariants, 9 regime tag rules, 8 downstream outputs, and 8 multilingual Discovery concept packs.",
   scenarios: "Inspect validation, trajectory, uncertainty and repairs for the selected scenario.",
   "gate-collisions":
     "Select a batch or the pooled report to see blocking reasons, culprit-first expandable scenarios, all semantic warnings with fix guidance, and filterable colliding/overlapping pairs side by side. Unrelated reuse above 10% and near-identical narratives (>= 0.98) block publication; cross-experiment template_overlap is informational.",

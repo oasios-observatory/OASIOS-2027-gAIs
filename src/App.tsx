@@ -44,6 +44,11 @@ const ControlledScenarioTab = lazy(() =>
     default: m.ControlledScenarioTab,
   })),
 );
+const OntologyLabTab = lazy(() =>
+  import("./components/OntologyLabTab").then((m) => ({
+    default: m.OntologyLabTab,
+  })),
+);
 const DocumentationTab = lazy(() =>
   import("./components/DocumentationTab").then((m) => ({
     default: m.DocumentationTab,
@@ -109,6 +114,7 @@ type TabKey =
   | "scenarios"
   | "multi-asi"
   | "controlled"
+  | "ontology-lab"
   | "signals"
   | "analysis"
   | "pdf-reports"
@@ -810,6 +816,10 @@ export function App() {
               onOpenPhaseSpace={() => openAnalysisSubView("phase-space")}
               onOpenSimulationLab={() => openAnalysisSubView("simulation-lab")}
             />
+          </Panel>
+
+          <Panel active={activeTab === "ontology-lab"}>
+            <OntologyLabTab scenarios={scenarios} />
           </Panel>
 
           <Panel active={activeTab === "signals"}>

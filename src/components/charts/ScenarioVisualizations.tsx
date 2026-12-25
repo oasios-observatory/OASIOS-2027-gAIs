@@ -1218,8 +1218,13 @@ export function CorrelationMatrixHeatmap({
 
   const activeMatrix =
     matrices && matrices[scope] ? matrices[scope]! : matrix;
-  const { dimensions, values, spearman_values, top_pairs, top_spearman_pairs } =
-    activeMatrix;
+  const {
+    dimensions = [],
+    values = [],
+    spearman_values,
+    top_pairs = [],
+    top_spearman_pairs,
+  } = activeMatrix ?? {};
   const hasSpearman =
     Array.isArray(spearman_values) && spearman_values.length === dimensions.length;
   const effectiveMetric = metric === "spearman" && hasSpearman ? "spearman" : "pearson";
@@ -1260,12 +1265,12 @@ export function CorrelationMatrixHeatmap({
           <div className="flex flex-wrap gap-1 rounded-md bg-slate-100 p-1">
             {(
               [
-                ["pooled", `Pooled (n=${matrices.pooled.n ?? "all"})`],
-                ["speculative", `Speculative (n=${matrices.speculative.n ?? 0})`],
-                ["evidence_based", `Evidence-Based (n=${matrices.evidence_based.n ?? 0})`],
-                ["genetic", `Genetic (n=${matrices.genetic.n ?? 0})`],
+                ["pooled", `Pooled (n=${matrices.pooled?.n ?? "all"})`],
+                ["speculative", `Speculative (n=${matrices.speculative?.n ?? 0})`],
+                ["evidence_based", `Evidence-Based (n=${matrices.evidence_based?.n ?? 0})`],
+                ["genetic", `Genetic (n=${matrices.genetic?.n ?? 0})`],
                 ...(matrices.multi_asi
-                  ? ([["multi_asi", `Multi-ASI (n=${matrices.multi_asi.n ?? 0})`]] as const)
+                  ? ([["multi_asi", `Multi-ASI (n=${matrices.multi_asi?.n ?? 0})`]] as const)
                   : []),
               ] as const
             ).map(([k, lbl]) => (
@@ -1408,10 +1413,22 @@ export function CorrelationMatrixHeatmap({
           </div>
           <div className="space-y-1.5">
             {displayPairs.map((pair) => {
-              const primaryVal =
+              const primaryRaw =
                 effectiveMetric === "spearman" && typeof pair.rho === "number"
                   ? pair.rho
                   : pair.r;
+              const primaryVal =
+                typeof primaryRaw === "number" && Number.isFinite(primaryRaw)
+                  ? primaryRaw
+                  : 0;
+              const secondaryLabel =
+                effectiveMetric === "spearman"
+                  ? typeof pair.r === "number" && Number.isFinite(pair.r)
+                    ? `r=${pair.r >= 0 ? "+" : ""}${pair.r.toFixed(2)}`
+                    : null
+                  : typeof pair.rho === "number" && Number.isFinite(pair.rho)
+                    ? `ρ=${pair.rho >= 0 ? "+" : ""}${pair.rho.toFixed(2)}`
+                    : null;
               return (
                 <div
                   key={`${pair.dim_a}-${pair.dim_b}`}
@@ -1429,13 +1446,9 @@ export function CorrelationMatrixHeatmap({
                       {effectiveMetric === "spearman" ? "ρ" : "r"}=
                       {primaryVal >= 0 ? "+" : ""}
                       {primaryVal.toFixed(2)}
-                      {typeof pair.rho === "number" && (
+                      {secondaryLabel && (
                         <span className="ml-1.5 text-[10px] font-normal text-slate-500">
-                          (
-                          {effectiveMetric === "spearman"
-                            ? `r=${pair.r >= 0 ? "+" : ""}${pair.r.toFixed(2)}`
-                            : `ρ=${pair.rho >= 0 ? "+" : ""}${pair.rho.toFixed(2)}`}
-                          )
+                          ({secondaryLabel})
                         </span>
                       )}
                     </span>
