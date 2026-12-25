@@ -5,9 +5,9 @@ import { getParameterLabel } from "../utils/parameterLabels";
 const chapters = [
   [
     "First investigation",
-    "Start in Discover → Global Signal Intelligence. The inbox combines workspace signals and browser-collected documents. Use the workspace views to move from discovery to review. Search filters carry across views.",
-    'Try "data center" OR semiconductor. Leave Group events selected. Choose a result, open the original source and check whether the report describes an observed change, a planned investment or a prediction. Record that distinction in Rationale.',
-    "Open Radar to compare its priority with other candidates. In Global atlas, check when this event first appeared in each language. Record shared sources before treating a second article as corroboration. Save a digest snapshot when you are ready to report.",
+    "Start in Discover → Global Signal Intelligence. The top 5-step pipeline banner tracks live counts across Collect & Search, Radar & Trends, Global Atlas, Review & Hypotheses, and Stress-test & Digest—click any step to jump directly to that tab.",
+    'Try "data center" OR semiconductor. Leave Group events selected to merge syndicated records. Choose a result, open the original source, and record in Rationale whether it describes an observed change, a planned investment, or a prediction.',
+    "Open Radar to compare priority against other candidates, then inspect Global atlas to view the offline world map, Language ↔ Concept graph, and cross-language event diffusion. Record shared sources before treating a second article as corroboration, and save a digest snapshot when ready to report.",
   ],
   [
     "Search and ranking",
@@ -35,9 +35,9 @@ const chapters = [
   ],
   [
     "Global atlas and event review",
-    "The atlas summarizes language coverage and analyst-entered geography. Clear the language filter and disable Group events to inspect individual translations. A shared DOI, existing cluster or manually assigned event key can link documents.",
-    "Example — a paper, translated press release and news story all quote the same experiment. Give them the same event key. Assign the same independence group when they rely on the same underlying evidence. Three documents can describe one event without independent replication.",
-    "Diffusion uses the earliest collection timestamp in the event as day zero. A later English observation measures a monitoring lag. Check feed coverage and publication dates before making a claim about which community discovered it first.",
+    "The Global Atlas renders an offline world-atlas vector map with three layer toggles (Both, Language hubs, Verified countries). Dashed amber markers show configured language hubs (regional centroids reflecting publication language only), while solid teal fills highlight analyst-verified countries entered in review notes. Country alias normalization matches common variants, and any unmatched country labels are surfaced separately.",
+    "Below the map, the Language ↔ Concept bipartite network graph links active languages to the eight mapped ontology concepts, and the coverage & blind-spots table highlights configured languages with zero collected documents so missing geographies remain visible.",
+    "Example — a paper, translated press release, and news story all quote the same experiment. Give them the same event key and independence group. Cross-language diffusion computes from ungrouped filtered documents (so keeping Group events enabled in the inbox does not collapse multi-language links) using the earliest collection timestamp as day zero; a later English hit measures monitoring lag rather than origin.",
   ],
   [
     "Emerging topics and convergence",
@@ -71,8 +71,8 @@ const chapters = [
   [
     "Reports, export and storage",
     "Select Save digest snapshot after checking the active query and filters. In Publish → Reports choose Signal Intelligence Digest or Deep Dive and download the PDF. The snapshot includes priority candidates, convergence and watchlists. Save again after changes.",
-    "Export JSON to preserve the research state and filtered results. Check the file for private notes, query wording and source text before sharing. Review data, translations, watchlists and snapshots use local browser storage scoped by account and storage mode. They are outside standard database transfer and cloud sync.",
-    "If storage fills, export before leaving or clearing site data. If results disappear, verify the browser profile, account, storage mode, language, review stage and Replay date. Clear filters before concluding that a signal is absent.",
+    "Export JSON in Discovery to preserve your browser research state and filtered results (oasios-discovery-backup-v1). To back up or transfer source verification status overrides, use Evidence → Source Governance → Export JSON / Import JSON (oasios-source-governance-backup-v1, supporting Merge or Replace previews).",
+    "Review data, translations, watchlists and snapshots use local browser storage (IndexedDB) scoped by account and storage mode, outside standard database transfer and cloud sync. If results disappear, verify the browser profile, account, storage mode, language, review stage and Replay date before concluding a signal is absent.",
   ],
 ];
 const weights = [
@@ -127,9 +127,9 @@ export function IntelligenceGuide() {
       id="signal-manual"
       className="min-w-0 scroll-mt-40 space-y-4 text-sm leading-6 text-slate-700"
     >
-      <header className="rounded-xl bg-slate-900 p-6 text-white">
+      <header className="rounded-xl bg-[#102a43] p-6 text-white">
         <p className="text-xs font-semibold uppercase tracking-widest text-teal-300">
-          Research manual · 12 chapters
+          Research manual · 12 chapters · OASIOS 0.9.4
         </p>
         <h2 className="mt-2 text-2xl font-semibold">
           Global Signal Intelligence

@@ -18,6 +18,7 @@ import type {
   SignalItem,
   ValidationRecord,
 } from "../types";
+import { buildScenarioDiagnostics } from "../utils/gateDiagnostics";
 
 const METHOD_LABELS: Record<GenerationMethod, string> = {
   speculative: "Speculative",
@@ -1169,24 +1170,68 @@ export function ExperimentsTab({
                           </a>
                         )}
                       </div>
-                      {gateInfo.state && gateInfo.state !== "cleared" && (
-                        <div className="mt-1 space-y-1">
-                          <div
-                            className="break-words text-[10.5px] leading-snug text-slate-600"
-                            title={gateInfo.summary}
-                          >
-                            {gateInfo.summary}
+                      {gateInfo.state && gateInfo.state !== "cleared" && (() => {
+                        const expScenarios = scenarios.filter((s) => s.experiment_id === exp.id);
+                        const diag = buildScenarioDiagnostics({
+                          scenarios: expScenarios,
+                          validationRecords,
+                          gate: gateInfo.fullGate,
+                        });
+                        const culprits = diag
+                          .filter((d) => d.role === "blocking" || d.role === "flagged")
+                          .slice(0, 2);
+                        return (
+                          <div className="mt-1 space-y-1">
+                            <div
+                              className="break-words text-[10.5px] leading-snug text-slate-600"
+                              title={gateInfo.summary}
+                            >
+                              {gateInfo.summary}
+                            </div>
+                            {culprits.length > 0 && (
+                              <div className="space-y-0.5 rounded border border-rose-200/80 bg-rose-50/50 px-2 py-1 text-[10px]">
+                                <div className="font-semibold text-rose-900">
+                                  {culprits.some((c) => c.role === "blocking")
+                                    ? "Blocking / affected:"
+                                    : "Flagged:"}
+                                </div>
+                                {culprits.map((c) => (
+                                  <div key={c.scenarioId} className="truncate">
+                                    <a
+                                      href={c.href}
+                                      className="font-medium text-teal-800 hover:underline"
+                                      title={`${c.title} — ${c.badges.join(", ")}`}
+                                    >
+                                      {c.title}
+                                    </a>
+                                    {c.badges[0] && (
+                                      <span className="ml-1 text-slate-500">
+                                        ({c.badges[0]})
+                                      </span>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            <div className="flex flex-wrap gap-x-3 gap-y-0.5">
+                              <a
+                                href={"#/inspect/gate-collisions?experiment=" + encodeURIComponent(exp.id)}
+                                className="text-[10.5px] font-semibold text-rose-800 hover:underline"
+                              >
+                                See blockers &amp; pairs →
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => onInspectExperimentScenarios(exp.id)}
+                                className="text-[10.5px] font-medium text-teal-700 hover:underline"
+                                title="Open this experiment's scenarios to inspect provenance, validation records, and re-run audit"
+                              >
+                                Audit in Scenarios →
+                              </button>
+                            </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => onInspectExperimentScenarios(exp.id)}
-                            className="text-[10.5px] font-medium text-teal-700 hover:underline"
-                            title="Open this experiment's scenarios to inspect provenance, validation records, and re-run audit"
-                          >
-                            Audit in Scenarios →
-                          </button>
-                        </div>
-                      )}
+                        );
+                      })()}
                       {(() => {
                         const sourceId =
                           gateInfo.fullGate?.resample_provenance?.resampled_from_experiment_id;
@@ -1340,18 +1385,46 @@ export function ExperimentsTab({
                   <span className="tabular-nums">· {shortCreated}</span>
                   <span>· {modelShort}</span>
                 </div>
-                {gateInfo.state && gateInfo.state !== "cleared" && (
-                  <div className="space-y-1 text-[10.5px] text-slate-600">
-                    <div>{gateInfo.summary}</div>
-                    <button
-                      type="button"
-                      onClick={() => onInspectExperimentScenarios(exp.id)}
-                      className="font-medium text-teal-700 hover:underline"
-                    >
-                      Audit in Scenarios →
-                    </button>
-                  </div>
-                )}
+                {gateInfo.state && gateInfo.state !== "cleared" && (() => {
+                  const expScenarios = scenarios.filter((s) => s.experiment_id === exp.id);
+                  const culprits = buildScenarioDiagnostics({
+                    scenarios: expScenarios,
+                    validationRecords,
+                    gate: gateInfo.fullGate,
+                  })
+                    .filter((d) => d.role === "blocking" || d.role === "flagged")
+                    .slice(0, 2);
+                  return (
+                    <div className="space-y-1 text-[10.5px] text-slate-600">
+                      <div>{gateInfo.summary}</div>
+                      {culprits.map((c) => (
+                        <div key={c.scenarioId} className="truncate">
+                          <a href={c.href} className="font-medium text-teal-800 hover:underline">
+                            {c.title}
+                          </a>
+                          {c.badges[0] && (
+                            <span className="ml-1 text-slate-500">({c.badges[0]})</span>
+                          )}
+                        </div>
+                      ))}
+                      <div className="flex flex-wrap gap-x-3">
+                        <a
+                          href={"#/inspect/gate-collisions?experiment=" + encodeURIComponent(exp.id)}
+                          className="font-semibold text-rose-800 hover:underline"
+                        >
+                          See blockers &amp; pairs →
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => onInspectExperimentScenarios(exp.id)}
+                          className="font-medium text-teal-700 hover:underline"
+                        >
+                          Audit in Scenarios →
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
                 {(() => {
                   const sourceId =
                     gateInfo.fullGate?.resample_provenance?.resampled_from_experiment_id;

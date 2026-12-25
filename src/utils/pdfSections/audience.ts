@@ -14,6 +14,13 @@ import {
   drawSimulationLabSection,
   drawTimeSeriesDynamicsSection,
 } from "./phase7SectionsPdf.ts";
+import {
+  buildPeriodicBrief,
+  formatDeltaBadge,
+  isPeriodicBriefMode,
+  type PeriodicBriefSummary,
+} from "../periodicBrief.ts";
+import type { SignalItem } from "../../types";
 type Params = ScenarioItem["structured_data"];
 type Pair = {
   a: string;
@@ -23,9 +30,11 @@ type Pair = {
   metrics: { label: string; a: string; b: string; delta: string }[];
 };
 export interface ResearchData {
- discovery?:{date:string;query:string;top:string[][];pairs:string[][];watch:string[][];log:string[]};
+  discovery?:{date:string;query:string;top:string[][];pairs:string[][];watch:string[][];log:string[]};
   experiments?: import("../../types").ExperimentSummary[];
   feeds?: FeedSourceItem[];
+  signals?: SignalItem[];
+  brief?: PeriodicBriefSummary;
   canonical?: {
     engine: string;
     manifest: {
@@ -86,6 +95,162 @@ export function drawAudience(
   const sig = data.signal_analysis;
   const audit = config.reportMode === "validation_sensitivity_report";
   const digest = config.reportMode === "signal_intelligence_digest";
+  const periodic = isPeriodicBriefMode(config.reportMode);
+  if (periodic && isPeriodicBriefMode(config.reportMode)) {
+    const brief =
+      research.brief ??
+      buildPeriodicBrief({
+        mode: config.reportMode,
+        endDate: config.periodEndDate,
+        data,
+        signals: research.signals,
+        experiments: research.experiments,
+        scenarios: sc,
+        feeds: research.feeds,
+        hasDiscoverySnapshot: Boolean(research.discovery),
+      });
+    const isMonthly = brief.window.mode === "monthly_brief";
+    heading(
+      c,
+      isMonthly ? "Monthly Brief" : "Weekly Brief",
+      `${brief.window.startDate} to ${brief.window.endDate} (vs. ${brief.window.prevStartDate} to ${brief.window.prevEndDate})`,
+    );
+    box(
+      c,
+      `Data sufficiency: ${brief.sufficiency.toUpperCase()}`,
+      brief.sufficiencyNote +
+        (brief.undatedSignalsExcluded > 0
+          ? ` ${brief.undatedSignalsExcluded} undated signals excluded.`
+          : "") +
+        (brief.publicationFallbackSignals > 0
+          ? ` ${brief.publicationFallbackSignals} signals used publication date fallback.`
+          : ""),
+    );
+    h.drawKpiRow(c, [
+      [
+        "Collected Signals",
+        String(brief.signals.current),
+        formatDeltaBadge(brief.signals),
+      ],
+      [
+        "High-Impact (>=0.65)",
+        String(brief.highImpactSignals.current),
+        formatDeltaBadge(brief.highImpactSignals),
+      ],
+      [
+        "Active Sources",
+        String(brief.activeSources.current),
+        `Top share: ${brief.topSourceSharePct}%`,
+      ],
+      [
+        "Experiments / Scenarios",
+        `${brief.newExperiments.current} / ${brief.newScenarios.current}`,
+        `${brief.blockedExperimentsInWindow} blocked | ${brief.controlledScenariosInWindow} ctrl`,
+      ],
+    ]);
+    if (brief.domainShifts.length) {
+      table(
+        "Domain classification shifts vs. prior period",
+        ["Domain", "Current", "Previous", "Delta", "Share (%)"],
+        brief.domainShifts.map((d) => [
+          h.formatReadableToken(d.classification),
+          d.current,
+          d.previous,
+          d.delta > 0 ? `+${d.delta}` : d.delta,
+          d.sharePct,
+        ]),
+        [78, 25, 25, 24, 26],
+      );
+    }
+    if (brief.topSignals.length) {
+      table(
+        `Top signals in ${brief.window.days}-day window`,
+        ["Title", "Source", "Date", "Rel.", "Conf.", "Pol."],
+        brief.topSignals.map((s) => [
+          s.title.length > 68 ? s.title.slice(0, 65) + "..." : s.title,
+          s.source,
+          s.date,
+          s.relevance.toFixed(2),
+          s.confidence.toFixed(2),
+          s.polarity ?? "-",
+        ]),
+        [74, 34, 22, 16, 16, 16],
+      );
+    }
+    if (isMonthly && brief.subBuckets.length) {
+      table(
+        "Weekly activity breakdown within 30-day window",
+        ["Sub-window", "Signals", "High-impact", "New scenarios"],
+        brief.subBuckets.map((b) => [b.label, b.signals, b.highImpact, b.scenarios]),
+        [68, 36, 36, 38],
+      );
+    }
+    if (brief.topSources.length) {
+      table(
+        "Source activity and concentration",
+        ["Source", "Signals", "Share (%)"],
+        brief.topSources.map((s) => [s.source, s.count, s.sharePct]),
+        [108, 35, 35],
+      );
+    }
+    if (brief.experiments.length) {
+      table(
+        "Experiments created in window",
+        ["Experiment", "Method", "Date", "Scenarios", "Gate"],
+        brief.experiments.map((e) => [
+          e.name,
+          e.method,
+          e.createdDate,
+          e.scenarioCount,
+          e.blockingCount > 0 ? `${e.gateState} (${e.blockingCount})` : e.gateState,
+        ]),
+        [68, 30, 24, 22, 34],
+      );
+    }
+    if (isMonthly && brief.regimeTags.length) {
+      table(
+        "Regime tag distribution (new non-controlled scenarios)",
+        ["Regime tag", "Count", "Share (%)"],
+        brief.regimeTags.map((r) => [h.formatReadableToken(r.tag), r.count, r.sharePct]),
+        [108, 35, 35],
+      );
+    }
+    if (brief.changepointsInWindow.length) {
+      table(
+        "Time-series changepoints overlapping window",
+        ["Bucket", "Dir.", "Kind", "Count", "z-score"],
+        brief.changepointsInWindow.map((cp) => [
+          cp.bucket,
+          cp.direction,
+          cp.kind,
+          cp.count,
+          cp.zScore,
+        ]),
+      );
+    }
+    if (research.discovery) {
+      const snapshot = research.discovery;
+      box(
+        c,
+        "Discovery analyst snapshot",
+        `${snapshot.date} | ${snapshot.query || "All signals"} | Heuristic priority scores outside pooled evidence.`,
+      );
+      if (snapshot.top.length) {
+        table(
+          "Priority discovery candidates",
+          ["Title", "Language", "Priority", "Confidence", "Stage"],
+          snapshot.top.slice(0, isMonthly ? 8 : 5),
+          [85, 20, 20, 24, 29],
+        );
+      }
+    }
+    box(
+      c,
+      "Feed health & recommended watch actions",
+      `Feeds: ${brief.feedSummary.enabled}/${brief.feedSummary.total} enabled (${brief.feedSummary.errors} error${brief.feedSummary.errors === 1 ? "" : "s"}). ` +
+        brief.actions.map((a, idx) => `${idx + 1}) ${a}`).join(" "),
+    );
+  }
   if (digest || config.reportMode === "deep_dive") {
     if(research.discovery){
       const snapshot=research.discovery;

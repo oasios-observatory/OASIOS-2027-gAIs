@@ -42,12 +42,12 @@ export const workspaceMenus = Object.fromEntries(Object.keys(workspaceViews).map
   workspace, Object.fromEntries(destinations.filter(item=>item.workspace===workspace).map(item=>[item.key,item.label]))
 ]));
 export const guides: Record<string, string> = {
-  discovery:"Search in multiple languages, review event groups, compare hypotheses and test parameter changes in Controlled Lab. Scores are discovery heuristics.",
+  discovery:"Follow the 5-step pipeline from multilingual collection to Radar trends, the interactive Global Atlas, hypothesis review, and Controlled Lab stress tests or digest snapshots. Scores are discovery heuristics.",
   overview: "Review workspace counts, inspect the scenario landscape and open recent experiments. Select a point to inspect its scenario or compare trajectories.",
   compare: "Choose two saved trajectories and a metric. Phases align by development stage. The table shows each scenario’s calendar years and the difference B minus A. Use the band toggle to see model uncertainty.",
-  docs: "Search research guides or choose a technical chapter.",
+  docs: "Browse current 0.9.4 workspace workflows, validation gates, the 12-chapter Signal Intelligence manual, CLI reproducibility tools, or technical schemas.",
   storage: "Manage Google sign-in, Local-First or Cloud Sync mode, manual Firestore push/pull, and JSON backup export/import. Export a backup before importing and review conflicts before committing.",
-  experiments: "Select a generation method and seed. A gate badge opens that batch’s collision assessment.",
+  experiments: "Select a generation method and seed. Blocked batches highlight culprit scenarios inline—click See blockers & pairs to open the culprit-first Gate & Collisions view.",
   evolution:
     "Select parents and mutation settings. Inherited sections are recorded separately from unrelated collisions.",
   "multi-asi":
@@ -56,10 +56,10 @@ export const guides: Record<string, string> = {
     "Start with a versioned preset or manual inputs. Interpolate between endpoints, vary one parameter with Ladder or compare two scenarios with Paired Diff. Review repairs and the canonical regression snapshot in Reports. These counterfactuals are excluded from pooled statistics.",
   scenarios: "Inspect validation, trajectory, uncertainty and repairs for the selected scenario.",
   "gate-collisions":
-    "Select a batch or the pooled report. Compare highlighted sections. Rates count distinct scenarios and can overlap. Unrelated reuse above the threshold blocks publication. Complete duplicates and near-identical narratives also block within families.",
+    "Select a batch or the pooled report to see blocking reasons, culprit-first expandable scenarios, all semantic warnings with fix guidance, and filterable colliding/overlapping pairs side by side. Unrelated reuse above 10% and near-identical narratives (>= 0.98) block publication; cross-experiment template_overlap is informational.",
   signals:
     "Review feed freshness and sync errors. Signal phase space maps evidence by the chosen axes. Clusters do not establish causality.",
-  governance: "Review verification status and source independence before accepting evidence.",
+  governance: "Review verification status and source independence before accepting evidence, and use Export JSON / Import JSON (Merge or Replace) to back up or restore source verification overrides.",
   "time-series":
     "Choose a time window and series. Review bursts, changepoints and lag correlations. Sparse windows may be insufficient and lag is not causation.",
   analysis: "Compare cohorts and check effective sample sizes before interpreting differences.",
@@ -70,7 +70,7 @@ export const guides: Record<string, string> = {
   "simulation-lab":
     "Run a sweep and inspect Morris sensitivity, repeated-seed intervals and normalized method comparisons. Save the summary for later reporting.",
   "pdf-reports":
-    "Select an audience preset and optional sections. Check artifact timestamps and snapshot compatibility before export.",
+    "Select an audience preset (including 7-day Weekly Brief and 30-day Monthly Brief) and optional sections. Check period windows, artifact timestamps and snapshot compatibility before export.",
 };
 export function groupOf(view: string) {
   return Object.keys(workflows).find((k) => Object.hasOwn(workflows[k as keyof typeof workflows], view)) as

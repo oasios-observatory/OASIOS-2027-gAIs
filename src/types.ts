@@ -402,10 +402,21 @@ export interface CollisionPair {
   template_overlap?:boolean;
 }
 
+export interface SemanticWarningDetail {
+  scenario_id: string;
+  scenario_title: string;
+  code: string;
+  field_path: string;
+  message: string;
+  severity: string;
+  correction_iteration: number;
+}
+
 export interface DiagnosticGateAssessment {
   colliding_pairs?: CollisionPair[];
   colliding_pairs_total?: number;
   colliding_pairs_truncated?: boolean;
+  semantic_warning_details?: SemanticWarningDetail[];
   similarity_algorithm_version?: string;
   lineage_warning?: string;
   recovery_hint?: string;

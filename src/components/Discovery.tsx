@@ -1,4 +1,5 @@
 import { DiscoveryScoring } from "./DiscoveryScoring";
+import { GlobalAtlas } from "./GlobalAtlas";
 import { benchmarkQuerySupported, reviewPacket } from "../utils/discoveryBenchmark";
 import { ReviewEditor, ReviewLedger } from "./EvidenceReview";
 import { reviewGroups, reviewKey, reviews } from "../utils/evidenceReview";
@@ -77,7 +78,8 @@ export function Discovery({
     [hours, schedule] = useState(0),
     [page, paginate] = useState(1),
     [hyp, hypothesis] = useState(""),
-    [phase, stage] = useState("");
+    [phase, stage] = useState(""),
+    [showPipeline, setShowPipeline] = useState(true);
   const busy = useRef(false);
   const importRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
@@ -119,7 +121,7 @@ export function Discovery({
     ? reviewGroups(docs,state.notes,state.links).rows.map(g => g.items[0].review) : [],
     [active, hydratedScope, scope, docs, state.notes, state.links]);
   const events = new Set<string>();
-  const result = rows
+  const filteredUngrouped = rows
     .filter(
       (r) =>
         (!lang || r.lang === lang) &&
@@ -132,12 +134,12 @@ export function Discovery({
         (scores[b.d.id] || 0) - (scores[a.d.id] || 0) ||
         b.bm - a.bm ||
         b.priority - a.priority,
-    )
-    .filter((r) => {
-      if (group && events.has(r.event)) return false;
-      events.add(r.event);
-      return true;
-    });
+    );
+  const result = filteredUngrouped.filter((r) => {
+    if (group && events.has(r.event)) return false;
+    events.add(r.event);
+    return true;
+  });
   const current = result.find((r) => r.d.id === id) ?? result[0];
   const doc = current?.d;
   const note = state.notes[doc?.id] ?? {};
@@ -346,16 +348,110 @@ export function Discovery({
   ];
   return (
     <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-700 [&_button]:rounded-lg [&_button]:border [&_button]:border-teal-200 [&_button]:px-3 [&_button]:py-2 [&_button]:text-teal-800 [&_button:hover]:bg-teal-50 [&_input]:min-w-0 [&_input]:rounded [&_input]:border [&_input]:border-slate-300 [&_input]:p-2 [&_select]:max-w-full [&_select]:rounded [&_select]:border [&_select]:p-2 [&_h3]:font-semibold">
-      <header className="rounded-xl bg-slate-900 p-5 text-white">
-        <small className="tracking-widest text-teal-300">
-          OASIOS / HORIZON SCANNING
-        </small>
-        <h2 className="my-2 text-xl font-semibold">
-          Global Signal Intelligence
-        </h2>
-        {rows.length} documents · {new Set(rows.map((r) => r.event)).size}{" "}
-        events · {result.length} results
+      <header className="rounded-xl bg-[#102a43] p-5 text-white">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <small className="tracking-widest text-teal-300">
+              OASIOS / HORIZON SCANNING
+            </small>
+            <h2 className="my-1.5 text-xl font-semibold">
+              Global Signal Intelligence
+            </h2>
+            <p className="text-xs text-slate-200">
+              {rows.length} documents · {new Set(rows.map((r) => r.event)).size}{" "}
+              events · {new Set(rows.map((r) => r.lang)).size} languages ·{" "}
+              {rows.filter((r) => (state.notes[r.d.id]?.country || "").trim()).length} geo-verified ·{" "}
+              {result.length} shown
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowPipeline((v) => !v)}
+            className="!border-white/25 !bg-white/10 !text-white hover:!bg-white/20 text-xs font-medium"
+          >
+            {showPipeline ? "Hide pipeline guide" : "Show pipeline guide"}
+          </button>
+        </div>
       </header>
+      {showPipeline && (() => {
+        const uniqueEvents = new Set(rows.map((r) => r.event)).size;
+        const langCount = new Set(rows.map((r) => r.lang)).size;
+        const geoVerified = rows.filter((r) => (state.notes[r.d.id]?.country || "").trim()).length;
+        const reviewedCount = rows.filter(
+          (r) => (state.notes[r.d.id]?.stage || "Collected") !== "Collected",
+        ).length;
+        const steps = [
+          {
+            num: "1",
+            title: "Collect",
+            tab: "Watchlists",
+            metric: `${state.docs.length} inbox + ${signals.length} pool`,
+            desc: "Pull articles from Crossref, OpenAlex, or GitHub (or use the pooled signals).",
+          },
+          {
+            num: "2",
+            title: "Deduplicate & Detect",
+            tab: "Search",
+            metric: `${uniqueEvents} events · ${langCount} langs`,
+            desc: "Group duplicate items into events, auto-detect language, and tag 8 concepts.",
+          },
+          {
+            num: "3",
+            title: "Map & Explore",
+            tab: "Global atlas",
+            metric: `${geoVerified} country-tagged`,
+            desc: "Inspect language hubs, verified countries, concept links, and diffusion dates.",
+          },
+          {
+            num: "4",
+            title: "Review & Verify",
+            tab: "Search",
+            metric: `${reviewedCount} reviewed`,
+            desc: "Open a result in Search to set its stage, country, institution, and evidence role.",
+          },
+          {
+            num: "5",
+            title: "Export & Link",
+            tab: "Parameter evidence",
+            metric: `${claims.length} claims`,
+            desc: "Save a digest snapshot, export JSON, or review links to model parameters.",
+          },
+        ];
+        return (
+          <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-3.5">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-teal-900">
+                Global Signal Intelligence Pipeline (click any step to jump there)
+              </span>
+            </div>
+            <div className="grid gap-2 md:grid-cols-5">
+              {steps.map((s) => (
+                <button
+                  key={s.num}
+                  type="button"
+                  onClick={() => open(s.tab)}
+                  className={`flex flex-col items-start gap-1 rounded-lg !border p-2.5 text-left transition-colors ${
+                    tab === s.tab
+                      ? "!border-teal-600 !bg-white shadow-sm"
+                      : "!border-slate-200 !bg-white/80 hover:!bg-white"
+                  }`}
+                >
+                  <div className="flex w-full items-center justify-between">
+                    <span className="rounded bg-[#102a43] px-1.5 py-0.5 font-mono text-[10px] font-bold text-teal-300">
+                      {s.num}
+                    </span>
+                    <span className="font-mono text-[10px] font-semibold text-teal-800">
+                      {s.metric}
+                    </span>
+                  </div>
+                  <div className="text-xs font-bold text-[#102a43]">{s.title}</div>
+                  <div className="text-[10.5px] leading-snug text-slate-600">{s.desc}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
       <div className="flex flex-wrap gap-2">
         {[
           "Search",
@@ -563,45 +659,15 @@ export function Discovery({
         </>
       )}
       {tab === "Global atlas" && (
-        <>
-          <h3>Analyst-verified geography</h3>
-          {[
-            ...new Set(
-              result.map((r) => state.notes[r.d.id]?.country).filter(Boolean),
-            ),
-          ].map((country) => (
-            <p key={country}>
-              {country} ·{" "}
-              {
-                result.filter((r) => state.notes[r.d.id]?.country === country)
-                  .length
-              }
-            </p>
-          ))}
-          <p>
-            Unknown country ·{" "}
-            {result.filter((r) => !state.notes[r.d.id]?.country).length}
-          </p>
-          <h3>Language coverage · first collected observation</h3>
-          <p>
-            Language does not identify country or independent confirmation.
-            Select an event below for diffusion dates.
-          </p>
-          {[...new Set(result.map((r) => r.lang))].map((l) => {
-            const a = result.filter((r) => r.lang === l);
-            return (
-              <div className="flex gap-4" key={l}>
-                <b>{l}</b>
-                <progress value={a.length} max={result.length} />
-                {a.length} ·{" "}
-                {a
-                  .map((r) => r.date)
-                  .sort()[0]
-                  ?.slice(0, 10)}
-              </div>
-            );
-          })}
-        </>
+        <GlobalAtlas
+          rows={filteredUngrouped}
+          notes={state.notes}
+          onSelectLanguage={(code) => {
+            filter(code);
+            open("Search");
+          }}
+          onJumpToTab={(t) => open(t)}
+        />
       )}
       {tab === "Emerging topics" && (
         <div>

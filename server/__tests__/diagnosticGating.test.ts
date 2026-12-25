@@ -174,6 +174,9 @@ test("synthetic near-replicate batch is automatically blocked with machine-reada
   assert.ok(gate.metrics.evidence_n_eff !== null && gate.metrics.evidence_n_eff < 3.0);
   assert.equal(gate.metrics.top1_provenance_capture_pct, 100);
   assert.equal(gate.metrics.semantic_warnings_on_validated, 1);
+  assert.equal(gate.semantic_warning_details?.length, 1);
+  assert.equal(gate.semantic_warning_details?.[0].scenario_id, scenarios[0].id);
+  assert.ok(gate.semantic_warning_details?.[0].code);
   assert.equal(gate.metrics.boilerplate_rate_pct, 100);
 
   const codes = new Set(gate.blocking_reasons.map((r) => r.code));

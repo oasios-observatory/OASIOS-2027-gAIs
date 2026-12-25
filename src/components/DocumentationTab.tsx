@@ -1,14 +1,18 @@
 import { MethodologyPanel } from "./MethodologyPanel";
 import {IntelligenceGuide,guideKeywords} from "./IntelligenceGuide";
 import {getParameterLabel,parameterMeta} from "../utils/parameterLabels";
-import {guides,workspaceMenus as workflows,subGuides} from "../utils/workflow";
+import { guides, routeHref, workspaceMenus as workflows, subGuides } from "../utils/workflow";
 import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowUpRight,
   BookOpen,
   Code2,
+  Compass,
   Cpu,
+  FileJson,
   FlaskConical,
   GitMerge,
+  Globe2,
   Layers,
   Radio,
   Search,
@@ -35,6 +39,7 @@ export type DocSectionId =
   | "validation"
   | "signals"
   | "simulation-lab"
+  | "research-cli"
   | "api";
 
 interface DocSectionMeta {
@@ -46,8 +51,32 @@ interface DocSectionMeta {
 }
 
 const SECTIONS: DocSectionMeta[] = [
- {id:"intelligence",title:"Global Signal Intelligence",summary:"Extended research manual with 12 chapters, examples and scoring formulas",keywords:guideKeywords,icon:BookOpen},
- {id:"workflow",title:"Workflow guide",summary:"Navigation, research and reports",keywords:Object.values(guides),icon:BookOpen},
+  {
+    id: "workflow",
+    title: "Workflow Guide & Pipelines",
+    summary: "6-workspace directory, direct links, and end-to-end Scenario & Discovery pipelines.",
+    icon: Compass,
+    keywords: [
+      ...Object.values(guides),
+      "workflow",
+      "workspace",
+      "navigation",
+      "pipeline",
+      "0.9.4",
+      "start",
+      "guide",
+      "atlas",
+      "gate",
+      "collision",
+    ],
+  },
+  {
+    id: "intelligence",
+    title: "Global Signal Intelligence",
+    summary: "12-chapter research manual covering multilingual search, Radar, Global Atlas, and exports.",
+    icon: Globe2,
+    keywords: [...guideKeywords, "atlas", "world-atlas", "diffusion", "concept graph", "5-step"],
+  },
   {
     id: "overview",
     title: "1. Overview & Principles",
@@ -128,8 +157,8 @@ const SECTIONS: DocSectionMeta[] = [
   },
   {
     id: "validation",
-    title: "5. 3-Stage Validation & Repair",
-    summary: "Structural, Semantic, and Consistency checks plus deterministic parameter repair.",
+    title: "5. Validation, Repair & Gates",
+    summary: "3-stage checks, Diagnostic Publication Gates, template_overlap, and fixing blocked batches.",
     icon: ShieldCheck,
     keywords: [
       "validation",
@@ -142,12 +171,23 @@ const SECTIONS: DocSectionMeta[] = [
       "parameter_mismatch",
       "tag_contradiction",
       "text_parameter_conflict",
+      "evidence_polarity_conflict",
+      "batch_duplicate_wildcards",
+      "batch_boilerplate_duplicate",
+      "duplicate_narrative",
+      "template_overlap",
+      "unrelated_boilerplate",
+      "gate",
+      "collision",
+      "blocked",
+      "culprit",
+      "semantic_warning_details",
     ],
   },
   {
     id: "signals",
-    title: "6. Signal Intelligence",
-    summary: "Weak signal ingestion, SHA-256 deduplication, domain classification, scoring, and trends.",
+    title: "6. Signal Intelligence & Atlas",
+    summary: "5-step pipeline, offline Global Atlas map, source governance tiers, and JSON export/import.",
     icon: Radio,
     keywords: [
       "signal",
@@ -165,6 +205,15 @@ const SECTIONS: DocSectionMeta[] = [
       "prediction market",
       "unverified",
       "weight",
+      "atlas",
+      "world-atlas",
+      "language hubs",
+      "export",
+      "import",
+      "backup",
+      "merge",
+      "replace",
+      "oasios-source-governance-backup-v1",
     ],
   },
   {
@@ -197,8 +246,31 @@ const SECTIONS: DocSectionMeta[] = [
     ],
   },
   {
+    id: "research-cli",
+    title: "8. Research CLI & 0.9.4 Tools",
+    summary: "Forecast registry, external benchmark audit, robustness replay, and parameter audit scripts.",
+    icon: FileJson,
+    keywords: [
+      "0.9.4",
+      "registry",
+      "forecast",
+      "benchmark",
+      "audit",
+      "robustness",
+      "verify",
+      "manifest",
+      "snapshot",
+      "canonical",
+      "brier",
+      "hoeffding",
+      "evaluation",
+      "cli",
+      "scripts",
+    ],
+  },
+  {
     id: "api",
-    title: "8. API, Transfer & Configuration",
+    title: "9. API, Transfer & Configuration",
     summary: "REST endpoints, database export/import merge, local startup, and environment variables.",
     icon: Terminal,
     keywords: [
@@ -206,6 +278,8 @@ const SECTIONS: DocSectionMeta[] = [
       "endpoints",
       "rest",
       "ollama_host",
+      "openalex_api_key",
+      "trust_proxy",
       "port",
       "reports",
       "database",
@@ -351,89 +425,291 @@ export function DocumentationTab({
   }, [query]);
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <aside className="space-y-4 lg:col-span-4">
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <BookOpen className="h-4 w-4 text-teal-700" />
-            OASIOS Documentation
+    <div className="space-y-6">
+      <header className="rounded-xl bg-[#102a43] p-6 text-white shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-2xl">
+            <div className="text-[11px] font-semibold uppercase tracking-widest text-teal-300">
+              OASIOS Observatory · Milestone 0.9.4 (Engine 0.9.0)
+            </div>
+            <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">
+              Documentation &amp; Pipeline Guides
+            </h1>
+            <p className="mt-2 text-xs leading-relaxed text-slate-200 sm:text-sm">
+              Updated instructions for all six workspaces, culprit-first Gate &amp; Collisions
+              diagnostics, the 5-step Global Signal Intelligence pipeline with the offline Global
+              Atlas, Source Governance JSON backup, and 0.9.4 reproducibility tools.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 text-xs font-semibold">
+            <a
+              href={routeHref("discovery")}
+              className="inline-flex items-center gap-1 rounded-lg bg-teal-300 px-3 py-1.5 text-slate-950 transition hover:bg-teal-200"
+            >
+              Global Atlas
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+            <a
+              href={routeHref("gate-collisions")}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-white transition hover:bg-white/20"
+            >
+              Gate &amp; Collisions
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+            <a
+              href={routeHref("governance")}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-white transition hover:bg-white/20"
+            >
+              Source Governance
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <aside className="space-y-4 lg:col-span-4">
+          <div className="obs-card rounded-lg border border-slate-200 bg-white p-4">
+            <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <BookOpen className="h-4 w-4 text-teal-700" />
+              Documentation Index
+            </div>
+
+            <div className="relative mb-3">
+              <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Filter (e.g., atlas, gate, backup, 0.9.4)..."
+                className="w-full rounded border border-slate-300 py-1.5 pr-3 pl-8 text-xs focus:border-teal-600 focus:outline-none"
+              />
+            </div>
+
+            <nav className="space-y-1">
+              {matchingSections.length === 0 ? (
+                <div className="rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
+                  No documentation sections match &ldquo;{query}&rdquo;.
+                </div>
+              ) : (
+                matchingSections.map((sec) => {
+                  const Icon = sec.icon;
+                  const active = activeSection === sec.id;
+                  return (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveSection(sec.id);
+                        if (sec.id === "intelligence") {
+                          setTimeout(
+                            () => document.getElementById("signal-manual")?.scrollIntoView(),
+                            50
+                          );
+                        }
+                      }}
+                      className={`w-full rounded-md border p-2.5 text-left transition ${
+                        active
+                          ? "border-teal-300 bg-teal-50/70 text-teal-900"
+                          : "border-transparent hover:bg-slate-50"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 text-xs font-semibold">
+                        <Icon className="h-3.5 w-3.5 shrink-0 text-teal-700" />
+                        <span>{sec.title}</span>
+                      </div>
+                      <p className="mt-1 text-[11px] leading-snug text-slate-600">
+                        {sec.summary}
+                      </p>
+                    </button>
+                  );
+                })
+              )}
+            </nav>
           </div>
 
-          <div className="relative mb-3">
-            <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-slate-400" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter topics (e.g., validation, signal, seed)..."
-              className="w-full rounded border border-slate-300 py-1.5 pr-3 pl-8 text-xs focus:border-teal-600 focus:outline-none"
-            />
-          </div>
-
-          <nav className="space-y-1">
-            {matchingSections.length === 0 ? (
-              <div className="rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
-                No documentation sections match "{query}".
+          <div className="obs-card rounded-lg border border-slate-200 bg-white p-4 text-xs">
+            <div className="font-semibold text-slate-900">Quick Version Metadata</div>
+            <dl className="mt-2 space-y-1.5 font-mono text-[11px]">
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-500">Milestone</dt>
+                <dd className="text-slate-900 font-semibold">0.9.4</dd>
               </div>
-            ) : (
-              matchingSections.map((sec) => {
-                const Icon = sec.icon;
-                const active = activeSection === sec.id;
-                return (
-                  <button
-                    key={sec.id}
-                    type="button"
-                    onClick={() => {setActiveSection(sec.id);if(sec.id==="intelligence")setTimeout(()=>document.getElementById("signal-manual")?.scrollIntoView(),50)}}
-                    className={`w-full rounded-md border p-2.5 text-left transition ${
-                      active
-                        ? "border-teal-300 bg-teal-50/70 text-teal-900"
-                        : "border-transparent hover:bg-slate-50"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 text-xs font-semibold">
-                      <Icon className="h-3.5 w-3.5 shrink-0 text-teal-700" />
-                      <span>{sec.title}</span>
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-500">Engine / Package</dt>
+                <dd className="text-slate-900">0.9.0 (compat)</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-500">Schema Version</dt>
+                <dd className="text-slate-900">0.1.0 (Draft-07)</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-500">Workspaces</dt>
+                <dd className="text-slate-900">6 (18 views)</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-500">Discovery Packs</dt>
+                <dd className="text-slate-900">20 langs / 8 concepts</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-500">Canonical Presets</dt>
+                <dd className="text-slate-900">11 versioned</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-500">Evidence Pathway</dt>
+                <dd className="text-slate-900">bounded_bayesian_v1</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-500">Default Seeds</dt>
+                <dd className="text-slate-900">200 / 450 (Multi-ASI)</dd>
+              </div>
+            </dl>
+            <p className="mt-2.5 border-t border-slate-100 pt-2 text-[10.5px] leading-relaxed text-slate-500">
+              <code>package.json</code> intentionally remains at <code>0.9.0</code> to preserve
+              fingerprint compatibility with the 0.9.0 robustness and backtest reference reports.
+            </p>
+          </div>
+        </aside>
+
+        <section className="space-y-6 lg:col-span-8">
+          {activeSection === "intelligence" && <IntelligenceGuide />}
+          {activeSection === "workflow" && (
+            <div className="space-y-5 rounded-lg border border-slate-200 bg-white p-6">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">
+                  Workflow Guide &amp; Current End-to-End Pipelines
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  OASIOS is organized into <strong>six workspaces</strong>. Stable URL prefixes are
+                  preserved across upgrades so bookmarked links and deep links into scenarios,
+                  gates, and guides keep working.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-semibold text-slate-900">
+                      Signal Intelligence Pipeline (5 steps)
+                    </h3>
+                    <a
+                      href={routeHref("discovery")}
+                      className="text-[11px] font-semibold text-teal-800 hover:underline"
+                    >
+                      Open →
+                    </a>
+                  </div>
+                  <ol className="mt-2.5 space-y-1.5 text-[11px] text-slate-700">
+                    <li>
+                      <strong>1. Collect &amp; Search</strong> — Multilingual inbox, Boolean
+                      filters, watchlists (Crossref, OpenAlex, GitHub), and event grouping.
+                    </li>
+                    <li>
+                      <strong>2. Radar &amp; Trends</strong> — Priority scoring (novelty ×
+                      emergence × acceleration × reach × impact × persistence) and 30-day velocity.
+                    </li>
+                    <li>
+                      <strong>3. Global Atlas</strong> — Offline <code>world-atlas</code> map
+                      (dashed amber language hubs vs. solid teal verified countries), Language ↔
+                      Concept graph, blind spots, and ungrouped cross-language diffusion.
+                    </li>
+                    <li>
+                      <strong>4. Review &amp; Hypotheses</strong> — Assign event keys, independence
+                      groups, stages, and falsifiable claims; back up overrides in Source Governance.
+                    </li>
+                    <li>
+                      <strong>5. Stress-test &amp; Digest</strong> — Push signals into Controlled
+                      Lab (locked A/B diff) or save a digest snapshot for PDF export.
+                    </li>
+                  </ol>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-semibold text-slate-900">
+                      Scenario &amp; Diagnostic Gate Pipeline
+                    </h3>
+                    <a
+                      href={routeHref("experiments")}
+                      className="text-[11px] font-semibold text-teal-800 hover:underline"
+                    >
+                      Open →
+                    </a>
+                  </div>
+                  <ol className="mt-2.5 space-y-1.5 text-[11px] text-slate-700">
+                    <li>
+                      <strong>1. Design &amp; Seed</strong> — Choose Speculative, Evidence-Based,
+                      Genetic, Multi-ASI, or Controlled (11 canonical presets).
+                    </li>
+                    <li>
+                      <strong>2. Generate &amp; Repair</strong> — Sample 30D parameters, map
+                      trajectories &amp; uncertainty, synthesize narrative (deterministic template v2
+                      or optional Ollama).
+                    </li>
+                    <li>
+                      <strong>3. 3-Stage Validate</strong> — Structural, Semantic, and Consistency
+                      checks plus targeted deterministic repair.
+                    </li>
+                    <li>
+                      <strong>4. Gate &amp; Collisions</strong> — If blocked, Experiments shows
+                      culprit titles inline; open <strong>See blockers &amp; pairs →</strong> for
+                      plain-English fixes and side-by-side diffs.
+                    </li>
+                    <li>
+                      <strong>5. Explore &amp; Publish</strong> — Inspect trajectories, Simulation
+                      Lab sweeps, and generate audience-preset PDF reports.
+                    </li>
+                  </ol>
+                </div>
+              </div>
+
+              <div className="space-y-5">
+                {Object.entries(workflows).map(([group, items]) => (
+                  <div key={group} className="space-y-2.5">
+                    <h3 className="border-b border-slate-200 pb-1.5 text-sm font-semibold uppercase tracking-wider text-[#102a43]">
+                      {group}
+                    </h3>
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                      {Object.entries(items).map(([key, label]) => (
+                        <article
+                          className="scroll-mt-52 rounded-lg border border-slate-200 bg-white p-3.5 text-xs transition hover:border-teal-300"
+                          id={"guide-" + key}
+                          key={key}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <h4 className="font-semibold text-slate-900">{label}</h4>
+                            <a
+                              href={routeHref(key)}
+                              className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-teal-800 hover:underline"
+                            >
+                              Open
+                              <ArrowUpRight className="h-3 w-3" />
+                            </a>
+                          </div>
+                          <p className="mt-1.5 leading-relaxed text-slate-600">
+                            {guides[key] ?? "Search this guide or open a technical chapter."}
+                          </p>
+                          {Object.entries(subGuides[key] ?? {}).length > 0 && (
+                            <div className="mt-2 space-y-1 border-t border-slate-100 pt-2">
+                              {Object.entries(subGuides[key] ?? {}).map(([id, text]) => (
+                                <p
+                                  key={id}
+                                  id={"guide-" + id}
+                                  className="scroll-mt-48 text-[11px] leading-snug text-slate-500"
+                                >
+                                  {text}
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                        </article>
+                      ))}
                     </div>
-                    <p className="mt-1 text-[11px] leading-snug text-slate-600">
-                      {sec.summary}
-                    </p>
-                  </button>
-                );
-              })
-            )}
-          </nav>
-        </div>
-
-        <div className="rounded-lg border border-slate-200 bg-white p-4 text-xs">
-          <div className="font-semibold text-slate-900">Quick Version Metadata</div>
-          <dl className="mt-2 space-y-1.5 font-mono text-[11px]">
-            <div className="flex justify-between">
-              <dt className="text-slate-500">Framework</dt>
-              <dd className="text-slate-900">OASIOS v0.9.0</dd>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-500">Schema Version</dt>
-              <dd className="text-slate-900">0.1.0 (Draft-07)</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-500">Evidence Pathway</dt>
-              <dd className="text-slate-900">bounded_bayesian_v1</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-500">Default Seeds</dt>
-              <dd className="text-slate-900">200 / 450 (Multi-ASI)</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-500">Multi-ASI Actors</dt>
-              <dd className="text-slate-900">2–12</dd>
-            </div>
-          </dl>
-        </div>
-      </aside>
-
-      <section className="space-y-6 lg:col-span-8">
-        {activeSection==="intelligence"&&<IntelligenceGuide/>}
-        {activeSection==="workflow"&&<section>{Object.entries(workflows).map(([group,items])=><div key={group} className="mb-8"><h2 className="text-xl font-bold">{group}</h2>{Object.entries(items).map(([key,label])=><article className="mt-4 scroll-mt-52 rounded-lg border border-slate-200 bg-white p-4" id={"guide-"+key} key={key}><h3 className="font-semibold text-teal-800">{label}</h3><p>{guides[key]??"Search this guide or open a technical chapter."}</p>{Object.entries(subGuides[key]??{}).map(([id,text])=><p key={id} id={"guide-"+id} className="mt-3 scroll-mt-48 text-sm">{text}</p>)}</article>)}</div>)}</section>}
+          )}
         {activeSection === "overview" && (
           <div className="space-y-5 rounded-lg border border-slate-200 bg-white p-6">
             <div>
@@ -500,6 +776,35 @@ export function DocumentationTab({
                   </div>
                 ))}
               </div>
+            </div>
+
+            <div className="rounded-lg border border-teal-200 bg-teal-50/50 p-4 text-xs">
+              <div className="font-semibold text-teal-950">
+                What&apos;s Current in Milestone 0.9.4
+              </div>
+              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-teal-900">
+                <li>
+                  <strong>Culprit-first Gate &amp; Collisions</strong>: Blocked batches surface
+                  culprit scenarios inline in Experiments and expand directly to plain-English fix
+                  guidance, semantic warning tables, and side-by-side pair diffs.
+                </li>
+                <li>
+                  <strong>Interactive Global Atlas &amp; 5-Step Discovery Pipeline</strong>: Offline{" "}
+                  <code>world-atlas</code> map separating dashed amber language hubs from solid
+                  teal analyst-verified countries, plus a Language ↔ Concept network graph and
+                  ungrouped cross-language diffusion.
+                </li>
+                <li>
+                  <strong>Source Governance JSON Export/Import</strong>: Portable{" "}
+                  <code>oasios-source-governance-backup-v1</code> backups with Merge/Replace
+                  previews and validation.
+                </li>
+                <li>
+                  <strong>Prospective Evaluation CLI</strong>: Append-only SHA-256 forecast
+                  registry (<code>npm run registry</code>) and 20×80 multilingual benchmark readiness
+                  audit (<code>npm run audit:benchmark</code>).
+                </li>
+              </ul>
             </div>
           </div>
         )}
@@ -583,7 +888,7 @@ export function DocumentationTab({
               <div className="rounded border border-slate-200 p-4 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-slate-900">4. Multi-ASI Interaction Synthesis</span>
-                  <span className="rounded bg-violet-50 px-2 py-0.5 font-mono text-[11px] text-violet-700">
+                  <span className="rounded border border-teal-200 bg-teal-50 px-2 py-0.5 font-mono text-[11px] text-teal-800">
                     multi_asi
                   </span>
                 </div>
@@ -827,15 +1132,24 @@ export function DocumentationTab({
 
         {activeSection === "validation" && (
           <div className="space-y-5 rounded-lg border border-slate-200 bg-white p-6">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">
-                3-Stage Validation Pipeline & Deterministic Repair
-              </h2>
-              <p className="mt-1 text-xs text-slate-600">
-                Every generated scenario undergoes fail-closed validation. If parameter-derived
-                fields drift during inference, OASIOS repairs them deterministically in code before
-                re-validating.
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">
+                  3-Stage Validation, Repair &amp; Diagnostic Gates
+                </h2>
+                <p className="mt-1 text-xs text-slate-600">
+                  Every generated scenario undergoes fail-closed validation. If parameter-derived
+                  fields drift during inference, OASIOS repairs them deterministically in code before
+                  re-validating. Completed batches then pass through Diagnostic Publication Gates.
+                </p>
+              </div>
+              <a
+                href={routeHref("gate-collisions")}
+                className="inline-flex items-center gap-1 rounded border border-teal-300 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-900 hover:bg-teal-100"
+              >
+                Open Gate &amp; Collisions
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
             </div>
 
             <div className="space-y-4">
@@ -852,11 +1166,12 @@ export function DocumentationTab({
 
               <div className="rounded border border-slate-200 p-4">
                 <div className="text-xs font-semibold text-slate-900">
-                  Stage 2 — SemanticValidator & Cross-Scenario Batch Integrity
+                  Stage 2 — SemanticValidator &amp; Cross-Scenario Batch Integrity
                 </div>
                 <p className="mt-1 text-xs text-slate-600">
-                  Enforces narrative quality thresholds from <code className="rounded bg-slate-100 px-1">config/settings.json</code>{" "}
-                  plus cross-scenario boilerplate and duplicate wildcard detection:
+                  Enforces narrative quality thresholds from{" "}
+                  <code className="rounded bg-slate-100 px-1">config/settings.json</code> plus
+                  cross-scenario boilerplate and duplicate wildcard detection:
                 </p>
                 <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {[
@@ -867,7 +1182,11 @@ export function DocumentationTab({
                     ["FORMATTING_ARTIFACT", "Unescaped Markdown fences or JSON fragments (error)"],
                     ["LOW_WORD_COUNT", "Sections < 25 words or executive_summary < 40 words (error)"],
                     ["DUPLICATE_CONTENT", "Jaccard similarity >= 0.80 within or > 0.60 across batch peers (error)"],
-                    ["IDENTICAL_WILDCARDS", "Identical wildcard sets across peer scenarios in a batch (error)"],
+                    ["BATCH_BOILERPLATE_DUPLICATE", "Repeated boilerplate prose across peer scenarios in a batch (flag/error)"],
+                    ["BATCH_DUPLICATE_WILDCARDS", "Identical wildcard sets across peer scenarios in a batch (flag/error)"],
+                    ["EVIDENCE_POLARITY_CONFLICT", "Narrative contradicts linked evidence direction profile (warning/error)"],
+                    ["TEXT_PARAMETER_CONFLICT", "Prose contradicts parameter polarity or regime rules (error)"],
+                    ["DUPLICATE_NARRATIVE", "Complete duplicate or near-identical narrative >= 0.98 similarity (blocks gate)"],
                   ].map(([code, desc]) => (
                     <div key={code} className="rounded bg-slate-50 px-2.5 py-2 text-[11px]">
                       <span className="font-mono font-semibold text-teal-800">{code}</span>
@@ -877,23 +1196,87 @@ export function DocumentationTab({
                 </div>
               </div>
 
-              <div className="rounded border border-slate-200 p-4">
+              <div className="rounded border border-slate-200 p-4 space-y-3">
                 <div className="text-xs font-semibold text-slate-900">
-                  Stage 3 — ConsistencyValidator, Targeted Repair & Diagnostic Gates
+                  Stage 3 — ConsistencyValidator &amp; Diagnostic Publication Gates
                 </div>
-                <p className="mt-1 text-xs text-slate-600">
+                <p className="text-xs text-slate-600">
                   Cross-checks <code className="rounded bg-slate-100 px-1">target_horizon_years</code>,{" "}
                   <code className="rounded bg-slate-100 px-1">emergence_profile</code>, and{" "}
                   <code className="rounded bg-slate-100 px-1">regime_tags</code> against{" "}
-                  <code className="rounded bg-slate-100 px-1">ParameterMapper</code> output and enforces
-                  semantic/parameter polarity consistency as errors (
-                  <code className="rounded bg-slate-100 px-1">TEXT_PARAMETER_CONFLICT</code>). Targeted
+                  <code className="rounded bg-slate-100 px-1">ParameterMapper</code> output. Targeted
                   repair (<code className="rounded bg-slate-100 px-1">max_correction_attempts: 2</code>)
-                  fixes both drifted parameter fields and conflicting prose fields. Completed batches
-                  then pass through Diagnostic Publication Gates (<code className="rounded bg-slate-100 px-1">n_eff &gt;= 3.0</code>,
-                  top-1 signal capture <code className="rounded bg-slate-100 px-1">&lt;= 35%</code>, unrelated boilerplate{" "}
-                  <code className="rounded bg-slate-100 px-1">&lt;= 10%</code>). Complete duplicate narratives block publication regardless of ancestry.
+                  fixes drifted parameter fields and conflicting prose fields before gate scoring.
                 </p>
+
+                <div className="grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
+                  {[
+                    ["Min Effective N", "n_eff >= 3.0 (advisory >= 10)"],
+                    ["Top-1 Capture Cap", "<= 35% provenance share"],
+                    ["Semantic Warnings", "0 max in validated set"],
+                    ["Unrelated Boilerplate", "<= 10% batch rate"],
+                    ["Unverified Sources", "<= 25% corpus share"],
+                    ["Single Source Cap", "<= 30% corpus share"],
+                    ["Near-Duplicate Block", "similarity >= 0.98"],
+                    ["Resample Policy", "max 2 attempts (n >= 5)"],
+                  ].map(([k, v]) => (
+                    <div key={k} className="rounded border border-slate-200 bg-slate-50 p-2">
+                      <div className="font-semibold text-slate-900">{k}</div>
+                      <div className="mt-0.5 font-mono text-[10.5px] text-slate-600">{v}</div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded border border-amber-200 bg-amber-50/70 p-3 text-[11px] text-amber-950">
+                  <strong>Informational <code>template_overlap</code> vs. Blocking{" "}
+                  <code>unrelated_boilerplate</code>:</strong> Cross-experiment pairs where both
+                  scenarios come from the deterministic offline template (
+                  <code>oasios-deterministic-template-v2</code>) with distinct 30D parameters and
+                  similarity below <code>0.98</code> are tracked separately as informational{" "}
+                  <code>template_overlap</code>. Intra-experiment collisions, identical-parameter
+                  duplicates, cross-experiment LLM collisions, and near-duplicates (
+                  <code>&gt;= 0.98</code>) always count as blocking.
+                </div>
+              </div>
+
+              <div className="rounded border border-teal-200 bg-teal-50/40 p-4 text-xs space-y-2">
+                <div className="font-semibold text-teal-950">
+                  How to Diagnose &amp; Fix a Blocked Experiment
+                </div>
+                <ol className="list-decimal space-y-1.5 pl-4 text-[11px] leading-relaxed text-slate-700">
+                  <li>
+                    <strong>Spot the culprit in Experiments</strong> — Blocked rows in{" "}
+                    <em>Design → Experiments</em> list the exact blocking/flagged scenario titles
+                    inline. Click <strong>See blockers &amp; pairs →</strong> to jump straight to
+                    that batch in <em>Evidence → Gate &amp; Collisions</em>.
+                  </li>
+                  <li>
+                    <strong>Review the blocking reasons &amp; checklist</strong> — Expand the
+                    collapsible 3-step instructions if needed, check the KPI cards, and read the
+                    plain-English fix checklist attached to each blocking reason code.
+                  </li>
+                  <li>
+                    <strong>Inspect culprit-first scenarios &amp; warnings</strong> — Blocking
+                    scenarios sort to the top and auto-expand their{" "}
+                    <code>semantic_warning_details</code> (field path, warning code, exact message,
+                    and recommended fix). Use the flat <strong>All semantic warnings</strong> table
+                    to triage across the whole batch.
+                  </li>
+                  <li>
+                    <strong>Compare colliding pairs side by side</strong> — Filter the{" "}
+                    <strong>Colliding &amp; overlapping pairs</strong> table (blocking vs.
+                    informational <code>template_overlap</code>) and open any pair modal to compare
+                    shared prose, wildcards, and parameter differences, with deep links directly to
+                    each scenario.
+                  </li>
+                  <li>
+                    <strong>Re-assess historical runs &amp; rerun</strong> — Saved older
+                    assessments show a live reassessment prompt when stored details predate newer
+                    fields. After adjusting parameters, wildcards, or signal diversity (or using{" "}
+                    <code>POST /api/experiments/:id/resample</code>), re-run validation to clear
+                    the gate.
+                  </li>
+                </ol>
               </div>
             </div>
           </div>
@@ -901,14 +1284,102 @@ export function DocumentationTab({
 
         {activeSection === "signals" && (
           <div className="space-y-5 rounded-lg border border-slate-200 bg-white p-6">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">
-                Signal Intelligence Subsystem
-              </h2>
-              <p className="mt-1 text-xs text-slate-600">
-                Collects, normalizes, deduplicates, classifies, and scores external weak signals for
-                downstream evidence-based scenario generation.
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">
+                  Signal Intelligence, Global Atlas &amp; Source Governance
+                </h2>
+                <p className="mt-1 text-xs text-slate-600">
+                  Collects, normalizes, deduplicates, classifies, maps, and verifies external weak
+                  signals for downstream evidence-based scenario generation.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5 text-xs">
+                <a
+                  href={routeHref("discovery")}
+                  className="inline-flex items-center gap-1 rounded border border-teal-300 bg-teal-50 px-2.5 py-1 font-semibold text-teal-900 hover:bg-teal-100"
+                >
+                  Open Discovery
+                  <ArrowUpRight className="h-3 w-3" />
+                </a>
+                <a
+                  href={routeHref("governance")}
+                  className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Source Governance
+                  <ArrowUpRight className="h-3 w-3" />
+                </a>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-teal-200 bg-teal-50/40 p-4 text-xs space-y-2">
+              <div className="font-semibold text-teal-950">
+                5-Step Global Signal Intelligence Pipeline
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-5 text-[11px]">
+                {[
+                  ["1. Collect & Search", "Multilingual inbox, watchlists, Boolean filters"],
+                  ["2. Radar & Trends", "Priority scoring and 30-day velocity windows"],
+                  ["3. Global Atlas", "Offline map, concept graph & diffusion"],
+                  ["4. Review & Claims", "Event keys, independence groups & stages"],
+                  ["5. Test & Digest", "Controlled Lab diff & PDF snapshot export"],
+                ].map(([step, desc]) => (
+                  <div key={step} className="rounded border border-teal-200/80 bg-white p-2">
+                    <div className="font-semibold text-slate-900">{step}</div>
+                    <div className="mt-0.5 text-slate-600">{desc}</div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-600">
+                The live pipeline banner in <em>Discover → Global Signal Intelligence</em> displays
+                counts for each stage—click any step to jump straight to that view. For full
+                formulas and examples, open the 12-chapter{" "}
+                <button
+                  type="button"
+                  onClick={() => setActiveSection("intelligence")}
+                  className="font-semibold text-teal-800 hover:underline"
+                >
+                  Global Signal Intelligence manual
+                </button>
+                .
               </p>
+            </div>
+
+            <div className="rounded-lg border border-slate-200 p-4 text-xs space-y-2">
+              <div className="flex items-center gap-2 font-semibold text-slate-900">
+                <Globe2 className="h-4 w-4 text-teal-700" />
+                Interactive Global Atlas (Offline Vector Map &amp; Concept Graph)
+              </div>
+              <p className="leading-relaxed text-slate-600">
+                The Global Atlas runs completely offline using bundled{" "}
+                <code className="rounded bg-slate-100 px-1">world-atlas</code> topology and{" "}
+                <code className="rounded bg-slate-100 px-1">topojson-client</code>. It strictly
+                separates <strong>language hubs</strong> (publication language only) from{" "}
+                <strong>analyst-verified countries</strong> (entered in review notes):
+              </p>
+              <ul className="list-disc space-y-1 pl-4 text-[11px] text-slate-600">
+                <li>
+                  <strong>Layer toggles</strong>: Switch between <strong>Both</strong>,{" "}
+                  <strong>Language hubs</strong> (dashed amber hub markers across 20 configured
+                  languages), and <strong>Verified countries</strong> (solid teal choropleth fills
+                  with alias normalization and explicit unmatched-country reporting).
+                </li>
+                <li>
+                  <strong>Language ↔ Concept network graph</strong>: Bipartite graph linking active
+                  languages to the 8 mapped ontology concepts so regional topic concentration is
+                  visible at a glance.
+                </li>
+                <li>
+                  <strong>Coverage &amp; blind-spots table</strong>: Explicitly lists configured
+                  languages with zero collected documents so coverage gaps are never hidden.
+                </li>
+                <li>
+                  <strong>Cross-language event diffusion</strong>: Computed from{" "}
+                  <em>ungrouped</em> filtered rows so enabling <em>Group events</em> in the inbox
+                  does not collapse multi-language links. Earliest collection timestamp is day zero
+                  (measuring monitoring lag, not origin).
+                </li>
+              </ul>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1060,6 +1531,23 @@ export function DocumentationTab({
                     </div>
                   );
                 })}
+              </div>
+
+              <div className="rounded-md border border-teal-200 bg-teal-50/40 p-3 text-[11px] leading-relaxed text-slate-700">
+                <div className="font-semibold text-teal-950">
+                  Source Verification Export / Import (JSON Backup)
+                </div>
+                <p className="mt-1">
+                  In <strong>Evidence → Source Governance</strong>, use <strong>Export JSON</strong>{" "}
+                  to download all saved source verification overrides as{" "}
+                  <code className="rounded bg-white px-1">oasios-source-governance-backup-v1</code>.
+                  Use <strong>Import JSON</strong> (accepts the versioned envelope or a raw array,
+                  5 MB limit) to validate entries against the status catalog, deduplicate by source
+                  slug, inspect skipped invalid rows, and preview exact{" "}
+                  <strong>new / updated / unchanged / removed</strong> counts before applying in{" "}
+                  <strong>Merge</strong> (keep unmentioned overrides) or <strong>Replace</strong>{" "}
+                  (mirror the file) mode.
+                </p>
               </div>
 
               <p className="text-[11px] leading-relaxed text-slate-500">
@@ -1421,11 +1909,79 @@ export function DocumentationTab({
           </div>
         )}
 
+        {activeSection === "research-cli" && (
+          <div className="space-y-5 rounded-lg border border-slate-200 bg-white p-6">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">
+                Research CLI &amp; 0.9.4 Reproducibility Tools
+              </h2>
+              <p className="mt-1 text-xs text-slate-600">
+                Local command-line tools for prospective forecast tracking, external multilingual
+                benchmark readiness auditing, robustness replay, and parameter contribution audits.
+                See <code>docs/evaluation-0.9.4.md</code> for the full protocol.
+              </p>
+            </div>
+
+            <div className="rounded border border-amber-200 bg-amber-50/70 p-3.5 text-[11px] leading-relaxed text-amber-950">
+              <strong>Version &amp; Trust Note:</strong> Milestone <strong>0.9.4</strong> keeps{" "}
+              <code>package.json</code> at <strong>0.9.0</strong> for fingerprint compatibility with
+              historical robustness and backtest reports. All CLI tools run locally on files
+              without external telemetry. Hash chains and readiness flags verify internal structure
+              and chronology relative to a separately retained checkpoint—not real-world truth or
+              reviewer independence.
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="rounded border border-slate-200 bg-slate-50 p-4">
+                <div className="font-semibold text-slate-900">
+                  1. Prospective Forecast Registry (Append-Only JSONL Ledger)
+                </div>
+                <p className="mt-1 text-[11px] text-slate-600">
+                  Pre-register falsifiable binary forecasts with UTC cutoff dates, evidence snapshot
+                  SHA-256 digests, and ontology/configuration versions. Uses an exclusive{" "}
+                  <code>.lock</code> file during writes and SHA-256 previous-entry chaining.
+                </p>
+                <pre className="mt-2 overflow-x-auto rounded border border-slate-200 bg-white p-2.5 font-mono text-[11px] text-slate-800">{`npm run registry -- register forecasts.jsonl register-input.json
+npm run registry -- amend forecasts.jsonl amendment-input.json
+npm run registry -- resolve forecasts.jsonl resolution-input.json
+npm run registry -- verify forecasts.jsonl [EXPECTED_HEAD_SHA256]
+npm run registry -- evaluate forecasts.jsonl CUTOFF AS_OF evaluation.json`}</pre>
+              </div>
+
+              <div className="rounded border border-slate-200 bg-slate-50 p-4">
+                <div className="font-semibold text-slate-900">
+                  2. External Multilingual Benchmark Audit (20 languages × 80 distinct documents)
+                </div>
+                <p className="mt-1 text-[11px] text-slate-600">
+                  Checks language-stratified document counts (1,600 total target), paired blind
+                  reviews (exactly two distinct reviewer IDs per row), cross-split event/text/source
+                  overlap, and event-cluster bootstrap intervals. Held-out scores stay hidden unless{" "}
+                  <code>--heldout</code> is explicitly passed for a frozen final check.
+                </p>
+                <pre className="mt-2 overflow-x-auto rounded border border-slate-200 bg-white p-2.5 font-mono text-[11px] text-slate-800">{`npm run --silent audit:benchmark -- dataset.json
+npm run --silent audit:benchmark -- dataset.json --heldout`}</pre>
+              </div>
+
+              <div className="rounded border border-slate-200 bg-slate-50 p-4">
+                <div className="font-semibold text-slate-900">
+                  3. Forecast Evaluation, Robustness Replay &amp; Verification Suite
+                </div>
+                <pre className="mt-2 overflow-x-auto rounded border border-slate-200 bg-white p-2.5 font-mono text-[11px] text-slate-800">{`npm run evaluate -- forecast cards.json CUTOFF AS_OF forecast-eval.json
+npm run evaluate -- backtest input.json CUTOFF AS_OF backtest-eval.json
+npm run robustness -- --verify reports/robustness-v0.9.0.json
+npm run --silent audit:parameters
+npm run verify:manifest -- manifest.json
+npm run check:schemas && npm test && npm run lint && npm run build`}</pre>
+              </div>
+            </div>
+          </div>
+        )}
+
         {activeSection === "api" && (
           <div className="space-y-5 rounded-lg border border-slate-200 bg-white p-6">
             <div>
               <h2 className="text-lg font-semibold text-slate-900">
-                REST API & Runtime Configuration
+                REST API &amp; Runtime Configuration
               </h2>
               <p className="mt-1 text-xs text-slate-600">
                 Backend API routes exposed by the Express server on port 3000.
@@ -1456,6 +2012,7 @@ export function DocumentationTab({
                     ["POST /api/scenarios/validate", "Validate a custom scenario payload against reference parameters"],
                     ["GET /api/signals", "List classified, event-clustered signals, trends, and classifier benchmarks"],
                     ["POST /api/signals/ingest", "Extract, deduplicate, classify, score, and direction-annotate a signal"],
+                    ["PUT/DELETE /api/signals/governance/:slug", "Persist or remove local source verification status overrides (used by Import JSON)"],
                     ["GET/POST /api/signals/feeds", "List or register SSRF-safe live RSS/Atom feeds (plus /api/signals/feeds/sync)"],
                     ["GET /api/database/export", "Export portable JSON bundles (?scope=all|scenarios|signals&download=1)"],
                     ["POST /api/database/import", "Duplicate-checked dry-run inspection or merge into local store (/api/pipeline/prepare-database-merge)"],
@@ -1473,7 +2030,7 @@ export function DocumentationTab({
                     ["POST /api/evolution/run & /api/pipeline/evolve", "Execute NSGA-II genetic cross-breeding & mutation pipeline"],
                     ["GET /api/multi-asi/presets", "List curated Multi-ASI roster templates and domain option catalogs"],
                     ["POST /api/multi-asi/run & /api/pipeline/multi-asi", "Synthesize 2–12 actor Multi-ASI ecosystems from rosters or combined scenarios"],
-                    ["GET /api/controlled/presets", "List the 6 curated extreme boundary stress-test presets"],
+                    ["GET /api/controlled/presets", "List the 11 versioned canonical boundary stress-test presets"],
                     ["POST /api/controlled/validate", "Validate researcher-defined parameters (never mutates locked params) with optional auto-repair diff"],
                     ["POST /api/controlled/generate & /interpolate", "Generate single locked controlled scenarios or A → B linear interpolation sweeps"],
                     ["GET /api/ollama/models", "Check local Ollama runtime availability and list installed models"],
@@ -1489,11 +2046,21 @@ export function DocumentationTab({
 
             <div className="rounded border border-slate-200 bg-slate-50 p-4 text-xs space-y-3">
               <div className="font-semibold text-slate-900">
-                Running Locally, Persistence & Installers
+                Running Locally, Persistence &amp; Installers
               </div>
               <div className="space-y-1.5 text-slate-600">
                 <p>
-                  Run locally on Linux, macOS, or Windows with <strong>Node.js 24.12+</strong>. Signed-in workspaces default to a <strong>Local-First</strong> browser policy (IndexedDB with <code>localStorage</code> fallback) for zero automatic Firestore quota usage, with an optional <strong>Cloud Sync</strong> toggle and explicit idempotent <strong>Push / Pull</strong> actions in the header. Signed-out preview state persists in <code>data/processed/oasios_store.json</code> (seeded from <code>data/seed/oasios_store.json</code>), with cross-machine JSON export/import merge in <strong>Overview → Database &amp; Storage</strong>. Without Ollama running, OASIOS executes deterministically via <code>oasios-deterministic-template-v2</code>.
+                  Run locally on Linux, macOS, or Windows with <strong>Node.js &gt;= 22.18.0</strong>{" "}
+                  (<strong>24.12+ LTS</strong> recommended). Signed-in workspaces default to a{" "}
+                  <strong>Local-First</strong> browser policy (IndexedDB with{" "}
+                  <code>localStorage</code> fallback) for zero automatic Firestore quota usage, with
+                  an optional <strong>Cloud Sync</strong> toggle and explicit idempotent{" "}
+                  <strong>Push / Pull</strong> actions in <em>Overview → Database &amp; Storage</em>.
+                  Signed-out preview state persists in{" "}
+                  <code>data/processed/oasios_store.json</code> (seeded from{" "}
+                  <code>data/seed/oasios_store.json</code>), with cross-machine JSON export/import
+                  merge. Without Ollama running, OASIOS executes deterministically via{" "}
+                  <code>oasios-deterministic-template-v2</code>.
                 </p>
                 <pre className="overflow-x-auto rounded border border-slate-200 bg-white p-2.5 font-mono text-[11px] text-slate-800">{`# Cross-platform guided setup & health check (Linux / macOS / Windows):
 npm run setup
@@ -1517,17 +2084,24 @@ bash scripts/install-linux.sh --with-ollama --model Gemma3:4b --systemd`}</pre>
                     <span className="text-teal-800">OLLAMA_HOST</span>=http://localhost:11434 (optional LLM)
                   </div>
                   <div>
-                    <span className="text-teal-800">LOG_LEVEL</span>=INFO
+                    <span className="text-teal-800">OPENALEX_API_KEY</span> (optional higher rate limit)
+                  </div>
+                  <div>
+                    <span className="text-teal-800">TRUST_PROXY</span>=false (trusted reverse proxy only)
                   </div>
                   <div>
                     <span className="text-teal-800">OASIOS_AUTO_SYNC_ON_START</span>=false
+                  </div>
+                  <div>
+                    <span className="text-teal-800">LOG_LEVEL</span>=INFO
                   </div>
                 </div>
               </div>
             </div>
           </div>
         )}
-      </section>
+        </section>
+      </div>
     </div>
   );
 }

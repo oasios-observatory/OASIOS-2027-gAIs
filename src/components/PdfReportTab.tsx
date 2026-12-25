@@ -1,5 +1,17 @@
 import { EpistemicLegend } from "./EpistemicLegend";
-import {extras,resolveReportPreset,titles,type ReportMode} from "../utils/reportPresets";
+import {
+  extras,
+  presetDescriptions,
+  resolveReportPreset,
+  titles,
+  type ReportMode,
+} from "../utils/reportPresets";
+import {
+  buildPeriodicBrief,
+  isPeriodicBriefMode,
+  toUtcDateKey,
+} from "../utils/periodicBrief";
+import { PeriodicBriefPreview } from "./pdf/PeriodicBriefPreview";
 import {flushArtifacts,readArtifact} from "../utils/artifacts";
 import {readDiscoveryDigest} from "../services/discoveryStorage";
 import {go,useRoute} from "../utils/workflow";
@@ -23,7 +35,7 @@ import {
   SignalQuadrantScatter,
   SignalSourceTimelineChart,
 } from "./charts/SignalVisualizations";
-import type { CustomPhaseSpaceConfig } from "../types";
+import type { CustomPhaseSpaceConfig, SignalItem } from "../types";
 import {
   DEFAULT_CUSTOM_PHASE_SPACE_CONFIG,
   describeCustomPhaseSpace,
@@ -45,7 +57,7 @@ import { BriefingsAndLimitationsSection } from "./pdf/BriefingsAndLimitationsSec
 import { TrajectoryUncertaintySection } from "./pdf/TrajectoryUncertaintySection";
 
 export function PdfReportTab({
-  discoveryScope,experiments,feeds,scenarios,
+  discoveryScope,experiments,feeds,scenarios,signals,
   initialData,
   loadError,
   customPhaseSpace,
@@ -55,6 +67,7 @@ export function PdfReportTab({
   discoveryScope?:string;
   experiments?:ResearchData["experiments"];
   feeds?:ResearchData["feeds"];scenarios?:ResearchData["scenarios"];
+  signals?:SignalItem[];
   initialData?: ReportDataPayload | null;
   loadError?: string | null;
   customPhaseSpace?: CustomPhaseSpaceConfig;
@@ -95,7 +108,7 @@ export function PdfReportTab({
   useEffect(()=>{
    if(mode && Object.hasOwn(titles,mode)){
     const key=mode as ReportMode;
-    setConfig(prev=>prev.reportMode===key?prev:{...prev,...resolveReportPreset(key),title:"OASIOS | "+titles[key],subtitle:key==="deep_dive"?"Full analytical archive":"Research and decision support"});
+    setConfig(prev=>prev.reportMode===key?prev:{...prev,...resolveReportPreset(key),title:"OASIOS | "+titles[key],subtitle:key==="deep_dive"?"Full analytical archive":key==="weekly_brief"?"7-day operational intelligence brief":key==="monthly_brief"?"30-day strategic synthesis brief":"Research and decision support"});
    }
   },[mode]);
 
@@ -213,6 +226,49 @@ export function PdfReportTab({
     [activeCustomPhaseSpace, filteredPhasePoints]
   );
 
+  const [hasDiscoveryDigest, setHasDiscoveryDigest] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!discoveryScope || !isPeriodicBriefMode(config.reportMode)) {
+      setHasDiscoveryDigest(false);
+      return;
+    }
+    void readDiscoveryDigest(discoveryScope)
+      .then((digest) => {
+        if (active) setHasDiscoveryDigest(Boolean(digest));
+      })
+      .catch(() => {
+        if (active) setHasDiscoveryDigest(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [discoveryScope, config.reportMode]);
+
+  const periodicBrief = useMemo(() => {
+    if (!data || !isPeriodicBriefMode(config.reportMode)) return null;
+    return buildPeriodicBrief({
+      mode: config.reportMode,
+      endDate: config.periodEndDate,
+      data,
+      signals,
+      experiments,
+      scenarios: scenarios ?? data.scenarios,
+      feeds,
+      hasDiscoverySnapshot: hasDiscoveryDigest,
+    });
+  }, [
+    data,
+    config.reportMode,
+    config.periodEndDate,
+    signals,
+    experiments,
+    scenarios,
+    feeds,
+    hasDiscoveryDigest,
+  ]);
+
   async function handleDownloadPdf() {
     if (!data || !explanations) return;
     setGeneratingPdf(true);
@@ -235,7 +291,9 @@ export function PdfReportTab({
       }
       await flushArtifacts();
       const canonical=config.includeControlledStressTests?await fetch("/api/reports/canonical-presets/latest").then(r=>r.ok?r.json():undefined).catch(()=>undefined):undefined;
-      const research:ResearchData={discovery:discoveryScope?((await readDiscoveryDigest<NonNullable<ResearchData["discovery"]>>(discoveryScope))??undefined):undefined,canonical,experiments,feeds,scenarios,ladder:readArtifact("ladder"),signalImpact:readArtifact("signalImpact"),paired:readArtifact("paired"),composition:readArtifact("topology"),controlled:readArtifact("controlled"),interpolation:readArtifact("interpolation"),simulation:readArtifact("simulation")};
+      const discoveryDigest=discoveryScope?((await readDiscoveryDigest<NonNullable<ResearchData["discovery"]>>(discoveryScope))??undefined):undefined;
+      const briefForPdf=isPeriodicBriefMode(config.reportMode)?buildPeriodicBrief({mode:config.reportMode,endDate:config.periodEndDate,data,signals,experiments,scenarios:scenarios??data.scenarios,feeds,hasDiscoverySnapshot:Boolean(discoveryDigest)}):undefined;
+      const research:ResearchData={discovery:discoveryDigest,canonical,experiments,feeds,signals,brief:briefForPdf,scenarios,ladder:readArtifact("ladder"),signalImpact:readArtifact("signalImpact"),paired:readArtifact("paired"),composition:readArtifact("topology"),controlled:readArtifact("controlled"),interpolation:readArtifact("interpolation"),simulation:readArtifact("simulation")};
       const sweep=research.simulation?.data.report_summary;
       const simulation_lab_summary=sweep&&(!data.simulation_lab_summary||sweep.saved_at>data.simulation_lab_summary.saved_at)?sweep:data.simulation_lab_summary;
       const { generateOasiosPdfReport } = await import("../utils/generateOasiosPdf");
@@ -280,6 +338,7 @@ export function PdfReportTab({
       trajectory_uncertainty_summary: trajectoryUncertaintySummary,
       simulation_lab_summary: data.simulation_lab_summary ?? null,
       time_series_dynamics: data.time_series_dynamics ?? null,
+      periodic_brief: periodicBrief ?? null,
       summary: data.summary,
       signal_analysis: {
         summary: data.signal_analysis.summary,
@@ -460,10 +519,67 @@ export function PdfReportTab({
               <fieldset className="mt-4 space-y-2 text-xs"><legend className="mb-1 font-semibold">Independent analytical sections</legend>
               {(Object.keys(extras) as (keyof typeof extras)[]).map(k=><label key={k} className="flex items-center gap-2"><input type="checkbox" checked={!!config[k]} onChange={e=>setConfig(prev=>({...prev,[k]:e.target.checked}))}/>{extras[k]}</label>)}
               <p className="text-slate-500">Optional sections can extend the target page count. Research results use the latest saved run in this browser workspace.</p></fieldset>
-              {config.reportMode === "executive_brief" && (
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Compact decision-maker view: KPIs, Central vs. Stress-Test Frontier, Empirical &amp; Validity readiness, and Priority P1/P2 actions.
-                </p>
+              <p className="mt-2 text-[11px] leading-relaxed text-slate-600">
+                {presetDescriptions[config.reportMode]}
+              </p>
+              {isPeriodicBriefMode(config.reportMode) && (
+                <div className="mt-3 rounded-md border border-teal-200 bg-teal-50/50 p-3 text-xs space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="brief-end-date"
+                      className="font-semibold text-teal-950"
+                    >
+                      Period End Date (UTC)
+                    </label>
+                    <span className="font-mono text-[10px] text-teal-800">
+                      {config.reportMode === "weekly_brief" ? "7-day window" : "30-day window"}
+                    </span>
+                  </div>
+                  <input
+                    id="brief-end-date"
+                    type="date"
+                    value={
+                      config.periodEndDate ||
+                      toUtcDateKey(data.generated_at) ||
+                      new Date().toISOString().slice(0, 10)
+                    }
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        periodEndDate: e.target.value || undefined,
+                      }))
+                    }
+                    className="w-full rounded border border-teal-300 bg-white px-2.5 py-1 font-mono text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          periodEndDate: new Date().toISOString().slice(0, 10),
+                        }))
+                      }
+                      className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      Today
+                    </button>
+                    {periodicBrief?.latestActivityDate && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            periodEndDate: periodicBrief.latestActivityDate!,
+                          }))
+                        }
+                        className="rounded border border-teal-300 bg-white px-2 py-0.5 text-[11px] font-medium text-teal-800 hover:bg-teal-50"
+                      >
+                        Latest activity ({periodicBrief.latestActivityDate})
+                      </button>
+                    )}
+                  </div>
+                </div>
               )}
             </div>
 
@@ -819,7 +935,15 @@ export function PdfReportTab({
           {config.includeControlledStressTests&&<p>Non-empirical counterfactuals, excluded from pooled stats.</p>}
           {config.includeCollisionDiagnostics&&<p>Publication gate · {data.diagnostic_gate?.publication_state??"Unavailable"} · {data.diagnostic_gate?.colliding_pairs_total??"Unknown"} pairs</p>}</section>
           <div className="px-5 pb-3"><EpistemicLegend /></div>
-          {config.reportMode !== "deep_dive" && config.reportMode !== "executive_brief" ? <div className="border-t p-5 text-sm">
+          {periodicBrief ? (
+            <PeriodicBriefPreview
+              brief={periodicBrief}
+              onJumpToLatest={(date) =>
+                setConfig((prev) => ({ ...prev, periodEndDate: date }))
+              }
+              onSwitchToMonthly={() => go("pdf-reports", "mode=monthly_brief")}
+            />
+          ) : config.reportMode !== "deep_dive" && config.reportMode !== "executive_brief" ? <div className="border-t p-5 text-sm">
           {config.reportMode==="signal_intelligence_digest"?<p>{data.signal_analysis.summary.total_signals} signals · {data.signal_analysis.summary.active_sources} active sources · {data.signal_analysis.trends.length} ontology trends</p>:config.reportMode==="validation_sensitivity_report"?<p>{data.summary.validated_scenarios} validated · {data.summary.rejected_scenarios} rejected · {data.summary.total_repairs_applied} repairs</p>:<p>Controlled Lab results and regression coverage are checked at export. Missing analyses are identified in the PDF.</p>}</div> : config.reportMode === "executive_brief" ? (
             <div className="space-y-6 p-6 sm:p-8">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

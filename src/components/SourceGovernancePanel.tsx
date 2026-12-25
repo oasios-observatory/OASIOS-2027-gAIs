@@ -1,17 +1,25 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { User } from "firebase/auth";
 import {
   AlertTriangle,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Download,
   Plus,
   RotateCcw,
   Save,
   Search,
   ShieldAlert,
   ShieldCheck,
+  Upload,
 } from "lucide-react";
+import {
+  buildSourceGovernanceBackup,
+  normalizeGovernanceSlug,
+  parseSourceGovernanceBackup,
+  type ParsedGovernanceBackup,
+} from "../utils/sourceGovernanceBackup";
 import {
   deleteSourceGovernanceOverrideDoc,
   saveSourceGovernanceOverrideDoc,
@@ -37,42 +45,7 @@ const STATUS_GROUPS = SOURCE_GOVERNANCE_GROUPS.map((group) => ({
 
 const UNVERIFIED_STATUSES = UNVERIFIED_STATUS_SET;
 
-function normalizeSlugClient(raw: string): string {
-  const s = (raw || "unknown")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-  if (s.includes("mit_technology_review") || s.includes("mit_tech_review")) {
-    return "mit_tech_review";
-  }
-  if (s.includes("ars_technica")) return "ars_technica";
-  if (s.includes("import_ai")) return "import_ai";
-  if (s.includes("huggingface_community") || s === "huggingface_blog") {
-    return "huggingface_blog";
-  }
-  if (s.includes("huggingface")) return "huggingface";
-  if (s.includes("alignment_forum")) return "alignment_forum";
-  if (s.includes("hackernews") || s === "hn") return "hackernews";
-  if (s.includes("arxiv")) return "arxiv";
-  if (s.includes("github")) return "github";
-  if (s.includes("openai")) return "openai";
-  if (s.includes("deepmind")) return "deepmind";
-  if (s.includes("google_research")) return "google_research";
-  if (s.includes("microsoft_research")) return "microsoft_research";
-  if (s.includes("nvidia")) return "nvidia";
-  if (s.includes("meta_engineering")) return "meta_engineering";
-  if (s.includes("aws_ml") || s.includes("aws_machine_learning")) return "aws_ml";
-  if (s.includes("bair") || s.includes("berkeley_ai")) return "bair";
-  if (s.includes("lesswrong") || s.includes("less_wrong")) return "lesswrong";
-  if (s.includes("simon_willison")) return "simon_willison_s_weblog";
-  if (s.includes("electronic_frontier_foundation") || s === "eff") {
-    return "electronic_frontier_foundation";
-  }
-  if (s.includes("singularity_hub")) return "singularity_hub";
-  if (s.includes("ai_impacts")) return "ai_impacts";
-  return s || "unknown";
-}
+const normalizeSlugClient = normalizeGovernanceSlug;
 
 function getWeightLabel(status: SourceReviewStatus): string {
   return getStatusWeightLabel(status);
@@ -144,6 +117,15 @@ export function SourceGovernancePanel({
   const [newLicense, setNewLicense] = useState("");
   const [newNote, setNewNote] = useState("");
   const [addingSource, setAddingSource] = useState(false);
+
+  // Backup export/import
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingImport, setPendingImport] = useState<{
+    fileName: string;
+    parsed: ParsedGovernanceBackup;
+  } | null>(null);
+  const [importMode, setImportMode] = useState<"merge" | "replace">("merge");
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => {
     setLocalOverrides(overrides);
@@ -452,6 +434,176 @@ export function SourceGovernancePanel({
     }
   }
 
+  function handleExportVerifications() {
+    const payload = buildSourceGovernanceBackup(localOverrides);
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `oasios-source-verifications-${dateStamp}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    setFeedback({
+      kind: "ok",
+      text:
+        payload.override_count > 0
+          ? `Exported ${payload.override_count} source verification override(s) to JSON.`
+          : "Exported an empty source verification backup (0 custom overrides saved yet).",
+    });
+  }
+
+  async function handleSelectImportFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setFeedback(null);
+    setPendingImport(null);
+    try {
+      const text = await file.text();
+      const parsed = parseSourceGovernanceBackup(text);
+      if (parsed.overrides.length === 0 && parsed.skipped.length === 0) {
+        setFeedback({ kind: "err", text: "The selected JSON file contains 0 overrides." });
+        return;
+      }
+      setImportMode("merge");
+      setPendingImport({ fileName: file.name, parsed });
+    } catch (err) {
+      setFeedback({
+        kind: "err",
+        text: err instanceof Error ? err.message : "Could not read backup file.",
+      });
+    }
+  }
+
+  const importPreviewCounts = useMemo(() => {
+    if (!pendingImport) return null;
+    const existingBySlug = new Map(
+      localOverrides.map((o) => [normalizeSlugClient(o.slug), o]),
+    );
+    const incomingSlugs = new Set(pendingImport.parsed.overrides.map((o) => o.slug));
+    let toAdd = 0;
+    let toUpdate = 0;
+    let unchanged = 0;
+    for (const ov of pendingImport.parsed.overrides) {
+      const prev = existingBySlug.get(ov.slug);
+      if (!prev) toAdd += 1;
+      else if (
+        prev.review_status !== ov.review_status ||
+        (prev.display_name ?? "") !== (ov.display_name ?? "") ||
+        (prev.license_terms ?? "") !== (ov.license_terms ?? "") ||
+        (prev.independence_group ?? "") !== (ov.independence_group ?? "") ||
+        (prev.editorial_note ?? "") !== (ov.editorial_note ?? "")
+      ) {
+        toUpdate += 1;
+      } else {
+        unchanged += 1;
+      }
+    }
+    const toRemove =
+      importMode === "replace"
+        ? [...existingBySlug.keys()].filter((slug) => !incomingSlugs.has(slug))
+        : [];
+    return { toAdd, toUpdate, unchanged, toRemove };
+  }, [pendingImport, localOverrides, importMode]);
+
+  async function applyPendingImport() {
+    if (!pendingImport) return;
+    setImporting(true);
+    setFeedback(null);
+    try {
+      const incoming = pendingImport.parsed.overrides;
+      const incomingSlugs = new Set(incoming.map((o) => o.slug));
+      const existingSlugs = localOverrides.map((o) => normalizeSlugClient(o.slug));
+      const toRemove =
+        importMode === "replace"
+          ? existingSlugs.filter((slug) => !incomingSlugs.has(slug))
+          : [];
+
+      let latestServerOverrides: SourceGovernanceOverride[] | null = null;
+      const stamp = new Date().toISOString();
+
+      for (const slug of toRemove) {
+        if (user) {
+          await deleteSourceGovernanceOverrideDoc(user.uid, slug);
+        } else {
+          const res = await fetch(`/api/signals/governance/${encodeURIComponent(slug)}`, {
+            method: "DELETE",
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(
+              (data as { error?: string }).error || `Failed to remove "${slug}".`,
+            );
+          }
+          if (Array.isArray((data as { overrides?: SourceGovernanceOverride[] }).overrides)) {
+            latestServerOverrides = (data as { overrides: SourceGovernanceOverride[] }).overrides;
+          }
+        }
+      }
+
+      const stampedIncoming = incoming.map((ov) => ({
+        ...ov,
+        verified_at: ov.verified_at || stamp,
+      }));
+
+      for (const ov of stampedIncoming) {
+        if (user) {
+          await saveSourceGovernanceOverrideDoc(user.uid, ov);
+        } else {
+          const res = await fetch(`/api/signals/governance/${encodeURIComponent(ov.slug)}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(ov),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(
+              (data as { error?: string }).error || `Failed to import "${ov.slug}".`,
+            );
+          }
+          if (Array.isArray((data as { overrides?: SourceGovernanceOverride[] }).overrides)) {
+            latestServerOverrides = (data as { overrides: SourceGovernanceOverride[] }).overrides;
+          }
+        }
+      }
+
+      if (user) {
+        setLocalOverrides((prev) => {
+          const kept =
+            importMode === "replace"
+              ? []
+              : prev.filter((o) => !incomingSlugs.has(normalizeSlugClient(o.slug)));
+          return [...kept, ...stampedIncoming].sort((a, b) => a.slug.localeCompare(b.slug));
+        });
+      } else if (latestServerOverrides) {
+        setLocalOverrides(latestServerOverrides);
+      }
+
+      const skipNote =
+        pendingImport.parsed.skipped.length > 0
+          ? ` (${pendingImport.parsed.skipped.length} invalid row(s) skipped)`
+          : "";
+      const removeNote = toRemove.length > 0 ? `, removed ${toRemove.length}` : "";
+      setFeedback({
+        kind: "ok",
+        text: `Imported ${stampedIncoming.length} source verification(s) (${importMode}${removeNote})${skipNote}.`,
+      });
+      setPendingImport(null);
+      setDrafts({});
+      await onRefresh();
+    } catch (err) {
+      setFeedback({
+        kind: "err",
+        text: err instanceof Error ? err.message : "Failed to import source verifications.",
+      });
+    } finally {
+      setImporting(false);
+    }
+  }
+
   const exceedsCap = unverifiedStats.sharePct > 25;
 
   return (
@@ -530,6 +682,104 @@ export function SourceGovernancePanel({
               }`}
             >
               {feedback.text}
+            </div>
+          )}
+
+          {/* Export / Import source verification overrides */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 py-2.5 text-xs">
+            <div className="text-slate-600">
+              <strong className="text-[#102a43]">Verification backup:</strong>{" "}
+              {unverifiedStats.overriddenCount} saved override(s). Export or import your source
+              verifications as portable JSON.
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleExportVerifications}
+                className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:border-teal-600 hover:text-teal-800"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export JSON
+              </button>
+              <button
+                type="button"
+                disabled={importing}
+                onClick={() => importInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded border border-teal-300 bg-teal-50 px-2.5 py-1.5 text-[11px] font-semibold text-teal-900 hover:bg-teal-100 disabled:opacity-50"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Import JSON
+              </button>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => void handleSelectImportFile(e)}
+              />
+            </div>
+          </div>
+
+          {pendingImport && importPreviewCounts && (
+            <div className="space-y-2.5 rounded-md border border-teal-300 bg-teal-50/60 p-3 text-xs text-slate-800">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div className="font-semibold text-[#102a43]">
+                    Ready to import from <span className="font-mono">{pendingImport.fileName}</span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-700">
+                    {pendingImport.parsed.overrides.length} valid override(s):{" "}
+                    <strong>{importPreviewCounts.toAdd}</strong> new ·{" "}
+                    <strong>{importPreviewCounts.toUpdate}</strong> updated ·{" "}
+                    <strong>{importPreviewCounts.unchanged}</strong> unchanged
+                    {importPreviewCounts.toRemove.length > 0 && (
+                      <>
+                        {" "}
+                        · <strong className="text-rose-800">{importPreviewCounts.toRemove.length}</strong>{" "}
+                        existing removed
+                      </>
+                    )}
+                    .
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <select
+                    aria-label="Import mode"
+                    value={importMode}
+                    onChange={(e) => setImportMode(e.target.value as "merge" | "replace")}
+                    className="rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
+                  >
+                    <option value="merge">Merge (keep existing)</option>
+                    <option value="replace">Replace all overrides</option>
+                  </select>
+                  <button
+                    type="button"
+                    disabled={importing || pendingImport.parsed.overrides.length === 0}
+                    onClick={() => void applyPendingImport()}
+                    className="rounded bg-teal-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                  >
+                    {importing ? "Importing…" : "Apply import"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={importing}
+                    onClick={() => setPendingImport(null)}
+                    className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] text-slate-700 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+              {pendingImport.parsed.skipped.length > 0 && (
+                <div className="rounded border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+                  <strong>{pendingImport.parsed.skipped.length} entry(s) skipped:</strong>{" "}
+                  {pendingImport.parsed.skipped
+                    .slice(0, 3)
+                    .map((s) => `#${s.index + 1}: ${s.reason}`)
+                    .join(" · ")}
+                  {pendingImport.parsed.skipped.length > 3 ? " …" : ""}
+                </div>
+              )}
             </div>
           )}
 

@@ -481,6 +481,7 @@ export function computeTrajectoryUncertaintySummary(
 
 export interface ReportConfig {
   reportMode: import("./reportPresets").ReportMode;
+  periodEndDate?: string;
   includeSignalPhaseSpace?:boolean; includeSimulationLab?:boolean; includeTimeSeriesResearch?:boolean;
   includeControlledStressTests?:boolean; includeMultiAsiTopology?:boolean; includeCollisionDiagnostics?:boolean;
   title: string;

@@ -691,9 +691,13 @@ import {PARAMETER_LABELS,getParameterLabel,getParameterShortLabel,formatParamete
 import {createBaseParameters} from "../../server/parameterEngine.ts";
 test("each audience preset selects only its intended analytical sections",()=>{
  const modes:Record<ReportMode,string[]>={
- executive_brief:[],counterfactual_stress_test:["includeControlledStressTests"],
+ executive_brief:[],
+ weekly_brief:["includeTimeSeriesResearch"],
+ monthly_brief:["includeSignalPhaseSpace","includeTimeSeriesResearch","includeCollisionDiagnostics"],
+ counterfactual_stress_test:["includeControlledStressTests"],
  signal_intelligence_digest:["includeSignalPhaseSpace","includeTimeSeriesResearch"],
- validation_sensitivity_report:["includeSimulationLab","includeCollisionDiagnostics"],deep_dive:Object.keys(extras)
+ validation_sensitivity_report:["includeSimulationLab","includeCollisionDiagnostics"],
+ deep_dive:Object.keys(extras)
  };
  for(const mode of Object.keys(modes) as ReportMode[]){
  const config=resolveReportPreset(mode);

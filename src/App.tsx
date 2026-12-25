@@ -850,6 +850,7 @@ export function App() {
               experiments={experiments}
               feeds={feeds}
               scenarios={scenarios}
+              signals={signals}
               initialData={reportData}
               loadError={reportError}
               customPhaseSpace={customPhaseSpace}

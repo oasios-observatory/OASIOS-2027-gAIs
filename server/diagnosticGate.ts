@@ -12,6 +12,7 @@ import type {
   PublicationState,
   ScenarioRecord,
   ScenarioSignalLink,
+  SemanticWarningDetail,
   SignalRecord,
   ValidationRecord,
 } from "./types.ts";
@@ -411,9 +412,23 @@ export function evaluateDiagnosticGate(input: {
     }
   }
 
+  const scenarioTitleById = new Map(scenarios.map((sc) => [sc.id, sc.title]));
+  const semanticWarningDetails: SemanticWarningDetail[] = [];
+
   for (const vr of latestValidationByScenarioStage.values()) {
     if (vr.validation_stage === "semantic" && validatedSet.has(vr.scenario_id)) {
       semanticWarningsOnValidated += vr.warnings.length;
+      for (const w of vr.warnings) {
+        semanticWarningDetails.push({
+          scenario_id: vr.scenario_id,
+          scenario_title: scenarioTitleById.get(vr.scenario_id) ?? vr.scenario_id,
+          code: w.code,
+          field_path: w.path ?? "",
+          message: w.message,
+          severity: w.severity,
+          correction_iteration: vr.correction_iteration,
+        });
+      }
     } else if (validatedSet.has(vr.scenario_id)) {
       nonSemanticWarningsOnValidated += vr.warnings.length;
     }
@@ -880,6 +895,7 @@ export function evaluateDiagnosticGate(input: {
     colliding_pairs: pairs.sort((a, b) => b.max_similarity - a.max_similarity),
     colliding_pairs_total: totalObservedPairs,
     colliding_pairs_truncated: totalObservedPairs > pairs.length,
+    semantic_warning_details: semanticWarningDetails,
     similarity_algorithm_version: "quantity-jaccard-v2",
     ...(lineage.size
       ? {
