@@ -1,4 +1,5 @@
 import { experimentManifest } from "../../src/utils/researchIntegrity.ts";
+import { APP_REVISION, ENGINE_COMPAT_VERSION } from "../../src/constants/version.ts";
 import type express from "express";
 import {
   ControlledValidationError,
@@ -35,6 +36,8 @@ export function registerExperimentsAndScenariosRoutes(
     res.json({
       status: "ok",
       service: "oasios-observatory",
+      revision: APP_REVISION,
+      engine_version: ENGINE_COMPAT_VERSION,
       counts: {
         experiments: store.experiments.size,
         parameter_sets: store.parameterSets.size,

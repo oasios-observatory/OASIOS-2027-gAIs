@@ -10,6 +10,23 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
 
+function readVersionInfo() {
+  const versionPath = path.join(ROOT_DIR, "src", "constants", "version.ts");
+  try {
+    const raw = fs.readFileSync(versionPath, "utf-8");
+    const rev = raw.match(/export const APP_REVISION\s*=\s*"([^"]+)"/)?.[1];
+    const eng = raw.match(/export const ENGINE_COMPAT_VERSION\s*=\s*"([^"]+)"/)?.[1];
+    return {
+      revision: rev || "1.0.0-rc.1",
+      engine: eng || "0.9.0",
+    };
+  } catch {
+    return { revision: "1.0.0-rc.1", engine: "0.9.0" };
+  }
+}
+
+const VERSION = readVersionInfo();
+
 const c = {
   reset: "\x1b[0m",
   bold: "\x1b[1m",
@@ -79,8 +96,9 @@ function printEmbeddedGuide(port, model) {
 
   console.log(`
 ${c.bold}====================================================================${c.reset}
-${c.bold}  OASIOS Observatory — Embedded Local Setup & Run Instructions${c.reset}
+${c.bold}  OASIOS Observatory v${VERSION.revision} (engine ${VERSION.engine}) — Local Setup & Run Guide${c.reset}
 ${c.bold}====================================================================${c.reset}
+  App Revision  : v${VERSION.revision} (package.json stays ${VERSION.engine} for reference fingerprints)
   Detected OS   : ${osLabel} (${os.arch()})
   Workspace     : ${ROOT_DIR}
   Configured URL: http://localhost:${port}
@@ -398,7 +416,7 @@ async function main() {
   const targetModel = opts.model || defaultModel;
 
   if (opts.help) {
-    console.log(`OASIOS Observatory — Cross-Platform Installer & Doctor
+    console.log(`OASIOS Observatory v${VERSION.revision} (engine ${VERSION.engine}) — Cross-Platform Installer & Doctor
 
 Usage:
   node scripts/install.mjs [OPTIONS]
@@ -424,7 +442,7 @@ Options:
     return;
   }
 
-  info("Starting OASIOS Observatory cross-platform local setup...");
+  info(`Starting OASIOS Observatory v${VERSION.revision} (engine ${VERSION.engine}) cross-platform local setup...`);
 
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major < 22 || (major === 22 && minor < 18)) {

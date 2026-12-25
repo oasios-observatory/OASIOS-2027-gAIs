@@ -3,6 +3,7 @@ import dns from "node:dns/promises";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
+import { APP_REVISION } from "../src/constants/version.ts";
 
 export type FeedConnectorKind =
   | "arxiv"
@@ -485,7 +486,7 @@ const MAX_REDIRECTS = 5;
 export const DEFAULT_FEED_SYNC_CONCURRENCY = 3;
 export const MAX_EXCERPT_LENGTH = 480;
 export const FEED_USER_AGENT =
-  "OASIOS-Observatory/1.0.0-rc.1 (RSS/Atom Metadata Reader; excerpt-only; respects robots.txt)";
+  `OASIOS-Observatory/${APP_REVISION} (RSS/Atom Metadata Reader; excerpt-only; respects robots.txt)`;
 
 interface CachedRobots {
   fetchedAt: number;

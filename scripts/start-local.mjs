@@ -7,6 +7,23 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
 
+function readVersionInfo() {
+  const versionPath = path.join(ROOT_DIR, "src", "constants", "version.ts");
+  try {
+    const raw = fs.readFileSync(versionPath, "utf-8");
+    const rev = raw.match(/export const APP_REVISION\s*=\s*"([^"]+)"/)?.[1];
+    const eng = raw.match(/export const ENGINE_COMPAT_VERSION\s*=\s*"([^"]+)"/)?.[1];
+    return {
+      revision: rev || "1.0.0-rc.1",
+      engine: eng || "0.9.0",
+    };
+  } catch {
+    return { revision: "1.0.0-rc.1", engine: "0.9.0" };
+  }
+}
+
+const VERSION = readVersionInfo();
+
 function parseArgs(argv) {
   const opts = {
     mode: "prod",
@@ -56,7 +73,7 @@ function loadDotEnv(envPath) {
 }
 
 function printHelp() {
-  console.log(`OASIOS Observatory — Cross-Platform Local Runner
+  console.log(`OASIOS Observatory v${VERSION.revision} (engine ${VERSION.engine}) — Cross-Platform Local Runner
 
 Usage:
   node scripts/start-local.mjs [OPTIONS]

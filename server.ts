@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { createApiRouter } from "./server/routes.ts";
+import { APP_REVISION, ENGINE_COMPAT_VERSION } from "./src/constants/version.ts";
 
 export function loadDotEnvFile(envPath = path.resolve(process.cwd(), ".env")): void {
   if (!fs.existsSync(envPath)) return;
@@ -307,7 +308,7 @@ export function startServer(): void {
 
   const server = app.listen(port, host, () => {
     console.log(
-      `OASIOS Observatory listening on http://${host === "0.0.0.0" ? "localhost" : host}:${port} (http://${host}:${port}, mode=${isProd ? "prod" : "dev"})`
+      `OASIOS Observatory v${APP_REVISION} (engine ${ENGINE_COMPAT_VERSION}) listening on http://${host === "0.0.0.0" ? "localhost" : host}:${port} (http://${host}:${port}, mode=${isProd ? "prod" : "dev"})`
     );
   });
 
