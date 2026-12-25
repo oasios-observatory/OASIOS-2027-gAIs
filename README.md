@@ -1,4 +1,10 @@
 # OASIOS Observatory
+[Milestone 0.9.7 · Reproducibility, reporting, methods & documentation index](docs/README.md) · [Methods & Limitations](docs/methods-and-limitations.md) · [Changelog](CHANGELOG.md)
+
+[Milestone 0.9.6 · Visual system, density modes and accessibility](docs/visual-system.md)
+
+[Milestone 0.9.5 · Research workflow, unified search and guided paths](docs/workflow-guide.md)
+
 [Milestone 0.9.4 · Prospective registry, forecast evaluation and multilingual audit](docs/evaluation-0.9.4.md)
 
 [Milestone 0.9.3 · Research methods and parameter audit](docs/methodology-0.9.3.md)

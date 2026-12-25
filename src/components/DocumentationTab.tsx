@@ -2,6 +2,7 @@ import { MethodologyPanel } from "./MethodologyPanel";
 import {IntelligenceGuide,guideKeywords} from "./IntelligenceGuide";
 import {getParameterLabel,parameterMeta} from "../utils/parameterLabels";
 import { guides, routeHref, workspaceMenus as workflows, subGuides } from "../utils/workflow";
+import { APP_REVISION, ENGINE_COMPAT_VERSION } from "../constants/version";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
@@ -429,16 +430,17 @@ export function DocumentationTab({
       <header className="rounded-xl bg-[#102a43] p-6 text-white shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
-            <div className="text-[11px] font-semibold uppercase tracking-widest text-teal-300">
-              OASIOS Observatory · Milestone 0.9.4 (Engine 0.9.0)
+            <div className="text-xs font-semibold uppercase tracking-widest text-teal-300">
+              OASIOS Observatory · Revision {APP_REVISION} (Engine {ENGINE_COMPAT_VERSION})
             </div>
             <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">
               Documentation &amp; Pipeline Guides
             </h1>
             <p className="mt-2 text-xs leading-relaxed text-slate-200 sm:text-sm">
-              Updated instructions for all six workspaces, culprit-first Gate &amp; Collisions
-              diagnostics, the 5-step Global Signal Intelligence pipeline with the offline Global
-              Atlas, Source Governance JSON backup, and 0.9.4 reproducibility tools.
+              Updated instructions for all six workspaces (20 views, 7 PDF modes), the 0.9.6 visual
+              system &amp; density controls, 0.9.5 guided paths &amp; unified search, culprit-first
+              Gate &amp; Collisions, the offline Global Atlas, Source Governance JSON backup, and
+              0.9.4 reproducibility tools.
             </p>
           </div>
           <div className="flex flex-wrap gap-2 text-xs font-semibold">
@@ -532,12 +534,12 @@ export function DocumentationTab({
             <div className="font-semibold text-slate-900">Quick Version Metadata</div>
             <dl className="mt-2 space-y-1.5 font-mono text-[11px]">
               <div className="flex justify-between gap-2">
-                <dt className="text-slate-500">Milestone</dt>
-                <dd className="text-slate-900 font-semibold">0.9.4</dd>
+                <dt className="text-slate-600">Revision</dt>
+                <dd className="text-slate-900 font-semibold">{APP_REVISION}</dd>
               </div>
               <div className="flex justify-between gap-2">
-                <dt className="text-slate-500">Engine / Package</dt>
-                <dd className="text-slate-900">0.9.0 (compat)</dd>
+                <dt className="text-slate-600">Engine / Package</dt>
+                <dd className="text-slate-900">{ENGINE_COMPAT_VERSION} (compat)</dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-slate-500">Schema Version</dt>

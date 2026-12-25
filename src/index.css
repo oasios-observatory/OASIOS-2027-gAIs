@@ -1,17 +1,118 @@
 @import "tailwindcss";
 
+:root {
+  /* Semantic brand & surface tokens (WCAG 2.2 AA verified) */
+  --obs-navy: #102a43;
+  --obs-navy-deep: #0c2336;
+  --obs-teal: #087f83;
+  --obs-teal-strong: #076d70; /* 6.12:1 with white */
+  --obs-teal-hover: #095c60;
+  --obs-teal-focus: #0d9488; /* 3.74:1 on white, 3.51:1 on paper */
+  --obs-amber-focus: #d97706; /* 4.60:1 on navy */
+  --obs-amber-text: #92400e;
+  --obs-rose-text: #be123c;
+  --obs-sky-text: #0369a1;
+  --obs-paper: #f5f8fb;
+  --obs-surface: #ffffff;
+  --obs-surface-muted: #f8fafc;
+  --obs-border: #dce5ed;
+  --obs-border-strong: #94a3b8;
+  --obs-text-primary: #102a43;
+  --obs-text-secondary: #334e68; /* >= 8:1 on white */
+  --obs-text-muted: #475569; /* >= 7:1 on white */
+
+  /* Typography families with offline & multilingual fallbacks */
+  --obs-font-ui: "Plus Jakarta Sans", "Noto Sans", "Noto Sans Arabic", "Noto Sans CJK SC",
+    "Noto Sans CJK JP", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --obs-font-editorial: "Source Serif 4", "Noto Serif", Georgia, Cambria, "Times New Roman", serif;
+  --obs-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Scalable typographic roles (rem) */
+  --obs-text-page: 1.875rem; /* 30 px */
+  --obs-text-section: 1.375rem; /* 22 px */
+  --obs-text-panel: 1.0625rem; /* 17 px */
+  --obs-text-body: 0.9375rem; /* 15 px */
+  --obs-text-table: 0.8125rem; /* 13 px */
+  --obs-text-meta: 0.75rem; /* 12 px */
+
+  /* Radii & elevation */
+  --obs-radius-card: 0.875rem;
+  --obs-radius-control: 0.55rem;
+  --obs-shadow-card: 0 2px 4px rgba(16, 42, 67, 0.04);
+
+  /* Density defaults (comfortable) */
+  --obs-card-pad: 1.25rem;
+  --obs-table-py: 0.625rem;
+  --obs-table-px: 0.75rem;
+  --obs-control-min-h: 2.5rem; /* 40 px */
+}
+
+html[data-density="compact"] {
+  --obs-card-pad: 0.875rem;
+  --obs-table-py: 0.375rem;
+  --obs-table-px: 0.5rem;
+  --obs-control-min-h: 2rem; /* 32 px — stays well above WCAG 2.2 AA 24×24 minimum */
+}
+
 @layer base {
   body {
-    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--obs-font-ui);
+    font-size: var(--obs-text-body);
   }
 
-  code, pre, .font-mono {
-    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--obs-font-mono);
+  }
+
+  /* Ensure focused elements are not obscured under sticky toolbars (WCAG 2.4.11) */
+  :is(a, button, input, select, textarea, summary, [tabindex], [id]) {
+    scroll-margin-top: 5rem;
   }
 }
 
 .font-editorial {
-  font-family: "Source Serif 4", Georgia, Cambria, "Times New Roman", serif;
+  font-family: var(--obs-font-editorial);
+}
+
+.obs-page-heading {
+  font-size: clamp(1.75rem, 2.5vw, var(--obs-text-page));
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  color: var(--obs-navy);
+}
+
+.obs-section-heading {
+  font-size: clamp(1.25rem, 1.8vw, var(--obs-text-section));
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--obs-navy);
+}
+
+.obs-panel-heading {
+  font-size: var(--obs-text-panel);
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--obs-navy);
+}
+
+.obs-meta {
+  font-size: var(--obs-text-meta);
+  line-height: 1.45;
+  color: var(--obs-text-muted);
+}
+
+.obs-scroll-region {
+  overflow: auto;
+  max-width: 100%;
+  border-radius: 0.5rem;
+}
+
+.obs-scroll-region:focus-visible {
+  outline: 3px solid var(--obs-teal-focus);
+  outline-offset: 2px;
 }
 
 @media print {
@@ -43,41 +144,126 @@
 }
 
 @media screen {
-  :root {
-    --obs-navy: #102a43;
-    --obs-teal: #087f83;
-    --obs-paper: #f5f8fb;
+  body {
+    color: var(--obs-text-primary);
+    background: var(--obs-paper);
   }
-  body {color: var(--obs-navy); background:var(--obs-paper);}
-  :is(button,a,select,input,textarea,summary,[tabindex]):focus-visible {
-    outline: 3px solid #0d9488;
+
+  :is(button, a, select, input, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--obs-teal-focus);
     outline-offset: 3px;
   }
-  header :where(a,button):focus-visible {outline-color:#d97706}
-  button:enabled,select:enabled,summary {cursor:pointer}
-  button:disabled {cursor:not-allowed}
-  .obs-card {overflow-wrap:break-word;}
-  #main-workspace :where(h2,h3,h4) {text-wrap:balance}
-  #main-workspace :where(table) {font-variant-numeric:tabular-nums}
-  #main-workspace :where(pre,code) {overflow-wrap:normal}
+
+  header :where(a, button):focus-visible {
+    outline-color: var(--obs-amber-focus);
+  }
+
+  button:enabled,
+  select:enabled,
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
   .obs-card {
-    background: white;
-    border:1px solid #dce5ed;
-    border-radius:14px;
-    box-shadow:0 2px 4px #102a4305;
+    background: var(--obs-surface);
+    border: 1px solid var(--obs-border);
+    border-radius: var(--obs-radius-card);
+    box-shadow: var(--obs-shadow-card);
+    overflow-wrap: break-word;
   }
-  .obs-primary,.obs-secondary {
-    display:inline-flex; align-items:center; justify-content:center;
-    gap:.5rem; border-radius:.55rem; padding:.6rem .9rem;
-    font-size:.8125rem; font-weight:600;
-    min-height:40px;
+
+  .obs-card-pad {
+    padding: var(--obs-card-pad);
   }
-  .obs-primary {background:#076d70;color:white;border:1px solid #076d70}
-  .obs-primary:hover {background:#095c60}
-  .obs-secondary {background:white;color:var(--obs-navy);border:1px solid #cedae4}
-  .obs-secondary:hover {border-color:var(--obs-teal);color:#086466}
-  :is(.obs-primary,.obs-secondary):disabled {opacity:.5}
-  @media (prefers-reduced-motion:reduce) {
-    *,*::before,*::after {scroll-behavior:auto!important;transition-duration:0s!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+
+  #main-workspace :where(h2, h3, h4) {
+    text-wrap: balance;
+  }
+
+  #main-workspace :where(table) {
+    font-variant-numeric: tabular-nums;
+  }
+
+  #main-workspace :where(table.obs-density-table th, table.obs-density-table td) {
+    padding: var(--obs-table-py) var(--obs-table-px);
+  }
+
+  #main-workspace :where(pre, code) {
+    overflow-wrap: normal;
+  }
+
+  .obs-primary,
+  .obs-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--obs-radius-control);
+    padding: 0.5rem 0.9rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    min-height: var(--obs-control-min-h);
+  }
+
+  .obs-primary {
+    background: var(--obs-teal-strong);
+    color: #ffffff;
+    border: 1px solid var(--obs-teal-strong);
+  }
+
+  .obs-primary:hover {
+    background: var(--obs-teal-hover);
+  }
+
+  .obs-secondary {
+    background: var(--obs-surface);
+    color: var(--obs-navy);
+    border: 1px solid #cedae4;
+  }
+
+  .obs-secondary:hover {
+    border-color: var(--obs-teal);
+    color: #086466;
+  }
+
+  :is(.obs-primary, .obs-secondary):disabled {
+    opacity: 0.55;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      transition-duration: 0s !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .obs-card,
+    .obs-primary,
+    .obs-secondary,
+    dialog {
+      border: 1px solid CanvasText !important;
+      box-shadow: none !important;
+    }
+
+    :is(button, a, select, input, textarea, summary, [tabindex]):focus-visible {
+      outline: 3px solid Highlight !important;
+      outline-offset: 2px !important;
+    }
+
+    [aria-current="true"],
+    [aria-current="page"],
+    [aria-pressed="true"] {
+      border-bottom: 3px solid Highlight !important;
+      forced-color-adjust: auto;
+    }
   }
 }

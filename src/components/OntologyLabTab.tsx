@@ -25,6 +25,7 @@ import {
   type ParameterImpactClass,
 } from "../utils/ontologyGraph";
 import { routeHref } from "../utils/workflow";
+import { ObsScrollRegion } from "./ui/ObservatoryPrimitives";
 
 interface OntologyLabTabProps {
   scenarios: ScenarioItem[];
@@ -1412,9 +1413,9 @@ export function OntologyLabTab({ scenarios }: OntologyLabTabProps) {
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        <ObsScrollRegion label="Ontology reference table">
           {referenceTab === "parameters" && (
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="obs-density-table w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <th className="py-2.5 px-3 font-semibold">Parameter</th>
@@ -1568,7 +1569,7 @@ export function OntologyLabTab({ scenarios }: OntologyLabTabProps) {
                       </td>
                       <td className="py-2.5 px-3 text-right whitespace-nowrap tabular-nums">
                         {empiricalScenarioCount === 0 ? (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-slate-600" aria-label="Unavailable">—</span>
                         ) : (
                           <span className="font-medium text-[#102a43]">
                             {stats?.count ?? 0}/{empiricalScenarioCount} ({stats?.sharePct ?? 0}%)
@@ -1581,7 +1582,7 @@ export function OntologyLabTab({ scenarios }: OntologyLabTabProps) {
               </tbody>
             </table>
           )}
-        </div>
+        </ObsScrollRegion>
       </div>
     </div>
   );

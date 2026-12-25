@@ -1,0 +1,621 @@
+OASIOS Observatory — Roadmap to version 1.0
+Proposed release theme: Research integrity, reproducibility and usability
+
+I recommend making OASIOS 1.0 the first stable research release of the observatory. The priority should be consolidating the scientific methodology, technical architecture and research experience developed through versions 0.1–0.9, while preserving the project's exploratory character.
+
+The existing platform already has considerable analytical breadth. Its greatest opportunity now is to make research results easier to understand, interrogate, reproduce and independently evaluate.
+
+No implementation changes have been made.
+
+1. Baseline assessment
+Workspace and recovery
+I identified an important distinction between the available workspaces.
+
+Workspace	Version	Assessment
+Coding-session-2026-12-24-2	0.3.0	Earlier committed baseline
+OASIOS-coding-session-24.12	0.9.0	Correct continuation point
+OASIOS-migration-20261224-110826	Migration archive	Recovery material
+The original 0.9.0 workspace contains substantial pending modifications and untracked research components. Its Git status matches the migration inventory. A clean checkout of the current Git commit alone would lose important developments.
+
+I used the original 0.9.0 workspace for this assessment.
+
+Verification completed
+I reviewed the handover, README, migration instructions, research documentation, implementation samples and existing research reports.
+
+I also independently executed two reproducibility checks.
+
+Check	Result
+Migration inventory against original Git status	Passed
+Synthetic development benchmark verification	Passed
+Reference robustness study reproduction	Passed
+Previous automated test suite	233 passed, according to handover
+Independent human validation	Outstanding
+Prospective forecast evaluation	No eligible seed records
+Complete migration and browser data verification	Outstanding
+I have not rerun the entire test suite, verified the archive checksums, or performed a live visual and browser audit during this planning review.
+
+2. Research and implementation assessment
+Existing strengths
+OASIOS has developed into a substantial independent research environment.
+
+Deterministic, seeded scenario generation.
+Evidence-based, speculative, genetic and controlled experiments.
+Multi-ASI interaction modelling.
+Thirty-dimensional parameter representation.
+Multilingual signal discovery across twenty languages.
+Evidence provenance and polarity-aware parameter influence.
+Temporal trajectories and uncertainty analysis.
+Controlled counterfactual experiments.
+Morris screening and Jansen sensitivity analysis.
+Structural model alternatives and coefficient robustness testing.
+Research manifests, portable packages and offline replay.
+Optional SQLite research archives.
+Historical backtesting and reviewer adjudication.
+Local-first operation with optional external services.
+These capabilities should form the protected functional baseline for 1.0.
+
+Principal weaknesses
+Area	Current limitation	Priority
+Research validity	Independent empirical validation remains incomplete	Critical
+Forecast evaluation	Historical timestamps cannot fully establish preregistration integrity	Critical
+Reproducibility	Some replay components depend on saved snapshots and matching engine versions	Critical
+Data preservation	Research records span several independent storage systems	Critical
+Documentation	Historical instructions and current implementation occasionally disagree	High
+Architecture	Several large modules combine multiple responsibilities	High
+Model interpretation	Model-derived indices could be mistaken for empirical probabilities	High
+Usability	Extensive functionality creates significant cognitive load	High
+Visual consistency	Dense component-level styling and small typography require consolidation	High
+External integrations	Availability and quality depend on optional services	Medium
+Specific findings
+1. Independent evaluation is still the largest research gap.
+
+The current synthetic development release contains 40 constructed examples across 20 languages, with zero human reviewer pairs. The separate 160-example dictionary exercise demonstrates internal consistency.
+
+Neither establishes real-world multilingual retrieval accuracy.
+
+2. Prospective forecasting has the right foundation but insufficient evidence.
+
+The seed backtest excludes all four available records. Its Brier score and skill correctly remain undefined.
+
+The current implementation uses updated_at as a proxy for resolution time. A stronger prospective system should preserve immutable registration and resolution histories.
+
+3. Structural robustness deserves greater visibility.
+
+The existing robustness study identifies threshold sensitivity in at least two canonical presets, Maximum Acceleration and Governance Breakdown.
+
+These findings are scientifically valuable and should be visible wherever affected scenarios are interpreted.
+
+4. Reproducibility has several distinct levels.
+
+The research package implementation can regenerate certain deterministic narratives, reproduce computational outputs and preserve other narratives as snapshots.
+
+Version 1.0 should make these distinctions explicit throughout the interface and exported reports.
+
+5. Documentation has accumulated historical inconsistencies.
+
+Examples include older version references, conflicting test counts, lockfile instructions and recommendations for functionality subsequently implemented.
+
+6. Visual density needs systematic attention.
+
+The component source contains hundreds of explicit 9–11 px typography declarations. This warrants an accessibility and readability review, particularly for research tables, explanatory text and controls.
+
+3. Proposed OASIOS 1.0 development programme
+I propose eight incremental milestones, each independently testable and reversible.
+
+Milestone	Focus	Priority
+0.9.1	Preservation and baseline stabilization	Essential
+0.9.2	Technical architecture and reliability	Essential
+0.9.3	Research methodology and transparency	Essential
+0.9.4	Empirical validation and prospective evaluation	Essential
+0.9.5	Research workflow and usability	Essential
+0.9.6	Visual system and accessibility	Essential
+0.9.7	Reproducibility, reporting and documentation	Essential
+1.0.0 RC → 1.0.0	Independent audit and release stabilization	Essential
+4. Milestone 0.9.1 — Preservation and baseline stabilization
+Objective: Establish a recoverable, verified foundation before modifying the application.
+
+Work programme
+Verify the migration archive checksums.
+Preserve the complete 0.9.0 source state, including untracked files.
+Establish a recoverable versioned baseline.
+Inventory research data across all storage systems.
+Record entity counts and content fingerprints.
+Preserve existing canonical reports and evaluation outputs.
+Run the complete automated verification suite.
+Capture representative interface screenshots.
+Inventory every existing route, panel and export capability.
+Resolve contradictory setup and dependency instructions.
+Storage preservation matrix
+Storage	Preservation requirement
+Server JSON database	Complete verified snapshot
+Seed database	Immutable reference copy
+Browser IndexedDB	Versioned export and restoration test
+Discovery records	Separate export including review history
+SQLite archives	Independent backup and replay verification
+Firebase	Separate inventory with automatic synchronization disabled during migration
+Research packages	Preserve original artifacts and fingerprints
+Historical reports	Retain unchanged
+Environment configuration	Preserve privately, exclude from releases
+Acceptance criteria
+All existing research records accounted for.
+Successful restoration into an isolated environment.
+No unexplained differences in research content.
+Existing reproducibility checks pass.
+Complete functional baseline documented.
+This milestone should precede all refactoring.
+
+5. Milestone 0.9.2 — Technical architecture and reliability
+Objective: Improve maintainability and operational reliability without changing research semantics.
+
+5.1 Modular architecture
+Incrementally separate responsibilities in large components.
+
+Existing area	Proposed separation
+signalEngine.ts	Classification, scoring, selection, evidence mapping
+scenarioEngine.ts	Generation, orchestration, provenance
+generateOasiosPdf.ts	Layout, typography, sections, rendering
+PdfReportTab.tsx	Configuration, preview, export controls
+Discovery.tsx	Collection, review, scoring, translation, storage
+App.tsx	Navigation, workspace state, application lifecycle
+Server routes	Domain-specific handlers and validation
+Preserve existing interfaces through compatibility adapters and regression tests.
+
+5.2 Storage reliability
+Introduce a documented storage abstraction.
+Preserve JSON as a supported portable format.
+Retain existing IndexedDB workflows.
+Strengthen atomic writes and recovery diagnostics.
+Add backup inspection and restoration previews.
+Detect incomplete or inconsistent record relationships.
+Make synchronization conflicts understandable.
+Evaluate SQLite as an optional primary backend using measured storage requirements.
+A mandatory database migration is unnecessary for 1.0.
+
+5.3 Performance
+Establish measured startup, interaction and export baselines.
+Reduce unnecessary application initialization.
+Further split large application bundles.
+Virtualize large research tables where appropriate.
+Isolate expensive computations in workers.
+Add cancellation and progress reporting for long operations.
+Test representative datasets at increasing sizes.
+5.4 Testing and security
+Expand integration and end-to-end browser testing.
+Verify Firebase rules using the emulator.
+Exercise malformed imports, interrupted writes and recovery.
+Test offline operation and unavailable external services.
+Verify privacy boundaries for research exports.
+Add continuous integration for supported Node environments.
+Audit dependency and configuration consistency.
+Acceptance criterion: Existing deterministic research outputs remain unchanged unless a separately documented methodological revision explicitly requires otherwise.
+
+6. Milestone 0.9.3 — Research methodology and transparency
+Objective: Make every important analytical result scientifically interpretable.
+
+6.1 Formal research model specification
+Create a versioned methodological reference covering:
+
+Research questions and hypotheses.
+Ontology definitions.
+Parameter definitions and admissible ranges.
+Prior assumptions.
+Sampling distributions.
+Evidence influence rules.
+Model equations.
+Coefficients and thresholds.
+Uncertainty construction.
+Validation criteria.
+Known limitations.
+Each numerical output should be traceable to its underlying definition and implementation version.
+
+6.2 Explicit epistemic classification
+Introduce consistent labels throughout the application.
+
+Classification	Meaning
+Observed	Directly recorded empirical information
+Derived	Computed from recorded observations
+Assumed	Researcher-defined premise or prior
+Simulated	Output of a computational model
+Generated	Constructed narrative or scenario content
+Forecast	Explicit prediction with a defined resolution criterion
+Evaluated	Result compared with eligible observed outcomes
+These classifications should appear in charts, detail views, comparisons and exported reports.
+
+6.3 Evidence-to-parameter transparency
+Extend the existing evidence pathway with an interactive explanation showing:
+
+Original source and collection date.
+Relevant evidence excerpt.
+Classification and ontology mapping.
+Polarity and directional interpretation.
+Source independence and reuse.
+Baseline parameter value.
+Applied influence and bounds.
+Final parameter value.
+Downstream analytical consequences.
+The bounded Bayesian log-odds mechanism should be documented as a model-based evidence-weighting procedure. Its empirical calibration remains a separate research question.
+
+6.4 Parameter contribution audit
+The existing impact mapping distinguishes 12 trajectory parameters, 12 regime or narrative parameters and six inert parameters.
+
+For 1.0:
+
+Verify these classifications experimentally.
+Publish the contribution matrix.
+Explain parameters that currently have no measurable effect.
+Distinguish computational influence from narrative influence.
+Avoid silently activating inert parameters in historical models.
+Version any future change to their mathematical role.
+6.5 Uncertainty and robustness
+Separate the presentation of:
+
+Sampling variation.
+Parameter uncertainty.
+Evidence uncertainty.
+Structural model uncertainty.
+Coefficient sensitivity.
+Narrative variation.
+Add robustness summaries to individual scenarios and comparative views where applicable.
+
+Retain the existing robustness reference study as a permanent regression fixture.
+
+7. Milestone 0.9.4 — Empirical validation and prospective evaluation
+Objective: Establish credible pathways for independent evaluation and future scientific claims.
+
+7.1 Multilingual benchmark
+Develop the proposed independently evaluated multilingual corpus.
+
+Design element	Proposed target
+Languages	20
+Documents	1,600
+Initial allocation	80 per language
+Reviewers	Two independent reviewers per document
+Adjudication	Documented disagreement resolution
+Splitting	Frozen by event and source relationships
+Evaluation	Development and held-out datasets
+The final sample allocation should be justified by expected prevalence, language availability and desired statistical precision.
+
+Include:
+
+Native-language documents.
+Relevant and irrelevant examples.
+Difficult negative examples.
+Ambiguous terminology.
+Cross-language event duplicates.
+Multiple source types.
+Historical and contemporary material.
+7.2 Evaluation metrics
+Report:
+
+Precision, recall and F1.
+Macro and micro averages.
+Per-language performance.
+Parameter-path accuracy.
+False-positive and false-negative categories.
+Inter-reviewer agreement.
+Cohen's kappa where defined.
+Confidence intervals.
+Coverage and exclusion counts.
+Preserve independent test material from iterative development.
+
+7.3 Prospective forecast registry
+Extend scorecards with an append-only registration history.
+
+Each registered forecast should preserve:
+
+Original probability.
+Registration timestamp.
+Forecast issuance date.
+Target date.
+Exact resolution criterion.
+Source availability at registration.
+Applicable ontology and model versions.
+Original content fingerprint.
+Subsequent amendments as separate records.
+Explicit outcome resolution timestamp.
+Resolution evidence and reviewer decision.
+Existing historical records must retain their original status.
+
+7.4 Forecast evaluation
+Retain existing Brier score and constant-50% comparison, adding where justified:
+
+Reliability diagrams.
+Calibration tables.
+Base-rate comparisons.
+Time-horizon breakdowns.
+Resolution coverage.
+Uncertainty intervals.
+Sensitivity to ambiguous resolutions.
+Comparisons against preregistered reference strategies.
+Display sample sizes and eligibility criteria prominently.
+
+7.5 Independent validation status
+Introduce a research status panel distinguishing:
+
+Internal software verification.
+Synthetic benchmark verification.
+Computational reproducibility.
+Independent human review.
+Held-out empirical evaluation.
+Prospective forecast evaluation.
+Important release distinction: Version 1.0 can establish a stable research platform while independent studies continue. Claims of demonstrated predictive accuracy must remain unavailable until supported by appropriate evidence.
+
+Human reviewer participation and future outcomes cannot be manufactured through software development.
+
+8. Milestone 0.9.5 — Research workflow and usability
+Objective: Make the observatory understandable to first-time researchers while retaining expert capabilities.
+
+8.1 Preserve the existing navigation
+Retain the six-workspace structure introduced in version 0.7, including existing routes and deep links.
+
+Improve orientation through:
+
+Consistent workspace headers.
+Clear descriptions of research purposes.
+Contextual next actions.
+Breadcrumbs and return links.
+Recently accessed experiments.
+Persistent filter state.
+Search across research entities.
+Keyboard navigation.
+8.2 Guided research workflows
+Provide optional guided workflows for common research activities.
+
+Workflow	Sequence
+Exploratory research	Define question → Generate → Inspect → Compare → Export
+Evidence-based research	Discover → Review → Approve evidence → Generate → Trace
+Controlled experiment	Establish baseline → Modify factor → Run → Compare
+Robustness study	Select model → Configure study → Evaluate → Interpret
+Forecast evaluation	Register → Monitor → Resolve → Score
+Reproduction	Import package → Verify → Replay → Compare
+Users should remain free to access individual tools directly.
+
+8.3 Research dashboard
+Evolve the current dashboard into a research overview containing:
+
+Active research questions.
+Recent experiments.
+Evidence awaiting review.
+Data and storage health.
+Forecasts awaiting resolution.
+Validation status.
+Recent reproducibility checks.
+Research limitations requiring attention.
+Avoid presenting activity counts as measures of scientific quality.
+
+8.4 Improved comparisons
+Introduce a unified comparison experience for:
+
+Scenarios.
+Experiments.
+Paired counterfactuals.
+Parameter configurations.
+Evidence coverage.
+Trajectory changes.
+Robustness results.
+Allow researchers to distinguish changed inputs, changed outputs and unchanged conditions.
+
+8.5 Safer operations
+Preview imports and merges.
+Explain duplicate decisions.
+Show expected changes before restoration.
+Preserve unsaved work.
+Provide actionable error recovery.
+Distinguish local, browser, cloud and archived data.
+Warn when an export excludes relevant research material.
+9. Milestone 0.9.6 — Visual consistency and accessibility
+Objective: Establish a recognizable, professional scientific observatory identity.
+
+I recommend an evolution of the existing OASIOS design, preserving its logo, editorial character and established visual identity.
+
+9.1 Design direction
+Element	Proposed treatment
+Overall character	Restrained scientific research environment
+Background	Neutral, low-glare surfaces
+Primary color	Deep navy or existing institutional equivalent
+Accent	Consistent teal or cyan
+Typography	Preserve the existing sans-serif, editorial and monospace families
+Layout	Consistent spacing and alignment
+Data presentation	High legibility and restrained decoration
+Charts	Accessible semantic colors and direct labeling
+Navigation	Stable hierarchy across workspaces
+9.2 Shared design system
+Centralize design decisions in reusable tokens and components.
+
+Typography scale.
+Spacing.
+Surface colors.
+Borders and radii.
+Focus indicators.
+Buttons and controls.
+Status indicators.
+Tables.
+Cards.
+Dialogs.
+Tooltips.
+Loading states.
+Empty states.
+Error messages.
+Chart legends.
+9.3 Typography proposal
+Usage	Proposed size
+Page heading	28–32 px
+Section heading	20–24 px
+Panel heading	16–18 px
+Body text	15–16 px
+Research tables	13–14 px
+Secondary labels	12–13 px
+Technical metadata	12–13 px
+Offer compact and comfortable density options for researchers working with large datasets.
+
+9.4 Analytical visualization
+Standardize:
+
+Axis descriptions and units.
+Decimal precision.
+Percentage conventions.
+Missing-value representation.
+Threshold annotations.
+Uncertainty bands.
+Comparison colors.
+Scenario identity across charts.
+Exported chart appearance.
+A given scenario should retain its identifying color across related visualizations.
+
+Charts should provide accessible tabular alternatives.
+
+9.5 Accessibility
+Target WCAG 2.2 AA conformance, with verification covering:
+
+Keyboard-only operation.
+Screen-reader navigation.
+Visible focus.
+Contrast.
+Color-independent interpretation.
+Reduced motion.
+Browser zoom.
+Responsive layouts.
+International character rendering.
+Test representative desktop, laptop, tablet and 390 px mobile layouts.
+
+10. Milestone 0.9.7 — Reproducibility, reporting and documentation
+Objective: Make research artifacts independently understandable and computationally verifiable.
+
+10.1 Reproduction levels
+Introduce explicit reproduction status for each experiment.
+
+Level	Meaning
+Archived	Original research outputs preserved
+Integrity verified	Stored content matches its recorded fingerprint
+Computationally replayed	Supported analytical outputs reproduced
+Deterministically regenerated	Supported generation steps reproduced from original inputs
+Independently reproduced	A separate environment or researcher reproduced the documented result
+Report the status of individual components where reproduction coverage differs.
+
+10.2 Research package enhancements
+Preserve existing package compatibility while adding optional versioned metadata.
+
+Application and engine versions.
+Source revision and working-state identifier.
+Configuration fingerprint.
+Dependency information.
+Random seeds.
+Source snapshots.
+Evidence review state.
+Model and prompt identifiers.
+Reproduction coverage.
+Known missing dependencies.
+Machine-readable verification results.
+Historical packages should continue to open without requiring destructive conversion.
+
+10.3 Reporting
+Preserve all five current PDF templates and six independent report switches.
+
+Improve consistency across:
+
+PDF reports.
+JSON packages.
+CSV exports.
+On-screen summaries.
+Technical appendices.
+Provide standardized research sections covering methods, assumptions, provenance, limitations, uncertainty and reproduction instructions.
+
+10.4 Documentation structure
+Consolidate the documentation into a coherent hierarchy.
+
+Plain text
+
+
+README.md
+SESSION_HANDOVER.md
+CHANGELOG.md
+docs/
+  getting-started/
+  research-methodology/
+  experimental-design/
+  evidence-and-discovery/
+  model-specifications/
+  validation/
+  reproducibility/
+  data-management/
+  reference/
+  limitations/
+Preserve existing documentation links through compatibility files or redirects.
+
+Create an explicit Methods and Limitations document suitable for citation in independent research publications.
+
+11. Version 1.0 release candidate — Final audit
+The release candidate should undergo a feature freeze followed by systematic verification.
+
+Proposed release acceptance matrix
+Category	Required condition
+Functional preservation	All existing supported capabilities remain available
+Research data	Verified preservation and restoration
+Determinism	Existing supported reference outputs reproduced
+Compatibility	Historical supported formats successfully imported
+Automated testing	All applicable tests pass
+TypeScript and lint	No unresolved failures
+Production build	Successful
+Offline operation	Core deterministic workflows verified
+Optional integrations	Graceful degradation verified
+Research methodology	Versioned and documented
+Empirical claims	Consistent with available evidence
+Research packages	Integrity and replay coverage verified
+Accessibility	Critical workflows independently tested
+Visual consistency	All major panels reviewed
+Reporting	All existing templates inspected
+Recovery	Isolated restoration successfully demonstrated
+Documentation	Current, consistent and complete
+Any remaining limitations should be published in the release notes.
+
+12. Non-negotiable preservation principles
+I recommend adopting the following principles throughout development.
+
+No deletion of existing research records.
+No silent recalculation of historical research outputs.
+No destructive schema migrations.
+No removal of existing functionality without explicit approval.
+No changes to historical seeds, coefficients or reference reports.
+No contamination of pooled research statistics by isolated studies.
+No mandatory cloud or LLM dependency.
+No unsupported claims of predictive accuracy.
+No automatic publication of research material.
+Every methodological change receives an identifiable version.
+Where a methodological correction changes results, preserve the original implementation for historical interpretation and document the differences.
+
+13. Recommended sequencing
+Phase	Milestones	Indicative effort
+Foundation	0.9.1	2–3 days
+Engineering	0.9.2	5–8 days
+Scientific transparency	0.9.3	5–8 days
+Evaluation infrastructure	0.9.4	5–8 days
+Research experience	0.9.5	4–6 days
+Visual consolidation	0.9.6	5–8 days
+Reproducibility and documentation	0.9.7	4–6 days
+Release audit	1.0 RC	3–5 days
+Total		33–52 engineering days
+These are preliminary planning estimates. Independent annotation, external review and prospective observation have separate timelines.
+
+14. Recommended scope boundaries
+The following developments would be valuable candidates for subsequent releases.
+
+Continuous unattended multilingual collection.
+Validated semantic retrieval and reranking.
+Geographic intelligence mapping.
+Additional simulation model families.
+Collaborative multi-researcher workspaces.
+Advanced research repository integrations.
+Large-scale distributed simulation.
+Public benchmark publication infrastructure.
+Keeping these outside the initial release scope would help stabilize the existing research environment.
+
+15. Final recommendation
+I recommend defining OASIOS 1.0 as:
+
+A stable, transparent, local-first research observatory for evidence-informed exploration, controlled experimentation, comparative analysis and reproducible investigation of possible artificial superintelligence futures.
+
+Its scientific credibility should come from the clarity of its assumptions, the traceability of its evidence, the reproducibility of its computations and the honest presentation of its limitations.
+
+The first implementation milestone should be 0.9.1 — Preservation and baseline stabilization, using the original 0.9.0 workspace and independently verifying recovery before any code refactoring.
+
+The roadmap is ready for your review. Implementation has not started.

@@ -1,13 +1,30 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Panel } from "./components/Panel";
 import { enrichSignalsForPhaseSpace } from "./utils/signalPhaseSpaceCatalog";
-import { workflows, go, useRoute } from "./utils/workflow";
+import { workflows, go, routeHref, useRoute } from "./utils/workflow";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { LogIn, X } from "lucide-react";
 import { WorkspaceHeader } from "./components/WorkspaceHeader";
 import { OverviewTab } from "./components/OverviewTab";
+import { GuidedPathBanner } from "./components/GuidedPathBanner";
 import type { DocSectionId } from "./components/DocumentationTab";
 import { auth, signInWithGoogle, signOutUser } from "./firebaseAuth";
+import {
+  loadGuidedState,
+  saveGuidedState,
+  type ActiveGuidedState,
+  type GuidedPathId,
+} from "./utils/guidedPaths";
+import {
+  destinationForView,
+  getUnsavedEntries,
+  hasUnsavedEdits,
+  nextActionForView,
+  shortPurposeForView,
+  subscribeUnsaved,
+  type PreviousContext,
+} from "./utils/researchWorkspace";
+import { ArrowLeft, ArrowRight, ChevronRight } from "lucide-react";
 
 const Comparison = lazy(() => import("./components/TrajectoryComparison"));
 const Discovery = lazy(() =>
@@ -179,6 +196,13 @@ export function App() {
   const activeTab = group === "Analyze" ? "analysis" : view;
   const setActiveTab = (tab: TabKey) => go(tab);
   const [govOpen, setGovOpen] = useState(true);
+  const [prevContext, setPrevContext] = useState<PreviousContext | null>(null);
+  const lastSeenRouteRef = useRef<PreviousContext | null>(null);
+  const [pendingActionConfirm, setPendingActionConfirm] = useState<{
+    message: string;
+    onConfirm: () => void;
+  } | null>(null);
+  const [unsavedCount, setUnsavedCount] = useState(() => getUnsavedEntries().length);
   const signalMap = query.get("view") === "signals";
   const analysisView =
     view === "analysis"
@@ -223,6 +247,66 @@ export function App() {
     import("./types").SourceGovernanceOverride[]
   >([]);
   const [schemas, setSchemas] = useState<Parameters<typeof DocumentationTab>[0]["schemas"]>(null);
+
+  const activeScope = `${user?.uid ?? "preview"}:${storageMode}`;
+  const [guidedState, setGuidedState] = useState<ActiveGuidedState | null>(() =>
+    loadGuidedState(`${auth.currentUser?.uid ?? "preview"}:${getStorageMode()}`),
+  );
+
+  useEffect(() => {
+    setGuidedState(loadGuidedState(activeScope));
+  }, [activeScope]);
+
+  const updateGuidedState = useCallback(
+    (next: ActiveGuidedState | null) => {
+      setGuidedState(next);
+      saveGuidedState(activeScope, next);
+    },
+    [activeScope],
+  );
+
+  const startGuidedPath = useCallback(
+    (pathId: GuidedPathId) => {
+      updateGuidedState({ pathId, stepIndex: 0, paused: false });
+    },
+    [updateGuidedState],
+  );
+
+  useEffect(() => {
+    const sync = () => setUnsavedCount(getUnsavedEntries().length);
+    const unsub = subscribeUnsaved(sync);
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasUnsavedEdits()) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      unsub();
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
+  }, []);
+
+  const currentHash = location.hash || "#/" + group.toLowerCase() + "/" + view;
+  useEffect(() => {
+    const dest = destinationForView(view);
+    const current: PreviousContext = {
+      view,
+      label: dest.label,
+      workspace: dest.workspace,
+      hash: currentHash,
+    };
+    const prev = lastSeenRouteRef.current;
+    if (prev && prev.hash !== current.hash) {
+      if (prev.view !== current.view) {
+        setPrevContext(prev);
+      }
+      lastSeenRouteRef.current = current;
+    } else if (!prev) {
+      lastSeenRouteRef.current = current;
+    }
+  }, [view, currentHash]);
 
   const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null);
   const [experimentFilter, setExperimentFilter] = useState<string | null>(null);
@@ -578,13 +662,125 @@ export function App() {
   };
   const focus = detailGuide && Object.hasOwn(detailMap, detailGuide) ? detailGuide : null;
 
+  const confirmIfUnsaved = (message: string, action: () => void) => {
+    if (hasUnsavedEdits()) {
+      setPendingActionConfirm({ message, onConfirm: action });
+      return;
+    }
+    action();
+  };
+
+  const currentDest = destinationForView(view);
+  const nextAction = nextActionForView(view);
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <WorkspaceHeader key={(user?.uid ?? "preview") + storageMode} view={view}
-        cloud={!!user && storageMode === "cloud"} syncing={workspaceSyncing}
+      <WorkspaceHeader
+        key={(user?.uid ?? "preview") + storageMode}
+        view={view}
+        scope={activeScope}
+        experiments={experiments}
+        scenarios={scenarios}
+        signals={signals}
+        cloud={!!user && storageMode === "cloud"}
+        syncing={workspaceSyncing}
         docs={focus ? detailMap[focus] : currentLabel ?? view}
-        openGuide={() => view==="discovery"?go("docs","guide=intelligence"):openDocs("workflow", "guide-" + (focus ?? view))} />
+        openGuide={() =>
+          view === "discovery"
+            ? go("docs", "guide=intelligence")
+            : openDocs("workflow", "guide-" + (focus ?? view))
+        }
+      />
       <main id="main-workspace" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        {pendingActionConfirm && (
+          <div
+            role="alertdialog"
+            aria-label="Unsaved edits confirmation"
+            className="no-print mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+          >
+            <span>{pendingActionConfirm.message}</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingActionConfirm(null)}
+                className="rounded border border-amber-300 bg-white px-2.5 py-1 font-medium text-amber-950 hover:bg-amber-100 cursor-pointer"
+              >
+                Keep editing
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = pendingActionConfirm.onConfirm;
+                  setPendingActionConfirm(null);
+                  fn();
+                }}
+                className="rounded bg-amber-700 px-2.5 py-1 font-medium text-white hover:bg-amber-800 cursor-pointer"
+              >
+                Continue anyway
+              </button>
+            </div>
+          </div>
+        )}
+
+        {view !== "overview" && (
+          <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              {prevContext && prevContext.view !== view && (
+                <a
+                  href={prevContext.hash}
+                  className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-700 hover:bg-slate-100 shrink-0"
+                >
+                  <ArrowLeft size={12} />
+                  Back to {prevContext.label}
+                </a>
+              )}
+              <span className="inline-flex items-center gap-1 text-slate-500">
+                {currentDest.workspace}
+                <ChevronRight size={12} />
+                <strong className="text-[#102a43]">{currentDest.label}</strong>
+              </span>
+              <span className="hidden md:inline text-slate-400">·</span>
+              <span className="hidden md:inline truncate max-w-md">
+                {shortPurposeForView(view)}
+              </span>
+              {unsavedCount > 0 && (
+                <span className="rounded bg-amber-100 border border-amber-200 px-2 py-0.5 text-[10.5px] font-medium text-amber-900">
+                  {unsavedCount} unsaved edit{unsavedCount === 1 ? "" : "s"}
+                </span>
+              )}
+            </div>
+            {nextAction.to !== view && (
+              <a
+                href={routeHref(nextAction.to, nextAction.query ?? "")}
+                className="inline-flex items-center gap-1 font-medium text-teal-800 hover:underline shrink-0"
+              >
+                Next: {nextAction.label}
+                <ArrowRight size={12} />
+              </a>
+            )}
+          </div>
+        )}
+
+        {guidedState && (
+          <GuidedPathBanner
+            state={guidedState}
+            snapshot={{
+              experiments,
+              scenarios,
+              signals,
+              hasAnalysisSuite: Boolean(analysisSuite),
+              hasForesightScorecards: foresightScorecards.length > 0,
+            }}
+            onChangeStep={(idx) =>
+              updateGuidedState({ ...guidedState, stepIndex: idx, paused: false })
+            }
+            onTogglePause={(paused) =>
+              updateGuidedState({ ...guidedState, paused })
+            }
+            onExit={() => updateGuidedState(null)}
+          />
+        )}
+
         {authReady && !user && isEphemeralPreview && (
           <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs text-teal-950">
             <div>
@@ -657,8 +853,22 @@ export function App() {
               cloudSyncBusy={cloudSyncBusy}
               pendingCloudSync={pendingCloudSync}
               onSignIn={handleSignIn}
-              onSignOut={handleSignOut}
-              onToggleStorageMode={handleToggleStorageMode}
+              onSignOut={() =>
+                new Promise<void>((resolve) => {
+                  confirmIfUnsaved(
+                    "You have unsaved edits in this workspace. Sign out anyway?",
+                    () => {
+                      void handleSignOut().finally(resolve);
+                    },
+                  );
+                })
+              }
+              onToggleStorageMode={(next) =>
+                confirmIfUnsaved(
+                  "You have unsaved edits. Switch storage mode anyway?",
+                  () => handleToggleStorageMode(next),
+                )
+              }
               onPushToCloud={handlePushToCloud}
               onPullFromCloud={handlePullFromCloud}
               experiments={experiments}
@@ -737,6 +947,13 @@ export function App() {
               scenarios={scenarios}
               signals={signals}
               validationRecords={validationRecords}
+              storageMode={storageMode}
+              pendingCloudSync={pendingCloudSync}
+              isEphemeralPreview={isEphemeralPreview}
+              workspaceError={workspaceError}
+              hasAnalysisSuite={Boolean(analysisSuite)}
+              foresightScorecardCount={foresightScorecards.length}
+              onStartGuidedPath={startGuidedPath}
               onRefresh={refreshAll}
               onSelectScenario={(id) => {
                 go("scenarios", "scenario=" + encodeURIComponent(id));

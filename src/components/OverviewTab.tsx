@@ -2,9 +2,13 @@ import { EpistemicLegend } from "./EpistemicLegend";
 import type { User } from "firebase/auth";
 import {
   Activity,
+  AlertCircle,
   CheckCircle2,
+  Clock,
+  Compass,
   Database,
   FlaskConical,
+  HardDrive,
   Radio,
   ShieldCheck,
   Layers,
@@ -15,6 +19,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { routeHref } from "../utils/workflow";
+import { GUIDED_PATHS, type GuidedPathId } from "../utils/guidedPaths";
 import { methods } from "../utils/trajectoryComparison";
 import { ScenarioLandscape } from "./ScenarioLandscape";
 import type { ParameterSetDoc } from "../services/firestoreOasios";
@@ -44,10 +49,19 @@ interface OverviewData {
 
 export function OverviewTab({
   data,
+  user,
   scenarios,
   experiments,
+  signals,
   onSelectScenario,
   onNavigate,
+  storageMode = "local",
+  pendingCloudSync = false,
+  isEphemeralPreview = false,
+  workspaceError = null,
+  hasAnalysisSuite = false,
+  foresightScorecardCount = 0,
+  onStartGuidedPath,
 }: {
   data: OverviewData | null;
   user: User | null;
@@ -61,6 +75,13 @@ export function OverviewTab({
   onNavigate: (
     tab: "experiments" | "scenarios" | "signals" | "analysis",
   ) => void;
+  storageMode?: "local" | "cloud";
+  pendingCloudSync?: boolean;
+  isEphemeralPreview?: boolean;
+  workspaceError?: string | null;
+  hasAnalysisSuite?: boolean;
+  foresightScorecardCount?: number;
+  onStartGuidedPath?: (pathId: GuidedPathId) => void;
 }) {
   if (!data) {
     return (
@@ -76,6 +97,26 @@ export function OverviewTab({
   const missing = scenarios.filter(
     (s) => !s.assembled_data.trajectory?.phases?.length,
   ).length;
+  const quarantinedSignals = signals.filter(
+    (s) => s.ontology_status === "quarantined",
+  ).length;
+  const latestSignalAt = signals.reduce<string | null>((latest, s) => {
+    const ts = s.collection_date || s.publication_date || s.created_at || null;
+    if (!ts) return latest;
+    return !latest || ts > latest ? ts : latest;
+  }, null);
+  const latestScenarioAt = scenarios.reduce<string | null>((latest, s) => {
+    const ts = s.created_at || null;
+    if (!ts) return latest;
+    return !latest || ts > latest ? ts : latest;
+  }, null);
+  const activeScopeLabel = user
+    ? storageMode === "cloud"
+      ? "Cloud-synced workspace (IndexedDB + manual Firestore)"
+      : "Local-First IndexedDB workspace"
+    : isEphemeralPreview
+      ? "Ephemeral preview workspace"
+      : "Local server JSON store";
   const cards = [
     {
       label: "Signals",
@@ -119,10 +160,10 @@ export function OverviewTab({
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-1 text-[11px] font-bold uppercase tracking-[.18em] text-teal-800">
+          <p className="mb-1 text-xs font-bold uppercase tracking-[.16em] text-teal-800">
             ASI Ontologies &amp; Scenarios Observatory
           </p>
-          <h2 className="text-3xl font-semibold tracking-tight text-[#102a43]">
+          <h2 className="obs-page-heading">
             Research overview
           </h2>
         </div>
@@ -264,6 +305,137 @@ export function OverviewTab({
           </section>
         </div>
       </div>
+      <section className="obs-card obs-card-pad">
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-[#102a43]">
+              <Clock size={17} aria-hidden="true" className="text-teal-700" />
+              Actionable queue &amp; status
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-600">
+              Source: active loaded records · Scope: {activeScopeLabel} · Latest scenario:{" "}
+              {latestScenarioAt ? latestScenarioAt.slice(0, 10) : "unavailable"} · Latest signal:{" "}
+              {latestSignalAt ? latestSignalAt.slice(0, 10) : "unavailable"}
+            </p>
+          </div>
+          <a
+            href={routeHref("storage")}
+            className="inline-flex items-center gap-1 text-xs font-medium text-teal-800 hover:underline"
+          >
+            <HardDrive size={13} />
+            Manage storage
+          </a>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 text-xs">
+          <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 space-y-1.5">
+            <div className="font-semibold text-slate-800">Open review work</div>
+            <p className="text-slate-600">
+              {blocked.length} blocked batch{blocked.length === 1 ? "" : "es"} · {missing} missing
+              trajector{missing === 1 ? "y" : "ies"} · {quarantinedSignals} quarantined signal
+              {quarantinedSignals === 1 ? "" : "s"}
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <a
+                href={routeHref(blocked.length ? "gate-collisions" : "scenarios")}
+                className="font-medium text-teal-800 underline"
+              >
+                {blocked.length ? "Open Gate & Collisions" : "Inspect scenarios"}
+              </a>
+              <a href={routeHref("governance")} className="font-medium text-teal-800 underline">
+                Governance
+              </a>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 space-y-1.5">
+            <div className="flex items-center gap-1.5 font-semibold text-amber-950">
+              <AlertCircle size={13} className="text-amber-700 shrink-0" />
+              Due forecast resolutions
+            </div>
+            <p className="text-amber-900">
+              Unavailable in browser — the append-only{" "}
+              <span className="font-mono text-[11px]">oasios-forecast-registry-v1</span> ledger is
+              CLI-only. Workspace scorecards loaded: {foresightScorecardCount}.
+            </p>
+            <a
+              href={routeHref("docs", "section=research-cli")}
+              className="inline-block font-medium text-amber-950 underline"
+            >
+              Open CLI registry guide →
+            </a>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 space-y-1.5">
+            <div className="font-semibold text-slate-800">Storage &amp; sync status</div>
+            <p className="text-slate-600">
+              {workspaceError
+                ? `Error: ${workspaceError}`
+                : pendingCloudSync
+                  ? "Local changes pending manual push to Firestore."
+                  : user && storageMode === "local"
+                    ? "Local-First IndexedDB active (no automatic Firestore sync)."
+                    : isEphemeralPreview
+                      ? "Ephemeral preview session; export JSON or sign in to persist."
+                      : "Backup status is not inferred automatically — export JSON before upgrades."}
+            </p>
+            <a href={routeHref("storage")} className="inline-block font-medium text-teal-800 underline">
+              Open Database &amp; Storage
+            </a>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 space-y-1.5">
+            <div className="font-semibold text-slate-800">Verification results</div>
+            <p className="text-slate-600">
+              {hasAnalysisSuite
+                ? "Analysis suite loaded in session. Independent human validation remains separate."
+                : "Analysis suite not yet loaded in this session (unavailable — not zero)."}
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <a href={routeHref("simulation-lab")} className="font-medium text-teal-800 underline">
+                Simulation Lab
+              </a>
+              <a href={routeHref("ontology-lab")} className="font-medium text-teal-800 underline">
+                Ontology Lab
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {onStartGuidedPath && (
+        <section className="obs-card obs-card-pad">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-[#102a43]">
+                <Compass size={17} aria-hidden="true" className="text-teal-700" />
+                Optional guided research paths
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Follow step-by-step orientation across existing tools without hiding direct expert access. Navigation never alters saved records.
+              </p>
+            </div>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {GUIDED_PATHS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onStartGuidedPath(p.id)}
+                className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-left transition hover:border-teal-500 hover:bg-teal-50/40 cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#102a43]">{p.title}</span>
+                  <span className="rounded bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                    {p.badge} · {p.steps.length} steps
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] leading-snug text-slate-600">{p.shortDesc}</p>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       <a
         href="#/output/docs?guide=intelligence"
         className="flex flex-wrap items-center gap-3 rounded-xl border border-teal-100 bg-teal-50 px-5 py-3 text-sm text-teal-950"

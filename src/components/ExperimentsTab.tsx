@@ -1,5 +1,9 @@
 import {portablePackage} from "../utils/packageEncoding";
 import { experimentManifest } from "../utils/researchIntegrity";
+import {
+  assessStoredExperimentReproductionHint,
+  buildPackageMetadata,
+} from "../utils/reproductionLevels";
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "firebase/auth";
 import { Play, Plus, RotateCcw, Trash2 } from "lucide-react";
@@ -142,7 +146,33 @@ export function ExperimentsTab({
   onInspectExperimentScenarios: (experimentId: string) => void;
 }) {
   function manifestButton(exp: ExperimentSummary) {
+    const expScenarios = scenarios.filter((s) => s.experiment_id === exp.id);
+    const missingManifestCount = expScenarios.filter(
+      (s) => !Object.hasOwn(s.assembled_data?.provenance ?? {}, "generation_manifest"),
+    ).length;
+    const deterministicTemplateCount = expScenarios.filter(
+      (s) => s.model_name === "oasios-deterministic-template-v2",
+    ).length;
+    const seededCount = expScenarios.filter(
+      (s) =>
+        s.generation_method === "speculative" &&
+        typeof s.random_seed === "number" &&
+        Number.isInteger(s.random_seed) &&
+        !s.assembled_data?.provenance?.counterfactual_branch,
+    ).length;
+    const hint = assessStoredExperimentReproductionHint({
+      scenarioCount: expScenarios.length,
+      missingManifestCount,
+      deterministicTemplateCount,
+      seededCount,
+    });
     return <div className="space-y-1">
+      <div
+        className="inline-flex items-center rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-700"
+        title={hint.detail}
+      >
+        {hint.label}
+      </div>
       {manifestDownload(exp)}
       <button type="button" className="block text-xs font-medium text-teal-800 hover:underline"
         onClick={async () => {
@@ -154,7 +184,11 @@ export function ExperimentsTab({
               });
             if(!data.scenarios.length || (data.inventory.expected_scenarios != null &&
               data.inventory.expected_scenarios !== data.scenarios.length)) throw Error("A complete, nonempty scenario inventory is required.");
-            const pkg=await portablePackage(data);
+            const metadata = buildPackageMetadata(data, {
+              workingState: "browser_export",
+              runtime: "browser",
+            });
+            const pkg=await portablePackage(data, { metadata });
             const link=document.createElement("a");
             link.href=URL.createObjectURL(new Blob([JSON.stringify(pkg,null,2)],{type:"application/json"}));
             link.download="oasios-package-"+pkg.sha256.slice(0,12)+".json";

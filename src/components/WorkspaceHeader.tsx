@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   ChartNoAxesCombined,
@@ -14,6 +14,25 @@ import {
   X,
 } from "lucide-react";
 import { destinations, routeHref, workspaceMenus } from "../utils/workflow";
+import {
+  runResearchSearch,
+  type SearchResultKind,
+} from "../utils/researchSearch";
+import {
+  loadLastWorkspaceViews,
+  saveLastWorkspaceViews,
+} from "../utils/researchWorkspace";
+import {
+  APP_REVISION_LABEL,
+  APP_REVISION_TITLE,
+} from "../constants/version";
+import {
+  applyDensityToDocument,
+  loadDensityMode,
+  saveDensityMode,
+  type DensityMode,
+} from "../utils/densityPreference";
+import type { ExperimentSummary, ScenarioItem, SignalItem } from "../types";
 
 const icons = [
   LayoutDashboard,
@@ -24,22 +43,55 @@ const icons = [
   FileText,
 ];
 
-function ViewFinder() {
+const KIND_BADGE: Record<SearchResultKind, string> = {
+  view: "bg-slate-100 text-slate-700 border-slate-200",
+  experiment: "bg-teal-50 text-teal-800 border-teal-200",
+  scenario: "bg-amber-50 text-amber-800 border-amber-200",
+  signal: "bg-sky-50 text-sky-800 border-sky-200",
+};
+
+const FILTER_TABS: Array<{ id: SearchResultKind | "all"; label: string }> = [
+  { id: "all", label: "All" },
+  { id: "view", label: "Views (20)" },
+  { id: "experiment", label: "Experiments" },
+  { id: "scenario", label: "Scenarios" },
+  { id: "signal", label: "Signals" },
+];
+
+function ResearchSearchDialog({
+  experiments,
+  scenarios,
+  signals,
+}: {
+  experiments: ExperimentSummary[];
+  scenarios: ScenarioItem[];
+  signals: SignalItem[];
+}) {
   const ref = useRef<HTMLDialogElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [term, update] = useState("");
+  const [kindFilter, setKindFilter] = useState<SearchResultKind | "all">("all");
   const [index, pick] = useState(0);
-  const list = destinations.filter((d) =>
-    [d.workspace, d.label, d.key]
-      .join(" ")
-      .toLowerCase()
-      .includes(term.trim().toLowerCase()),
+
+  const list = useMemo(
+    () => runResearchSearch(term, { experiments, scenarios, signals }, kindFilter),
+    [term, experiments, scenarios, signals, kindFilter],
   );
+
+  function closeAndRestoreFocus() {
+    ref.current?.close();
+    requestAnimationFrame(() => triggerRef.current?.focus());
+  }
+
   function show() {
     update("");
+    setKindFilter("all");
     pick(0);
     ref.current?.showModal();
-    ref.current?.querySelector("input")?.focus();
+    requestAnimationFrame(() => inputRef.current?.focus());
   }
+
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if (
@@ -55,47 +107,62 @@ function ViewFinder() {
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
+
+  const hasQuery = term.trim().length > 0;
+
   return (
     <>
       <button
-        aria-label="Find a view"
+        ref={triggerRef}
+        type="button"
+        aria-label="Find a view or record"
         aria-keyshortcuts="Control+k Meta+k"
         onClick={show}
-        className="flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-sm text-slate-100 hover:bg-white/10"
+        className="flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-sm text-slate-100 hover:bg-white/10 cursor-pointer"
       >
         <Search size={16} />
-        <span className="hidden xl:inline">Find a view</span>
+        <span className="hidden xl:inline">Search</span>
         <kbd className="hidden text-xs text-slate-300 lg:inline">
           ⌘ / Ctrl K
         </kbd>
       </button>
       <dialog
         ref={ref}
-        aria-label="Find a view"
-        className="m-auto w-[min(32rem,94vw)] rounded-2xl bg-white text-slate-900 shadow-2xl backdrop:bg-slate-950/50"
+        aria-label="Search views, experiments, scenarios and signals"
+        className="m-auto w-[min(36rem,94vw)] rounded-2xl bg-white text-slate-900 shadow-2xl backdrop:bg-slate-950/50"
+        onCancel={(e) => {
+          e.preventDefault();
+          closeAndRestoreFocus();
+        }}
         onClick={(e) => {
-          if (e.target === ref.current) ref.current.close();
+          if (e.target === ref.current) closeAndRestoreFocus();
         }}
       >
         <div className="p-3">
-          <div className="flex items-center gap-3 border-b border-slate-200 p-2">
-            <Search size={18} />
+          <div className="flex items-center gap-2.5 border-b border-slate-200 p-2">
+            <Search size={18} className="text-slate-500 shrink-0" />
             <input
-              aria-label="Search workspace views"
-              placeholder="Search workspace views…"
+              ref={inputRef}
+              aria-label="Search workspace views and records by title or ID"
+              placeholder="Search views, experiments, scenarios, signals by title or ID…"
               role="combobox"
               aria-expanded="true"
-              aria-controls="view-options"
+              aria-controls="research-search-options"
               aria-activedescendant={
-                list[index] ? "view-" + list[index].key : undefined
+                list[index] ? "search-" + list[index].id : undefined
               }
-              className="min-w-0 flex-1 rounded p-2 text-base"
+              className="min-w-0 flex-1 rounded p-1.5 text-sm focus:outline-none"
               value={term}
               onChange={(e) => {
                 update(e.target.value);
                 pick(0);
               }}
               onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  closeAndRestoreFocus();
+                  return;
+                }
                 if (!list.length) return;
                 if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                   e.preventDefault();
@@ -104,52 +171,110 @@ function ViewFinder() {
                     list.length;
                   pick(next);
                   document
-                    .getElementById("view-" + list[next].key)
+                    .getElementById("search-" + list[next].id)
                     ?.scrollIntoView({ block: "nearest" });
                 }
                 if (e.key === "Enter" && list[index]) {
-                  ref.current?.close();
-                  location.hash = routeHref(list[index].key);
+                  e.preventDefault();
+                  const target = list[index].href;
+                  closeAndRestoreFocus();
+                  location.hash = target;
                 }
               }}
             />
+            {hasQuery && (
+              <button
+                type="button"
+                aria-label="Clear search query"
+                onClick={() => {
+                  update("");
+                  pick(0);
+                  inputRef.current?.focus();
+                }}
+                className="rounded px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
             <button
-              aria-label="Close view finder"
-              onClick={() => ref.current?.close()}
+              type="button"
+              aria-label="Close search"
+              onClick={closeAndRestoreFocus}
+              className="rounded p-1 hover:bg-slate-100 cursor-pointer"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
           </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 px-2 pt-2.5 pb-1">
+            {FILTER_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setKindFilter(tab.id);
+                  pick(0);
+                  inputRef.current?.focus();
+                }}
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition cursor-pointer ${
+                  kindFilter === tab.id
+                    ? "border-teal-700 bg-teal-700 text-white"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           <div
             role="listbox"
-            id="view-options"
-            aria-label="Views"
-            className="mt-2 max-h-[52vh] overflow-y-auto"
+            id="research-search-options"
+            aria-label="Search results"
+            className="mt-1.5 max-h-[52vh] overflow-y-auto"
           >
-            {list.map((v, i) => (
+            {list.map((item, i) => (
               <a
-                key={v.key}
-                id={"view-" + v.key}
+                key={item.id}
+                id={"search-" + item.id}
                 role="option"
                 aria-selected={index === i}
                 tabIndex={-1}
-                href={routeHref(v.key)}
-                onClick={() => ref.current?.close()}
+                href={item.href}
+                onClick={() => closeAndRestoreFocus()}
                 className={
-                  "flex items-center justify-between gap-3 rounded-lg p-3 text-sm hover:bg-slate-100 " +
-                  (index === i ? "bg-teal-50 text-teal-900" : "")
+                  "flex items-center justify-between gap-3 rounded-lg p-2.5 text-sm hover:bg-slate-100 " +
+                  (index === i ? "bg-teal-50 text-teal-950" : "")
                 }
               >
-                {v.label}
-                <span className="text-xs text-slate-500">{v.workspace}</span>
+                <div className="min-w-0">
+                  <div className="truncate font-medium">{item.title}</div>
+                  <div className="truncate text-xs text-slate-500">{item.subtitle}</div>
+                </div>
+                <span
+                  className={`shrink-0 rounded border px-2 py-0.5 text-[10.5px] font-medium ${KIND_BADGE[item.kind]}`}
+                >
+                  {item.kindLabel}
+                </span>
               </a>
             ))}
           </div>
+
           {!list.length && (
-            <p className="p-5 text-sm text-slate-600">
-              No views match this search.
-            </p>
+            <div className="p-6 text-center text-sm text-slate-600">
+              <p className="font-medium text-slate-800">
+                No matches for {hasQuery ? `“${term.trim()}”` : "this filter"}.
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Search checks titles and IDs across the active workspace. Private notes and source text stay excluded from search URLs and logs.
+              </p>
+            </div>
           )}
+
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-2 pt-2 text-[11px] text-slate-500">
+            <span>↑/↓ navigate · Enter open · Esc close</span>
+            <span>Queries stay in memory (never written to URLs)</span>
+          </div>
         </div>
       </dialog>
     </>
@@ -162,23 +287,44 @@ export function WorkspaceHeader({
   syncing,
   docs,
   openGuide,
+  scope = "preview",
+  experiments = [],
+  scenarios = [],
+  signals = [],
 }: {
   view: string;
   cloud: boolean;
   syncing: boolean;
   docs: string;
   openGuide: () => void;
+  scope?: string;
+  experiments?: ExperimentSummary[];
+  scenarios?: ScenarioItem[];
+  signals?: SignalItem[];
 }) {
   const workspace =
     destinations.find((v) => v.key === view)?.workspace ?? "Overview";
-  const [last, remember] = useState<Record<string, string>>({});
+  const [last, remember] = useState<Record<string, string>>(() =>
+    loadLastWorkspaceViews(scope),
+  );
+  const [density, setDensity] = useState<DensityMode>(() =>
+    loadDensityMode(scope),
+  );
   const hash = location.hash;
   useEffect(() => {
-    remember((prev) => ({
-      ...prev,
-      [workspace]: hash || routeHref("overview"),
-    }));
-  }, [workspace, hash]);
+    applyDensityToDocument(density);
+    saveDensityMode(scope, density);
+  }, [density, scope]);
+  useEffect(() => {
+    const nextHash = hash || routeHref("overview");
+    remember((prev) => {
+      if (prev[workspace] === nextHash) return prev;
+      const updated = { ...prev, [workspace]: nextHash };
+      saveLastWorkspaceViews(scope, updated);
+      return updated;
+    });
+  }, [workspace, hash, scope]);
+
   return (
     <header className="no-print border-b border-slate-200 bg-white">
       <a
@@ -203,13 +349,22 @@ export function WorkspaceHeader({
               src="/assets/aistudio/oasios-logo-720_79a70a2b.png"
               alt=""
             />
-            <h1 className="text-lg font-bold tracking-wider">
-              OASIOS
-              <span className="sr-only">
-                {" "}
-                ASI Ontologies &amp; Scenarios Observatory
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg font-bold tracking-wider">
+                OASIOS
+                <span className="sr-only">
+                  {" "}
+                  ASI Ontologies &amp; Scenarios Observatory
+                </span>
+              </h1>
+              <span
+                title={APP_REVISION_TITLE}
+                aria-label={APP_REVISION_TITLE}
+                className="rounded border border-teal-300/40 bg-teal-500/20 px-1.5 py-0.5 font-mono text-xs font-semibold text-teal-100"
+              >
+                {APP_REVISION_LABEL}
               </span>
-            </h1>
+            </div>
           </a>
           <nav
             aria-label="Research workspaces"
@@ -240,7 +395,11 @@ export function WorkspaceHeader({
             })}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <ViewFinder />
+            <ResearchSearchDialog
+              experiments={experiments}
+              scenarios={scenarios}
+              signals={signals}
+            />
             <a
               href={routeHref("storage")}
               aria-label="Storage & Cloud"
@@ -280,16 +439,41 @@ export function WorkspaceHeader({
             </a>
           ))}
         </nav>
-        {view !== "docs" && (
-          <button
-            className="flex items-center gap-2 rounded-md px-2 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
-            onClick={openGuide}
-            title={"Documentation for " + docs}
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Interface density"
+            className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 text-xs"
           >
-            <BookOpen size={16} />
-            View guide
-          </button>
-        )}
+            {(["comfortable", "compact"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={density === mode}
+                onClick={() => setDensity(mode)}
+                className={
+                  "rounded px-2 py-1 text-xs font-medium capitalize transition cursor-pointer " +
+                  (density === mode
+                    ? "bg-white text-[#102a43] shadow-xs"
+                    : "text-slate-600 hover:text-[#102a43]")
+                }
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
+          {view !== "docs" && (
+            <button
+              type="button"
+              className="flex items-center gap-2 rounded-md px-2 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+              onClick={openGuide}
+              title={"Documentation for " + docs}
+            >
+              <BookOpen size={16} aria-hidden="true" />
+              View guide
+            </button>
+          )}
+        </div>
       </div>
     </header>
   );

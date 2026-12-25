@@ -1,4 +1,7 @@
 import { EpistemicLegend } from "./EpistemicLegend";
+import { PDF_UNICODE_LIMITATION_NOTE } from "../utils/densityPreference";
+import { APP_REVISION, ENGINE_COMPAT_VERSION } from "../constants/version";
+import { buildStandardReportMetadata } from "../utils/reproductionLevels";
 import {
   extras,
   presetDescriptions,
@@ -317,6 +320,7 @@ export function PdfReportTab({
   function handleExportJson() {
     if (!data || !explanations) return;
     const bundle = {
+      oasios_metadata: buildStandardReportMetadata(),
       report_config: { ...config, customPhaseSpace: activeCustomPhaseSpace },
       custom_phase_space: activeCustomPhaseSpace.includeInReport
         ? {
@@ -808,6 +812,9 @@ export function PdfReportTab({
                 Export JSON
               </button>
             </div>
+            <p className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs leading-snug text-slate-600">
+              {PDF_UNICODE_LIMITATION_NOTE}
+            </p>
           </div>
 
           {lastExport && (
@@ -846,6 +853,12 @@ export function PdfReportTab({
               <dt className="text-slate-500">Calibration Runs</dt>
               <dd className="text-slate-900">
                 {data.scenario_analysis.calibration_reports.length}
+              </dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-slate-500">Revision / Engine</dt>
+              <dd className="text-slate-900">
+                v{APP_REVISION} · engine {ENGINE_COMPAT_VERSION}
               </dd>
             </div>
             <div className="flex justify-between">

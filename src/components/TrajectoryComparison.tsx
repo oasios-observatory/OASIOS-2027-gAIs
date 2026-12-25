@@ -1,6 +1,8 @@
-import { useState, useSyncExternalStore } from "react";
-import { ArrowLeftRight, Download, ArrowUpRight } from "lucide-react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { AlertTriangle, ArrowLeftRight, Download, ArrowUpRight } from "lucide-react";
 import { routeHref, go } from "../utils/workflow";
+import { explainScenarioPair } from "../utils/comparisonExplainer";
+import { ObsDataValue, ObsScrollRegion } from "./ui/ObservatoryPrimitives";
 import {
   comparisonCsv,
   methods,
@@ -56,6 +58,11 @@ export default function TrajectoryComparison({
     );
   }
   const rows = a && b && a.id !== b.id ? pairedPhases(a, b, metric) : null;
+  const explanation = useMemo(
+    () => (a && b && a.id !== b.id ? explainScenarioPair(a, b) : null),
+    [a, b],
+  );
+  const [showInputDiff, setShowInputDiff] = useState(false);
   const point = rows?.[phase];
   const compact = useSyncExternalStore(
     onSizeChange,
@@ -68,7 +75,7 @@ export default function TrajectoryComparison({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">
+          <h2 className="obs-page-heading">
             Compare trajectories
           </h2>
           <p className="mt-1 text-sm text-slate-600">
@@ -213,7 +220,7 @@ export default function TrajectoryComparison({
             <span className="text-violet-800">B · {fmt(point.b.value)}</span>
             <span>B − A · {fmt(point.delta)}</span>
           </div>
-          <div className="overflow-x-auto">
+          <ObsScrollRegion label={`${metricNames[metric]} trajectory comparison chart`}>
             <svg
               className="w-full"
               viewBox={compact ? "0 0 435 315" : "0 0 920 315"}
@@ -332,22 +339,22 @@ export default function TrajectoryComparison({
                 </g>
               ))}
             </svg>
-          </div>
+          </ObsScrollRegion>
           <p className="my-3 text-xs leading-5 text-slate-600">
             Choose a phase below to inspect it. Shading shows stored model
             bounds where available. Gaps and dashes indicate missing data. All
             indices use a 0–1 scale.
           </p>
-          <div className="overflow-auto">
-            <table className="w-full whitespace-nowrap text-right text-sm tabular-nums [&_td]:p-2 [&_th]:p-2">
+          <ObsScrollRegion label={`${metricNames[metric]} aligned phase comparison table`}>
+            <table className="obs-density-table w-full whitespace-nowrap text-right text-sm tabular-nums">
               <thead className="bg-slate-50">
                 <tr>
                   <th className="text-left">Phase</th>
-                  <th>Year A</th>
-                  <th>A</th>
-                  <th>Year B</th>
-                  <th>B</th>
-                  <th>B − A</th>
+                  <th>Year A (yrs)</th>
+                  <th>A (0–1 index)</th>
+                  <th>Year B (yrs)</th>
+                  <th>B (0–1 index)</th>
+                  <th>B − A (index Δ)</th>
                 </tr>
               </thead>
               <tbody>
@@ -360,9 +367,10 @@ export default function TrajectoryComparison({
                   >
                     <th className="text-left font-medium">
                       <button
+                        type="button"
                         aria-pressed={phase === i}
                         onClick={() => focus(i)}
-                        className="text-teal-800 underline"
+                        className="text-teal-800 underline cursor-pointer"
                       >
                         {r.a.label}
                       </button>
@@ -370,24 +378,115 @@ export default function TrajectoryComparison({
                     {[r.a, r.b].flatMap((p, j) => [
                       <td key={"year" + j}>{p.year ?? "—"}</td>,
                       <td key={"score" + j}>
-                        {fmt(p.value)}
+                        <ObsDataValue value={p.value} />
                         {bands && p.low !== null && (
-                          <span className="block text-xs text-slate-500">
-                            [{fmt(p.low)}, {fmt(p.high)}]
+                          <span className="block text-xs text-slate-600">
+                            [<ObsDataValue value={p.low} />, <ObsDataValue value={p.high} />]
                           </span>
                         )}
                       </td>,
                     ])}
-                    <td>{fmt(r.delta)}</td>
+                    <td><ObsDataValue value={r.delta} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </ObsScrollRegion>
+
+          {explanation && (
+            <div className="mt-5 space-y-3 border-t border-slate-200 pt-4 text-xs">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                  <div className="text-[10.5px] font-medium text-slate-500 uppercase">Seed match</div>
+                  <div className="mt-0.5 font-semibold text-[#102a43]">
+                    {explanation.seedMatch === "matched"
+                      ? `Matched (${explanation.seedA})`
+                      : explanation.seedMatch === "different"
+                        ? `Different (${explanation.seedA} vs ${explanation.seedB})`
+                        : "Unavailable"}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                  <div className="text-[10.5px] font-medium text-slate-500 uppercase">Ontology inputs</div>
+                  <div className="mt-0.5 font-semibold text-[#102a43] tabular-nums">
+                    {explanation.changedInputs.length} changed · {explanation.unchangedCount} unchanged
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                  <div className="text-[10.5px] font-medium text-slate-500 uppercase">Invariant repairs</div>
+                  <div className="mt-0.5 font-semibold text-[#102a43] tabular-nums">
+                    A: {explanation.repairCountA} · B: {explanation.repairCountB}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                  <div className="text-[10.5px] font-medium text-slate-500 uppercase">Evidence coverage</div>
+                  <div className="mt-0.5 font-semibold text-[#102a43] tabular-nums">
+                    A: {explanation.evidenceCountA} · B: {explanation.evidenceCountB} linked signals
+                  </div>
+                </div>
+              </div>
+
+              {explanation.compatibilityWarnings.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-amber-950 space-y-1">
+                  <div className="flex items-center gap-1.5 font-semibold">
+                    <AlertTriangle size={14} className="text-amber-700 shrink-0" />
+                    Compatibility &amp; interpretation notes
+                  </div>
+                  <ul className="list-disc pl-5 space-y-0.5 text-[11.5px]">
+                    {explanation.compatibilityWarnings.map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {explanation.changedInputs.length > 0 && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowInputDiff((v) => !v)}
+                    className="font-medium text-teal-800 underline cursor-pointer"
+                  >
+                    {showInputDiff
+                      ? "Hide changed ontology inputs"
+                      : `Inspect ${explanation.changedInputs.length} changed input${explanation.changedInputs.length === 1 ? "" : "s"} (${explanation.unchangedCount} unchanged)`}
+                  </button>
+                  {showInputDiff && (
+                    <div className="mt-2 max-h-60 overflow-auto rounded-lg border border-slate-200">
+                      <table className="w-full text-left text-[11.5px] border-collapse">
+                        <thead className="bg-slate-50 text-slate-600 sticky top-0">
+                          <tr>
+                            <th className="p-2 font-semibold">Parameter</th>
+                            <th className="p-2 font-semibold">Baseline A</th>
+                            <th className="p-2 font-semibold">Alternative B</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 font-mono">
+                          {explanation.changedInputs.map((d) => (
+                            <tr key={d.path}>
+                              <td className="p-2 font-sans text-slate-800">
+                                {d.label}
+                                <span className="block font-mono text-[10px] text-slate-400">
+                                  {d.path}
+                                </span>
+                              </td>
+                              <td className="p-2 text-slate-700">{String(d.aValue ?? "—")}</td>
+                              <td className="p-2 text-teal-900 font-medium">{String(d.bValue ?? "—")}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           <p className="mt-4 text-xs text-slate-600">
-            Descriptive comparison only. Controlled scenarios are
-            counterfactuals. The flashpoint index has no calibrated probability
-            interpretation.
+            Descriptive comparison only — not a causal estimate. Controlled scenarios are
+            counterfactuals excluded from pooled statistics. The flashpoint index (0–1) has no
+            calibrated probability interpretation.
           </p>
         </section>
       )}

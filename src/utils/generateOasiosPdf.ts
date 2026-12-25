@@ -1,3 +1,4 @@
+import { APP_REVISION, ENGINE_COMPAT_VERSION } from "../constants/version.ts";
 import { RESEARCH_LEGEND } from "./researchClasses";
 import { EPISTEMIC_LEGEND_TEXT } from "./epistemicInterpretation";
 import {drawAudience,type ResearchData} from "./pdfSections/audience.ts";
@@ -51,10 +52,13 @@ function pdfSafe(input: string | number | null | undefined): string {
     .replace(/\u2208/g, "in")
     .replace(/\u2265/g, ">=")
     .replace(/\u2264/g, "<=")
+    .replace(/\u0394/g, "Delta")
     .replace(/\u03C1/g, "rho")
+    .replace(/\u2212/g, "-")
     .replace(/\u00D7/g, "x")
     .replace(/\u2022/g, "*")
     .replace(/\u00B7/g, "|")
+    // jsPDF built-in Helvetica/Courier only support ISO-8859-1; non-Latin scripts require browser Print -> Save as PDF.
     .replace(/[^\x20-\x7E\xA0-\xFF\n]/g, " ");
 }
 
@@ -2774,6 +2778,7 @@ function drawEmpiricalAndProvenanceSection(
       simProvLine,
       tsProvLine,
       `Reproducibility: ${prov.reproduction_steps.join(" -> ")}`,
+      `OASIOS Revision: ${APP_REVISION} (engine/schema ${ENGINE_COMPAT_VERSION}) | Methods: docs/methods-and-limitations.md | Packages: docs/research-packages.md`,
     ].join("\n");
     drawExplanationBox(c, "Report Provenance & Reproducibility Manifest", provText);
   }

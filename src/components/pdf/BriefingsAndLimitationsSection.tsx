@@ -1,3 +1,4 @@
+import { APP_REVISION, ENGINE_COMPAT_VERSION } from "../../constants/version";
 import type {
   LimitationsGuide,
   PhasedScenarioBriefing,
@@ -530,7 +531,11 @@ export function BriefingsAndLimitationsSection({
                 </div>
               </dl>
               <div className="mt-2.5 border-t border-slate-200 pt-2 font-mono text-[10.5px] text-slate-600">
-                Reproduce: {data.provenance.reproduction_steps.join(" -> ")}
+                <div>Reproduce: {data.provenance.reproduction_steps.join(" -> ")}</div>
+                <div className="mt-1">
+                  OASIOS v{APP_REVISION} (engine/schema {ENGINE_COMPAT_VERSION}) · Methods:{" "}
+                  docs/methods-and-limitations.md · Packages: docs/research-packages.md
+                </div>
               </div>
             </div>
           )}

@@ -1,3 +1,5 @@
+import type { PackageMetadataV1 } from "./reproductionLevels.ts";
+
 export function canonicalJson(value: unknown) {
   return JSON.stringify(value, (_, item) =>
     item && typeof item === "object" && !Array.isArray(item)
@@ -5,8 +7,13 @@ export function canonicalJson(value: unknown) {
       : item
   );
 }
-export async function portablePackage(manifest: unknown){
-  const body={schema_version:"oasios-package-v1",manifest};
+export async function portablePackage(
+  manifest: unknown,
+  options?: { metadata?: PackageMetadataV1 },
+){
+  const body = options?.metadata
+    ? { schema_version: "oasios-package-v1", manifest, metadata: options.metadata }
+    : { schema_version: "oasios-package-v1", manifest };
   const bytes=new TextEncoder().encode(canonicalJson(body));
   const hash=await crypto.subtle.digest("SHA-256",bytes);
   return {...body,sha256:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("")};

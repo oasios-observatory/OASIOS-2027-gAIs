@@ -3,6 +3,12 @@ import {synthesizeScenarioPayload} from "./scenarioEngine.ts";
 import {fingerprint,outputFingerprint} from "./researchIntegrity.ts";
 import {buildScenarioTrajectory,buildUncertaintyQuantification} from "./trajectoryEngine.ts";
 import {buildStructuredWildcards} from "./wildcardShockBuilder.ts";
+import {
+  classifyScenarioReproduction,
+  summarizeExperimentReproduction,
+  type ExternalReproductionAttestation,
+  type PackageMetadataV1,
+} from "../src/utils/reproductionLevels.ts";
 import type {ScenarioRecord,ParameterSetRecord,ExperimentRecord,ValidationRecord} from "./types.ts";
 
 interface Manifest {
@@ -29,9 +35,15 @@ function validate(m:Manifest){
   const ids=new Set(m.scenarios.map(s=>s.id));
   if(m.validation_records.some(v=>!ids.has(v.scenario_id))) throw Error("Unrelated validation record");
 }
-export function pack(manifest:Manifest){
+export function pack(
+  manifest:Manifest,
+  options?:{metadata?:PackageMetadataV1},
+){
   validate(manifest);
-  const content={schema_version:"oasios-package-v1",manifest};
+  const content:{schema_version:"oasios-package-v1";manifest:Manifest;metadata?:PackageMetadataV1}=
+    options?.metadata
+      ? {schema_version:"oasios-package-v1",manifest,metadata:options.metadata}
+      : {schema_version:"oasios-package-v1",manifest};
   return {...content,sha256:fingerprint(content)};
 }
 export type ResearchPackage=ReturnType<typeof pack>;
@@ -41,14 +53,35 @@ export function verify(p:ResearchPackage){
   validate(body.manifest);
   return body.manifest;
 }
-export function replay(p:ResearchPackage){
+export function verifyWithMetadata(p:ResearchPackage){
+  const manifest=verify(p);
+  return {manifest,metadata:p.metadata ?? null,sha256:p.sha256};
+}
+export function replay(
+  p:ResearchPackage,
+  options?:{externalAttestation?:ExternalReproductionAttestation | null},
+){
   const m=verify(p);
+  const attestation =
+    options?.externalAttestation ?? p.metadata?.verification_results?.external_attestation ?? null;
   const sets=new Map(m.parameter_sets.map(ps=>[ps.id,ps]));
   return m.scenarios.map(s=>{
     const ps=sets.get(s.parameter_set_id);
     const data=s.assembled_data;
     const issues:string[]=[];
-    if(!ps) return {id:s.id,issues:["missing parameter set"]};
+    if(!ps) {
+      const classified = classifyScenarioReproduction({
+        id:s.id,
+        issues:["missing parameter set"],
+        integrityVerified:true,
+      });
+      return {
+        id:s.id,
+        issues:["missing parameter set"],
+        reproduction_level:classified.level,
+        components:classified.components,
+      };
+    }
     let parameters=ps.parameters;
     const provenance=data.provenance??{};
     const original=provenance.generation_manifest as Record<string,unknown>|undefined;
@@ -81,8 +114,42 @@ export function replay(p:ResearchPackage){
     for(const key of Object.keys(computed) as (keyof typeof computed)[]){
       if(!data[key]||fingerprint(data[key])!==fingerprint(computed[key])) issues.push(key+" differs or unavailable");
     }
-    return {id:s.id,issues,parameters:sampled?"seeded":"snapshot",
-      narrative:regenerate?(s.generation_method==="controlled"?"template with saved title":"template"):"snapshot",
-      recomputed_sha256:outputFingerprint({...data,scenario,...computed})};
+    const paramMode:"seeded"|"snapshot" = sampled?"seeded":"snapshot";
+    const narrativeMode:"template"|"template with saved title"|"snapshot" =
+      regenerate?(s.generation_method==="controlled"?"template with saved title":"template"):"snapshot";
+    const classified = classifyScenarioReproduction({
+      id:s.id,
+      issues,
+      parameters:paramMode,
+      narrative:narrativeMode,
+      integrityVerified:true,
+      externalAttestation:attestation,
+    });
+    return {
+      id:s.id,
+      issues,
+      parameters:paramMode,
+      narrative:narrativeMode,
+      recomputed_sha256:outputFingerprint({...data,scenario,...computed}),
+      reproduction_level:classified.level,
+      components:classified.components,
+    };
   });
+}
+export function summarizeReplay(
+  rows:ReturnType<typeof replay>,
+){
+  const classified = rows.map(r=>
+    classifyScenarioReproduction({
+      id:r.id,
+      issues:r.issues,
+      parameters:r.parameters,
+      narrative:r.narrative,
+      integrityVerified:true,
+      externalAttestation:r.reproduction_level==="independently_reproduced"
+        ? {attested_by:"external",attested_at:"recorded",digest_matched:"0".repeat(64)}
+        : null,
+    }),
+  );
+  return summarizeExperimentReproduction(classified);
 }
