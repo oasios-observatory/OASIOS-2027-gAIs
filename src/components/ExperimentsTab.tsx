@@ -227,6 +227,7 @@ export function ExperimentsTab({
   const [minRelevance, setMinRelevance] = useState("0.2");
   const [evidenceWeight, setEvidenceWeight] = useState("0.65");
   const [classification, setClassification] = useState("");
+  const [maxSignals, setMaxSignals] = useState("");
   const [excludeUnverifiedSources, setExcludeUnverifiedSources] = useState(true);
   const [useOllama, setUseOllama] = useState<boolean>(
     () => loadStoredOllamaPrefs().useOllama
@@ -466,6 +467,12 @@ export function ExperimentsTab({
             temperature: useOllama ? ollamaTemperature : undefined,
             classification: classification || null,
             min_relevance: Number(minRelevance),
+            max_signals: (() => {
+              const trimmed = maxSignals.trim();
+              if (!trimmed) return null;
+              const n = Math.trunc(Number(trimmed));
+              return Number.isFinite(n) ? Math.max(1, Math.min(20, n)) : null;
+            })(),
             evidence_weight: Number(evidenceWeight),
             exclude_unverified_sources: excludeUnverifiedSources,
             existing_signal_usage: computeExistingSignalUsage(),
@@ -562,6 +569,12 @@ export function ExperimentsTab({
           temperature: useOllama ? ollamaTemperature : undefined,
           classification: classification || null,
           min_relevance: Number(minRelevance),
+          max_signals: (() => {
+            const trimmed = maxSignals.trim();
+            if (!trimmed) return null;
+            const n = Math.trunc(Number(trimmed));
+            return Number.isFinite(n) ? Math.max(1, Math.min(20, n)) : null;
+          })(),
           evidence_weight: Number(evidenceWeight),
           exclude_unverified_sources: excludeUnverifiedSources,
         }),
@@ -1002,7 +1015,7 @@ export function ExperimentsTab({
                   <option value="ai_capability">ai_capability</option>
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-700">
                     Min Rel.
@@ -1031,6 +1044,26 @@ export function ExperimentsTab({
                     className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm"
                   />
                 </div>
+                <div>
+                  <label
+                    htmlFor="evidence-max-signals"
+                    className="mb-1 block text-xs font-medium text-slate-700"
+                    title="Optional cap per scenario (1–20). Leave blank for Auto: 8 single, 5 in batches of 3+."
+                  >
+                    Max Signals
+                  </label>
+                  <input
+                    id="evidence-max-signals"
+                    type="number"
+                    step="1"
+                    min="1"
+                    max="20"
+                    placeholder="Auto"
+                    value={maxSignals}
+                    onChange={(e) => setMaxSignals(e.target.value)}
+                    className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm"
+                  />
+                </div>
               </div>
               <div className="md:col-span-4 rounded border border-teal-200 bg-teal-50/60 px-3 py-2 text-xs text-slate-700">
                 <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-800">
@@ -1043,7 +1076,7 @@ export function ExperimentsTab({
                   Exclude unreviewed code repos & crowd aggregators (GitHub/HN) from Evidence priors
                 </label>
                 <p className="mt-1 pl-5 text-[11px] text-slate-500">
-                  Enforces strict per-signal reuse caps and round-robin stratification across classifications and independence groups to raise Evidence n_eff.
+                  Enforces bounded Bayesian updates, strict per-signal reuse caps, and round-robin stratification across classifications and independence groups to raise Evidence n_eff. Leaving <strong>Max Signals</strong> blank uses Auto (up to 8 single, 5 in batches of 3+); higher manual values (15–20) in batch runs can reduce cross-scenario diversity.
                 </p>
               </div>
             </>
