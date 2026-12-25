@@ -474,8 +474,67 @@ export function getSourceGovernance(sourceName: string): SourceGovernanceEntry {
 }
 
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
-const FETCH_TIMEOUT_MS = 8500;
+const FETCH_TIMEOUT_MS = 15000;
+const FETCH_MAX_RETRIES = 1;
+const FETCH_RETRY_DELAY_MS = 350;
 const MAX_REDIRECTS = 5;
+export const DEFAULT_FEED_SYNC_CONCURRENCY = 3;
+
+export async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const limit = Math.max(1, Math.min(items.length, Math.trunc(concurrency) || 1));
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+
+  async function runWorker(): Promise<void> {
+    while (nextIndex < items.length) {
+      const current = nextIndex;
+      nextIndex += 1;
+      results[current] = await worker(items[current], current);
+    }
+  }
+
+  await Promise.all(Array.from({ length: limit }, () => runWorker()));
+  return results;
+}
+
+function isRetryableFeedError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const code = (err as NodeJS.ErrnoException).code;
+  if (
+    code === "ECONNRESET" ||
+    code === "ETIMEDOUT" ||
+    code === "EPIPE" ||
+    code === "EAI_AGAIN" ||
+    code === "ENETUNREACH" ||
+    code === "EHOSTUNREACH" ||
+    code === "ECONNABORTED"
+  ) {
+    return true;
+  }
+  const msg = err.message.toLowerCase();
+  if (
+    msg.includes("socket hang up") ||
+    msg.includes("timed out") ||
+    msg.includes("timeout") ||
+    msg.includes("econnreset") ||
+    msg.includes("eai_again") ||
+    msg.includes("epipe") ||
+    msg.includes("network socket disconnected")
+  ) {
+    return true;
+  }
+  return /\bhttp (429|502|503|504)\b/.test(msg);
+}
+
+function sleep(ms: number): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export type DnsRecord = { address: string; family: number };
 export type DnsLookupFn = (hostname: string) => Promise<DnsRecord[]>;
@@ -518,6 +577,8 @@ export interface FetchTextOptions {
   maxRedirects?: number;
   timeoutMs?: number;
   maxBytes?: number;
+  retries?: number;
+  retryDelayMs?: number;
   requestFn?: (req: SafeFetchRequest) => Promise<SafeFetchResponse>;
 }
 
@@ -766,6 +827,9 @@ function executePinnedHttpRequest(reqCfg: SafeFetchRequest): Promise<SafeFetchRe
       path: `${url.pathname}${url.search}`,
       method: "GET",
       headers,
+      // Disable global keep-alive pooling so pinned-IP requests never reuse
+      // a stale socket closed by remote CDNs/feeds ("socket hang up").
+      agent: false,
       family: pinned?.family,
       lookup: lookup as https.RequestOptions["lookup"],
       ...(isHttps && !isLiteralIp ? { servername: bareHost } : {}),
@@ -832,6 +896,8 @@ export async function fetchTextWithLimit(
   const maxRedirects = options?.maxRedirects ?? MAX_REDIRECTS;
   const timeoutMs = options?.timeoutMs ?? FETCH_TIMEOUT_MS;
   const maxBytes = options?.maxBytes ?? MAX_RESPONSE_BYTES;
+  const retries = Math.max(0, Math.min(3, Math.trunc(options?.retries ?? FETCH_MAX_RETRIES)));
+  const retryDelayMs = Math.max(0, options?.retryDelayMs ?? FETCH_RETRY_DELAY_MS);
   const requestFn = options?.requestFn ?? executePinnedHttpRequest;
 
   let currentUrl = url;
@@ -841,16 +907,44 @@ export async function fetchTextWithLimit(
       Host: resolved.url.host,
       "User-Agent": "OASIOS-Observatory/0.1 (Signal Intelligence)",
       Accept: acceptHeader,
+      Connection: "close",
     };
 
-    const res = await requestFn({
-      url: resolved.url,
-      pinned: resolved.pinned,
-      headers,
-      timeoutMs,
-      maxBytes,
-      lookup: makePinnedLookup(resolved.pinned),
-    });
+    let res: SafeFetchResponse | null = null;
+    for (let attempt = 0; attempt <= retries; attempt += 1) {
+      try {
+        const candidate = await requestFn({
+          url: resolved.url,
+          pinned: resolved.pinned,
+          headers,
+          timeoutMs,
+          maxBytes,
+          lookup: makePinnedLookup(resolved.pinned),
+        });
+        if (
+          attempt < retries &&
+          (candidate.statusCode === 429 ||
+            candidate.statusCode === 502 ||
+            candidate.statusCode === 503 ||
+            candidate.statusCode === 504)
+        ) {
+          await sleep(retryDelayMs * (attempt + 1));
+          continue;
+        }
+        res = candidate;
+        break;
+      } catch (err) {
+        if (attempt < retries && isRetryableFeedError(err)) {
+          await sleep(retryDelayMs * (attempt + 1));
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    if (!res) {
+      throw new Error("Feed request failed after retries.");
+    }
 
     if (res.statusCode >= 300 && res.statusCode < 400) {
       if (hop === maxRedirects) {

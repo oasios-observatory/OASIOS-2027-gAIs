@@ -11,7 +11,9 @@ import {
   type GenerationMetric,
 } from "./evolutionEngine.ts";
 import {
+  DEFAULT_FEED_SYNC_CONCURRENCY,
   fetchFeedItems,
+  mapWithConcurrency,
   type FeedSourceRecord,
 } from "./feedConnectors.ts";
 import {
@@ -621,8 +623,10 @@ export async function syncFeedsStateless(input: {
   const fetchedSignals: SignalRecord[] = [];
   const seenHashes = new Set<string>();
 
-  const settled = await Promise.all(
-    input.feeds.map(async (feed) => {
+  const settled = await mapWithConcurrency(
+    input.feeds,
+    DEFAULT_FEED_SYNC_CONCURRENCY,
+    async (feed) => {
       try {
         const items = await fetchFeedItems(feed, { limit, arxivQuery });
         const uniqueItemsForFeed: SignalRecord[] = [];
@@ -657,7 +661,6 @@ export async function syncFeedsStateless(input: {
         const msg = err instanceof Error ? err.message : "Sync failed.";
         const updatedFeed: FeedSourceRecord = {
           ...feed,
-          last_synced_at: new Date().toISOString(),
           last_status: "error",
           last_error: msg,
         };
@@ -672,7 +675,7 @@ export async function syncFeedsStateless(input: {
           feed: updatedFeed,
         };
       }
-    })
+    }
   );
 
   return {

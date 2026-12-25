@@ -26,6 +26,7 @@ import {
   type SweepAnalysisResult,
 } from "./simulationSweepEngine.ts";
 import {
+  DEFAULT_FEED_SYNC_CONCURRENCY,
   assertSafePublicUrl,
   createBuiltinFeedCatalog,
   fetchFeedItems,
@@ -33,6 +34,7 @@ import {
   getSourceGovernance,
   isValidFeedCategory,
   isValidSourceReviewStatus,
+  mapWithConcurrency,
   normalizeGovernanceOverrides,
   normalizeSourceSlug,
   setSourceGovernanceOverrides,
@@ -2060,7 +2062,6 @@ export class OasiosStore {
         signals: added,
       };
     } catch (err) {
-      feed.last_synced_at = new Date().toISOString();
       feed.last_status = "error";
       feed.last_error = err instanceof Error ? err.message : "Sync failed.";
       this.saveToDisk();
@@ -2110,8 +2111,10 @@ export class OasiosStore {
       }
       return true;
     });
-    const settled = await Promise.all(
-      enabled.map(async (feed) => {
+    const settled = await mapWithConcurrency(
+      enabled,
+      DEFAULT_FEED_SYNC_CONCURRENCY,
+      async (feed) => {
         try {
           const out = await this.syncFeed(feed.id, options);
           return {
@@ -2134,7 +2137,7 @@ export class OasiosStore {
             error: err instanceof Error ? err.message : "Sync failed.",
           };
         }
-      })
+      }
     );
 
     return {
