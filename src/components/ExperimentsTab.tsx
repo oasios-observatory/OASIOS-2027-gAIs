@@ -9,6 +9,10 @@ import type { User } from "firebase/auth";
 import { Play, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { OllamaModelSelector } from "./OllamaModelSelector";
 import {
+  DiagnosticGateSummaryCard,
+  isSampleSizeOnlyGate,
+} from "./DiagnosticGateSummaryCard";
+import {
   deleteExperimentCascade,
   saveExperimentExecution,
   type ParameterSetDoc,
@@ -133,6 +137,7 @@ export function ExperimentsTab({
   parameterSets,
   scenarios,
   validationRecords,
+  diagnosticGate = null,
   onRefresh,
   onInspectExperimentScenarios,
 }: {
@@ -142,6 +147,7 @@ export function ExperimentsTab({
   parameterSets: ParameterSetDoc[];
   scenarios: ScenarioItem[];
   validationRecords: ValidationRecord[];
+  diagnosticGate?: DiagnosticGateAssessment | null;
   onRefresh: () => Promise<void>;
   onInspectExperimentScenarios: (experimentId: string) => void;
 }) {
@@ -228,6 +234,7 @@ export function ExperimentsTab({
   const [evidenceWeight, setEvidenceWeight] = useState("0.65");
   const [classification, setClassification] = useState("");
   const [maxSignals, setMaxSignals] = useState("");
+  const [gateFilter, setGateFilter] = useState<"all" | "blocked" | "flagged" | "cleared">("all");
   const [excludeUnverifiedSources, setExcludeUnverifiedSources] = useState(true);
   const [useOllama, setUseOllama] = useState<boolean>(
     () => loadStoredOllamaPrefs().useOllama
@@ -909,6 +916,18 @@ export function ExperimentsTab({
     }
   }
 
+  const experimentRows = experiments.map((exp) => ({
+    exp,
+    gateInfo: deriveExperimentGate(exp),
+  }));
+  const blockedExpCount = experimentRows.filter((r) => r.gateInfo.state === "blocked").length;
+  const flaggedExpCount = experimentRows.filter((r) => r.gateInfo.state === "flagged").length;
+  const clearedExpCount = experimentRows.filter((r) => r.gateInfo.state === "cleared").length;
+  const filteredRows = experimentRows.filter((r) =>
+    gateFilter === "all" ? true : r.gateInfo.state === gateFilter,
+  );
+  const corpusSampleOnly = diagnosticGate ? isSampleSizeOnlyGate(diagnosticGate) : false;
+
   return (
     <div className="space-y-6">
       <form
@@ -1136,18 +1155,153 @@ export function ExperimentsTab({
         )}
       </form>
 
+      {diagnosticGate && (
+        <section
+          aria-labelledby="design-pipeline-diagnostics-heading"
+          className="space-y-3 rounded-lg border border-slate-200 bg-white p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2
+                id="design-pipeline-diagnostics-heading"
+                className="text-sm font-semibold text-slate-900"
+              >
+                Pipeline Diagnostics &amp; Publication Gate
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Corpus-level collision, boilerplate, and evidence concentration checks across saved batches.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold">
+              <span
+                className={`rounded border px-2 py-0.5 tracking-wide ${
+                  diagnosticGate.publication_state === "blocked"
+                    ? "border-rose-500 bg-rose-100 text-rose-800"
+                    : diagnosticGate.publication_state === "flagged"
+                      ? "border-amber-400 bg-amber-100 text-amber-800"
+                      : "border-emerald-400 bg-emerald-100 text-emerald-800"
+                }`}
+              >
+                {corpusSampleOnly
+                  ? "GATE: TOO SMALL TO ASSESS"
+                  : `GATE: ${diagnosticGate.publication_state.toUpperCase()}`}
+              </span>
+              <a
+                href="#/inspect/gate-collisions"
+                className="rounded border border-slate-300 bg-white px-2.5 py-1 font-sans text-[11px] font-medium text-teal-800 hover:border-teal-500"
+              >
+                Open Gate &amp; Collisions →
+              </a>
+            </div>
+          </div>
+
+          <DiagnosticGateSummaryCard
+            gate={diagnosticGate}
+            actions={
+              blockedExpCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setGateFilter((cur) => (cur === "blocked" ? "all" : "blocked"))
+                  }
+                  aria-pressed={gateFilter === "blocked"}
+                  className={`rounded border px-2.5 py-1 text-[11px] font-semibold ${
+                    gateFilter === "blocked"
+                      ? "border-rose-700 bg-rose-700 text-white"
+                      : "border-rose-400 bg-white text-rose-800 hover:bg-rose-100"
+                  }`}
+                >
+                  {gateFilter === "blocked"
+                    ? "Showing blocked only (Clear)"
+                    : `Show blocked only (${blockedExpCount})`}
+                </button>
+              ) : undefined
+            }
+          />
+        </section>
+      )}
+
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
-          <h2 className="text-sm font-semibold text-slate-900">
-            Experiment Registry ({experiments.length})
-          </h2>
-          <span className="text-[11px] text-slate-500">
-            Legacy timestamp-only runs are shown with method &amp; seed labels.
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900">
+              Experiment Registry ({filteredRows.length}
+              {gateFilter !== "all" ? ` of ${experiments.length}` : ""})
+            </h2>
+            <span className="text-[11px] text-slate-500">
+              Legacy timestamp-only runs are shown with method &amp; seed labels.
+            </span>
+          </div>
+          <div
+            role="group"
+            aria-label="Filter experiments by publication gate status"
+            className="flex flex-wrap items-center gap-1.5 text-xs"
+          >
+            {(
+              [
+                { id: "all", label: `All (${experiments.length})` },
+                { id: "blocked", label: `Blocked only (${blockedExpCount})` },
+                { id: "flagged", label: `Flagged (${flaggedExpCount})` },
+                { id: "cleared", label: `Cleared (${clearedExpCount})` },
+              ] as const
+            ).map((opt) => {
+              const active = gateFilter === opt.id;
+              const tone =
+                opt.id === "blocked"
+                  ? active
+                    ? "border-rose-700 bg-rose-700 text-white"
+                    : "border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
+                  : opt.id === "flagged"
+                    ? active
+                      ? "border-amber-700 bg-amber-700 text-white"
+                      : "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                    : opt.id === "cleared"
+                      ? active
+                        ? "border-emerald-700 bg-emerald-700 text-white"
+                        : "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                      : active
+                        ? "border-slate-800 bg-slate-800 text-white"
+                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50";
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setGateFilter(opt.id)}
+                  className={`rounded border px-2.5 py-1 text-[11px] font-medium tabular-nums ${tone}`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
+        {filteredRows.length === 0 && (
+          <div className="px-5 py-8 text-center text-xs text-slate-600">
+            <p>
+              {gateFilter === "blocked"
+                ? "No experiments are currently blocked."
+                : gateFilter === "flagged"
+                  ? "No experiments are currently flagged."
+                  : gateFilter === "cleared"
+                    ? "No experiments have cleared the gate yet."
+                    : "No experiments recorded yet."}
+            </p>
+            {gateFilter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setGateFilter("all")}
+                className="mt-2 font-semibold text-teal-800 underline"
+              >
+                Show all experiments
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Desktop / tablet compact 4-column table (zero horizontal scroll) */}
-        <div className="hidden md:block">
+        <div className={filteredRows.length === 0 ? "hidden" : "hidden md:block"}>
           <table className="w-full table-fixed text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
               <tr>
@@ -1158,7 +1312,7 @@ export function ExperimentsTab({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {experiments.map((exp) => {
+              {filteredRows.map(({ exp, gateInfo }) => {
                 const expModels = [
                   ...new Set(
                     scenarios
@@ -1167,7 +1321,6 @@ export function ExperimentsTab({
                       .filter(Boolean)
                   ),
                 ];
-                const gateInfo = deriveExperimentGate(exp);
                 const display = resolveExperimentDisplayName(exp);
                 const fullCreated = new Date(exp.created_at).toLocaleString();
                 const shortCreated = formatShortTimestamp(exp.created_at);
@@ -1391,8 +1544,8 @@ export function ExperimentsTab({
         </div>
 
         {/* Mobile stacked list (zero horizontal scroll) */}
-        <div className="divide-y divide-slate-100 md:hidden">
-          {experiments.map((exp) => {
+        <div className={filteredRows.length === 0 ? "hidden" : "divide-y divide-slate-100 md:hidden"}>
+          {filteredRows.map(({ exp, gateInfo }) => {
             const expModels = [
               ...new Set(
                 scenarios
@@ -1401,7 +1554,6 @@ export function ExperimentsTab({
                   .filter(Boolean)
               ),
             ];
-            const gateInfo = deriveExperimentGate(exp);
             const display = resolveExperimentDisplayName(exp);
             const shortCreated = formatShortTimestamp(exp.created_at);
             const modelShort = formatModelLabel(expModels);

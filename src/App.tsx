@@ -992,6 +992,7 @@ export function App() {
               parameterSets={parameterSets}
               scenarios={scenarios}
               validationRecords={validationRecords}
+              diagnosticGate={reportData?.diagnostic_gate ?? analysisSuite?.diagnostic_gate}
               onRefresh={refreshAll}
               onInspectExperimentScenarios={(expId) => {
                 go("scenarios", "experiment=" + encodeURIComponent(expId));
