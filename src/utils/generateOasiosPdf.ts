@@ -38,6 +38,7 @@ import {
   type ReportExplanations,
 } from "./reportAnalytics";
 import { drawTrajectoryAndUncertaintySection } from "./pdfSections/trajectoryUncertaintyPdf";
+import { drawScenarioFingerprintPdf } from "./pdfSections/fingerprintPdf";
 
 
 function pdfSafe(input: string | number | null | undefined): string {
@@ -2325,20 +2326,32 @@ function drawScenarioBriefingCard(
   doc.setDrawColor(203, 213, 225);
   doc.setLineWidth(0.3);
 
+  const glyphSize = 18;
+  const textMaxW = contentWidth - glyphSize - 12;
+
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10.0);
   const titleLines = doc.splitTextToSize(
     pdfSafe(`Briefing ${index + 1} (${sc.exemplar_role}): ${sc.assembled_data.scenario.title}`),
-    contentWidth - 8
+    textMaxW
   ) as string[];
   doc.setFont("helvetica", "italic");
   doc.setFontSize(7.2);
   const rationaleLines = doc.splitTextToSize(
     pdfSafe(`Selection rationale: ${sc.exemplar_rationale}`),
-    contentWidth - 8
+    textMaxW
   ) as string[];
-  const headerH = 12 + titleLines.length * 4.4 + rationaleLines.length * 3.7;
+  const headerH = Math.max(25, 12 + titleLines.length * 4.4 + rationaleLines.length * 3.7);
   doc.roundedRect(margin, c.y, contentWidth, headerH, 1.5, 1.5, "FD");
+
+  drawScenarioFingerprintPdf(
+    doc,
+    sc,
+    margin + contentWidth - glyphSize - 3.5,
+    c.y + Math.max(2, (headerH - glyphSize * 1.15) / 2),
+    glyphSize,
+    pdfSafe
+  );
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10.0);
@@ -2356,15 +2369,15 @@ function drawScenarioBriefingCard(
       : sc.model_name;
   const wfStatus = sc.status === "validated" ? "well-formed" : sc.status;
   doc.setFont("courier", "normal");
-  doc.setFontSize(6.8);
+  doc.setFontSize(6.6);
   doc.setTextColor(71, 85, 105);
-  doc.text(
+  const metaText = doc.splitTextToSize(
     pdfSafe(
       `method=${sc.generation_method} | exp=${sc.experiment_name} | horizon=${sc.assembled_data.scenario.target_horizon_years}y | ${wfStatus} | ${genLabel}`
     ),
-    margin + 4,
-    metaY
-  );
+    textMaxW
+  ) as string[];
+  doc.text(metaText[0] ?? "", margin + 4, metaY);
 
   doc.setFont("helvetica", "italic");
   doc.setFontSize(7.2);

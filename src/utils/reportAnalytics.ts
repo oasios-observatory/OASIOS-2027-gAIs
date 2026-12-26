@@ -484,6 +484,7 @@ export interface ReportConfig {
   periodEndDate?: string;
   includeSignalPhaseSpace?:boolean; includeSimulationLab?:boolean; includeTimeSeriesResearch?:boolean;
   includeControlledStressTests?:boolean; includeMultiAsiTopology?:boolean; includeCollisionDiagnostics?:boolean;
+  includePossibilityMap?:boolean;
   title: string;
   subtitle: string;
   author: string;

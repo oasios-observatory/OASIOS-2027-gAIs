@@ -234,7 +234,9 @@ export function ExperimentsTab({
   const [evidenceWeight, setEvidenceWeight] = useState("0.65");
   const [classification, setClassification] = useState("");
   const [maxSignals, setMaxSignals] = useState("");
-  const [gateFilter, setGateFilter] = useState<"all" | "blocked" | "flagged" | "cleared">("all");
+  const [gateFilter, setGateFilter] = useState<
+    "all" | "blocked" | "boilerplate" | "flagged" | "cleared"
+  >("all");
   const [excludeUnverifiedSources, setExcludeUnverifiedSources] = useState(true);
   const [useOllama, setUseOllama] = useState<boolean>(
     () => loadStoredOllamaPrefs().useOllama
@@ -916,16 +918,56 @@ export function ExperimentsTab({
     }
   }
 
-  const experimentRows = experiments.map((exp) => ({
-    exp,
-    gateInfo: deriveExperimentGate(exp),
-  }));
+  // Build set of scenario IDs involved in corpus-level hard-gate colliding/duplicate pairs
+  // (catches cross-experiment boilerplate collisions that single-batch gates may miss).
+  const corpusCollidingScenarioIds = new Set<string>();
+  for (const pair of diagnosticGate?.colliding_pairs ?? []) {
+    if (
+      pair.exact_duplicate ||
+      pair.near_duplicate ||
+      (pair.contributes_to_hard_gate && !pair.template_overlap)
+    ) {
+      corpusCollidingScenarioIds.add(pair.scenario_a_id);
+      corpusCollidingScenarioIds.add(pair.scenario_b_id);
+    }
+  }
+
+  const experimentRows = experiments.map((exp) => {
+    const gateInfo = deriveExperimentGate(exp);
+    const fullGate = gateInfo.fullGate;
+    const hasBatchBoilerplateReason = Boolean(
+      fullGate?.blocking_reasons.some(
+        (r) => r.code === "BOILERPLATE_RATE_EXCEEDED" || r.code === "DUPLICATE_NARRATIVE",
+      ) ||
+        fullGate?.flag_reasons.some(
+          (r) => r.code === "BOILERPLATE_RATE_EXCEEDED" || r.code === "DUPLICATE_NARRATIVE",
+        ),
+    );
+    const batchBoilerplateRate =
+      fullGate?.metrics.unrelated_boilerplate_rate_pct ?? fullGate?.metrics.boilerplate_rate_pct;
+    const maxBoilerplatePct = fullGate?.thresholds.max_boilerplate_rate_pct ?? 10;
+    const hasBatchBoilerplateRate =
+      typeof batchBoilerplateRate === "number" && batchBoilerplateRate > maxBoilerplatePct;
+    const hasCorpusCollision =
+      corpusCollidingScenarioIds.size > 0 &&
+      scenarios.some((s) => s.experiment_id === exp.id && corpusCollidingScenarioIds.has(s.id));
+
+    return {
+      exp,
+      gateInfo,
+      failsBoilerplate:
+        hasBatchBoilerplateReason || hasBatchBoilerplateRate || hasCorpusCollision,
+    };
+  });
   const blockedExpCount = experimentRows.filter((r) => r.gateInfo.state === "blocked").length;
+  const boilerplateExpCount = experimentRows.filter((r) => r.failsBoilerplate).length;
   const flaggedExpCount = experimentRows.filter((r) => r.gateInfo.state === "flagged").length;
   const clearedExpCount = experimentRows.filter((r) => r.gateInfo.state === "cleared").length;
-  const filteredRows = experimentRows.filter((r) =>
-    gateFilter === "all" ? true : r.gateInfo.state === gateFilter,
-  );
+  const filteredRows = experimentRows.filter((r) => {
+    if (gateFilter === "all") return true;
+    if (gateFilter === "boilerplate") return r.failsBoilerplate;
+    return r.gateInfo.state === gateFilter;
+  });
   const corpusSampleOnly = diagnosticGate ? isSampleSizeOnlyGate(diagnosticGate) : false;
 
   return (
@@ -1198,23 +1240,48 @@ export function ExperimentsTab({
           <DiagnosticGateSummaryCard
             gate={diagnosticGate}
             actions={
-              blockedExpCount > 0 ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setGateFilter((cur) => (cur === "blocked" ? "all" : "blocked"))
-                  }
-                  aria-pressed={gateFilter === "blocked"}
-                  className={`rounded border px-2.5 py-1 text-[11px] font-semibold ${
-                    gateFilter === "blocked"
-                      ? "border-rose-700 bg-rose-700 text-white"
-                      : "border-rose-400 bg-white text-rose-800 hover:bg-rose-100"
-                  }`}
-                >
-                  {gateFilter === "blocked"
-                    ? "Showing blocked only (Clear)"
-                    : `Show blocked only (${blockedExpCount})`}
-                </button>
+              blockedExpCount > 0 || boilerplateExpCount > 0 ? (
+                <>
+                  {blockedExpCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGateFilter((cur) => (cur === "blocked" ? "all" : "blocked"))
+                      }
+                      aria-pressed={gateFilter === "blocked"}
+                      className={`rounded border px-2.5 py-1 text-[11px] font-semibold ${
+                        gateFilter === "blocked"
+                          ? "border-rose-700 bg-rose-700 text-white"
+                          : "border-rose-400 bg-white text-rose-800 hover:bg-rose-100"
+                      }`}
+                    >
+                      {gateFilter === "blocked"
+                        ? "Showing blocked only (Clear)"
+                        : `Show blocked only (${blockedExpCount})`}
+                    </button>
+                  )}
+                  {boilerplateExpCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGateFilter((cur) =>
+                          cur === "boilerplate" ? "all" : "boilerplate",
+                        )
+                      }
+                      aria-pressed={gateFilter === "boilerplate"}
+                      title="Experiments failing BOILERPLATE_RATE_EXCEEDED / DUPLICATE_NARRATIVE or participating in corpus-level colliding/duplicate pairs"
+                      className={`rounded border px-2.5 py-1 text-[11px] font-semibold ${
+                        gateFilter === "boilerplate"
+                          ? "border-rose-700 bg-rose-700 text-white"
+                          : "border-rose-300 bg-white text-rose-800 hover:bg-rose-100"
+                      }`}
+                    >
+                      {gateFilter === "boilerplate"
+                        ? "Showing boilerplate failures (Clear)"
+                        : `Boilerplate gate (${boilerplateExpCount})`}
+                    </button>
+                  )}
+                </>
               ) : undefined
             }
           />
@@ -1241,13 +1308,19 @@ export function ExperimentsTab({
               [
                 { id: "all", label: `All (${experiments.length})` },
                 { id: "blocked", label: `Blocked only (${blockedExpCount})` },
+                {
+                  id: "boilerplate",
+                  label: `Boilerplate gate (${boilerplateExpCount})`,
+                  title:
+                    "Experiments failing BOILERPLATE_RATE_EXCEEDED / DUPLICATE_NARRATIVE or participating in corpus-level colliding/duplicate pairs",
+                },
                 { id: "flagged", label: `Flagged (${flaggedExpCount})` },
                 { id: "cleared", label: `Cleared (${clearedExpCount})` },
               ] as const
             ).map((opt) => {
               const active = gateFilter === opt.id;
               const tone =
-                opt.id === "blocked"
+                opt.id === "blocked" || opt.id === "boilerplate"
                   ? active
                     ? "border-rose-700 bg-rose-700 text-white"
                     : "border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
@@ -1267,6 +1340,7 @@ export function ExperimentsTab({
                   key={opt.id}
                   type="button"
                   aria-pressed={active}
+                  title={"title" in opt ? opt.title : undefined}
                   onClick={() => setGateFilter(opt.id)}
                   className={`rounded border px-2.5 py-1 text-[11px] font-medium tabular-nums ${tone}`}
                 >
@@ -1282,11 +1356,13 @@ export function ExperimentsTab({
             <p>
               {gateFilter === "blocked"
                 ? "No experiments are currently blocked."
-                : gateFilter === "flagged"
-                  ? "No experiments are currently flagged."
-                  : gateFilter === "cleared"
-                    ? "No experiments have cleared the gate yet."
-                    : "No experiments recorded yet."}
+                : gateFilter === "boilerplate"
+                  ? "No experiments are currently failing the boilerplate or duplicate gate."
+                  : gateFilter === "flagged"
+                    ? "No experiments are currently flagged."
+                    : gateFilter === "cleared"
+                      ? "No experiments have cleared the gate yet."
+                      : "No experiments recorded yet."}
             </p>
             {gateFilter !== "all" && (
               <button

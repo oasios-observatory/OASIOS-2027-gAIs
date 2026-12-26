@@ -31,6 +31,7 @@ export const extras = {
   includeControlledStressTests: "13 · Controlled Lab & Canonical Snapshot",
   includeMultiAsiTopology: "14 · Multi-ASI Topology",
   includeCollisionDiagnostics: "15 · Collision Diagnostics",
+  includePossibilityMap: "Figure 3E · Possibility Map",
 };
 export function resolveReportPreset(reportMode: ReportMode) {
   const all = reportMode === "deep_dive";
@@ -57,6 +58,7 @@ export function resolveReportPreset(reportMode: ReportMode) {
     includeControlledStressTests: all || reportMode === "counterfactual_stress_test",
     includeMultiAsiTopology: all,
     includeCollisionDiagnostics: audit || monthly,
+    includePossibilityMap: all,
   };
 }
 export function resolveEffectiveSections(

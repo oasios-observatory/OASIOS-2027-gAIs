@@ -197,6 +197,133 @@ export function drawTrajectoryAndUncertaintySection(
     c.y += chartH + 5;
   }
 
+  // Figure 6B: Overlaid Phase-Aligned Trajectory Curves with Uncertainty Bands (Exemplars)
+  const curveScenarios = exemplarScenarios
+    .filter((sc) => (sc.assembled_data.trajectory?.phases?.length ?? 0) >= 2)
+    .slice(0, 4);
+  if (curveScenarios.length > 0) {
+    const plotH = 58;
+    ensureSpace(c, plotH + 14);
+    const { doc, margin, contentWidth } = c;
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.0);
+    doc.setTextColor(15, 23, 42);
+    doc.text(
+      pdfSafe(
+        `Figure 6B: Overlaid Phase-Aligned Flashpoint Risk Curves with Uncertainty Bands (n=${curveScenarios.length} exemplars)`,
+      ),
+      margin,
+      c.y,
+    );
+    c.y += 3.5;
+
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(margin, c.y, contentWidth, plotH, 1.5, 1.5, "FD");
+
+    const padL = 14;
+    const padR = 6;
+    const padT = 8;
+    const padB = 13;
+    const plotX = margin + padL;
+    const plotY = c.y + padT;
+    const plotW = contentWidth - padL - padR;
+    const innerH = plotH - padT - padB;
+
+    const toX = (phaseIdx: number, count: number) =>
+      count <= 1 ? plotX + plotW / 2 : plotX + (phaseIdx / (count - 1)) * plotW;
+    const toY = (val: number) =>
+      plotY + innerH * (1 - Math.max(0, Math.min(1, val)));
+
+    // Gridlines (0.00 to 1.00)
+    doc.setFont("courier", "normal");
+    doc.setFontSize(5.8);
+    doc.setTextColor(100, 116, 139);
+    for (const tick of [0, 0.25, 0.5, 0.75, 1]) {
+      const gy = toY(tick);
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.2);
+      doc.line(plotX, gy, plotX + plotW, gy);
+      doc.text(tick.toFixed(2), plotX - 2, gy + 1.0, { align: "right" });
+    }
+
+    const phaseLabels = ["Baseline", "Catalyst", "Accel.", "Inflection", "Stabiliz."];
+    phaseLabels.forEach((lbl, i) => {
+      const gx = toX(i, phaseLabels.length);
+      doc.setTextColor(71, 85, 105);
+      doc.text(lbl, gx, plotY + innerH + 4.0, { align: "center" });
+    });
+
+    const palette: Array<{
+      rgb: [number, number, number];
+      dash: number[];
+    }> = [
+      { rgb: [7, 109, 112], dash: [] },
+      { rgb: [79, 70, 229], dash: [2.0, 1.0] },
+      { rgb: [180, 83, 9], dash: [3.2, 1.0] },
+      { rgb: [190, 18, 60], dash: [1.0, 1.0] },
+    ];
+
+    // Draw uncertainty bands (dashed outer envelopes + vertical error whiskers) first, then curves
+    curveScenarios.forEach((sc, sIdx) => {
+      const phases = sc.assembled_data.trajectory!.phases;
+      const style = palette[sIdx % palette.length];
+      doc.setDrawColor(...style.rgb);
+      doc.setFillColor(...style.rgb);
+
+      // Uncertainty whiskers at each phase point
+      doc.setLineWidth(0.2);
+      doc.setLineDashPattern([0.5, 0.6], 0);
+      phases.forEach((ph, i) => {
+        const px = toX(i, phases.length);
+        const yLow = toY(ph.flashpoint_risk.low);
+        const yHigh = toY(ph.flashpoint_risk.high);
+        if (Math.abs(yLow - yHigh) > 0.3) {
+          doc.line(px, yLow, px, yHigh);
+        }
+      });
+
+      // Central trajectory curve
+      doc.setLineWidth(0.55);
+      doc.setLineDashPattern(style.dash, 0);
+      for (let i = 0; i < phases.length - 1; i += 1) {
+        doc.line(
+          toX(i, phases.length),
+          toY(phases[i].flashpoint_risk.value),
+          toX(i + 1, phases.length),
+          toY(phases[i + 1].flashpoint_risk.value),
+        );
+      }
+      doc.setLineDashPattern([], 0);
+      phases.forEach((ph, i) => {
+        doc.circle(toX(i, phases.length), toY(ph.flashpoint_risk.value), 0.75, "F");
+      });
+    });
+
+    // Legend along bottom edge
+    const legY = c.y + plotH - 3.0;
+    let lx = margin + 4;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(5.7);
+    const maxItemW = (contentWidth - 8) / curveScenarios.length;
+    curveScenarios.forEach((sc, sIdx) => {
+      const style = palette[sIdx % palette.length];
+      doc.setDrawColor(...style.rgb);
+      doc.setLineWidth(0.55);
+      doc.setLineDashPattern(style.dash, 0);
+      doc.line(lx, legY - 0.8, lx + 5.5, legY - 0.8);
+      doc.setLineDashPattern([], 0);
+      doc.setTextColor(51, 65, 85);
+      const shortRole = pdfSafe(sc.exemplar_role.replaceAll("_", " ").slice(0, 18));
+      doc.text(shortRole, lx + 6.8, legY);
+      lx += maxItemW;
+    });
+
+    c.y += plotH + 5;
+  }
+
   // Table 6A: Method Trajectory & Epistemic Breakdown
   if (summary.by_method.length > 0) {
     drawTable(

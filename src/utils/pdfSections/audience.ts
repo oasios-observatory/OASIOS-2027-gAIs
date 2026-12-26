@@ -14,6 +14,8 @@ import {
   drawSimulationLabSection,
   drawTimeSeriesDynamicsSection,
 } from "./phase7SectionsPdf.ts";
+import { drawMultiAsiTopologyDiagram } from "./multiAsiTopologyPdf.ts";
+import { drawPossibilityMapPdf } from "./possibilityMapPdf.ts";
 import {
   buildPeriodicBrief,
   formatDeltaBadge,
@@ -615,6 +617,7 @@ export function drawAudience(
         h.formatReadableToken(t.ecosystem_regime) +
           ` | ${t.asi_instances.length} actors | ${t.interaction_edges.length} directed edges`,
       );
+      drawMultiAsiTopologyDiagram(c, t, h);
       table(
         "Actor roster",
         ["Actor", "Sponsor", "Origin", "Substrate"],
@@ -633,6 +636,9 @@ export function drawAudience(
         ]),
       );
     } else box(c, "Topology unavailable", "Run a Multi-ASI experiment to inspect directed interactions.");
+  }
+  if (config.includePossibilityMap) {
+    drawPossibilityMapPdf(c, sc, h);
   }
   if (config.includeCollisionDiagnostics) {
     if (audit && c.y > 70) {
