@@ -1,6 +1,6 @@
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { ArrowUpRight, Compass, RotateCcw } from "lucide-react";
-import type { GenerationMethod, ScenarioItem } from "../types";
+import type { ExperimentSummary, GenerationMethod, ScenarioItem } from "../types";
 import {
   buildMapProjector,
   computePossibilityMapLayout,
@@ -8,6 +8,11 @@ import {
   POSSIBILITY_METHOD_META,
   type PossibilityMapPoint,
 } from "../utils/possibilityMap";
+import {
+  buildStudyScenarioIdSet,
+  buildStudySummaries,
+  normalizeStudyId,
+} from "../utils/studyPlan";
 import { routeHref } from "../utils/workflow";
 import { PossibilityMapMarker } from "./PossibilityMapMarker";
 import {
@@ -32,12 +37,19 @@ function formatNum(value: number | null, digits = 2, suffix = ""): string {
 
 export function PossibilityMapPanel({
   scenarios,
+  experiments = [],
+  initialStudyFilter = null,
   onSelectScenario,
 }: {
   scenarios: ScenarioItem[];
+  experiments?: ExperimentSummary[];
+  initialStudyFilter?: string | null;
   onSelectScenario: (id: string) => void;
 }) {
   const [showControlled, setShowControlled] = useState(false);
+  const [studyFilter, setStudyFilter] = useState<string>(() =>
+    initialStudyFilter ? normalizeStudyId(initialStudyFilter) : "all",
+  );
   const [methodFilter, setMethodFilter] = useState<string>("all");
   const [takeoffFilter, setTakeoffFilter] = useState<string>("all");
   const [regFilter, setRegFilter] = useState<string>("all");
@@ -45,6 +57,22 @@ export function PossibilityMapPanel({
   const [minAlignment, setMinAlignment] = useState<number>(0);
   const [minEnforcement, setMinEnforcement] = useState<number>(0);
   const [activeId, setActiveId] = useState<string>("");
+
+  useEffect(() => {
+    if (initialStudyFilter) {
+      setStudyFilter(normalizeStudyId(initialStudyFilter));
+    }
+  }, [initialStudyFilter]);
+
+  const studies = useMemo(
+    () => buildStudySummaries(experiments, scenarios),
+    [experiments, scenarios],
+  );
+
+  const studyExperimentIds = useMemo(() => {
+    if (studyFilter === "all") return null;
+    return buildStudyScenarioIdSet(studyFilter, experiments);
+  }, [studyFilter, experiments]);
 
   // Layout is computed strictly once per scenario list; filters NEVER recompute coordinates.
   const layout = useMemo(() => computePossibilityMapLayout(scenarios), [scenarios]);
@@ -76,6 +104,10 @@ export function PossibilityMapPanel({
       : layout.basePoints;
 
     return pool.filter((pt) => {
+      if (studyExperimentIds) {
+        const sc = scenarioById.get(pt.id);
+        if (!sc || !studyExperimentIds.has(sc.experiment_id)) return false;
+      }
       if (methodFilter !== "all" && pt.generation_method !== methodFilter) return false;
       if (takeoffFilter !== "all" && pt.takeoffSpeed !== takeoffFilter) return false;
       if (regFilter !== "all" && pt.regulatoryModel !== regFilter) return false;
@@ -87,6 +119,8 @@ export function PossibilityMapPanel({
   }, [
     layout,
     showControlled,
+    studyExperimentIds,
+    scenarioById,
     methodFilter,
     takeoffFilter,
     regFilter,
@@ -113,6 +147,7 @@ export function PossibilityMapPanel({
   const activeScenario = activePoint ? scenarioById.get(activePoint.id) ?? null : null;
 
   const hasFilters =
+    studyFilter !== "all" ||
     methodFilter !== "all" ||
     takeoffFilter !== "all" ||
     regFilter !== "all" ||
@@ -121,6 +156,7 @@ export function PossibilityMapPanel({
     minEnforcement > 0;
 
   const resetFilters = () => {
+    setStudyFilter("all");
     setMethodFilter("all");
     setTakeoffFilter("all");
     setRegFilter("all");
@@ -182,6 +218,34 @@ export function PossibilityMapPanel({
         </div>
 
         {/* Parameter filters — hide points only, never recompute layout */}
+        {studies.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-teal-200 bg-teal-50/50 px-3 py-2 text-xs">
+            <label className="flex items-center gap-2">
+              <span className="font-medium text-slate-700">Study cohort</span>
+              <select
+                value={studyFilter}
+                onChange={(e) => setStudyFilter(e.target.value)}
+                className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs"
+              >
+                <option value="all">All corpus scenarios</option>
+                {studies.map((st) => (
+                  <option key={st.studyId} value={st.studyId}>
+                    {st.studyName} ({st.totalScenarios})
+                  </option>
+                ))}
+              </select>
+            </label>
+            {studyFilter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setStudyFilter("all")}
+                className="text-[11px] font-medium text-teal-700 underline hover:text-teal-900"
+              >
+                Show full corpus
+              </button>
+            )}
+          </div>
+        )}
         <div className="mt-4 grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
           <label className="flex flex-col gap-1">
             <span className="font-medium text-slate-700">Generation method</span>

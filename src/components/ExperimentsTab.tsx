@@ -6,12 +6,17 @@ import {
 } from "../utils/reproductionLevels";
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "firebase/auth";
-import { Play, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { AlertTriangle, Play, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { OllamaModelSelector } from "./OllamaModelSelector";
 import {
   DiagnosticGateSummaryCard,
   isSampleSizeOnlyGate,
 } from "./DiagnosticGateSummaryCard";
+import {
+  StudySynthesisPanel,
+  type StudyBatchRequest,
+} from "./StudySynthesisPanel";
+import { parseStudyFromExperiment } from "../utils/studyPlan";
 import {
   deleteExperimentCascade,
   saveExperimentExecution,
@@ -237,6 +242,7 @@ export function ExperimentsTab({
   const [gateFilter, setGateFilter] = useState<
     "all" | "blocked" | "boilerplate" | "flagged" | "cleared"
   >("all");
+  const [studyFilter, setStudyFilter] = useState<string>("all");
   const [excludeUnverifiedSources, setExcludeUnverifiedSources] = useState(true);
   const [useOllama, setUseOllama] = useState<boolean>(
     () => loadStoredOllamaPrefs().useOllama
@@ -952,18 +958,199 @@ export function ExperimentsTab({
       corpusCollidingScenarioIds.size > 0 &&
       scenarios.some((s) => s.experiment_id === exp.id && corpusCollidingScenarioIds.has(s.id));
 
+    const studyTag = parseStudyFromExperiment(exp);
+
     return {
       exp,
       gateInfo,
+      studyTag,
       failsBoilerplate:
         hasBatchBoilerplateReason || hasBatchBoilerplateRate || hasCorpusCollision,
     };
   });
+
+  async function handleRunStudyBatch(req: StudyBatchRequest): Promise<{
+    experimentName: string;
+    validated: number;
+    rejected: number;
+    publicationState?: string;
+  }> {
+    if (user) {
+      const parentScenarios =
+        req.method === "genetic"
+          ? scenarios
+              .filter(
+                (s) =>
+                  s.status === "validated" &&
+                  s.generation_method !== "controlled",
+              )
+              .slice(0, 12)
+          : undefined;
+
+      const res = await fetch("/api/pipeline/execute-experiment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: req.name,
+          description: req.description,
+          generation_method: req.method,
+          random_seed: req.seed,
+          count: req.count,
+          signals,
+          use_ollama: useOllama,
+          model: ollamaModel,
+          temperature: useOllama ? ollamaTemperature : undefined,
+          classification: classification || null,
+          min_relevance: Number(minRelevance),
+          max_signals: (() => {
+            const trimmed = maxSignals.trim();
+            if (!trimmed) return null;
+            const n = Math.trunc(Number(trimmed));
+            return Number.isFinite(n) ? Math.max(1, Math.min(20, n)) : null;
+          })(),
+          evidence_weight: Number(evidenceWeight),
+          exclude_unverified_sources: excludeUnverifiedSources,
+          existing_signal_usage: computeExistingSignalUsage(),
+          ...(req.method === "genetic"
+            ? {
+                parent_scenarios: parentScenarios,
+                archive_scenarios: scenarios.filter(
+                  (s) => s.generation_method !== "controlled",
+                ),
+                generations: 3,
+                population_size: 8,
+                offspring_count: Math.max(1, Math.min(8, req.count)),
+                breeding_mode: "crossover_and_mutation",
+                crossover_strategy: "two_point_domain",
+                objective: "balanced",
+                mutation_rate: 0.35,
+                mutation_strength: 0.22,
+              }
+            : {}),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || `Failed to run ${req.method} batch`);
+      }
+
+      const expWithStudy = {
+        ...json.experiment,
+        description: req.description,
+      };
+      await saveExperimentExecution(user.uid, {
+        experiment: expWithStudy,
+        parameterSets: json.parameterSets,
+        scenarios: json.scenarios,
+        validationRecords: json.validationRecords,
+        isNewExperiment: true,
+      });
+
+      if (json.diagnostic_gate && json.experiment?.id) {
+        setGateOverrides((prev) => ({
+          ...prev,
+          [json.experiment.id]: json.diagnostic_gate as DiagnosticGateAssessment,
+        }));
+      }
+
+      return {
+        experimentName: expWithStudy.name as string,
+        validated: Number(json.validated ?? 0),
+        rejected: Number(json.rejected ?? 0),
+        publicationState: json.diagnostic_gate?.publication_state,
+      };
+    }
+
+    // Signed-out ephemeral preview mode
+    if (req.method === "genetic") {
+      const res = await fetch("/api/evolution/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          experiment_name: req.name,
+          description: req.description,
+          generations: 3,
+          population_size: 8,
+          offspring_count: Math.max(1, Math.min(8, req.count)),
+          breeding_mode: "crossover_and_mutation",
+          crossover_strategy: "two_point_domain",
+          objective: "balanced",
+          mutation_rate: 0.35,
+          mutation_strength: 0.22,
+          random_seed: req.seed,
+          use_ollama: useOllama,
+          model: ollamaModel,
+          temperature: useOllama ? ollamaTemperature : undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Genetic evolution failed");
+      return {
+        experimentName: req.name,
+        validated: Number(json.validated ?? 0),
+        rejected: Number(json.rejected ?? 0),
+        publicationState: json.diagnostic_gate?.publication_state,
+      };
+    }
+
+    const createRes = await fetch("/api/experiments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: req.name,
+        description: req.description,
+        generation_method: req.method,
+        random_seed: req.seed,
+      }),
+    });
+    const createdJson = await createRes.json();
+    if (!createRes.ok) {
+      throw new Error(createdJson.error || "Failed to create experiment");
+    }
+    const expId = createdJson.experiment.id as string;
+    const runRes = await fetch(`/api/experiments/${expId}/run`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        count: req.count,
+        use_ollama: useOllama,
+        model: ollamaModel,
+        temperature: useOllama ? ollamaTemperature : undefined,
+        classification: classification || null,
+        min_relevance: Number(minRelevance),
+        max_signals: (() => {
+          const trimmed = maxSignals.trim();
+          if (!trimmed) return null;
+          const n = Math.trunc(Number(trimmed));
+          return Number.isFinite(n) ? Math.max(1, Math.min(20, n)) : null;
+        })(),
+        evidence_weight: Number(evidenceWeight),
+        exclude_unverified_sources: excludeUnverifiedSources,
+      }),
+    });
+    const runJson = await runRes.json();
+    if (!runRes.ok) {
+      throw new Error(runJson.error || `Failed to run ${req.method} batch`);
+    }
+    return {
+      experimentName: req.name,
+      validated: Number(runJson.validated ?? 0),
+      rejected: Number(runJson.rejected ?? 0),
+      publicationState: runJson.diagnostic_gate?.publication_state,
+    };
+  }
+
   const blockedExpCount = experimentRows.filter((r) => r.gateInfo.state === "blocked").length;
   const boilerplateExpCount = experimentRows.filter((r) => r.failsBoilerplate).length;
   const flaggedExpCount = experimentRows.filter((r) => r.gateInfo.state === "flagged").length;
   const clearedExpCount = experimentRows.filter((r) => r.gateInfo.state === "cleared").length;
+  const activeStudyName =
+    studyFilter === "all"
+      ? null
+      : experimentRows.find((r) => r.studyTag?.studyId === studyFilter)?.studyTag
+          ?.studyName ?? studyFilter;
   const filteredRows = experimentRows.filter((r) => {
+    if (studyFilter !== "all" && r.studyTag?.studyId !== studyFilter) return false;
     if (gateFilter === "all") return true;
     if (gateFilter === "boilerplate") return r.failsBoilerplate;
     return r.gateInfo.state === gateFilter;
@@ -1027,20 +1214,94 @@ export function ExperimentsTab({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="experiment-run-count"
+                className="mb-1 block text-xs font-medium text-slate-700"
+              >
                 Count
               </label>
               <input
+                id="experiment-run-count"
                 type="number"
                 min={1}
                 max={20}
                 value={runCount}
                 onChange={(e) => setRunCount(e.target.value)}
-                className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
+                aria-invalid={
+                  runCount.trim() !== "" &&
+                  Number.isFinite(Number(runCount)) &&
+                  Math.trunc(Number(runCount)) < 3
+                }
+                aria-describedby="experiment-run-count-hint"
+                className={`w-full rounded border px-3 py-1.5 text-sm focus:outline-none ${
+                  runCount.trim() !== "" &&
+                  Number.isFinite(Number(runCount)) &&
+                  Math.trunc(Number(runCount)) < 3
+                    ? "border-amber-400 bg-amber-50/40 focus:border-amber-600"
+                    : "border-slate-300 focus:border-teal-600"
+                }`}
               />
+              <p
+                id="experiment-run-count-hint"
+                className="mt-1 text-[10.5px] text-slate-400"
+              >
+                Min 3 per batch{method === "evidence_based" ? " (5+ rec.)" : ""}
+              </p>
             </div>
           </div>
         </div>
+
+        {(() => {
+          const trimmed = runCount.trim();
+          const parsedCount = trimmed === "" ? 3 : Math.trunc(Number(trimmed));
+          if (!Number.isFinite(parsedCount) || parsedCount >= 3) return null;
+          const displayCount = Math.max(0, parsedCount);
+          return (
+            <div
+              role="alert"
+              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700"
+                  aria-hidden="true"
+                />
+                <span>
+                  {method === "evidence_based" ? (
+                    <>
+                      <strong>Below 3-scenario minimum ({displayCount}).</strong>{" "}
+                      Evidence-based batches with fewer than 3 scenarios cannot reach{" "}
+                      <span className="font-mono">n_eff &ge; 3.0</span> and will be flagged
+                      regardless of scenario quality. Use at least 3 scenarios (5+ recommended).
+                    </>
+                  ) : (
+                    <>
+                      <strong>Below 3-scenario minimum ({displayCount}).</strong>{" "}
+                      Use at least 3 scenarios per batch to meet the standard cohort minimum and
+                      avoid single-run sampling noise.
+                    </>
+                  )}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setRunCount("3")}
+                  className="rounded border border-amber-400 bg-white px-2 py-0.5 text-[11px] font-medium text-amber-900 hover:bg-amber-100"
+                >
+                  Set to 3
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRunCount("5")}
+                  className="rounded border border-amber-400 bg-white px-2 py-0.5 text-[11px] font-medium text-amber-900 hover:bg-amber-100"
+                >
+                  Set to 5
+                </button>
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-4">
           <div className="md:col-span-2">
@@ -1197,6 +1458,19 @@ export function ExperimentsTab({
         )}
       </form>
 
+      <StudySynthesisPanel
+        experiments={experiments}
+        scenarios={scenarios}
+        activeStudyFilter={studyFilter}
+        onFilterStudy={setStudyFilter}
+        onRunBatch={handleRunStudyBatch}
+        onAfterRun={onRefresh}
+        useOllama={useOllama}
+        ollamaModel={ollamaModel}
+        ollamaTemperature={ollamaTemperature}
+        disabled={creating}
+      />
+
       {diagnosticGate && (
         <section
           aria-labelledby="design-pipeline-diagnostics-heading"
@@ -1293,10 +1567,26 @@ export function ExperimentsTab({
           <div>
             <h2 className="text-sm font-semibold text-slate-900">
               Experiment Registry ({filteredRows.length}
-              {gateFilter !== "all" ? ` of ${experiments.length}` : ""})
+              {gateFilter !== "all" || studyFilter !== "all"
+                ? ` of ${experiments.length}`
+                : ""}
+              )
             </h2>
             <span className="text-[11px] text-slate-500">
-              Legacy timestamp-only runs are shown with method &amp; seed labels.
+              {activeStudyName ? (
+                <>
+                  Scoped to study <strong>{activeStudyName}</strong> ·{" "}
+                  <button
+                    type="button"
+                    onClick={() => setStudyFilter("all")}
+                    className="font-medium text-teal-700 underline hover:text-teal-900"
+                  >
+                    Show all experiments
+                  </button>
+                </>
+              ) : (
+                "Legacy timestamp-only runs are shown with method & seed labels."
+              )}
             </span>
           </div>
           <div
@@ -1388,7 +1678,7 @@ export function ExperimentsTab({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredRows.map(({ exp, gateInfo }) => {
+              {filteredRows.map(({ exp, gateInfo, studyTag }) => {
                 const expModels = [
                   ...new Set(
                     scenarios
@@ -1426,7 +1716,20 @@ export function ExperimentsTab({
                           </span>
                         )}
                       </div>
-                      {exp.description && (
+                      {studyTag && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setStudyFilter((cur) =>
+                              cur === studyTag.studyId ? "all" : studyTag.studyId,
+                            )
+                          }
+                          className="mt-1 inline-block rounded border border-teal-200 bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-800 hover:bg-teal-100"
+                        >
+                          Study: {studyTag.studyName}
+                        </button>
+                      )}
+                      {exp.description && !studyTag && (
                         <div
                           className="mt-0.5 line-clamp-1 text-[11px] text-slate-500"
                           title={exp.description}
@@ -1621,7 +1924,7 @@ export function ExperimentsTab({
 
         {/* Mobile stacked list (zero horizontal scroll) */}
         <div className={filteredRows.length === 0 ? "hidden" : "divide-y divide-slate-100 md:hidden"}>
-          {filteredRows.map(({ exp, gateInfo }) => {
+          {filteredRows.map(({ exp, gateInfo, studyTag }) => {
             const expModels = [
               ...new Set(
                 scenarios
@@ -1651,7 +1954,20 @@ export function ExperimentsTab({
                         </span>
                       )}
                     </div>
-                    {exp.description && (
+                    {studyTag && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStudyFilter((cur) =>
+                            cur === studyTag.studyId ? "all" : studyTag.studyId,
+                          )
+                        }
+                        className="mt-1 inline-block rounded border border-teal-200 bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-800 hover:bg-teal-100"
+                      >
+                        Study: {studyTag.studyName}
+                      </button>
+                    )}
+                    {exp.description && !studyTag && (
                       <div className="mt-0.5 text-[11px] text-slate-500">
                         {exp.description}
                       </div>

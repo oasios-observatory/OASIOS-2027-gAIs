@@ -929,6 +929,8 @@ export function App() {
           <Panel active={view === "possibility-map"}>
             <PossibilityMapPanel
               scenarios={scenarios}
+              experiments={experiments}
+              initialStudyFilter={view === "possibility-map" ? query.get("study") : null}
               onSelectScenario={(id) => {
                 go("scenarios", "scenario=" + encodeURIComponent(id));
               }}
