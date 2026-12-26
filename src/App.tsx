@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Panel } from "./components/Panel";
+import { ModuleErrorBoundary, Panel, PanelFallback } from "./components/Panel";
 import { enrichSignalsForPhaseSpace } from "./utils/signalPhaseSpaceCatalog";
 import { workflows, go, routeHref, useRoute } from "./utils/workflow";
 import { onAuthStateChanged, type User } from "firebase/auth";
@@ -46,6 +46,11 @@ const SourceGovernancePanel = lazy(() =>
 const TimeSeriesResearchPanel = lazy(() =>
   import("./components/TimeSeriesResearchPanel").then((m) => ({
     default: m.TimeSeriesResearchPanel,
+  })),
+);
+const ResearchToolsPanel = lazy(() =>
+  import("./components/ResearchToolsPanel").then((m) => ({
+    default: m.ResearchToolsPanel,
   })),
 );
 const SignalPhaseSpaceChart = lazy(() =>
@@ -486,7 +491,7 @@ export function App() {
         fetch("/api/overview"),
         fetch("/api/experiments"),
         fetch("/api/scenarios"),
-        fetch("/api/signals"),
+        fetch("/api/signals?limit=500"),
         fetch("/api/signals/feeds"),
         fetch("/api/signals/governance"),
         fetch("/api/reports"),
@@ -882,22 +887,18 @@ export function App() {
             />
           </Panel>
           {view === "gate-collisions" && (
-            <Suspense
-              fallback={
-                <div className="rounded-lg border border-slate-200 bg-white px-5 py-10 text-center text-xs text-slate-500">
-                  Loading module…
-                </div>
-              }
-            >
-              <GatePanel
-                signals={signals} validationRecords={validationRecords} sourceGovernanceOverrides={sourceGovernanceOverrides}
-                key={expQuery}
-                id={expQuery}
-                experiments={experiments}
-                scenarios={scenarios}
-                report={reportData?.diagnostic_gate ?? analysisSuite?.diagnostic_gate}
-              />
-            </Suspense>
+            <ModuleErrorBoundary>
+              <Suspense fallback={<PanelFallback />}>
+                <GatePanel
+                  signals={signals} validationRecords={validationRecords} sourceGovernanceOverrides={sourceGovernanceOverrides}
+                  key={expQuery}
+                  id={expQuery}
+                  experiments={experiments}
+                  scenarios={scenarios}
+                  report={reportData?.diagnostic_gate ?? analysisSuite?.diagnostic_gate}
+                />
+              </Suspense>
+            </ModuleErrorBoundary>
           )}
           <Panel active={view === "governance"}>
             <SourceGovernancePanel
@@ -913,6 +914,12 @@ export function App() {
           </Panel>
           <Panel active={view === "time-series"}>
             <TimeSeriesResearchPanel />
+          </Panel>
+          <Panel active={view === "research-tools"}>
+            <ResearchToolsPanel
+              experiments={experiments}
+              onNavigate={(v) => go(v)}
+            />
           </Panel>
           {view === "phase-space" && (
             <div className="mb-4 flex gap-4 text-sm text-teal-800">

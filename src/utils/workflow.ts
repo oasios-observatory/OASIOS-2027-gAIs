@@ -16,6 +16,7 @@ export const workflows = {
     signals: "Signal Feeds",
     governance: "Source Governance",
     "time-series": "Time-Series Research",
+    "research-tools": "Research Tools",
   },
   Analyze: {
     analysis: "Calibration & Synthesis",
@@ -29,7 +30,7 @@ export const workflows = {
 export const workspaceViews = {
   Overview: ["overview","storage"],
   Discover: ["discovery","signals"],
-  Evidence: ["governance","time-series","gate-collisions"],
+  Evidence: ["governance","time-series","gate-collisions","research-tools"],
   Design: ["experiments","controlled","ontology-lab","evolution","multi-asi"],
   Explore: ["scenarios","compare","analysis","phase-space","correlations","simulation-lab"],
   Publish: ["pdf-reports","docs"],
@@ -65,6 +66,8 @@ export const guides: Record<string, string> = {
   governance: "Review verification status and source independence before accepting evidence, and use Export JSON / Import JSON (Merge or Replace) to back up or restore source verification overrides.",
   "time-series":
     "Choose a time window and series. Review bursts, changepoints and lag correlations. Sparse windows may be insufficient and lag is not causation.",
+  "research-tools":
+    "Manage dated forecasts and due resolutions, verify experiment manifests, robustness reports and research packages, audit snapshots, and run parameter or discovery benchmarks in-process.",
   analysis: "Compare cohorts and check effective sample sizes before interpreting differences.",
   "phase-space":
     "Explore scenario projections in 2D or 3D. Switch to signal phase space for evidence clusters.",

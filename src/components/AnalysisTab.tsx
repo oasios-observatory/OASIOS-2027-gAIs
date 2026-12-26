@@ -1008,7 +1008,7 @@ export function AnalysisTab({
                 >
                   status={suite.empirical_layer.summary_status} ·{" "}
                   {suite.empirical_layer.verified_observations_count ??
-                    activeObservations.filter((o) => o.data_origin !== "illustrative_seed").length}{" "}
+                    activeObservations.filter((o) => o.data_origin === "verified_external").length}{" "}
                   verified
                   {(suite.empirical_layer.illustrative_seed_count ?? 0) > 0
                     ? ` · ${suite.empirical_layer.illustrative_seed_count} seed`
@@ -1186,7 +1186,7 @@ export function AnalysisTab({
                     </thead>
                     <tbody className="divide-y divide-slate-100 font-mono text-[11px] tabular-nums">
                       {activeObservations.map((obs) => {
-                        const isSeed = obs.data_origin === "illustrative_seed";
+                        const isSeed = obs.data_origin !== "verified_external";
                         return (
                         <tr key={obs.id} className="hover:bg-slate-50">
                           <td className="px-3 py-2 whitespace-nowrap text-slate-600">
@@ -1289,6 +1289,34 @@ export function AnalysisTab({
                   : `${activeScorecards.filter((c) => c.status === "resolved_yes" || c.status === "resolved_no").length} resolved · ${activeScorecards.length} total`}
               </div>
             </div>
+
+            {(() => {
+              const todayUtc = new Date().toISOString().slice(0, 10);
+              const dueCards = activeScorecards
+                .filter((c) => c.status === "open" && Boolean(c.target_date) && c.target_date.slice(0, 10) <= todayUtc)
+                .sort((a, b) => a.target_date.localeCompare(b.target_date));
+              if (dueCards.length === 0) return null;
+              const earliest = dueCards[0].target_date.slice(0, 10);
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                  <div>
+                    <span className="font-semibold">
+                      Due Forecast Resolutions: {dueCards.length} open {dueCards.length === 1 ? "scorecard" : "scorecards"}
+                    </span>{" "}
+                    <span className="text-amber-900">
+                      reached target date on or before {todayUtc} (earliest: {earliest}). Record outcomes with a public source below.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => go("research-tools")}
+                    className="rounded border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-medium text-amber-950 hover:bg-amber-100"
+                  >
+                    Open Forecast Registry
+                  </button>
+                </div>
+              );
+            })()}
 
             <form
               onSubmit={handleAddScorecard}

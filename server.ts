@@ -179,6 +179,63 @@ export function enforceSameOriginForMutations(
   next();
 }
 
+function parseHostnameAndHost(raw: string): { host: string; hostname: string } | null {
+  const cleaned = raw.trim().toLowerCase();
+  if (!cleaned) return null;
+  try {
+    const parsed = cleaned.includes("://") ? new URL(cleaned) : new URL(`http://${cleaned}`);
+    return {
+      host: parsed.host.toLowerCase(),
+      hostname: parsed.hostname.toLowerCase(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+export function getAllowedApiHosts(env: NodeJS.ProcessEnv = process.env): Set<string> {
+  const allowed = new Set<string>();
+  const addEntry = (value: string | undefined) => {
+    if (!value) return;
+    const parsed = parseHostnameAndHost(value);
+    if (!parsed) return;
+    allowed.add(parsed.host);
+    allowed.add(parsed.hostname);
+  };
+  addEntry(env.APP_URL);
+  addEntry(env.SHARED_APP_URL);
+  if (env.OASIOS_ALLOWED_HOSTS) {
+    for (const part of env.OASIOS_ALLOWED_HOSTS.split(",")) {
+      addEntry(part);
+    }
+  }
+  return allowed;
+}
+
+function isAllowedApiHost(rawHost: string | undefined, env: NodeJS.ProcessEnv): boolean {
+  if (!rawHost) return false;
+  const parsed = parseHostnameAndHost(rawHost);
+  if (!parsed) return false;
+  if (LOOPBACK_HOSTNAMES.has(parsed.hostname)) return true;
+  const allowed = getAllowedApiHosts(env);
+  return allowed.has(parsed.host) || allowed.has(parsed.hostname);
+}
+
+export function enforceAllowedHost(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+): void {
+  const rawHost = req.get("host");
+  if (!isAllowedApiHost(rawHost, process.env)) {
+    res.status(403).json({ error: "Untrusted Host header rejected." });
+    return;
+  }
+  next();
+}
+
 const LARGE_JSON_BODY_PATHS = new Set([
   "/api/database/export",
   "/api/database/import",
@@ -189,6 +246,12 @@ const LARGE_JSON_BODY_PATHS = new Set([
   "/api/pipeline/resample-experiment",
   "/api/pipeline/evolve",
   "/api/pipeline/multi-asi",
+  "/api/research-tools/verify-manifest",
+  "/api/research-tools/verify-robustness",
+  "/api/research-tools/audit-snapshot",
+  "/api/research-tools/verify-package",
+  "/api/research-tools/audit-benchmark",
+  "/api/research-tools/discovery-benchmark",
 ]);
 
 export function createOasiosApp(options?: {
@@ -204,6 +267,7 @@ export function createOasiosApp(options?: {
     }
     return defaultJsonParser(req, res, next);
   });
+  app.use("/api", enforceAllowedHost);
   app.use(enforceSameOriginForMutations);
 
   app.use("/api", createApiRouter());

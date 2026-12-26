@@ -13,6 +13,7 @@ import {
   clusterSignalEvents,
   extractSignalDirectionProfile,
 } from "./signalEngine.ts";
+import { isIllustrativeSeedSignal } from "./illustrativeSeedSignals.ts";
 import type {
   AnchorSignalMetadata,
   EvidencePolarity,
@@ -370,6 +371,7 @@ export interface EvidenceOptions {
   max_capture_share?: number | null;
   strict_reuse_cap?: boolean | null;
   exclude_unverified_sources?: boolean | null;
+  include_illustrative_signals?: boolean | null;
   focal_stratum_mode?: "balanced" | "domain_stratified" | null;
 }
 
@@ -575,8 +577,12 @@ export function selectEvidenceSignals(
   const globalUsageCounts = options.global_signal_usage_counts;
   const batchIndex = Math.max(0, Math.trunc(options.batch_index ?? 0));
 
+  const includeIllustrative = options.include_illustrative_signals === true;
   const clusteredPool = clusterSignalEvents(allSignals).annotatedSignals;
   const baseFiltered = clusteredPool.filter((s) => {
+    if (!includeIllustrative && isIllustrativeSeedSignal(s)) {
+      return false;
+    }
     if (options.classification && s.classification !== options.classification) {
       return false;
     }

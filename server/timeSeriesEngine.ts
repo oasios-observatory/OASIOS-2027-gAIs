@@ -406,16 +406,16 @@ function normalizeBucket(raw: string | undefined): TimeSeriesBucket {
   return "week";
 }
 
-function normalizeDataOrigin(raw: string | undefined): ObservationDataOrigin {
-  return raw === "illustrative_seed" ? "illustrative_seed" : "verified_external";
+export function normalizeDataOrigin(raw: string | null | undefined): ObservationDataOrigin {
+  return raw === "verified_external" ? "verified_external" : "illustrative_seed";
 }
 
-function getEffectiveObservationOrigin(
-  obs: QuantitativeObservation
+export function getEffectiveObservationOrigin(
+  obs: Pick<QuantitativeObservation, "data_origin"> | { data_origin?: string | null }
 ): ObservationDataOrigin {
-  return obs.data_origin === "illustrative_seed"
-    ? "illustrative_seed"
-    : "verified_external";
+  return obs.data_origin === "verified_external"
+    ? "verified_external"
+    : "illustrative_seed";
 }
 
 function computeEffectiveGroupCount(groupCounts: Map<string, number>, total: number): number {

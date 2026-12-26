@@ -3,6 +3,7 @@ import { latestCanonical } from "./canonicalSnapshot.ts";
 import express from "express";
 import { registerExperimentsAndScenariosRoutes } from "./routes/experimentsRoutes.ts";
 import { registerPipelineAndTransferRoutes } from "./routes/pipelineRoutes.ts";
+import { registerResearchToolsRoutes } from "./routes/researchToolsRoutes.ts";
 import { registerSignalsAndAnalysisRoutes } from "./routes/signalsAndAnalysisRoutes.ts";
 import { store } from "./store.ts";
 
@@ -44,6 +45,7 @@ export function createApiRouter(): express.Router {
   registerExperimentsAndScenariosRoutes(router);
   registerSignalsAndAnalysisRoutes(router);
   registerPipelineAndTransferRoutes(router);
+  registerResearchToolsRoutes(router);
 
   return router;
 }

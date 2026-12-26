@@ -439,6 +439,8 @@ export interface SignalRecord {
   relevance_score: number;
   confidence_score: number;
   content: string;
+  data_origin?: "verified_external" | "illustrative_seed";
+  direction_status?: "human_confirmed" | "auto_unverified";
   direction_profile?: SignalDirectionProfile;
   canonical_identifiers?: string[];
   research_question_ids?: string[];

@@ -1440,7 +1440,7 @@ export function buildAnalysisSuite(input: {
   ];
 
   const verifiedObsCountTotal = quantitativeObservations.filter(
-    (o) => o.data_origin !== "illustrative_seed"
+    (o) => o.data_origin === "verified_external"
   ).length;
   const seedObsCountTotal = quantitativeObservations.length - verifiedObsCountTotal;
 
@@ -1449,7 +1449,7 @@ export function buildAnalysisSuite(input: {
       a.observed_date.localeCompare(b.observed_date)
     );
     const verifiedSeries = allSeries.filter(
-      (o) => o.data_origin !== "illustrative_seed"
+      (o) => o.data_origin === "verified_external"
     );
     const seedCount = allSeries.length - verifiedSeries.length;
     const distinctDates = new Set(

@@ -134,6 +134,7 @@ const NEXT_ACTIONS: Record<string, NextActionMeta> = {
   governance: { label: "Inspect time-series evidence", to: "time-series" },
   "time-series": { label: "Review gates & collisions", to: "gate-collisions" },
   "gate-collisions": { label: "Inspect scenarios", to: "scenarios" },
+  "research-tools": { label: "Review forecast calibration", to: "analysis" },
   experiments: { label: "Inspect gates & collisions", to: "gate-collisions" },
   controlled: { label: "Inspect Ontology Lab", to: "ontology-lab" },
   "ontology-lab": { label: "Test in Controlled Lab", to: "controlled", query: "mode=manual" },

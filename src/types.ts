@@ -700,6 +700,8 @@ export interface SignalItem {
   confidence_score: number;
   content: string;
   content_hash?: string;
+  data_origin?: "verified_external" | "illustrative_seed";
+  direction_status?: "human_confirmed" | "auto_unverified";
   direction_profile?: {
     overall_polarity: "positive" | "negative" | "neutral";
     rationale: string;

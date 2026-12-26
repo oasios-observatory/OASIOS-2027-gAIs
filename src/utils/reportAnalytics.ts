@@ -1828,7 +1828,7 @@ export function buildObservatoryHealth(
   const obsVerifiedCount =
     data.empirical_layer?.verified_observations_count ??
     (data.quantitative_observations ?? []).filter(
-      (o) => o.data_origin !== "illustrative_seed"
+      (o) => o.data_origin === "verified_external"
     ).length;
   const obsSeedCount = data.empirical_layer?.illustrative_seed_count ?? 0;
   const evProspective =

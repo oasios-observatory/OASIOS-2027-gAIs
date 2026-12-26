@@ -63,6 +63,7 @@ test("verified_external observations advance adequacy from insufficient_data to 
         unit: "log10 FLOP / USD-yr",
         source_name: "External Test Registry",
         source_url: "https://example.org/compute",
+        data_origin: "verified_external",
       });
 
     addObs("2026-01-01", 17.1);
@@ -123,6 +124,7 @@ test("bulkAddQuantitativeObservations deduplicates matching observations case-in
         value: 0.72344,
         unit: "pass rate (0-1)",
         source_name: "METR Audit",
+        data_origin: "verified_external",
       },
       {
         indicator_id: "ind_alignment_eval_pass",
@@ -130,6 +132,7 @@ test("bulkAddQuantitativeObservations deduplicates matching observations case-in
         value: 0.72341,
         unit: "pass rate (0-1)",
         source_name: "metr audit",
+        data_origin: "verified_external",
       },
     ]);
     assert.equal(first.added.length, 1);
@@ -363,11 +366,14 @@ test("POST /api/empirical/observations enforces http/https source_url for verifi
         indicator_id: "ind_compute_elasticity",
         observed_date: "2026-04-01",
         value: 18.1,
-        source_name: "External Lab",
+        source_name: "Unverified Lab Entry",
       }),
     });
-    assert.equal(missingDefault.status, 400);
-    assert.match(((await missingDefault.json()) as { error: string }).error, /source_url/i);
+    assert.equal(missingDefault.status, 201);
+    const missingDefaultJson = (await missingDefault.json()) as {
+      observation: { data_origin: string };
+    };
+    assert.equal(missingDefaultJson.observation.data_origin, "illustrative_seed");
 
     const emptyVerified = await fetch(`${baseUrl}/empirical/observations`, {
       method: "POST",

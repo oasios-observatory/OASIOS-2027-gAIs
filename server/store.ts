@@ -45,6 +45,7 @@ import {
   type SourceGovernanceOverride,
   type SourceReviewStatus,
 } from "./feedConnectors.ts";
+import { isIllustrativeSeedSignal } from "./illustrativeSeedSignals.ts";
 import {
   MULTI_ASI_PRESETS,
   runMultiAsiPipeline,
@@ -80,6 +81,7 @@ import {
 import { branchScenarioFromWildcard as runWildcardBranch } from "./wildcardEngine.ts";
 import type {
   DiagnosticGateAssessment,
+  EventClusteringSummary,
   ExperimentRecord,
   ForesightScorecard,
   GenerationMethod,
@@ -311,7 +313,12 @@ export class OasiosStore {
       // Preserve persisted signal classifications verbatim on load (never mutate in place).
       this.signals.clear();
       for (const sig of parsed.signals ?? []) {
-        this.signals.set(sig.id, sig);
+        if (isIllustrativeSeedSignal(sig) && sig.data_origin !== "illustrative_seed") {
+          this.signals.set(sig.id, { ...sig, data_origin: "illustrative_seed" });
+          legacyMigrated = true;
+        } else {
+          this.signals.set(sig.id, sig);
+        }
       }
       this.recomputeEventClusters();
 
@@ -401,7 +408,19 @@ export class OasiosStore {
       this.validationResults.push(...(parsed.validationResults ?? []));
 
       this.quantitativeObservations.length = 0;
-      this.quantitativeObservations.push(...(parsed.quantitativeObservations ?? []));
+      for (const obs of parsed.quantitativeObservations ?? []) {
+        if (obs.data_origin === "verified_external") {
+          this.quantitativeObservations.push(obs);
+        } else if (obs.data_origin === "illustrative_seed") {
+          this.quantitativeObservations.push(obs);
+        } else {
+          this.quantitativeObservations.push({
+            ...obs,
+            data_origin: "illustrative_seed",
+          });
+          legacyMigrated = true;
+        }
+      }
 
       this.foresightScorecards.clear();
       for (const sc of parsed.foresightScorecards ?? []) {
@@ -445,12 +464,39 @@ export class OasiosStore {
     return { updated, total: this.signals.size };
   }
 
-  recomputeEventClusters(): void {
-    if (this.signals.size === 0) return;
-    const { annotatedSignals } = clusterSignalEvents([...this.signals.values()]);
-    for (const sig of annotatedSignals) {
+  private cachedClusteringSummary: EventClusteringSummary | null = null;
+  private static readonly ROLLING_CLUSTER_MIN_CORPUS = 500;
+  private static readonly ROLLING_CLUSTER_WINDOW_DAYS = 60;
+
+  recomputeEventClusters(options?: { windowDays?: number }): void {
+    if (this.signals.size === 0) {
+      this.cachedClusteringSummary = {
+        raw_signal_count: 0,
+        unique_event_count: 0,
+        syndicated_event_count: 0,
+        mean_source_multiplicity: 0,
+        max_source_multiplicity: 0,
+        dedup_compression_ratio: 1,
+        clusters: [],
+      };
+      return;
+    }
+    const result = clusterSignalEvents([...this.signals.values()], options);
+    for (const sig of result.annotatedSignals) {
       this.signals.set(sig.id, sig);
     }
+    this.cachedClusteringSummary = result.summary;
+  }
+
+  getEventClusteringSummary(): EventClusteringSummary {
+    if (!this.cachedClusteringSummary || this.cachedClusteringSummary.raw_signal_count !== this.signals.size) {
+      this.recomputeEventClusters(
+        this.signals.size > OasiosStore.ROLLING_CLUSTER_MIN_CORPUS
+          ? { windowDays: OasiosStore.ROLLING_CLUSTER_WINDOW_DAYS }
+          : undefined
+      );
+    }
+    return this.cachedClusteringSummary!;
   }
 
   private background = false;
@@ -667,7 +713,7 @@ export class OasiosStore {
 
     for (const raw of initialSignals) {
       const sig = processRawSignal(raw);
-      this.signals.set(sig.id, sig);
+      this.signals.set(sig.id, { ...sig, data_origin: "illustrative_seed" });
     }
     this.recomputeEventClusters();
 
@@ -1800,7 +1846,7 @@ export class OasiosStore {
     if (!fs.existsSync(reportsDir)) return [];
     const files = fs
       .readdirSync(reportsDir)
-      .filter((f) => f.endsWith(".json"))
+      .filter((f) => /^validation_calibration_.*\.json$/i.test(f))
       .sort()
       .reverse();
 
@@ -2044,7 +2090,11 @@ export class OasiosStore {
       }
 
       if (ingested > 0 && !options?.skipClusterRecompute) {
-        this.recomputeEventClusters();
+        this.recomputeEventClusters(
+          this.signals.size > OasiosStore.ROLLING_CLUSTER_MIN_CORPUS
+            ? { windowDays: OasiosStore.ROLLING_CLUSTER_WINDOW_DAYS }
+            : undefined
+        );
       }
       feed.last_synced_at = new Date().toISOString();
       feed.last_status = "ok";
@@ -2149,7 +2199,11 @@ export class OasiosStore {
 
     const totalIngested = settled.reduce((acc, r) => acc + r.ingested, 0);
     if (totalIngested > 0) {
-      this.recomputeEventClusters();
+      this.recomputeEventClusters(
+        this.signals.size > OasiosStore.ROLLING_CLUSTER_MIN_CORPUS
+          ? { windowDays: OasiosStore.ROLLING_CLUSTER_WINDOW_DAYS }
+          : undefined
+      );
     }
     if (enabled.length > 0) {
       this.saveToDisk();
@@ -2182,7 +2236,7 @@ export class OasiosStore {
       source_name: input.source_name.trim(),
       source_url: input.source_url?.trim() || null,
       note: input.note?.trim() || null,
-      data_origin: input.data_origin ?? "verified_external",
+      data_origin: input.data_origin ?? "illustrative_seed",
       created_at: new Date().toISOString(),
     };
     this.quantitativeObservations.push(record);
@@ -2231,7 +2285,7 @@ export class OasiosStore {
         source_name: input.source_name.trim(),
         source_url: input.source_url?.trim() || null,
         note: input.note?.trim() || null,
-        data_origin: input.data_origin ?? "verified_external",
+        data_origin: input.data_origin ?? "illustrative_seed",
         created_at: nowIso,
       };
       this.quantitativeObservations.push(record);

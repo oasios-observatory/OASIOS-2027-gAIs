@@ -226,9 +226,9 @@ function buildFeedDoc(uid: string, feed: FeedSourceItem) {
 
 function buildObservationDoc(uid: string, obs: QuantitativeObservation) {
   const dataOrigin =
-    obs.data_origin === "illustrative_seed"
-      ? "illustrative_seed"
-      : "verified_external";
+    obs.data_origin === "verified_external"
+      ? "verified_external"
+      : "illustrative_seed";
   return {
     id: sanitizeId(obs.id),
     ownerId: uid,
@@ -432,8 +432,11 @@ async function fetchBootstrapDefaults(): Promise<WorkspaceSnapshot> {
 }
 
 async function loadFromFirestoreInternal(
-  uid: string
+  uid: string,
+  options?: { includeSignals?: boolean; maxSignals?: number }
 ): Promise<WorkspaceSnapshot> {
+  const includeSignals = options?.includeSignals === true;
+  const maxSignals = Math.max(1, Math.min(500, Math.trunc(options?.maxSignals ?? 500)));
   const bootstrapPath = `users/${uid}/meta/bootstrap`;
   const bootstrapRef = doc(db, "users", uid, "meta", "bootstrap");
 
@@ -464,10 +467,12 @@ async function loadFromFirestoreInternal(
         ref: doc(db, "users", uid, "experiments", sanitizeId(exp.id)),
         data: buildExperimentDoc(uid, exp),
       })),
-      ...defaults.signals.map((sig) => ({
-        ref: doc(db, "users", uid, "signals", sanitizeId(sig.id)),
-        data: buildSignalDoc(uid, sig),
-      })),
+      ...(includeSignals
+        ? defaults.signals.map((sig) => ({
+            ref: doc(db, "users", uid, "signals", sanitizeId(sig.id)),
+            data: buildSignalDoc(uid, sig),
+          }))
+        : []),
       ...defaults.feeds.map((feed) => ({
         ref: doc(db, "users", uid, "feeds", sanitizeId(feed.id)),
         data: buildFeedDoc(uid, feed),
@@ -539,7 +544,9 @@ async function loadFromFirestoreInternal(
     fetchCollectionBounded<ParameterSetDoc>(uid, "parameterSets"),
     fetchCollectionBounded<ScenarioItem>(uid, "scenarios"),
     fetchCollectionBounded<ValidationRecord>(uid, "validationRecords", 2000),
-    fetchCollectionBounded<SignalItem>(uid, "signals", 500),
+    includeSignals
+      ? fetchCollectionBounded<SignalItem>(uid, "signals", maxSignals)
+      : Promise.resolve<SignalItem[]>([]),
     fetchCollectionBounded<FeedSourceItem>(uid, "feeds", 100),
     fetchCollectionBounded<QuantitativeObservation>(uid, "empiricalObservations", 400),
     fetchCollectionBounded<ForesightScorecard>(uid, "scorecards", 300),
@@ -613,11 +620,15 @@ export async function loadOrBootstrapWorkspace(
 
   try {
     const cloudSnapshot = await loadFromFirestoreInternal(uid);
-    await writeLocalWorkspace(uid, cloudSnapshot, {
+    const mergedSnapshot =
+      cloudSnapshot.signals.length === 0 && local?.snapshot?.signals?.length
+        ? normalizeSnapshot({ ...cloudSnapshot, signals: local.snapshot.signals })
+        : cloudSnapshot;
+    await writeLocalWorkspace(uid, mergedSnapshot, {
       pendingCloudSync: false,
       lastCloudSyncAt: new Date().toISOString(),
     });
-    return cloudSnapshot;
+    return mergedSnapshot;
   } catch (err) {
     if (isFirestoreQuotaError(err)) {
       handleQuotaFallback(err, "workspace load");
@@ -642,19 +653,30 @@ export async function loadOrBootstrapWorkspace(
 }
 
 export async function syncPullCloudToLocal(
-  uid: string
+  uid: string,
+  options?: { includeSignals?: boolean; maxSignals?: number }
 ): Promise<WorkspaceSnapshot> {
   try {
-    const cloudSnapshot = await loadFromFirestoreInternal(uid);
-    await writeLocalWorkspace(uid, cloudSnapshot, {
+    const existingLocal = await readLocalWorkspace(uid);
+    const cloudSnapshot = await loadFromFirestoreInternal(uid, options);
+    const mergedSnapshot =
+      !options?.includeSignals && existingLocal?.snapshot?.signals?.length
+        ? normalizeSnapshot({
+            ...cloudSnapshot,
+            signals: existingLocal.snapshot.signals,
+          })
+        : cloudSnapshot;
+    await writeLocalWorkspace(uid, mergedSnapshot, {
       pendingCloudSync: false,
       lastCloudSyncAt: new Date().toISOString(),
     });
     emitStorageNotice({
       level: "info",
-      message: `Pulled cloud workspace into local storage (${cloudSnapshot.experiments.length} experiments, ${cloudSnapshot.scenarios.length} scenarios, ${cloudSnapshot.signals.length} signals).`,
+      message: options?.includeSignals
+        ? `Pulled cloud workspace into local storage (${mergedSnapshot.experiments.length} experiments, ${mergedSnapshot.scenarios.length} scenarios, ${mergedSnapshot.signals.length} signals).`
+        : `Pulled cloud workspace (${mergedSnapshot.experiments.length} experiments, ${mergedSnapshot.scenarios.length} scenarios). Local signal archive (${mergedSnapshot.signals.length}) was kept intact to preserve quota.`,
     });
-    return cloudSnapshot;
+    return mergedSnapshot;
   } catch (err) {
     if (isFirestoreQuotaError(err)) {
       handleQuotaFallback(err, "Pull from Cloud");
@@ -664,8 +686,10 @@ export async function syncPullCloudToLocal(
 }
 
 export async function syncPushLocalToCloud(
-  uid: string
+  uid: string,
+  options?: { includeSignals?: boolean }
 ): Promise<{ uploaded: number; skippedExisting: number }> {
+  const includeSignals = options?.includeSignals === true;
   const local = await readLocalWorkspace(uid);
   if (!local) {
     return { uploaded: 0, skippedExisting: 0 };
@@ -690,7 +714,9 @@ export async function syncPushLocalToCloud(
       fetchExistingDocIds(uid, "parameterSets", 1000),
       fetchExistingDocIds(uid, "scenarios", 1000),
       fetchExistingDocIds(uid, "validationRecords", 2000),
-      fetchExistingDocIds(uid, "signals", 1000),
+      includeSignals
+        ? fetchExistingDocIds(uid, "signals", 1000)
+        : Promise.resolve(new Set<string>()),
       fetchExistingDocIds(uid, "feeds", 200),
       fetchExistingDocIds(uid, "empiricalObservations", 500),
       fetchExistingDocIds(uid, "scorecards", 500),
@@ -719,15 +745,17 @@ export async function syncPushLocalToCloud(
         });
       }
     }
-    for (const sig of snap.signals) {
-      const id = sanitizeId(sig.id);
-      if (sigIds.has(id)) {
-        skippedExisting += 1;
-      } else {
-        phase1Ops.push({
-          ref: doc(db, "users", uid, "signals", id),
-          data: buildSignalDoc(uid, sig),
-        });
+    if (includeSignals) {
+      for (const sig of snap.signals) {
+        const id = sanitizeId(sig.id);
+        if (sigIds.has(id)) {
+          skippedExisting += 1;
+        } else {
+          phase1Ops.push({
+            ref: doc(db, "users", uid, "signals", id),
+            data: buildSignalDoc(uid, sig),
+          });
+        }
       }
     }
     for (const feed of snap.feeds) {
@@ -1070,7 +1098,8 @@ export async function deleteExperimentCascade(
 export async function saveNewSignals(
   uid: string,
   candidateSignals: SignalItem[],
-  existingSignals: SignalItem[]
+  existingSignals: SignalItem[],
+  options?: { mirrorToCloud?: boolean }
 ): Promise<{
   ingested: SignalItem[];
   duplicates: number;
@@ -1102,10 +1131,11 @@ export async function saveNewSignals(
           signals: [...sigMap.values()],
         });
       },
-      { pendingCloudSync: true }
+      { pendingCloudSync: options?.mirrorToCloud === true }
     );
 
-    if (!isLocalFirstMode()) {
+    // Raw feed signals stay local by default to prevent exhausting Firestore daily write quotas.
+    if (options?.mirrorToCloud === true && !isLocalFirstMode()) {
       try {
         await commitSetOpsChunked(
           unique.map((sig) => ({

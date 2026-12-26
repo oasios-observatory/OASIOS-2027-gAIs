@@ -1639,7 +1639,20 @@ export function computeTokenCosineSimilarity(
   return dot / (vecA.norm * vecB.norm);
 }
 
-export function clusterSignalEvents(signals: SignalRecord[]): {
+function signalTimestampMs(sig: SignalRecord): number | null {
+  const candidates = [sig.publication_date, sig.collection_date, sig.created_at];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const ms = Date.parse(raw);
+    if (Number.isFinite(ms)) return ms;
+  }
+  return null;
+}
+
+export function clusterSignalEvents(
+  signals: SignalRecord[],
+  options?: { windowDays?: number; referenceDateMs?: number }
+): {
   summary: EventClusteringSummary;
   annotatedSignals: SignalRecord[];
   bySignalId: Map<string, SignalEventCluster>;
@@ -1659,6 +1672,132 @@ export function clusterSignalEvents(signals: SignalRecord[]): {
       annotatedSignals: [],
       bySignalId: new Map(),
     };
+  }
+
+  const windowDays =
+    typeof options?.windowDays === "number" &&
+    Number.isFinite(options.windowDays) &&
+    options.windowDays > 0
+      ? options.windowDays
+      : null;
+
+  if (windowDays !== null) {
+    let refMs =
+      typeof options?.referenceDateMs === "number" &&
+      Number.isFinite(options.referenceDateMs)
+        ? options.referenceDateMs
+        : 0;
+    if (refMs === 0) {
+      for (const sig of signals) {
+        const ts = signalTimestampMs(sig);
+        if (ts !== null && ts > refMs) refMs = ts;
+      }
+      if (refMs === 0) refMs = Date.now();
+    }
+    const cutoffMs = refMs - windowDays * 86_400_000;
+    const recent: SignalRecord[] = [];
+    const archived: SignalRecord[] = [];
+    for (const sig of signals) {
+      const ts = signalTimestampMs(sig);
+      if (!sig.event_cluster_id || ts === null || ts >= cutoffMs) {
+        recent.push(sig);
+      } else {
+        archived.push(sig);
+      }
+    }
+
+    if (archived.length > 0 && recent.length < n) {
+      const recentResult = clusterSignalEvents(recent);
+      const annotatedById = new Map<string, SignalRecord>();
+      for (const sig of recentResult.annotatedSignals) {
+        annotatedById.set(sig.id, sig);
+      }
+      const bySignalId = new Map<string, SignalEventCluster>(recentResult.bySignalId);
+      const archivedClusterMembers = new Map<string, SignalRecord[]>();
+      for (const sig of archived) {
+        annotatedById.set(sig.id, sig);
+        const cid = sig.event_cluster_id!;
+        let list = archivedClusterMembers.get(cid);
+        if (!list) {
+          list = [];
+          archivedClusterMembers.set(cid, list);
+        }
+        list.push(sig);
+      }
+
+      const combinedClusters: SignalEventCluster[] = [...recentResult.summary.clusters];
+      const existingClusterIds = new Set(combinedClusters.map((c) => c.event_cluster_id));
+      for (const [cid, members] of archivedClusterMembers.entries()) {
+        if (existingClusterIds.has(cid)) continue;
+        const ranked = [...members].sort((a, b) => {
+          const sa = a.relevance_score * (0.5 + 0.5 * a.confidence_score);
+          const sb = b.relevance_score * (0.5 + 0.5 * b.confidence_score);
+          if (Math.abs(sb - sa) > 1e-6) return sb - sa;
+          return a.id.localeCompare(b.id);
+        });
+        const rep = ranked[0];
+        const sources = [...new Set(members.map((m) => m.source_name))].sort();
+        const indepGroups = [
+          ...new Set(members.map((m) => getSourceGovernance(m.source_name).independence_group)),
+        ].sort();
+        const cluster: SignalEventCluster = {
+          event_cluster_id: cid,
+          canonical_title: rep.title,
+          canonical_identifiers: [
+            ...new Set(members.flatMap((m) => m.canonical_identifiers ?? [])),
+          ].sort(),
+          signal_ids: ranked.map((m) => m.id),
+          signal_count: ranked.length,
+          source_names: sources,
+          independence_groups: indepGroups,
+          source_multiplicity: sources.length,
+          independent_source_multiplicity: indepGroups.length,
+          representative_signal_id: rep.id,
+          primary_classification: rep.classification,
+          max_relevance: Math.max(...members.map((m) => m.relevance_score)),
+        };
+        combinedClusters.push(cluster);
+        for (const m of members) {
+          bySignalId.set(m.id, cluster);
+        }
+      }
+
+      combinedClusters.sort(
+        (a, b) =>
+          b.source_multiplicity - a.source_multiplicity ||
+          b.signal_count - a.signal_count ||
+          b.max_relevance - a.max_relevance ||
+          a.event_cluster_id.localeCompare(b.event_cluster_id)
+      );
+      const syndicatedCount = combinedClusters.filter((c) => c.signal_count > 1).length;
+      const meanMultiplicity =
+        combinedClusters.length > 0
+          ? Math.round(
+              (combinedClusters.reduce((acc, c) => acc + c.source_multiplicity, 0) /
+                combinedClusters.length) *
+                100
+            ) / 100
+          : 0;
+      const maxMultiplicity =
+        combinedClusters.length > 0
+          ? Math.max(...combinedClusters.map((c) => c.source_multiplicity))
+          : 0;
+
+      return {
+        summary: {
+          raw_signal_count: n,
+          unique_event_count: combinedClusters.length,
+          syndicated_event_count: syndicatedCount,
+          mean_source_multiplicity: meanMultiplicity,
+          max_source_multiplicity: maxMultiplicity,
+          dedup_compression_ratio:
+            Math.round((combinedClusters.length / Math.max(1, n)) * 1000) / 1000,
+          clusters: combinedClusters,
+        },
+        annotatedSignals: signals.map((sig) => annotatedById.get(sig.id) ?? sig),
+        bySignalId,
+      };
+    }
   }
 
   const parent = Array.from({ length: n }, (_, i) => i);
@@ -1971,6 +2110,7 @@ export function processRawSignal(input: {
     relevance_score: rel.score,
     confidence_score: cls.confidence,
     content,
+    direction_status: "auto_unverified",
     direction_profile: directionProfile,
     canonical_identifiers: canonicalIdentifiers,
     research_question_ids: ontologyTag.research_question_ids,
@@ -1984,6 +2124,7 @@ export function processRawSignal(input: {
       unclassified_residual: cls.classification === "general_weak_signal",
       research_question_ids: ontologyTag.research_question_ids,
       ontology_status: ontologyTag.ontology_status,
+      direction_status: "auto_unverified",
       direction_profile: directionProfile,
       canonical_identifiers: canonicalIdentifiers,
       relevance_breakdown: {

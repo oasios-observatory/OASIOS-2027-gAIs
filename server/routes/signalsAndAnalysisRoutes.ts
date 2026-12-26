@@ -6,7 +6,6 @@ import type express from "express";
 import { buildAnalysisSuite } from "../analysisEngine.ts";
 import { buildReportDataPayload } from "../pipelineStateless.ts";
 import {
-  clusterSignalEvents,
   detectValidatedTrendsReport,
   evaluateClassifierBenchmark,
   reprocessSignalRecord,
@@ -44,28 +43,142 @@ export function registerSignalsAndAnalysisRoutes(
   router: express.Router
 ): void {
   // Signals
+  router.get("/signals/summary", (_req, res) => {
+    const byClassification: Record<string, number> = {};
+    const byOrigin: Record<string, number> = {
+      verified_external: 0,
+      illustrative_seed: 0,
+      unspecified: 0,
+    };
+    const bySource: Record<string, number> = {};
+    let earliestDate: string | null = null;
+    let latestDate: string | null = null;
+
+    for (const sig of store.signals.values()) {
+      const cls = sig.classification || "unclassified";
+      byClassification[cls] = (byClassification[cls] ?? 0) + 1;
+
+      const origin =
+        sig.data_origin === "verified_external"
+          ? "verified_external"
+          : sig.data_origin === "illustrative_seed"
+          ? "illustrative_seed"
+          : "unspecified";
+      byOrigin[origin] = (byOrigin[origin] ?? 0) + 1;
+
+      const src = sig.source_name || "unknown";
+      bySource[src] = (bySource[src] ?? 0) + 1;
+
+      const dateStr = (sig.publication_date || sig.created_at || "").slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        if (!earliestDate || dateStr < earliestDate) earliestDate = dateStr;
+        if (!latestDate || dateStr > latestDate) latestDate = dateStr;
+      }
+    }
+
+    const clustering = store.getEventClusteringSummary();
+    res.json({
+      total: store.signals.size,
+      by_classification: byClassification,
+      by_origin: byOrigin,
+      by_source: bySource,
+      earliest_date: earliestDate,
+      latest_date: latestDate,
+      event_clustering: {
+        raw_signal_count: clustering.raw_signal_count,
+        unique_event_count: clustering.unique_event_count,
+        syndicated_event_count: clustering.syndicated_event_count,
+        mean_source_multiplicity: clustering.mean_source_multiplicity,
+        max_source_multiplicity: clustering.max_source_multiplicity,
+        dedup_compression_ratio: clustering.dedup_compression_ratio,
+      },
+    });
+  });
+
   router.get("/signals", (req, res) => {
-    const classification = req.query.classification as string | undefined;
-    const clusteredAll = clusterSignalEvents(
-      [...store.signals.values()].map((s) =>
-        s.direction_profile
-          ? s
-          : reprocessSignalRecord(s, "direction_profile_enrichment")
-      )
+    const classification =
+      typeof req.query.classification === "string" ? req.query.classification.trim() : undefined;
+    const sourceName =
+      typeof req.query.source_name === "string" ? req.query.source_name.trim() : undefined;
+    const dataOrigin =
+      typeof req.query.data_origin === "string" ? req.query.data_origin.trim() : undefined;
+    const searchQuery =
+      typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
+    const sortMode =
+      typeof req.query.sort === "string" && req.query.sort === "date" ? "date" : "relevance";
+
+    const rawDays = req.query.days !== undefined ? Number(req.query.days) : NaN;
+    const days =
+      Number.isFinite(rawDays) && rawDays > 0 ? Math.min(3650, Math.trunc(rawDays)) : null;
+
+    const rawLimit = req.query.limit !== undefined ? Number(req.query.limit) : NaN;
+    const limit =
+      Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(500, Math.trunc(rawLimit)) : null;
+
+    const rawOffset = req.query.offset !== undefined ? Number(req.query.offset) : 0;
+    const offset =
+      Number.isFinite(rawOffset) && rawOffset >= 0 ? Math.trunc(rawOffset) : 0;
+
+    // Only enrich legacy signals lacking direction_profile; reuse cached cluster summary.
+    let items = [...store.signals.values()].map((s) =>
+      s.direction_profile ? s : reprocessSignalRecord(s, "direction_profile_enrichment")
     );
-    let items = clusteredAll.annotatedSignals;
+    const clusteringSummary = store.getEventClusteringSummary();
+
     if (classification && classification !== "all") {
       items = items.filter((s) => s.classification === classification);
     }
-    items.sort((a, b) => b.relevance_score - a.relevance_score);
+    if (sourceName && sourceName !== "all") {
+      items = items.filter((s) => s.source_name === sourceName);
+    }
+    if (dataOrigin === "verified_external" || dataOrigin === "illustrative_seed") {
+      items = items.filter((s) => s.data_origin === dataOrigin);
+    }
+    if (days !== null) {
+      const cutoffMs = Date.now() - days * 86_400_000;
+      items = items.filter((s) => {
+        const raw = s.publication_date || s.collection_date || s.created_at;
+        const ms = raw ? Date.parse(raw) : NaN;
+        return Number.isFinite(ms) && ms >= cutoffMs;
+      });
+    }
+    if (searchQuery) {
+      items = items.filter((s) =>
+        `${s.title} ${s.content} ${s.source_name}`.toLowerCase().includes(searchQuery)
+      );
+    }
+
+    if (sortMode === "date") {
+      items.sort((a, b) => {
+        const da = a.publication_date || a.created_at || "";
+        const db = b.publication_date || b.created_at || "";
+        return db.localeCompare(da) || b.relevance_score - a.relevance_score;
+      });
+    } else {
+      items.sort((a, b) => b.relevance_score - a.relevance_score);
+    }
+
+    const total = items.length;
+    const pagedItems =
+      limit !== null ? items.slice(offset, offset + limit) : offset > 0 ? items.slice(offset) : items;
+
     const { trends, validation } = detectValidatedTrendsReport(items, 2, 12);
     const totalTrendMentionSharePct =
       Math.round(
         trends.reduce((acc, t) => acc + Number(t.share ?? 0) * 100, 0) * 10
       ) / 10;
+
     res.json({
-      signals: items,
-      event_clustering: clusteredAll.summary,
+      signals: pagedItems,
+      pagination: {
+        total,
+        returned: pagedItems.length,
+        limit,
+        offset,
+        has_more: offset + pagedItems.length < total,
+        days,
+      },
+      event_clustering: clusteringSummary,
       trends,
       trend_validation: {
         ...validation,
@@ -452,9 +565,9 @@ export function registerSignalsAndAnalysisRoutes(
       return res.status(400).json({ error: "source_name is required." });
     }
     const dataOrigin =
-      body.data_origin === "illustrative_seed"
-        ? "illustrative_seed"
-        : "verified_external";
+      body.data_origin === "verified_external"
+        ? "verified_external"
+        : "illustrative_seed";
     let cleanUrl: string | null = null;
     const rawUrl = typeof body.source_url === "string" ? body.source_url.trim() : "";
     if (!rawUrl && dataOrigin === "verified_external") {
@@ -565,9 +678,9 @@ export function registerSignalsAndAnalysisRoutes(
     }> = [];
     const rejected: Array<{ row: number; reason: string }> = [];
     const defaultOrigin =
-      body.default_origin === "illustrative_seed"
-        ? "illustrative_seed"
-        : "verified_external";
+      body.default_origin === "verified_external"
+        ? "verified_external"
+        : "illustrative_seed";
 
     rawRows.forEach((row, idx) => {
       const rowNum = idx + 1;

@@ -289,7 +289,7 @@ export function BriefingsAndLimitationsSection({
                   overall={data.empirical_layer.summary_status} ·{" "}
                   {data.empirical_layer.verified_observations_count ??
                     (data.quantitative_observations ?? []).filter(
-                      (o) => o.data_origin !== "illustrative_seed"
+                      (o) => o.data_origin === "verified_external"
                     ).length}{" "}
                   verified
                   {(data.empirical_layer.illustrative_seed_count ?? 0) > 0

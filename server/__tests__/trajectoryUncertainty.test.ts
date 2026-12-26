@@ -41,6 +41,39 @@ test("Uncertainty Quantification separates empirical evidence from speculative p
       random_seed: 1201,
     });
 
+    tmp.store.ingestSignal({
+      title: "Frontier AI Capability Acceleration Doubles Reasoning Benchmarks",
+      content: "Rapid breakthrough in frontier AI scaling and autonomous agent velocity sharply accelerates capability growth and recursive coding deployment.",
+      source_name: "openai_news",
+      source_url: "https://example.org/uq-test-signal-1",
+      signal_type: "article",
+      publication_date: "2026-11-20",
+    });
+    tmp.store.ingestSignal({
+      title: "Alignment Oversight Audits Lag Behind Rapid Frontier Deployment",
+      content: "Mechanistic interpretability and deceptive alignment testing reveal critical oversight gaps as frontier AI capability races ahead of safety governance.",
+      source_name: "alignment_forum",
+      source_url: "https://example.org/uq-test-signal-2",
+      signal_type: "article",
+      publication_date: "2026-11-21",
+    });
+    tmp.store.ingestSignal({
+      title: "International Compute Treaty Expands Chip Export Controls and Licensing",
+      content: "Multilateral treaty tightens semiconductor export controls, compute metering enforcement, and sovereign AI licensing across major powers.",
+      source_name: "mit_tech_review",
+      source_url: "https://example.org/uq-test-signal-3",
+      signal_type: "article",
+      publication_date: "2026-11-22",
+    });
+    tmp.store.ingestSignal({
+      title: "Gigawatt Data Center Expansion Strains Electrical Grid and Energy Supply",
+      content: "Massive GPU cluster buildouts trigger utility power bottlenecks and accelerating enterprise AI productivity adoption.",
+      source_name: "nvidia_blog",
+      source_url: "https://example.org/uq-test-signal-4",
+      signal_type: "article",
+      publication_date: "2026-11-23",
+    });
+
     const specOut = await tmp.store.runExperiment(specExp.id, { count: 1, useOllama: false });
     const evOut = await tmp.store.runExperiment(evExp.id, { count: 1, useOllama: false });
 
