@@ -22,6 +22,11 @@ import {
   extractNarrativeSections,
   loadValidationSettings,
 } from "./validationEngine.ts";
+import {
+  extractFullSpaceProfile as extractFullSpaceProfileShared,
+  gowerMixedDistance,
+  type FullSpaceParameterProfile,
+} from "../src/utils/gowerDistance.ts";
 
 export interface DiagnosticGateConfig {
   evidence_min_n_eff: number;
@@ -110,12 +115,7 @@ export function scenarioCoreVector(s: ScenarioRecord): number[] {
   ];
 }
 
-export interface FullSpaceParameterProfile {
-  numeric: number[];
-  categorical: string[];
-}
-
-const clamp01 = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
+export { gowerMixedDistance, type FullSpaceParameterProfile };
 
 /**
  * Extracts all 30 dimensions of ParameterConfig:
@@ -123,61 +123,7 @@ const clamp01 = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v))
  * - 14 categorical enum dimensions for exact indicator distance
  */
 export function extractFullSpaceProfile(s: ScenarioRecord): FullSpaceParameterProfile {
-  const p = s.structured_data;
-  const numeric = [
-    clamp01(p.ai_capability_progression.recursive_self_improvement_rate),
-    clamp01((p.ai_capability_progression.horizon_years - 1) / 49),
-    clamp01(p.technological_development.algorithmic_efficiency_gain),
-    clamp01(p.ai_architecture.agentic_autonomy),
-    clamp01(p.ai_architecture.interpretability_level),
-    clamp01(p.economic_transformation.automation_displacement),
-    clamp01((p.economic_transformation.productivity_multiplier - 1) / 19),
-    clamp01(p.governance_regime.enforcement_capacity),
-    clamp01(p.alignment_and_control.alignment_maturity),
-    clamp01(p.alignment_and_control.deception_risk),
-    clamp01(p.geopolitical_competition.race_intensity),
-    clamp01(p.human_ai_relationship.human_agency_preservation),
-    clamp01(p.human_ai_relationship.societal_trust),
-    clamp01(p.technological_concentration.open_source_viability),
-    clamp01((p.technological_concentration.frontier_actor_count - 1) / 59),
-    clamp01(p.asi_emergence.strategic_decisiveness),
-  ];
-  const categorical = [
-    String(p.ai_capability_progression.pace),
-    String(p.technological_development.compute_scaling),
-    String(p.technological_development.hardware_bottleneck),
-    String(p.ai_architecture.paradigm),
-    String(p.economic_transformation.distribution_model),
-    String(p.governance_regime.regulatory_model),
-    String(p.governance_regime.international_coordination),
-    String(p.alignment_and_control.corrigibility),
-    String(p.geopolitical_competition.polarity),
-    String(p.geopolitical_competition.espionage_and_proliferation),
-    String(p.human_ai_relationship.integration_mode),
-    String(p.technological_concentration.market_structure),
-    String(p.asi_emergence.emergence_mode),
-    String(p.asi_emergence.takeoff_speed),
-  ];
-  return { numeric, categorical };
-}
-
-/**
- * Full-space Gower mixed distance across all M = 30 parameter dimensions (16 numeric + 14 categorical).
- * Returns value in [0, 1].
- */
-export function gowerMixedDistance(a: FullSpaceParameterProfile, b: FullSpaceParameterProfile): number {
-  const numCount = a.numeric.length;
-  const catCount = a.categorical.length;
-  const totalDims = numCount + catCount;
-  if (totalDims === 0) return 0;
-  let sum = 0;
-  for (let i = 0; i < numCount; i += 1) {
-    sum += Math.abs(a.numeric[i] - b.numeric[i]);
-  }
-  for (let i = 0; i < catCount; i += 1) {
-    if (a.categorical[i] !== b.categorical[i]) sum += 1;
-  }
-  return sum / totalDims;
+  return extractFullSpaceProfileShared(s);
 }
 
 const DEFAULT_GOWER_BANDWIDTH = 0.045;

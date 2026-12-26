@@ -53,6 +53,11 @@ const ResearchToolsPanel = lazy(() =>
     default: m.ResearchToolsPanel,
   })),
 );
+const PossibilityMapPanel = lazy(() =>
+  import("./components/PossibilityMapPanel").then((m) => ({
+    default: m.PossibilityMapPanel,
+  })),
+);
 const SignalPhaseSpaceChart = lazy(() =>
   import("./components/charts/SignalVisualizations").then((m) => ({
     default: m.SignalPhaseSpaceChart,
@@ -919,6 +924,14 @@ export function App() {
             <ResearchToolsPanel
               experiments={experiments}
               onNavigate={(v) => go(v)}
+            />
+          </Panel>
+          <Panel active={view === "possibility-map"}>
+            <PossibilityMapPanel
+              scenarios={scenarios}
+              onSelectScenario={(id) => {
+                go("scenarios", "scenario=" + encodeURIComponent(id));
+              }}
             />
           </Panel>
           {view === "phase-space" && (

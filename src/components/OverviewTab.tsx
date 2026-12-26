@@ -21,7 +21,14 @@ import {
 import { routeHref } from "../utils/workflow";
 import { GUIDED_PATHS, type GuidedPathId } from "../utils/guidedPaths";
 import { methods } from "../utils/trajectoryComparison";
+import { lazy, Suspense } from "react";
 import { ScenarioLandscape } from "./ScenarioLandscape";
+
+const PossibilityMapPreview = lazy(() =>
+  import("./PossibilityMapPreview").then((m) => ({
+    default: m.PossibilityMapPreview,
+  })),
+);
 import type { ParameterSetDoc } from "../services/firestoreOasios";
 import type {
   ExperimentSummary,
@@ -201,6 +208,15 @@ export function OverviewTab({
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-4">
           <ScenarioLandscape scenarios={scenarios} />
+          <Suspense
+            fallback={
+              <div className="obs-card grid min-h-[260px] place-content-center p-5 text-xs text-slate-500">
+                Loading possibility map preview…
+              </div>
+            }
+          >
+            <PossibilityMapPreview scenarios={scenarios} />
+          </Suspense>
           <EpistemicLegend />
         </div>
         <div className="min-w-0 space-y-4">

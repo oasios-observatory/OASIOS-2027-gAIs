@@ -143,10 +143,11 @@ const sampleSignals: SignalItem[] = [
   } as unknown as SignalItem,
 ];
 
-test("0.9.5 navigation covers all 21 destinations, deep-link precedence, and account-scoped storage", () => {
-  assert.equal(destinations.length, 21);
+test("0.9.5 navigation covers all 22 destinations, deep-link precedence, and account-scoped storage", () => {
+  assert.equal(destinations.length, 22);
   assert.ok(workspaceViews.Design.includes("ontology-lab"));
   assert.ok(workspaceViews.Evidence.includes("research-tools"));
+  assert.ok(workspaceViews.Explore.includes("possibility-map"));
 
   for (const d of destinations) {
     const href = routeHref(d.key);
@@ -177,7 +178,8 @@ test("0.9.5 unified research search returns typed matches by title or ID and han
   const corpus = { experiments: sampleExperiments, scenarios, signals: sampleSignals };
 
   const initial = runResearchSearch("", corpus);
-  assert.equal(initial.length, 21);
+  assert.equal(initial.length, 22);
+  assert.ok(initial.some((r) => r.href.includes("possibility-map")));
   assert.ok(initial.every((r) => r.kind === "view"));
 
   const byId = runResearchSearch("exp-alpha-01", corpus);

@@ -265,5 +265,34 @@ html[data-density="compact"] {
       border-bottom: 3px solid Highlight !important;
       forced-color-adjust: auto;
     }
+
+    .obs-fp-glyph {
+      color: CanvasText !important;
+      forced-color-adjust: none;
+    }
+
+    .obs-fp-glyph circle,
+    .obs-fp-glyph rect,
+    .obs-fp-glyph line {
+      stroke: CanvasText !important;
+    }
+
+    .obs-fp-glyph circle[fill]:not([fill="none"]),
+    .obs-fp-glyph rect[fill]:not([fill="none"]),
+    .obs-fp-glyph text {
+      fill: CanvasText !important;
+    }
+
+    .obs-map-marker {
+      fill: CanvasText !important;
+      stroke: Canvas !important;
+      forced-color-adjust: none;
+    }
+
+    .obs-map-active-ring {
+      stroke: Highlight !important;
+      stroke-width: 2.5px !important;
+      forced-color-adjust: none;
+    }
   }
 }

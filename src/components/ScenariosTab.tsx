@@ -23,6 +23,10 @@ import {
 } from "../services/firestoreOasios";
 import { MultiAsiTopology } from "./MultiAsiTopology";
 import { ScenarioTrajectoryPanel } from "./ScenarioTrajectoryPanel";
+import {
+  ScenarioFingerprintGlyph,
+  ScenarioFingerprintLegend,
+} from "./ScenarioFingerprintGlyph";
 import type {
   ExperimentSummary,
   ScenarioItem,
@@ -598,6 +602,9 @@ export function ScenariosTab({
               </button>
             </div>
           )}
+          <div className="mb-3">
+            <ScenarioFingerprintLegend compact />
+          </div>
           <div className="max-h-[50vh] space-y-2 overflow-y-auto pr-1 lg:max-h-[640px]">
             {filtered.map((sc) => {
               const selected = sc.id === activeId;
@@ -613,6 +620,9 @@ export function ScenariosTab({
                       : "border-slate-200 hover:bg-slate-50"
                   }`}
                 >
+                  <div className="flex items-start gap-2.5">
+                    <ScenarioFingerprintGlyph scenario={sc} size="compact" />
+                    <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
                     <span className="min-w-0 break-words text-sm font-semibold text-slate-900">
                       {sc.title}
@@ -665,6 +675,8 @@ export function ScenariosTab({
                         ? ` (T=${Number.isInteger(sc.assembled_data.provenance.llm_temperature * 10) ? sc.assembled_data.provenance.llm_temperature.toFixed(1) : sc.assembled_data.provenance.llm_temperature.toFixed(2)})`
                         : ""}
                     </span>
+                  </div>
+                    </div>
                   </div>
                 </button>
               );
@@ -726,6 +738,15 @@ export function ScenariosTab({
                   <FileSearch className="h-3.5 w-3.5" />
                   Re-Audit Rules
                 </button>
+              </div>
+
+              <div className="mt-4 space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+                <ScenarioFingerprintGlyph
+                  scenario={detail.scenario}
+                  size="detail"
+                  showValues
+                />
+                <ScenarioFingerprintLegend compact />
               </div>
 
               <section aria-label="Research integrity" className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">

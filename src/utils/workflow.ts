@@ -21,6 +21,7 @@ export const workflows = {
   Analyze: {
     analysis: "Calibration & Synthesis",
     "phase-space": "Phase Space",
+    "possibility-map": "Possibility Map",
     correlations: "Correlations & Provenance",
     "simulation-lab": "Simulation Lab",
   },
@@ -32,7 +33,7 @@ export const workspaceViews = {
   Discover: ["discovery","signals"],
   Evidence: ["governance","time-series","gate-collisions","research-tools"],
   Design: ["experiments","controlled","ontology-lab","evolution","multi-asi"],
-  Explore: ["scenarios","compare","analysis","phase-space","correlations","simulation-lab"],
+  Explore: ["scenarios","compare","analysis","phase-space","possibility-map","correlations","simulation-lab"],
   Publish: ["pdf-reports","docs"],
 } as const;
 export const destinations = Object.entries(workspaceViews).flatMap(([workspace,views]) =>
@@ -71,6 +72,8 @@ export const guides: Record<string, string> = {
   analysis: "Compare cohorts and check effective sample sizes before interpreting differences.",
   "phase-space":
     "Explore scenario projections in 2D or 3D. Switch to signal phase space for evidence clusters.",
+  "possibility-map":
+    "Positions approximate overall similarity across stored parameters via deterministic Gower-MDS. Axes have no direct meaning. Density and gaps do not indicate likelihood or unexplored possibilities.",
   correlations:
     "Check association strength, sample size and provenance. Review calibration separately from narrative validity.",
   "simulation-lab":

@@ -144,6 +144,7 @@ const NEXT_ACTIONS: Record<string, NextActionMeta> = {
   compare: { label: "Run sensitivity sweep", to: "simulation-lab" },
   analysis: { label: "Explore phase space", to: "phase-space" },
   "phase-space": { label: "Check correlations & provenance", to: "correlations" },
+  "possibility-map": { label: "Inspect scenarios", to: "scenarios" },
   correlations: { label: "Run Simulation Lab", to: "simulation-lab" },
   "simulation-lab": { label: "Build report", to: "pdf-reports", query: "mode=validation_sensitivity_report" },
   "pdf-reports": { label: "Read workflow guide", to: "docs" },
