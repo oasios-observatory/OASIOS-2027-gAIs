@@ -201,6 +201,10 @@ const ALLOWED_PROPER_NOUNS = new Set([
   "parliamentary", "federal", "national", "sovereign", "economic", "geopolitical",
   "societal", "alignment", "europe", "asia", "africa", "america", "britain", "japan",
   "china", "india", "taiwan", "korea", "singapore", "canada", "australia",
+  "the", "and", "for", "with", "from", "into", "strategic", "initiative", "project",
+  "operation", "program", "system", "systems", "network", "networks", "foundation",
+  "alliance", "coalition", "compact", "office", "department", "ministry", "bureau",
+  "sino", "indo", "euro", "pan", "trans",
 ]);
 
 const STOPWORDS = new Set([
@@ -708,16 +712,26 @@ export function runSemanticValidation(
   if (options?.parameters) {
     addTokens(JSON.stringify(options.parameters));
   }
+  // Allow fictional entities explicitly introduced in quotation marks inside the scenario itself
+  // (e.g., dubbed "The Weaver", "Project Nightingale").
+  const QUOTED_TERM_RE = /["\u201C]([^"\u201D]{2,60})["\u201D]/g;
+  for (const [, text] of texts) {
+    QUOTED_TERM_RE.lastIndex = 0;
+    let qMatch: RegExpExecArray | null;
+    while ((qMatch = QUOTED_TERM_RE.exec(text)) !== null) {
+      addTokens(qMatch[1]);
+    }
+  }
+  const flaggedEntities = new Set<string>();
   for (const [fieldPath, text] of texts) {
     if (fieldPath === "title") continue;
     MID_SENTENCE_PROPER_NOUN_RE.lastIndex = 0;
     let entityMatch: RegExpExecArray | null;
-    const flaggedInField = new Set<string>();
     while ((entityMatch = MID_SENTENCE_PROPER_NOUN_RE.exec(text)) !== null) {
       const candidate = entityMatch[2];
       const lower = candidate.toLowerCase();
-      if (allowedEntities.has(lower) || flaggedInField.has(lower)) continue;
-      flaggedInField.add(lower);
+      if (allowedEntities.has(lower) || flaggedEntities.has(lower)) continue;
+      flaggedEntities.add(lower);
       issues.push({
         code: "INVENTED_ENTITY_NAME",
         message: `Capitalized entity name '${candidate}' is not present in title, actors, or structured parameters.`,

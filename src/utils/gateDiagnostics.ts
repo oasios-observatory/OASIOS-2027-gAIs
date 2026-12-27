@@ -433,11 +433,11 @@ export function buildScenarioDiagnostics(input: {
     gate?.blocking_reasons.some((r) => r.code === "TOP1_PROVENANCE_CAPTURE_EXCEEDED") ?? false;
   const boilerplateExceeded =
     gate?.blocking_reasons.some((r) => r.code === "BOILERPLATE_RATE_EXCEEDED") ?? false;
-  const semLimit = gate?.thresholds.max_semantic_warnings_validated ?? 0;
+  const semBlockLimit = gate?.thresholds.semantic_warnings_block_threshold ?? 12;
   const totalSemWarnings = gate?.metrics.semantic_warnings_on_validated ?? 0;
   const semExceeded =
     gate?.blocking_reasons.some((r) => r.code === "SEMANTIC_WARNINGS_ON_VALIDATED_EXCEEDED") ??
-    totalSemWarnings > semLimit;
+    totalSemWarnings > semBlockLimit;
 
   const rows: ScenarioDiagnosticRow[] = scoped.map((sc) => {
     const scPairs = pairs.filter((p) => p.scenario_a_id === sc.id || p.scenario_b_id === sc.id);

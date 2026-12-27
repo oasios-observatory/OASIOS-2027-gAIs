@@ -790,6 +790,8 @@ test("Phase 3: SemanticValidator catches DOUBLED_WORD, ARTICLE_MISMATCH, and INV
   const dirty = structuredClone(clean);
   dirty.implications.economic =
     "Treasury stabilizers had had plans for a oligopoly pattern and public compute dividends dividends inside a unipolar market while Chronos and Echo routed autonomous workloads across frontier compute clusters.";
+  dirty.implications.alignment =
+    "Safety teams audited Echo across regional testing centers to verify containment guarantees before wider deployment.";
 
   const sem = runSemanticValidation(dirty as unknown as Record<string, unknown>, undefined, undefined, undefined, {
     parameters: params,
@@ -807,8 +809,8 @@ test("Phase 3: SemanticValidator catches DOUBLED_WORD, ARTICLE_MISMATCH, and INV
   const invented = sem.warnings
     .filter((w) => w.code === "INVENTED_ENTITY_NAME")
     .map((w) => w.message);
-  assert.ok(invented.some((m) => m.includes("Chronos")));
-  assert.ok(invented.some((m) => m.includes("Echo")));
+  assert.equal(invented.filter((m) => m.includes("Chronos")).length, 1);
+  assert.equal(invented.filter((m) => m.includes("Echo")).length, 1);
 
   // Allowed actor name should NOT trigger warning
   const allowedCheck = structuredClone(clean);
@@ -823,6 +825,22 @@ test("Phase 3: SemanticValidator catches DOUBLED_WORD, ARTICLE_MISMATCH, and INV
   );
   assert.equal(
     allowedSem.warnings.filter((w) => w.code === "INVENTED_ENTITY_NAME").length,
+    0
+  );
+
+  // Explicitly quoted fictional world-building names and mid-sentence "The" should NOT trigger warnings
+  const quotedCheck = structuredClone(clean);
+  quotedCheck.narrative_arcs.catalyst =
+    'Analysts tracked a new autonomous network dubbed “The Weaver,” alongside “Project Nightingale,” while regulators across the Sino-American Strategic Initiative coordinated safeguards.';
+  const quotedSem = runSemanticValidation(
+    quotedCheck as unknown as Record<string, unknown>,
+    undefined,
+    undefined,
+    undefined,
+    { parameters: params }
+  );
+  assert.equal(
+    quotedSem.warnings.filter((w) => w.code === "INVENTED_ENTITY_NAME").length,
     0
   );
 

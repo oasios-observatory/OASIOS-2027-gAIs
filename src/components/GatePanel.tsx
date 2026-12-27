@@ -452,7 +452,7 @@ export function GatePanel({
           </div>
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-teal-200/70 pt-2.5 text-[11px] text-slate-600">
             <span>
-              <strong>Semantic warnings:</strong> max {gate?.thresholds.max_semantic_warnings_validated ?? 0} on validated scenarios
+              <strong>Semantic warnings:</strong> advisory &gt; {gate?.thresholds.max_semantic_warnings_validated ?? 0}, blocks &gt; {gate?.thresholds.semantic_warnings_block_threshold ?? 12} on validated scenarios
             </span>
             <span>
               <strong>Duplicates:</strong> max 0 pairs &ge; 98% similar
@@ -555,11 +555,15 @@ export function GatePanel({
               <MetricCard
                 label="Semantic warnings"
                 value={`${m.semantic_warnings_on_validated}`}
-                limit={`limit ${gate.thresholds.max_semantic_warnings_validated}`}
+                limit={`blocks > ${gate.thresholds.semantic_warnings_block_threshold ?? 12} (adv > ${gate.thresholds.max_semantic_warnings_validated})`}
                 status={
-                  m.semantic_warnings_on_validated > gate.thresholds.max_semantic_warnings_validated
+                  m.semantic_warnings_on_validated >
+                  (gate.thresholds.semantic_warnings_block_threshold ?? 12)
                     ? "bad"
-                    : "ok"
+                    : m.semantic_warnings_on_validated >
+                        gate.thresholds.max_semantic_warnings_validated
+                      ? "warn"
+                      : "ok"
                 }
               />
               <MetricCard

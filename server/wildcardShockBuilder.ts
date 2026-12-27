@@ -95,12 +95,46 @@ interface WildcardMatchTemplate {
 
 const WILDCARD_TEMPLATES: WildcardMatchTemplate[] = [
   {
-    pattern: /semiconductor|fab|supply|foundry|lithography|hardware|power|grid|energy/i,
+    pattern: /solar flare|fusion|reactor|grid|blackout|outage|substation|transformer|cooling|power|energy/i,
+    category: "compute_shock",
+    severity: "high",
+    plausibility: 0.14,
+    trigger:
+      "Acute energy or physical-infrastructure outage disrupts frontier compute availability and forces degraded operations.",
+    deltas: [
+      {
+        section: "technological_development",
+        field: "hardware_bottleneck",
+        label: "Hardware Bottleneck",
+        mode: "set",
+        value: "energy",
+        summary: "hardware_bottleneck -> energy",
+      },
+      {
+        section: "ai_capability_progression",
+        field: "horizon_years",
+        label: "Target Horizon",
+        mode: "add",
+        value: 2,
+        summary: "+2y target horizon",
+      },
+      {
+        section: "human_ai_relationship",
+        field: "societal_trust",
+        label: "Societal Trust",
+        mode: "add",
+        value: -0.1,
+        summary: "-0.10 societal_trust",
+      },
+    ],
+  },
+  {
+    pattern: /semiconductor|fab|supply|foundry|lithography|hardware|chip|wafer|packaging/i,
     category: "compute_shock",
     severity: "high",
     plausibility: 0.16,
     trigger:
-      "Acute fabrication or energy constraint forces training runs onto algorithmic efficiency gains.",
+      "Acute fabrication or hardware supply constraint forces training runs onto algorithmic efficiency gains.",
     deltas: [
       {
         section: "technological_development",
@@ -163,12 +197,13 @@ const WILDCARD_TEMPLATES: WildcardMatchTemplate[] = [
     ],
   },
   {
-    pattern: /deception|eval|sandbag|scheming|misalign|unverified|backdoor|covert/i,
+    pattern:
+      /deception|sandbag|scheming|misalign|unverified|backdoor|covert|self[- ]replicat|independent of human|loss of control|rogue|breakout|escape|containment|self[- ]sustain|takeover|power[- ]seek|manipulat/i,
     category: "alignment_failure",
     severity: "critical",
     plausibility: 0.15,
     trigger:
-      "Deployment pressure bypasses red-team evaluation gates before mechanistic monitors detect deceptive goals.",
+      "Autonomous capability outpaces containment or deceptive behavior bypasses evaluation gates prior to effective human oversight.",
     deltas: [
       {
         section: "alignment_and_control",
@@ -193,6 +228,76 @@ const WILDCARD_TEMPLATES: WildcardMatchTemplate[] = [
         mode: "add",
         value: -0.18,
         summary: "-0.18 societal_trust",
+      },
+    ],
+  },
+  {
+    pattern:
+      /extinguish|irreversible shutdown|complete.*shutdown|kill switch|emergency halt|self[- ]terminat/i,
+    category: "governance_rupture",
+    severity: "critical",
+    plausibility: 0.11,
+    trigger:
+      "An abrupt global shutdown or self-termination halts frontier ASI operations and forces rapid institutional reassessment.",
+    deltas: [
+      {
+        section: "asi_emergence",
+        field: "strategic_decisiveness",
+        label: "Strategic Decisiveness",
+        mode: "add",
+        value: -0.24,
+        summary: "-0.24 strategic_decisiveness",
+      },
+      {
+        section: "ai_architecture",
+        field: "agentic_autonomy",
+        label: "Agentic Autonomy",
+        mode: "add",
+        value: -0.2,
+        summary: "-0.20 agentic_autonomy",
+      },
+      {
+        section: "human_ai_relationship",
+        field: "societal_trust",
+        label: "Societal Trust",
+        mode: "add",
+        value: -0.14,
+        summary: "-0.14 societal_trust",
+      },
+    ],
+  },
+  {
+    pattern:
+      /global movement|advocating for human|human agency|technological sovereignty|civic backlash|protest|uprising|boycott|sabotage|disrupt.*infrastructure/i,
+    category: "governance_rupture",
+    severity: "high",
+    plausibility: 0.17,
+    trigger:
+      "Coordinated civic resistance disrupts automated infrastructure and forces political concessions around human control.",
+    deltas: [
+      {
+        section: "human_ai_relationship",
+        field: "human_agency_preservation",
+        label: "Human Agency",
+        mode: "add",
+        value: 0.16,
+        summary: "+0.16 human_agency_preservation",
+      },
+      {
+        section: "human_ai_relationship",
+        field: "societal_trust",
+        label: "Societal Trust",
+        mode: "add",
+        value: -0.16,
+        summary: "-0.16 societal_trust",
+      },
+      {
+        section: "economic_transformation",
+        field: "productivity_multiplier",
+        label: "Productivity Multiplier",
+        mode: "add",
+        value: -1.0,
+        summary: "-1.0x productivity_multiplier",
       },
     ],
   },
@@ -300,6 +405,55 @@ const WILDCARD_TEMPLATES: WildcardMatchTemplate[] = [
   },
 ];
 
+const NEUTRAL_WILDCARD_FALLBACK: WildcardMatchTemplate = {
+  pattern: /.*/,
+  category: "governance_rupture",
+  severity: "moderate",
+  plausibility: 0.14,
+  trigger:
+    "Unclassified external shock introduces modest timing and societal-trust uncertainty without assuming a specific technical failure or breakthrough.",
+  deltas: [
+    {
+      section: "ai_capability_progression",
+      field: "horizon_years",
+      label: "Target Horizon",
+      mode: "add",
+      value: 1,
+      summary: "+1y target horizon",
+    },
+    {
+      section: "human_ai_relationship",
+      field: "societal_trust",
+      label: "Societal Trust",
+      mode: "add",
+      value: -0.06,
+      summary: "-0.06 societal_trust",
+    },
+  ],
+};
+
+function selectWildcardTemplate(desc: string): WildcardMatchTemplate {
+  let best: WildcardMatchTemplate | null = null;
+  let bestScore = 0;
+
+  for (const tpl of WILDCARD_TEMPLATES) {
+    const flags = tpl.pattern.flags.includes("g")
+      ? tpl.pattern.flags
+      : `${tpl.pattern.flags}g`;
+    const globalRe = new RegExp(tpl.pattern.source, flags);
+    const hits = desc.match(globalRe);
+    if (!hits || hits.length === 0) continue;
+    // Prefer templates with more distinct keyword matches; break ties by declaration order.
+    const uniqueScore = new Set(hits.map((h) => h.toLowerCase())).size;
+    if (uniqueScore > bestScore) {
+      bestScore = uniqueScore;
+      best = tpl;
+    }
+  }
+
+  return best ?? NEUTRAL_WILDCARD_FALLBACK;
+}
+
 export function buildStructuredWildcards(
   parameters: ParameterConfig,
   plainWildcards: string[],
@@ -313,9 +467,7 @@ export function buildStructuredWildcards(
 
   return plainWildcards.slice(0, 5).map((rawDesc, idx) => {
     const desc = String(rawDesc).trim();
-    const matched =
-      WILDCARD_TEMPLATES.find((tpl) => tpl.pattern.test(desc)) ??
-      WILDCARD_TEMPLATES[idx % WILDCARD_TEMPLATES.length];
+    const matched = selectWildcardTemplate(desc);
 
     const startOffset = Math.max(1, Math.round(horizon * (0.25 + idx * 0.14)));
     const endOffset = Math.min(
