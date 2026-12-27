@@ -212,6 +212,7 @@ export function registerExperimentsAndScenariosRoutes(
     const body = req.body as {
       count?: number;
       use_ollama?: boolean;
+      allow_template_fallback?: boolean;
       model?: string;
       temperature?: number | null;
       classification?: string | null;
@@ -240,6 +241,10 @@ export function registerExperimentsAndScenariosRoutes(
       const result = await store.runExperiment(exp.id, {
         count,
         useOllama: Boolean(body?.use_ollama),
+        allowTemplateFallback:
+          typeof body?.allow_template_fallback === "boolean"
+            ? body.allow_template_fallback
+            : undefined,
         model: body?.model,
         temperature: body?.temperature,
         classification: body?.classification ?? null,

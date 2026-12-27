@@ -85,6 +85,7 @@ test("diagnostic gate thresholds load cleanly from config/settings.json", () => 
   assert.equal(cfg.evidence_min_n_eff, 3.0);
   assert.equal(cfg.top1_provenance_capture_max_pct, 35);
   assert.equal(cfg.max_semantic_warnings_validated, 0);
+  assert.equal(cfg.semantic_warnings_block_threshold, 12);
   assert.equal(cfg.max_boilerplate_rate_pct, 10);
 });
 
@@ -180,12 +181,78 @@ test("synthetic near-replicate batch is automatically blocked with machine-reada
   assert.equal(gate.metrics.boilerplate_rate_pct, 100);
 
   const codes = new Set(gate.blocking_reasons.map((r) => r.code));
+  const flagCodes = new Set(gate.flag_reasons.map((r) => r.code));
   assert.ok(codes.has("EVIDENCE_COHORT_LOW_N_EFF"));
   assert.ok(codes.has("TOP1_PROVENANCE_CAPTURE_EXCEEDED"));
-  assert.ok(codes.has("SEMANTIC_WARNINGS_ON_VALIDATED_EXCEEDED"));
+  assert.ok(!codes.has("SEMANTIC_WARNINGS_ON_VALIDATED_EXCEEDED"));
+  assert.ok(flagCodes.has("SEMANTIC_WARNINGS_ON_VALIDATED_ADVISORY"));
   assert.ok(codes.has("BOILERPLATE_RATE_EXCEEDED"));
   assert.equal(gate.resample_recommended, true);
   assert.equal(gate.can_resample, true);
+});
+
+test("semantic warnings > 12 block the batch with SEMANTIC_WARNINGS_ON_VALIDATED_EXCEEDED", () => {
+  const baseParams = createBaseParameters();
+  const payload = synthesizeScenarioPayload(baseParams, "ps-sw-block", "speculative", 910);
+  const scenario: ScenarioRecord = {
+    id: "sc-sw-block-1",
+    experiment_id: "exp-sw-block",
+    parameter_set_id: "ps-sw-block",
+    title: payload.title,
+    summary: payload.executive_summary,
+    narrative: "CATALYST: distinct\n\nACCELERATION: distinct",
+    structured_data: baseParams,
+    assembled_data: {
+      scenario: payload,
+      provenance: { generator_class: "ScenarioGenerator", random_seed: 910 },
+      correction_attempts: 0,
+      validation: { passed: true },
+    },
+    generation_method: "speculative",
+    model_name: "oasios-deterministic-template-v2",
+    model_version: "deterministic-v2",
+    prompt_version: "v1.1",
+    schema_version: "0.1.0",
+    random_seed: 910,
+    parent_scenario_ids: [],
+    status: "validated",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    validated_at: new Date().toISOString(),
+  };
+
+  const warnings = Array.from({ length: 13 }, (_, idx) => ({
+    code: "INVENTED_ENTITY_NAME",
+    message: `Warning ${idx + 1}`,
+    path: "narrative_arcs.catalyst",
+    severity: "warning" as const,
+  }));
+  const validationResults: ValidationRecord[] = [
+    {
+      id: "vr-sw-block-1",
+      scenario_id: scenario.id,
+      validation_stage: "semantic",
+      validator_name: "SemanticValidator",
+      passed: true,
+      errors: [],
+      warnings,
+      correction_iteration: 0,
+      execution_metadata: {},
+      created_at: new Date().toISOString(),
+    },
+  ];
+
+  const gate = evaluateDiagnosticGate({
+    scope: "batch",
+    scenarios: [scenario],
+    validationResults,
+    persistedForAudit: true,
+  });
+
+  assert.equal(gate.publication_state, "blocked");
+  assert.equal(gate.metrics.semantic_warnings_on_validated, 13);
+  const blockCodes = new Set(gate.blocking_reasons.map((r) => r.code));
+  assert.ok(blockCodes.has("SEMANTIC_WARNINGS_ON_VALIDATED_EXCEEDED"));
 });
 
 test("healthy stratified evidence batch clears the diagnostic gate", async () => {

@@ -36,8 +36,9 @@ import {
   type RollingWindowDays,
   type TimeSeriesBucket,
 } from "../timeSeriesEngine.ts";
+import { generateDailySignalBrief } from "../dailyBriefEngine.ts";
 import { store } from "../store.ts";
-import type { ObservationDataOrigin, ScorecardStatus } from "../types.ts";
+import type { ObservationDataOrigin, ScorecardStatus, SignalRecord } from "../types.ts";
 
 export function registerSignalsAndAnalysisRoutes(
   router: express.Router
@@ -417,6 +418,49 @@ export function registerSignalsAndAnalysisRoutes(
       ...summary,
       feeds: [...store.feeds.values()],
     });
+  });
+
+  router.post("/signals/daily-brief", async (req, res) => {
+    const body = req.body as {
+      signals?: SignalRecord[];
+      window_hours?: number;
+      signal_ids?: string[];
+      use_ollama?: boolean;
+      model?: string;
+      temperature?: number | null;
+      min_signals?: number;
+    };
+
+    const sourceSignals = Array.isArray(body?.signals)
+      ? body.signals
+      : [...store.signals.values()];
+
+    try {
+      const brief = await generateDailySignalBrief({
+        signals: sourceSignals,
+        windowHours:
+          typeof body?.window_hours === "number" && Number.isFinite(body.window_hours)
+            ? body.window_hours
+            : 24,
+        signalIds: Array.isArray(body?.signal_ids)
+          ? body.signal_ids.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+          : undefined,
+        useOllama: Boolean(body?.use_ollama),
+        model: typeof body?.model === "string" ? body.model : undefined,
+        temperature:
+          typeof body?.temperature === "number" && Number.isFinite(body.temperature)
+            ? body.temperature
+            : undefined,
+        minSignals:
+          typeof body?.min_signals === "number" && Number.isFinite(body.min_signals)
+            ? body.min_signals
+            : 3,
+      });
+      return res.json({ brief });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to generate daily signal brief.";
+      return res.status(500).json({ error: msg });
+    }
   });
 
   // Reports & Schemas

@@ -206,7 +206,8 @@ test("isStartupFeedSyncEnabled defaults to false and respects OASIOS_AUTO_SYNC_O
 test("renderNarrativePrompt loads prompts/speculative_narrative.txt and substitutes context", () => {
   const rendered = renderNarrativePrompt("HORIZON=12y\nMODE=single_system_breakout");
   assert.ok(rendered.includes("HORIZON=12y"));
-  assert.ok(rendered.includes("How to write each remaining field:"));
+  assert.ok(rendered.includes("Required sections"));
+  assert.ok(rendered.includes("TITLE:"));
   assert.equal(rendered.includes("{prompt_context}"), false);
 });
 

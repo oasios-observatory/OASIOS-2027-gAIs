@@ -428,6 +428,7 @@ export interface DiagnosticGateAssessment {
     evidence_min_n_eff: number;
     top1_provenance_capture_max_pct: number;
     max_semantic_warnings_validated: number;
+    semantic_warnings_block_threshold?: number;
     max_boilerplate_rate_pct: number;
     max_unverified_source_share_pct?: number;
     max_single_source_share_pct?: number;

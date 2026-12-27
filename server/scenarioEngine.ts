@@ -14,7 +14,7 @@ import type { GenerationMethod, ParameterConfig, ScenarioPayload } from "./types
 
 const NATIVE_FETCH = globalThis.fetch;
 
-async function postOllamaGenerateJson(
+export async function postOllamaGenerateJson(
   urlStr: string,
   bodyObj: Record<string, unknown>,
   signal: AbortSignal,
@@ -129,9 +129,193 @@ const FALLBACK_SPECULATIVE_PROMPT = `You are a rigorous Artificial Superintellig
 
 {prompt_context}
 
-executive_summary must be at least {min_summary_words} words of complete sentences.
+Return plain text using these exact section labels:
+TITLE: short scenario title
+SUMMARY: executive_summary must be at least {min_summary_words} words of complete sentences.
+CATALYST: triggering conditions
+ACCELERATION: capability and deployment scaling
+INFLECTION_POINT: decisive turning point
+STABILIZATION: resulting equilibrium
+ECONOMIC: economic implications
+GEOPOLITICAL: geopolitical implications
+SOCIETAL: societal implications
+ALIGNMENT: alignment and control implications
+WILDCARDS: 2 to 4 bullet lines ("- ...")`;
 
-Return only a valid JSON object matching title, executive_summary, target_horizon_years, emergence_profile, narrative_arcs (catalyst, acceleration, inflection_point, stabilization), implications (economic, geopolitical, societal, alignment), wildcards, regime_tags.`;
+export const SCENARIO_NARRATIVE_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "title",
+    "executive_summary",
+    "narrative_arcs",
+    "implications",
+    "wildcards",
+  ],
+  properties: {
+    title: { type: "string" },
+    executive_summary: { type: "string" },
+    narrative_arcs: {
+      type: "object",
+      additionalProperties: false,
+      required: ["catalyst", "acceleration", "inflection_point", "stabilization"],
+      properties: {
+        catalyst: { type: "string" },
+        acceleration: { type: "string" },
+        inflection_point: { type: "string" },
+        stabilization: { type: "string" },
+      },
+    },
+    implications: {
+      type: "object",
+      additionalProperties: false,
+      required: ["economic", "geopolitical", "societal", "alignment"],
+      properties: {
+        economic: { type: "string" },
+        geopolitical: { type: "string" },
+        societal: { type: "string" },
+        alignment: { type: "string" },
+      },
+    },
+    wildcards: {
+      type: "array",
+      items: { type: "string" },
+    },
+  },
+} as const;
+
+const LABELED_SECTION_MAP: Record<string, string> = {
+  TITLE: "title",
+  SCENARIO_TITLE: "title",
+  SUMMARY: "executive_summary",
+  EXECUTIVE_SUMMARY: "executive_summary",
+  CATALYST: "catalyst",
+  ACCELERATION: "acceleration",
+  INFLECTION_POINT: "inflection_point",
+  INFLECTION: "inflection_point",
+  STABILIZATION: "stabilization",
+  ECONOMIC: "economic",
+  ECONOMIC_IMPLICATIONS: "economic",
+  GEOPOLITICAL: "geopolitical",
+  GEOPOLITICAL_IMPLICATIONS: "geopolitical",
+  SOCIETAL: "societal",
+  SOCIETAL_IMPLICATIONS: "societal",
+  ALIGNMENT: "alignment",
+  ALIGNMENT_IMPLICATIONS: "alignment",
+  WILDCARDS: "wildcards",
+  WILDCARD: "wildcards",
+};
+
+export function parseLabeledScenarioSections(raw: string): Partial<ScenarioPayload> | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const lines = trimmed.split(/\r?\n/);
+  const buckets = new Map<string, string[]>();
+  let currentKey: string | null = null;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    // Match formats like:
+    // TITLE: ...
+    // **TITLE:** ...
+    // ## Title: ...
+    // ## Title
+    const headerMatch = line.match(
+      /^(?:#{1,4}\s*)?(?:\*\*|__)?([A-Za-z][A-Za-z_ ]{1,30}?)(?:\*\*|__)?\s*(?::\s*(?:\*\*|__)?\s*(.*)|$)$/
+    );
+    if (headerMatch) {
+      const normalized = headerMatch[1].trim().toUpperCase().replace(/\s+/g, "_");
+      const mapped = LABELED_SECTION_MAP[normalized];
+      const hasColon = line.includes(":");
+      const isHeading = /^#{1,4}\s/.test(line);
+      if (mapped && (hasColon || isHeading || !headerMatch[2])) {
+        currentKey = mapped;
+        if (!buckets.has(currentKey)) buckets.set(currentKey, []);
+        const inlineVal = (headerMatch[2] ?? "").replace(/^\s*(?:\*\*|__)\s*/, "").trim();
+        if (inlineVal) buckets.get(currentKey)!.push(inlineVal);
+        continue;
+      }
+    }
+
+    if (currentKey) {
+      buckets.get(currentKey)!.push(line);
+    }
+  }
+
+  const getText = (key: string): string =>
+    (buckets.get(key) ?? []).join(" ").replace(/\s+/g, " ").trim();
+
+  const title = getText("title")
+    .replace(/^["'`]+|["'`]+$/g, "")
+    .trim();
+  if (!title) return null;
+
+  const narrativeArcKeys = [
+    "catalyst",
+    "acceleration",
+    "inflection_point",
+    "stabilization",
+  ] as const;
+  const implicationKeys = ["economic", "geopolitical", "societal", "alignment"] as const;
+
+  let narrativeSectionCount = 0;
+  if (getText("executive_summary")) narrativeSectionCount += 1;
+  for (const k of narrativeArcKeys) {
+    if (getText(k)) narrativeSectionCount += 1;
+  }
+  for (const k of implicationKeys) {
+    if (getText(k)) narrativeSectionCount += 1;
+  }
+
+  // Require a title plus at least 2 populated prose sections to accept plain-text parse.
+  if (narrativeSectionCount < 2) return null;
+
+  const wildcardLines = (buckets.get("wildcards") ?? [])
+    .map((l) => l.replace(/^(?:[-*•]|\d+[.)])\s*/, "").trim())
+    .filter((l) => l.length > 0)
+    .slice(0, 5);
+
+  const partial: Partial<ScenarioPayload> = {
+    title,
+    ...(getText("executive_summary")
+      ? { executive_summary: getText("executive_summary") }
+      : {}),
+    narrative_arcs: {
+      catalyst: getText("catalyst"),
+      acceleration: getText("acceleration"),
+      inflection_point: getText("inflection_point"),
+      stabilization: getText("stabilization"),
+    },
+    implications: {
+      economic: getText("economic"),
+      geopolitical: getText("geopolitical"),
+      societal: getText("societal"),
+      alignment: getText("alignment"),
+    },
+    ...(wildcardLines.length > 0 ? { wildcards: wildcardLines } : {}),
+  };
+
+  return partial;
+}
+
+function hasUsableScenarioFields(parsed: Partial<ScenarioPayload> | null): boolean {
+  if (!parsed || typeof parsed.title !== "string" || !parsed.title.trim()) return false;
+  const hasText = (v: unknown): boolean => typeof v === "string" && v.trim().length > 0;
+  return (
+    hasText(parsed.executive_summary) ||
+    hasText(parsed.narrative_arcs?.catalyst) ||
+    hasText(parsed.narrative_arcs?.acceleration) ||
+    hasText(parsed.narrative_arcs?.inflection_point) ||
+    hasText(parsed.narrative_arcs?.stabilization) ||
+    hasText(parsed.implications?.economic) ||
+    hasText(parsed.implications?.geopolitical) ||
+    hasText(parsed.implications?.societal) ||
+    hasText(parsed.implications?.alignment)
+  );
+}
 
 function readSemanticPromptSettings(): {
   minSummaryWords: number;
@@ -1628,6 +1812,8 @@ export function synthesizeScenarioPayload(
   };
 }
 
+export type LlmExtractionMode = "labeled_text" | "json_direct" | "json_schema_step2";
+
 export interface NarrativeGenerationResult {
   payload: ScenarioPayload;
   modelUsed: string;
@@ -1637,6 +1823,7 @@ export interface NarrativeGenerationResult {
   ollamaFallbackTriggered: boolean;
   ollamaError: string | null;
   ollamaTargetModel: string | null;
+  llmExtractionMode?: LlmExtractionMode | null;
   variationPersona?: string | null;
   variationLens?: string | null;
   promptSha256?: string | null;
@@ -1662,8 +1849,10 @@ export async function generateNarrativeWithOptionalOllama(
     maxLlmReprompts?: number;
     minSummaryWords?: number;
     minSectionWords?: number;
+    allowTemplateFallback?: boolean;
   }
 ): Promise<NarrativeGenerationResult> {
+  const allowTemplateFallback = options?.allowTemplateFallback !== false;
   const baseline =
     options?.baselineOverride ??
     synthesizeScenarioPayload(
@@ -1695,6 +1884,9 @@ export async function generateNarrativeWithOptionalOllama(
     const probe = await getInstalledOllamaModelDigest(targetModel, 1500);
     if (!probe.reachable) {
       ollamaError = probe.error ?? `Ollama unreachable at ${cfg.host}.`;
+      if (!allowTemplateFallback) {
+        throw new Error(ollamaError);
+      }
       console.warn(
         `[OASIOS Ollama fallback] target=${targetModel} method=${generationMethod} reason=${ollamaError}`
       );
@@ -1707,6 +1899,7 @@ export async function generateNarrativeWithOptionalOllama(
         ollamaFallbackTriggered: true,
         ollamaError,
         ollamaTargetModel: targetModel,
+        llmExtractionMode: null,
         variationPersona: repro.variation_persona,
         variationLens: repro.variation_lens,
         promptSha256: repro.prompt_sha256,
@@ -1755,19 +1948,26 @@ export async function generateNarrativeWithOptionalOllama(
     });
 
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const attemptTemperature =
+        attempt === 1
+          ? effectiveTemperature
+          : Math.max(
+              0.25,
+              Math.round((effectiveTemperature - 0.2 * (attempt - 1)) * 100) / 100
+            );
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       let shouldRetry = false;
       try {
+        // Step 1: free plain-text labeled sections (no format:"json" constraint)
         const res = await postOllamaGenerateJson(
           `${cfg.host}/api/generate`,
           {
             model: targetModel,
             prompt,
             stream: false,
-            format: "json",
             options: {
-              temperature: effectiveTemperature,
+              temperature: attemptTemperature,
               top_p: cfg.top_p,
               num_ctx: cfg.context_length,
               ...(randomSeed !== null
@@ -1790,15 +1990,98 @@ export async function generateNarrativeWithOptionalOllama(
             ollamaError = `Ollama /api/generate returned an empty response payload for model ${targetModel}.`;
             shouldRetry = true;
           } else {
+            const rawNarrative = data.response.trim();
             let parsed: Partial<ScenarioPayload> | null = null;
-            try {
-              parsed = parseOllamaJsonObject(data.response) as Partial<ScenarioPayload>;
-            } catch (parseErr) {
-              const parseMsg =
-                parseErr instanceof Error ? parseErr.message : String(parseErr);
-              ollamaError = `Ollama returned malformed JSON for model ${targetModel}: ${parseMsg}`;
+            let llmExtractionMode: LlmExtractionMode | null = null;
+
+            // Fast deterministic parser for labeled plain-text sections
+            const labeled = parseLabeledScenarioSections(rawNarrative);
+            if (labeled && hasUsableScenarioFields(labeled)) {
+              parsed = labeled;
+              llmExtractionMode = "labeled_text";
+            } else {
+              // Compatibility fallback if model returned JSON directly (or fenced JSON)
+              try {
+                const directJson = parseOllamaJsonObject(
+                  rawNarrative
+                ) as Partial<ScenarioPayload>;
+                if (directJson && typeof directJson === "object") {
+                  parsed = directJson;
+                  llmExtractionMode = "json_direct";
+                }
+              } catch {
+                // Not direct JSON; proceed to Step 2 formatter if substantial prose exists
+              }
+            }
+
+            // Step 2 (on-demand): strict JSON Schema extraction at temperature 0.0
+            if (
+              !hasUsableScenarioFields(parsed) &&
+              countProseWords(rawNarrative) >= 40
+            ) {
+              const formatPrompt = [
+                "Extract the scenario prose below into the required JSON schema.",
+                "Copy sentences verbatim into the matching fields without summarizing, shortening, or inventing new facts.",
+                "If a section is missing, leave that string empty.",
+                "",
+                "Scenario text:",
+                rawNarrative,
+              ].join("\n");
+              const step2Controller = new AbortController();
+              const step2Timer = setTimeout(() => step2Controller.abort(), timeoutMs);
+              try {
+                const step2Res = await postOllamaGenerateJson(
+                  `${cfg.host}/api/generate`,
+                  {
+                    model: targetModel,
+                    prompt: formatPrompt,
+                    stream: false,
+                    format: SCENARIO_NARRATIVE_JSON_SCHEMA,
+                    options: {
+                      temperature: 0.0,
+                      top_p: cfg.top_p,
+                      num_ctx: cfg.context_length,
+                      ...(randomSeed !== null
+                        ? { seed: randomSeed + (attempt - 1) * 17 }
+                        : {}),
+                    },
+                  },
+                  step2Controller.signal,
+                  timeoutMs
+                );
+                if (step2Res.ok) {
+                  const step2Data = (await step2Res.json()) as { response?: string };
+                  if (step2Data.response && step2Data.response.trim()) {
+                    const step2Parsed = parseOllamaJsonObject(
+                      step2Data.response
+                    ) as Partial<ScenarioPayload>;
+                    if (step2Parsed && typeof step2Parsed === "object") {
+                      parsed = step2Parsed;
+                      llmExtractionMode = "json_schema_step2";
+                    }
+                  }
+                } else {
+                  const snippet = await step2Res.text().catch(() => "");
+                  ollamaError = `Ollama Step 2 JSON schema formatter returned HTTP ${step2Res.status}${
+                    snippet ? `: ${snippet.slice(0, 160)}` : ""
+                  }`;
+                }
+              } catch (step2Err) {
+                const step2Msg =
+                  step2Err instanceof Error ? step2Err.message : String(step2Err);
+                ollamaError = `Ollama Step 2 JSON schema extraction failed for model ${targetModel}: ${step2Msg}`;
+              } finally {
+                clearTimeout(step2Timer);
+              }
+            }
+
+            if (!parsed && !ollamaError) {
+              ollamaError = `Ollama returned unparseable narrative output for model ${targetModel}.`;
+              shouldRetry = true;
+            } else if (!parsed) {
               shouldRetry = true;
             }
+
             if (parsed && typeof parsed.title === "string" && parsed.title.trim()) {
             const ep =
               parsed.emergence_profile && typeof parsed.emergence_profile === "object"
@@ -2041,10 +2324,11 @@ export async function generateNarrativeWithOptionalOllama(
               modelUsed: targetModel,
               modelVersion: probe.digest ?? "digest-unavailable",
               usedOllama: true,
-              temperatureUsed: effectiveTemperature,
+              temperatureUsed: attemptTemperature,
               ollamaFallbackTriggered: false,
               ollamaError: null,
               ollamaTargetModel: targetModel,
+              llmExtractionMode,
               variationPersona: variation.personaId,
               variationLens: variation.lensId,
               promptSha256: repro.prompt_sha256,
@@ -2057,7 +2341,7 @@ export async function generateNarrativeWithOptionalOllama(
               };
             }
             if (parsed && !(typeof parsed.title === "string" && parsed.title.trim())) {
-              ollamaError = `Ollama JSON response from ${targetModel} omitted a valid scenario title.`;
+              ollamaError = `Ollama response from ${targetModel} omitted a valid scenario title.`;
               shouldRetry = true;
             }
           }
@@ -2084,6 +2368,9 @@ export async function generateNarrativeWithOptionalOllama(
 
     const recordedError =
       ollamaError ?? `Unknown Ollama fallback while generating with ${targetModel}.`;
+    if (!allowTemplateFallback) {
+      throw new Error(recordedError);
+    }
     console.warn(
       `[OASIOS Ollama fallback] target=${targetModel} method=${generationMethod} reason=${recordedError}`
     );
@@ -2096,6 +2383,7 @@ export async function generateNarrativeWithOptionalOllama(
       ollamaFallbackTriggered: true,
       ollamaError: recordedError,
       ollamaTargetModel: targetModel,
+      llmExtractionMode: null,
       variationPersona: repro.variation_persona,
       variationLens: repro.variation_lens,
       promptSha256: repro.prompt_sha256,
@@ -2112,6 +2400,7 @@ export async function generateNarrativeWithOptionalOllama(
     ollamaFallbackTriggered: false,
     ollamaError: null,
     ollamaTargetModel: null,
+    llmExtractionMode: null,
     variationPersona: repro.variation_persona,
     variationLens: repro.variation_lens,
     promptSha256: repro.prompt_sha256,

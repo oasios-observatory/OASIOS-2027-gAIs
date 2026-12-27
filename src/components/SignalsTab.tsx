@@ -10,6 +10,10 @@ import {
 import type { User } from "firebase/auth";
 import { TimeSeriesResearchPanel } from "./TimeSeriesResearchPanel.tsx";
 import {
+  DailySignalBriefPanel,
+  type PostSyncBriefTrigger,
+} from "./DailySignalBriefPanel.tsx";
+import {
   BarChart3,
   Download,
   ExternalLink,
@@ -210,6 +214,22 @@ export function SignalsTab({
   const [addingFeed, setAddingFeed] = useState(false);
   const [importingFeeds, setImportingFeeds] = useState(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const [postSyncTrigger, setPostSyncTrigger] =
+    useState<PostSyncBriefTrigger | null>(null);
+  const syncBriefNonceRef = useRef(0);
+
+  const emitPostSyncBrief = useCallback(
+    (ingestedCount: number, newSignals?: SignalItem[]) => {
+      syncBriefNonceRef.current += 1;
+      setPostSyncTrigger({
+        nonce: syncBriefNonceRef.current,
+        ingestedCount,
+        signalIds: newSignals?.map((s) => s.id),
+        newSignals,
+      });
+    },
+    []
+  );
 
   const customFeeds = useMemo(() => feeds.filter((f) => !f.builtin), [feeds]);
   const staleFeeds = useMemo(
@@ -395,6 +415,7 @@ export function SignalsTab({
           `Synced active feeds to workspace: ${ingested.length} new signals saved, ${duplicates} duplicates skipped.`
         );
         await onRefresh();
+        emitPostSyncBrief(ingested.length, ingested);
         return;
       }
 
@@ -413,6 +434,7 @@ export function SignalsTab({
         `Synced active feeds: ${json.total_ingested} new signals ingested, ${json.total_duplicates} duplicates skipped.`
       );
       await onRefresh();
+      emitPostSyncBrief(Number(json.total_ingested ?? 0));
     } catch (err) {
       setFeedError(err instanceof Error ? err.message : "Feed sync error");
     } finally {
@@ -461,6 +483,7 @@ export function SignalsTab({
           `Synced ${targetFeeds.length} stale feed${targetFeeds.length === 1 ? "" : "s"} (>${staleHours}h): ${ingested.length} new signals saved, ${duplicates} duplicates skipped.`
         );
         await onRefresh();
+        emitPostSyncBrief(ingested.length, ingested);
         return;
       }
 
@@ -487,6 +510,7 @@ export function SignalsTab({
         `Synced ${count} stale feed${count === 1 ? "" : "s"} (>${staleHours}h): ${json.total_ingested ?? 0} new signals ingested, ${json.total_duplicates ?? 0} duplicates skipped.`
       );
       await onRefresh();
+      emitPostSyncBrief(Number(json.total_ingested ?? 0));
     } catch (err) {
       setFeedError(err instanceof Error ? err.message : "Stale feed sync error");
     } finally {
@@ -1341,6 +1365,14 @@ export function SignalsTab({
           </table>
         </div>
       </div>
+
+      {/* Daily Signal Brief Module */}
+      <DailySignalBriefPanel
+        accountId={user?.uid ?? "preview"}
+        signals={signals}
+        isSignedIn={Boolean(user)}
+        postSyncTrigger={postSyncTrigger}
+      />
 
       {/* Manual Ingest Form */}
       <form

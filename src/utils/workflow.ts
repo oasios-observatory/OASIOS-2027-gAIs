@@ -48,7 +48,7 @@ export const guides: Record<string, string> = {
   discovery:"Follow the 5-step pipeline from multilingual collection to Radar trends, the interactive Global Atlas, hypothesis review, and Controlled Lab stress tests or digest snapshots. Scores are discovery heuristics.",
   overview: "Review workspace counts, inspect the scenario landscape and open recent experiments. Select a point to inspect its scenario or compare trajectories.",
   compare: "Choose two saved trajectories and a metric. Phases align by development stage. The table shows each scenario’s calendar years and the difference B minus A. Use the band toggle to see model uncertainty.",
-  docs: "Browse current 0.9.4 workspace workflows, validation gates, the 12-chapter Signal Intelligence manual, CLI reproducibility tools, or technical schemas.",
+  docs: "Browse current workspace workflows, validation gates, the 12-chapter Signal Intelligence manual, CLI reproducibility tools, or technical schemas.",
   storage: "Manage Google sign-in, Local-First or Cloud Sync mode, manual Firestore push/pull, and JSON backup export/import. Export a backup before importing and review conflicts before committing.",
   experiments: "Select a generation method and seed. Blocked batches highlight culprit scenarios inline—click See blockers & pairs to open the culprit-first Gate & Collisions view.",
   evolution:

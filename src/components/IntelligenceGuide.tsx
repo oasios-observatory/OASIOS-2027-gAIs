@@ -129,7 +129,7 @@ export function IntelligenceGuide() {
     >
       <header className="rounded-xl bg-[#102a43] p-6 text-white">
         <p className="text-xs font-semibold uppercase tracking-widest text-teal-300">
-          Research manual · 12 chapters · OASIOS 0.9.4
+          Research manual · 12 chapters · OASIOS
         </p>
         <h2 className="mt-2 text-2xl font-semibold">
           Global Signal Intelligence

@@ -1140,6 +1140,7 @@ export class OasiosStore {
     options: {
       count?: number;
       useOllama?: boolean;
+      allowTemplateFallback?: boolean;
       model?: string;
       temperature?: number | null;
       classification?: string | null;
@@ -1497,7 +1498,12 @@ export class OasiosStore {
           seed,
           Boolean(options.useOllama),
           options.model || ollamaCfg.pipeline_default_model,
-          { temperature: options.temperature }
+          {
+            temperature: options.temperature,
+            ...(typeof options.allowTemplateFallback === "boolean"
+              ? { allowTemplateFallback: options.allowTemplateFallback }
+              : {}),
+          }
         );
 
         const scenario = this.persistScenarioAndValidate({

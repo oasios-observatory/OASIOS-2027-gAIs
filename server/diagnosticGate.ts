@@ -32,6 +32,7 @@ export interface DiagnosticGateConfig {
   evidence_min_n_eff: number;
   top1_provenance_capture_max_pct: number;
   max_semantic_warnings_validated: number;
+  semantic_warnings_block_threshold: number;
   max_boilerplate_rate_pct: number;
   max_unverified_source_share_pct: number;
   max_single_source_share_pct: number;
@@ -44,6 +45,7 @@ const DEFAULT_GATE_CONFIG: DiagnosticGateConfig = {
   evidence_min_n_eff: 3.0,
   top1_provenance_capture_max_pct: 35,
   max_semantic_warnings_validated: 0,
+  semantic_warnings_block_threshold: 12,
   max_boilerplate_rate_pct: 10,
   max_unverified_source_share_pct: 25,
   max_single_source_share_pct: 30,
@@ -73,6 +75,13 @@ export function resolveDiagnosticGateConfig(): DiagnosticGateConfig {
       ),
       max_semantic_warnings_validated: Math.trunc(
         num(g.max_semantic_warnings_validated, DEFAULT_GATE_CONFIG.max_semantic_warnings_validated, 0),
+      ),
+      semantic_warnings_block_threshold: Math.trunc(
+        num(
+          g.semantic_warnings_block_threshold,
+          DEFAULT_GATE_CONFIG.semantic_warnings_block_threshold,
+          0,
+        ),
       ),
       max_boilerplate_rate_pct: num(
         g.max_boilerplate_rate_pct,
@@ -670,16 +679,29 @@ export function evaluateDiagnosticGate(input: {
     });
   }
 
-  // 3. Semantic warning count maximum on validated scenarios
-  if (semanticWarningsOnValidated > cfg.max_semantic_warnings_validated) {
+  // 3. Semantic warning count on validated scenarios:
+  //    > semantic_warnings_block_threshold -> BLOCKED
+  //    > max_semantic_warnings_validated (and <= block threshold) -> FLAGGED (advisory)
+  if (semanticWarningsOnValidated > cfg.semantic_warnings_block_threshold) {
     blockingReasons.push({
       code: "SEMANTIC_WARNINGS_ON_VALIDATED_EXCEEDED",
       metric: "semantic_warnings_validated",
       severity: "blocking",
       observed: semanticWarningsOnValidated,
+      threshold: cfg.semantic_warnings_block_threshold,
+      operator: ">",
+      message: `Validated scenarios carry ${semanticWarningsOnValidated} semantic warning(s), exceeding the blocking threshold of ${cfg.semantic_warnings_block_threshold}.`,
+    });
+  } else if (semanticWarningsOnValidated > cfg.max_semantic_warnings_validated) {
+    flagReasons.push({
+      code: "SEMANTIC_WARNINGS_ON_VALIDATED_ADVISORY",
+      metric: "semantic_warnings_validated",
+      severity: "advisory",
+      reason_class: "quality",
+      observed: semanticWarningsOnValidated,
       threshold: cfg.max_semantic_warnings_validated,
       operator: ">",
-      message: `Validated scenarios carry ${semanticWarningsOnValidated} semantic warning(s), exceeding the maximum of ${cfg.max_semantic_warnings_validated}.`,
+      message: `Validated scenarios carry ${semanticWarningsOnValidated} soft semantic warning(s) (advisory above ${cfg.max_semantic_warnings_validated}; blocks above ${cfg.semantic_warnings_block_threshold}).`,
     });
   }
 
@@ -833,6 +855,7 @@ export function evaluateDiagnosticGate(input: {
       evidence_min_n_eff: cfg.evidence_min_n_eff,
       top1_provenance_capture_max_pct: cfg.top1_provenance_capture_max_pct,
       max_semantic_warnings_validated: cfg.max_semantic_warnings_validated,
+      semantic_warnings_block_threshold: cfg.semantic_warnings_block_threshold,
       max_boilerplate_rate_pct: cfg.max_boilerplate_rate_pct,
       max_unverified_source_share_pct: cfg.max_unverified_source_share_pct,
       max_single_source_share_pct: cfg.max_single_source_share_pct,

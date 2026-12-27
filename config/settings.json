@@ -28,6 +28,7 @@
         "evidence_min_n_eff": 3.0,
         "top1_provenance_capture_max_pct": 35,
         "max_semantic_warnings_validated": 0,
+        "semantic_warnings_block_threshold": 12,
         "max_boilerplate_rate_pct": 10,
         "max_unverified_source_share_pct": 25,
         "max_single_source_share_pct": 30,

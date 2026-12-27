@@ -111,7 +111,7 @@ function loadStoredOllamaPrefs(): StoredOllamaPrefs {
   const defaults: StoredOllamaPrefs = {
     useOllama: false,
     ollamaModel: "Gemma3:4b",
-    ollamaTemperature: 0.85,
+    ollamaTemperature: 0.7,
   };
   try {
     const raw = window.localStorage.getItem(OLLAMA_PREFS_STORAGE_KEY);
@@ -253,6 +253,7 @@ export function ExperimentsTab({
   const [ollamaTemperature, setOllamaTemperature] = useState<number>(
     () => loadStoredOllamaPrefs().ollamaTemperature
   );
+  const [requireLlm, setRequireLlm] = useState(false);
   const [ollamaToggleTouched, setOllamaToggleTouched] = useState(false);
 
   useEffect(() => {
@@ -478,6 +479,7 @@ export function ExperimentsTab({
             count: Number(runCount) || 3,
             signals,
             use_ollama: useOllama,
+            allow_template_fallback: useOllama ? !requireLlm : true,
             model: ollamaModel,
             temperature: useOllama ? ollamaTemperature : undefined,
             classification: classification || null,
@@ -580,6 +582,7 @@ export function ExperimentsTab({
         body: JSON.stringify({
           count: Number(runCount) || 3,
           use_ollama: useOllama,
+          allow_template_fallback: useOllama ? !requireLlm : true,
           model: ollamaModel,
           temperature: useOllama ? ollamaTemperature : undefined,
           classification: classification || null,
@@ -998,6 +1001,7 @@ export function ExperimentsTab({
           count: req.count,
           signals,
           use_ollama: useOllama,
+          allow_template_fallback: useOllama ? !requireLlm : true,
           model: ollamaModel,
           temperature: useOllama ? ollamaTemperature : undefined,
           classification: classification || null,
@@ -1114,6 +1118,7 @@ export function ExperimentsTab({
       body: JSON.stringify({
         count: req.count,
         use_ollama: useOllama,
+        allow_template_fallback: useOllama ? !requireLlm : true,
         model: ollamaModel,
         temperature: useOllama ? ollamaTemperature : undefined,
         classification: classification || null,
@@ -1420,6 +1425,19 @@ export function ExperimentsTab({
               checkboxLabel="Attempt local Ollama inference (fallback: oasios-deterministic-template-v2)"
               accent="indigo"
             />
+            {useOllama && (
+              <label className="mt-2 inline-flex cursor-pointer items-center gap-2 pl-6 text-xs text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={requireLlm}
+                  onChange={(e) => setRequireLlm(e.target.checked)}
+                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <span>
+                  Strict LLM mode (fail instead of falling back to deterministic template)
+                </span>
+              </label>
+            )}
           </div>
 
           <button

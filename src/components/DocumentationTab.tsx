@@ -437,10 +437,10 @@ export function DocumentationTab({
               Documentation &amp; Pipeline Guides
             </h1>
             <p className="mt-2 text-xs leading-relaxed text-slate-200 sm:text-sm">
-              Updated instructions for all six workspaces (20 views, 7 PDF modes), the 0.9.6 visual
-              system &amp; density controls, 0.9.5 guided paths &amp; unified search, culprit-first
-              Gate &amp; Collisions, the offline Global Atlas, Source Governance JSON backup, and
-              0.9.4 reproducibility tools.
+              Updated instructions for all six workspaces (22 views, 7 PDF modes), the visual
+              system &amp; density controls, guided paths &amp; unified search, culprit-first
+              Gate &amp; Collisions, the offline Global Atlas, Source Governance JSON backup,
+              Study Plan matched cohorts, and reproducibility tools.
             </p>
           </div>
           <div className="flex flex-wrap gap-2 text-xs font-semibold">
@@ -782,7 +782,7 @@ export function DocumentationTab({
 
             <div className="rounded-lg border border-teal-200 bg-teal-50/50 p-4 text-xs">
               <div className="font-semibold text-teal-950">
-                What&apos;s Current in Milestone 0.9.4
+                What&apos;s Current in This Release
               </div>
               <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-teal-900">
                 <li>

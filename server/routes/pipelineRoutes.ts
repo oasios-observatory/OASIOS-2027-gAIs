@@ -128,6 +128,7 @@ export function registerPipelineAndTransferRoutes(
       existing_parameter_count?: number;
       signals?: SignalRecord[];
       use_ollama?: boolean;
+      allow_template_fallback?: boolean;
       model?: string;
       temperature?: number | null;
       classification?: string | null;
@@ -215,6 +216,10 @@ export function registerPipelineAndTransferRoutes(
             existing_parameter_count: body.existing_parameter_count ?? 0,
             signals: Array.isArray(body.signals) ? body.signals : [],
             use_ollama: Boolean(body.use_ollama),
+            allow_template_fallback:
+              typeof body.allow_template_fallback === "boolean"
+                ? body.allow_template_fallback
+                : undefined,
             model: body.model,
             temperature: body.temperature,
             classification: body.classification ?? null,

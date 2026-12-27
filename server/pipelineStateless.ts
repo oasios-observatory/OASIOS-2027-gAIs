@@ -92,6 +92,7 @@ export async function executeExperimentStateless(input: {
   existing_parameter_count?: number;
   signals: SignalRecord[];
   use_ollama?: boolean;
+  allow_template_fallback?: boolean;
   model?: string;
   temperature?: number | null;
   max_llm_reprompts?: number;
@@ -395,6 +396,9 @@ export async function executeExperimentStateless(input: {
       input.model || ollamaCfg.pipeline_default_model,
       {
         temperature: input.temperature,
+        ...(typeof input.allow_template_fallback === "boolean"
+          ? { allowTemplateFallback: input.allow_template_fallback }
+          : {}),
         ...(typeof input.max_llm_reprompts === "number"
           ? { maxLlmReprompts: input.max_llm_reprompts }
           : {}),
