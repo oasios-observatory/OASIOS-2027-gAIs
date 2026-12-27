@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  Download,
   ExternalLink,
   FileText,
   History,
@@ -10,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { SignalItem } from "../types";
+import { downloadDailyBriefPdf } from "../utils/generateDailyBriefPdf";
 import { OllamaModelSelector } from "./OllamaModelSelector";
 
 export interface DailyBriefSignalRef {
@@ -371,6 +373,17 @@ export function DailySignalBriefPanel({
             <Sparkles className={`h-3.5 w-3.5 ${generating ? "animate-pulse" : ""}`} />
             {generating ? "Generating..." : "Generate Daily Brief"}
           </button>
+
+          {activeBrief && (
+            <button
+              type="button"
+              onClick={() => downloadDailyBriefPdf(activeBrief)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download PDF
+            </button>
+          )}
         </div>
       </div>
 
