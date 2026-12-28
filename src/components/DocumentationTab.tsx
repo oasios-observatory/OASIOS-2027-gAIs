@@ -861,8 +861,9 @@ export function DocumentationTab({
                   </span>
                 </div>
                 <p className="mt-1.5 leading-relaxed text-slate-600">
-                  Uses <code className="rounded bg-slate-100 px-1">bounded_bayesian_log_odds_v1</code>{" "}
-                  from calibrated baseline priors (<code className="rounded bg-slate-100 px-1">createBaseParameters</code>),
+                  Uses a bounded <strong>heuristic log-odds</strong> update (legacy scheme ID{" "}
+                  <code className="rounded bg-slate-100 px-1">bounded_bayesian_log_odds_v1</code>)
+                  from documented baseline priors (<code className="rounded bg-slate-100 px-1">createBaseParameters</code>),
                   filtering weak signals by classification, <code className="rounded bg-slate-100 px-1">min_relevance</code>,
                   verified-source rules, and a strict 35% per-signal batch reuse cap. Polarity-aware{" "}
                   <code className="rounded bg-slate-100 px-1">direction-rules-v1</code> profiles accumulate

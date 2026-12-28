@@ -315,18 +315,18 @@ export const EVOLUTION_OBJECTIVE_SPECS: Record<
     label: "Balanced Frontier Search",
     weights: { novelty: 0.3, diversity: 0.25, consistency: 0.25, significance: 0.2 },
     significance_formula:
-      "0.5 * decisiveness + 0.5 * min(1, 0.9 * rsi_rate + 0.4 * max(0, autonomy - alignment))",
+      "mean(2*|decisiveness - 0.5|, 2*|rsi_rate - 0.5|, 2*|enforcement_capacity - 0.5|, 2*|alignment_maturity - 0.5|, 2*|human_agency_preservation - 0.5|)",
     selection_bias_note:
-      "Rewards high strategic decisiveness, fast recursive self-improvement, and capability-alignment gaps while maintaining novelty & constraint checks.",
+      "Symmetric structural-departure significance: treats high and low decisiveness/RSI equally to avoid drama bias while rewarding clear deviations across governance, alignment, capability, and agency.",
   },
   max_novelty: {
     objective: "max_novelty",
     label: "Maximum Novelty Exploration",
     weights: { novelty: 0.48, diversity: 0.27, consistency: 0.15, significance: 0.1 },
     significance_formula:
-      "0.5 * decisiveness + 0.5 * min(1, 0.9 * rsi_rate + 0.4 * max(0, autonomy - alignment))",
+      "mean(2*|decisiveness - 0.5|, 2*|rsi_rate - 0.5|, 2*|enforcement_capacity - 0.5|, 2*|alignment_maturity - 0.5|, 2*|human_agency_preservation - 0.5|)",
     selection_bias_note:
-      "Heavily selects boundary outliers far from parent/archive centroids rather than central high-probability modes.",
+      "Heavily selects boundary outliers far from parent/archive centroids using symmetric structural-departure significance without favouring high decisiveness or runaway RSI.",
   },
   alignment_resilience: {
     objective: "alignment_resilience",
@@ -418,7 +418,17 @@ function evaluateRawFitnessComponents(
       candidate.geopolitical_competition.race_intensity) /
     4;
 
-  let significance = (decisiveness + Math.min(1, rsi * 0.9 + autonomyGap * 0.4)) / 2;
+  // Symmetric structural-departure significance avoids upward skew toward high decisiveness/RSI ("drama")
+  // in balanced and max_novelty modes, while tail_risk explicitly retains adversarial tail-risk targeting.
+  const symmetricStructuralSignificance =
+    (Math.abs(decisiveness - 0.5) * 2 +
+      Math.abs(rsi - 0.5) * 2 +
+      Math.abs(gov.enforcement_capacity - 0.5) * 2 +
+      Math.abs(align.alignment_maturity - 0.5) * 2 +
+      Math.abs(candidate.human_ai_relationship.human_agency_preservation - 0.5) * 2) /
+    5;
+
+  let significance = symmetricStructuralSignificance;
   let weights = EVOLUTION_OBJECTIVE_SPECS.balanced.weights;
 
   if (objective === "max_novelty") {

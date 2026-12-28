@@ -1,5 +1,5 @@
 import {readFileSync, writeFileSync} from "node:fs";
-import {appendForecastEvent, readForecastEvaluationInput, verifyForecastRegistry} from "../server/forecastRegistry.ts";
+import {appendForecastEvent, listDueForecasts, readForecastEvaluationInput, verifyForecastRegistry} from "../server/forecastRegistry.ts";
 import {evaluateForecasts} from "../src/utils/forecastEvaluation.ts";
 
 try {
@@ -9,6 +9,9 @@ try {
     console.log(JSON.stringify(entry));
   } else if (path && action === "verify" && args.length <= 1) {
     console.log(JSON.stringify(verifyForecastRegistry(path, args[0])));
+  } else if (path && action === "due" && args.length >= 1 && args.length <= 2) {
+    const windowDays = args[1] !== undefined ? Number(args[1]) : 30;
+    console.log(JSON.stringify(listDueForecasts(path, args[0], windowDays), null, 2));
   } else if (path && (action === "export" || action === "evaluate") && args.length === 3) {
     const [cutoff, asOf, output] = args;
     const {cards, head} = readForecastEvaluationInput(path, cutoff, asOf);
@@ -16,7 +19,7 @@ try {
     writeFileSync(output, JSON.stringify(result, null, 2) + "\n", {flag: "wx", mode: 0o600});
     console.log(`Processed ${cards.length} registered scorecards`);
   } else {
-    throw Error("Usage: forecast-registry register|amend|resolve LEDGER INPUT.json | verify LEDGER [EXPECTED_HEAD] | export|evaluate LEDGER CUTOFF AS_OF OUT.json");
+    throw Error("Usage: forecast-registry register|amend|resolve LEDGER INPUT.json | verify LEDGER [EXPECTED_HEAD] | due LEDGER AS_OF [WINDOW_DAYS] | export|evaluate LEDGER CUTOFF AS_OF OUT.json");
   }
 } catch (error) {
   console.error((error as Error).message);

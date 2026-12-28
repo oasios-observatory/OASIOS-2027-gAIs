@@ -123,4 +123,142 @@ describe("enforceSameOriginForMutations TRUST_PROXY gating", () => {
       },
     );
   });
+
+  it("rejects spoofed loopback Host header when socket is non-loopback", async () => {
+    const { enforceAllowedHost, isLoopbackAddress } = await import("../../server.ts");
+    assert.equal(isLoopbackAddress("127.0.0.1"), true);
+    assert.equal(isLoopbackAddress("::1"), true);
+    assert.equal(isLoopbackAddress("::ffff:127.0.0.1"), true);
+    assert.equal(isLoopbackAddress("127.0.0.999"), false);
+    assert.equal(isLoopbackAddress("203.0.113.10"), false);
+    assert.equal(isLoopbackAddress(undefined), false);
+
+    const runHostGuard = (host: string, remoteAddress: string | undefined) => {
+      let statusCode = 200;
+      let nextCalled = false;
+      const req = {
+        get: (name: string) => (name.toLowerCase() === "host" ? host : undefined),
+        socket: { remoteAddress },
+      } as unknown as express.Request;
+      const res = {
+        status(code: number) {
+          statusCode = code;
+          return this;
+        },
+        json() {
+          return this;
+        },
+      } as unknown as express.Response;
+      enforceAllowedHost(req, res, () => {
+        nextCalled = true;
+      });
+      return nextCalled ? 200 : statusCode;
+    };
+
+    assert.equal(runHostGuard("localhost:3000", "203.0.113.10"), 403);
+    assert.equal(runHostGuard("127.0.0.1:3000", "10.0.0.5"), 403);
+    assert.equal(runHostGuard("localhost:3000", "127.0.0.1"), 200);
+    assert.equal(runHostGuard("[::1]:3000", "::1"), 200);
+
+    // Same-origin mutation check also rejects spoofed loopback Host from non-loopback socket
+    let mutStatus = 200;
+    let mutNext = false;
+    enforceSameOriginForMutations(
+      {
+        method: "POST",
+        get: (name: string) => {
+          if (name.toLowerCase() === "origin") return "http://127.0.0.1:3000";
+          if (name.toLowerCase() === "host") return "127.0.0.1:3000";
+          return undefined;
+        },
+        socket: { remoteAddress: "203.0.113.10" },
+      } as unknown as express.Request,
+      {
+        status(code: number) {
+          mutStatus = code;
+          return this;
+        },
+        json() {
+          return this;
+        },
+      } as unknown as express.Response,
+      () => {
+        mutNext = true;
+      },
+    );
+    assert.equal(mutNext ? 200 : mutStatus, 403);
+  });
+
+  it("requires bearer token when externally bound or OASIOS_API_TOKEN is configured", async () => {
+    const { createExternalApiTokenGuard } = await import("../../server.ts");
+    const runGuard = (
+      opts: { bindHost: string; env: NodeJS.ProcessEnv },
+      reqInit: { path: string; auth?: string; remoteAddress?: string },
+    ) => {
+      let statusCode = 200;
+      let nextCalled = false;
+      const guard = createExternalApiTokenGuard(opts);
+      guard(
+        {
+          path: reqInit.path,
+          get: (name: string) =>
+            name.toLowerCase() === "authorization" ? reqInit.auth : undefined,
+          socket: { remoteAddress: reqInit.remoteAddress ?? "203.0.113.10" },
+        } as unknown as express.Request,
+        {
+          status(code: number) {
+            statusCode = code;
+            return this;
+          },
+          json() {
+            return this;
+          },
+        } as unknown as express.Response,
+        () => {
+          nextCalled = true;
+        },
+      );
+      return nextCalled ? 200 : statusCode;
+    };
+
+    // Externally bound without token rejects non-loopback sockets, permits /api/health
+    assert.equal(
+      runGuard({ bindHost: "0.0.0.0", env: {} }, { path: "/signals" }),
+      401,
+    );
+    assert.equal(
+      runGuard({ bindHost: "0.0.0.0", env: {} }, { path: "/health" }),
+      200,
+    );
+    // Token configured enforces exact Bearer match even on loopback
+    assert.equal(
+      runGuard(
+        { bindHost: "0.0.0.0", env: { OASIOS_API_TOKEN: "secret-test-token" } },
+        { path: "/signals", remoteAddress: "127.0.0.1" },
+      ),
+      401,
+    );
+    assert.equal(
+      runGuard(
+        { bindHost: "0.0.0.0", env: { OASIOS_API_TOKEN: "secret-test-token" } },
+        { path: "/signals", auth: "Bearer wrong-token" },
+      ),
+      401,
+    );
+    assert.equal(
+      runGuard(
+        { bindHost: "0.0.0.0", env: { OASIOS_API_TOKEN: "secret-test-token" } },
+        { path: "/signals", auth: "Bearer secret-test-token" },
+      ),
+      200,
+    );
+    // Default loopback bind with no token remains open for local use
+    assert.equal(
+      runGuard(
+        { bindHost: "127.0.0.1", env: {} },
+        { path: "/signals", remoteAddress: "127.0.0.1" },
+      ),
+      200,
+    );
+  });
 });

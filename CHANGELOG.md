@@ -2,10 +2,10 @@
 
 Milestone revisions advance independently of the frozen research engine/schema (`0.9.0` in `package.json`).
 
-## 1.0.0-rc.1 — Feature freeze & release candidate audit (2026-12-25)
-- Advanced header/docs/export revision label to `v1.0.0-rc.1` (frozen engine/schema remains `0.9.0`).
-- Completed automated audit across all **289/289** tests, schema parity, `tsc --noEmit`, `eslint .`, `vite build`, `npm run doctor` (Express 5 production boot + `/api/health`), `reports/robustness-v0.9.0.json` exact replay (Node `v22.24.0`), `reports/synthetic-development-v0.9.0.json` verification, `src/constants/parameterAudit.json` parity (**0 diffs / 1,331 contrasts**), isolated SQLite research package round-trip (`verify` → `replay --summary` → `archive` → `restore`), and **18** markdown files (**0 broken links**).
-- Published full acceptance matrix, verified SHA-256 digests, and open GA gates (independent Astra review, Firestore emulator rules test, manual accessibility/PDF visual audit, `package-lock.json` generation, and isolated full browser backup check) in [docs/release-candidate-1.0.0-rc.1.md](docs/release-candidate-1.0.0-rc.1.md).
+## 1.0.0-rc.1 — Feature freeze & release candidate audit (2026-12-25; Phase 0 updated 2026-12-27)
+- Advanced header/docs/export revision label to `v1.0.0-rc.1` (frozen engine/schema remains `0.9.0` in `package.json`).
+- Phase 0 hardening (2026-12-27): generated authoritative `package-lock.json` (`npm ci`); verified client socket address in `enforceAllowedHost` / `enforceSameOriginForMutations` and required `OASIOS_API_TOKEN` bearer auth on external binds; added clause-scoped negation/rejection suppression in `extractSignalDirectionProfile`; issued `reports/robustness-v1.0.0-rc.1.json` (`report_sha256: 212d8a10…`, numerically identical to preserved `reports/robustness-v0.9.0.json`); aligned Node requirement (`>=22.18.0` supported, `24.12.0+` LTS recommended & pinned in `.nvmrc`) and live test count (**350/350** across 43 backend + 28 frontend test files).
+- Published full acceptance matrix, verified SHA-256 digests, and remaining open GA gates (Java-backed `npm run test:rules`, manual accessibility & 7-PDF visual audit, independent Astra review, and isolated browser backup check) in [docs/release-candidate-1.0.0-rc.1.md](docs/release-candidate-1.0.0-rc.1.md).
 
 ## 0.9.7 — Reproducibility, reporting and documentation (2026-12-25)
 - Added shared 5-level reproduction taxonomy (`Archived`, `Integrity verified`, `Computationally replayed`, `Deterministically regenerated`, `Independently reproduced` requiring external attestation) in `src/utils/reproductionLevels.ts`, `server/researchPackage.ts`, and `scripts/research.ts` (`verify` prints optional revision metadata; `replay --summary` reports conservative experiment-level coverage).

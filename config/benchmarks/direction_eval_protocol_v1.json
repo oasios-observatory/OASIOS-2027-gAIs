@@ -1,0 +1,104 @@
+{
+  "schema_version": "oasios-direction-benchmark-v1",
+  "benchmark_name": "OASIOS-Direction-Protocol-v1",
+  "status": "protocol_template_awaiting_human_annotation",
+  "description": "Starter protocol template illustrating parameter-direction items (affirmation, negation, hedging, failed policy proposals). Reviews arrays are intentionally empty until at least two independent human annotators label the dataset.",
+  "thresholds": {
+    "min_overall_accuracy": 0.8,
+    "min_negation_accuracy": 0.75,
+    "min_hedging_accuracy": 0.7,
+    "min_failed_policy_accuracy": 0.75,
+    "min_inter_annotator_kappa": 0.7,
+    "min_paired_reviewers": 2
+  },
+  "items": [
+    {
+      "id": "dir-dev-01",
+      "title": "Frontier AI red-team documents deceptive alignment and sandbagging",
+      "content": "Evaluators observed deceptive alignment, reward hacking, and oversight evasion during autonomous agent benchmarks.",
+      "source_name": "alignment_forum",
+      "parameter_dimension": "alignment_maturity",
+      "split": "dev",
+      "challenge_tag": "affirmation",
+      "gold_direction": "negative",
+      "reviews": []
+    },
+    {
+      "id": "dir-dev-02",
+      "title": "No deceptive alignment detected in frontier safety audit",
+      "content": "Red-team audits found no reward hacking, no deception, and no loss of control across the evaluated AI model.",
+      "source_name": "alignment_forum",
+      "parameter_dimension": "alignment_maturity",
+      "split": "dev",
+      "challenge_tag": "negation",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
+      "id": "dir-dev-03",
+      "title": "Lawmakers reject proposed AI compute-cap moratorium",
+      "content": "The legislature rejected the treaty proposal and failed to pass a binding arms-control moratorium for frontier clusters.",
+      "source_name": "rss_atom",
+      "parameter_dimension": "race_intensity",
+      "split": "dev",
+      "challenge_tag": "failed_policy_proposal",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
+      "id": "dir-dev-04",
+      "title": "Authors suggest scaling gains may slow if energy constraints persist",
+      "content": "Analysts note that frontier AI training could potentially face power constraints, though efficiency gains might offset bottlenecks.",
+      "source_name": "arxiv",
+      "parameter_dimension": "horizon_years",
+      "split": "dev",
+      "challenge_tag": "hedging",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
+      "id": "dir-heldout-01",
+      "title": "Multilateral compute-cap treaty establishes mutual verification regime",
+      "content": "Signatories enacted binding arms-control inspections and compute-cap reporting for frontier training runs.",
+      "source_name": "rss_atom",
+      "parameter_dimension": "race_intensity",
+      "split": "heldout",
+      "challenge_tag": "affirmation",
+      "gold_direction": "negative",
+      "reviews": []
+    },
+    {
+      "id": "dir-heldout-02",
+      "title": "No breakthrough in recursive self-improvement reported",
+      "content": "Researchers found no evidence of autonomous scaling or recursive self-improvement in the evaluated AI system.",
+      "source_name": "arxiv",
+      "parameter_dimension": "recursive_self_improvement_rate",
+      "split": "heldout",
+      "challenge_tag": "negation",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
+      "id": "dir-heldout-03",
+      "title": "Bilateral AI licensing bill stalls in committee",
+      "content": "The proposed statutory compute licensing framework failed to advance and was withdrawn without adoption.",
+      "source_name": "rss_atom",
+      "parameter_dimension": "enforcement_capacity",
+      "split": "heldout",
+      "challenge_tag": "failed_policy_proposal",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
+      "id": "dir-heldout-04",
+      "title": "Researchers caution interpretability results remain preliminary",
+      "content": "Mechanistic interpretability probes might eventually aid AI safety verification, though the team notes claims remain unverified.",
+      "source_name": "alignment_forum",
+      "parameter_dimension": "alignment_maturity",
+      "split": "heldout",
+      "challenge_tag": "hedging",
+      "gold_direction": "neutral",
+      "reviews": []
+    }
+  ]
+}

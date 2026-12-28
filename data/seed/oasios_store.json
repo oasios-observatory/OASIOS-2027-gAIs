@@ -78,7 +78,8 @@
         "resample_recommended": false,
         "persisted_for_audit": true,
         "resample_provenance": null
-      }
+      },
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "c4dd7aff-c49d-4230-8caa-e16b17cac938",
@@ -156,7 +157,8 @@
         "resample_recommended": false,
         "persisted_for_audit": true,
         "resample_provenance": null
-      }
+      },
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "f760abb1-88e6-4581-ad55-7cbd72774325",
@@ -173,7 +175,8 @@
       "created_at": "2026-12-17T09:46:08.903Z",
       "updated_at": "2026-12-17T09:46:08.903Z",
       "started_at": "2026-12-17T09:46:08.903Z",
-      "completed_at": "2026-12-17T09:46:08.903Z"
+      "completed_at": "2026-12-17T09:46:08.903Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "48f30693-cf1a-4afd-86f0-3295c8d12832",
@@ -190,7 +193,8 @@
       "created_at": "2026-12-17T09:46:08.918Z",
       "updated_at": "2026-12-17T09:46:08.918Z",
       "started_at": "2026-12-17T09:46:08.918Z",
-      "completed_at": "2026-12-17T09:46:08.918Z"
+      "completed_at": "2026-12-17T09:46:08.918Z",
+      "data_origin": "illustrative_seed"
     }
   ],
   "parameterSets": [
@@ -266,7 +270,8 @@
         "evidence_summary": null
       },
       "random_seed": 200,
-      "created_at": "2026-12-17T09:46:08.690Z"
+      "created_at": "2026-12-17T09:46:08.690Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "cf7d6974-c335-4b0a-885b-f057a3a5ab51",
@@ -340,7 +345,8 @@
         "evidence_summary": null
       },
       "random_seed": 201,
-      "created_at": "2026-12-17T09:46:08.704Z"
+      "created_at": "2026-12-17T09:46:08.704Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "569f6b7d-1eda-47b7-b52e-d54d1a158563",
@@ -414,7 +420,8 @@
         "evidence_summary": null
       },
       "random_seed": 202,
-      "created_at": "2026-12-17T09:46:08.723Z"
+      "created_at": "2026-12-17T09:46:08.723Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "8e0ec9c2-befc-42aa-a956-d520f4244a81",
@@ -488,7 +495,8 @@
         "evidence_summary": null
       },
       "random_seed": 203,
-      "created_at": "2026-12-17T09:46:08.726Z"
+      "created_at": "2026-12-17T09:46:08.726Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "4000af9d-f04d-4c2d-8624-0e7fc4ff5b94",
@@ -562,7 +570,8 @@
         "evidence_summary": null
       },
       "random_seed": 204,
-      "created_at": "2026-12-17T09:46:08.730Z"
+      "created_at": "2026-12-17T09:46:08.730Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "099cf7fa-6db9-4822-b44d-06d72d67972f",
@@ -636,7 +645,8 @@
         "evidence_summary": null
       },
       "random_seed": 205,
-      "created_at": "2026-12-17T09:46:08.733Z"
+      "created_at": "2026-12-17T09:46:08.733Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "f1fffbed-3cde-4f20-a9b7-0945e759348e",
@@ -1648,7 +1658,8 @@
         }
       },
       "random_seed": 200,
-      "created_at": "2026-12-17T09:46:08.759Z"
+      "created_at": "2026-12-17T09:46:08.759Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "bf460062-0540-4b7b-b18d-5de79ccd3573",
@@ -2479,7 +2490,8 @@
         }
       },
       "random_seed": 201,
-      "created_at": "2026-12-17T09:46:08.767Z"
+      "created_at": "2026-12-17T09:46:08.767Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "21abbe90-bd8f-48f9-be94-2f783a15cefd",
@@ -3236,7 +3248,8 @@
         }
       },
       "random_seed": 202,
-      "created_at": "2026-12-17T09:46:08.772Z"
+      "created_at": "2026-12-17T09:46:08.772Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "123de386-2917-4293-8efd-4667713a1874",
@@ -3994,7 +4007,8 @@
         }
       },
       "random_seed": 203,
-      "created_at": "2026-12-17T09:46:08.777Z"
+      "created_at": "2026-12-17T09:46:08.777Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "06e7ac19-dabd-4e1c-a5ea-f87c2648c08e",
@@ -4785,7 +4799,8 @@
         }
       },
       "random_seed": 204,
-      "created_at": "2026-12-17T09:46:08.783Z"
+      "created_at": "2026-12-17T09:46:08.783Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "4141a47b-db2e-407f-a1a4-58e69610dd8b",
@@ -5762,7 +5777,8 @@
         }
       },
       "random_seed": 205,
-      "created_at": "2026-12-17T09:46:08.788Z"
+      "created_at": "2026-12-17T09:46:08.788Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "f3603d0f-5e56-42fc-a285-1fd086a7187f",
@@ -6774,7 +6790,8 @@
         }
       },
       "random_seed": 206,
-      "created_at": "2026-12-17T09:46:08.793Z"
+      "created_at": "2026-12-17T09:46:08.793Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "b3312cee-e63b-4d13-8c05-e74bfd8cec2f",
@@ -7562,7 +7579,8 @@
         }
       },
       "random_seed": 207,
-      "created_at": "2026-12-17T09:46:08.801Z"
+      "created_at": "2026-12-17T09:46:08.801Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "0d046555-db5b-401f-9294-2ca78ed77074",
@@ -8310,7 +8328,8 @@
         }
       },
       "random_seed": 208,
-      "created_at": "2026-12-17T09:46:08.812Z"
+      "created_at": "2026-12-17T09:46:08.812Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "68cac6fc-8716-4636-9c56-37be58fb4f59",
@@ -8895,7 +8914,8 @@
         }
       },
       "random_seed": 209,
-      "created_at": "2026-12-17T09:46:08.822Z"
+      "created_at": "2026-12-17T09:46:08.822Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "8bdebd20-99bb-4cc2-9557-d11cbb8cb5cd",
@@ -9588,7 +9608,8 @@
         }
       },
       "random_seed": 210,
-      "created_at": "2026-12-17T09:46:08.844Z"
+      "created_at": "2026-12-17T09:46:08.844Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "1d75da6a-e2dd-47d6-9c62-0e0badaed5f0",
@@ -9746,7 +9767,8 @@
         }
       },
       "random_seed": 450,
-      "created_at": "2026-12-17T09:46:08.903Z"
+      "created_at": "2026-12-17T09:46:08.903Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "cc1d9b42-d8b2-4698-bf28-25a5c1cdda3d",
@@ -9904,7 +9926,8 @@
         }
       },
       "random_seed": 451,
-      "created_at": "2026-12-17T09:46:08.918Z"
+      "created_at": "2026-12-17T09:46:08.918Z",
+      "data_origin": "illustrative_seed"
     }
   ],
   "signals": [
@@ -10072,7 +10095,8 @@
       "corroborating_sources": [
         "alignment_forum"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "7ef432b2-e3f9-4ab7-92b6-b344da8dcd7f",
@@ -10296,7 +10320,8 @@
       "corroborating_sources": [
         "openai"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "52384286-d710-437f-8d8c-c1f2bdb8e062",
@@ -10432,7 +10457,8 @@
       "corroborating_sources": [
         "nvidia"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "4ee9d935-9442-4e32-9eec-eb1f4539d14f",
@@ -10537,7 +10563,8 @@
       "corroborating_sources": [
         "arxiv"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "c90c03f5-aaff-4031-b5d7-c1f58c5287cc",
@@ -10670,7 +10697,8 @@
       "corroborating_sources": [
         "import_ai"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "8244e54a-f11a-4d06-8800-c6bb649a4060",
@@ -10776,7 +10804,8 @@
       "corroborating_sources": [
         "mit_tech_review"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "a7b30e95-624a-4622-ab6f-c4304953d4a1",
@@ -10880,7 +10909,8 @@
       "corroborating_sources": [
         "huggingface"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "d6f9c4af-a48d-478d-8b28-fc71090e8e8c",
@@ -11062,7 +11092,8 @@
       "corroborating_sources": [
         "huggingface_blog"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "30ffea9c-dc00-4dff-a2cc-f11ea0edf3d0",
@@ -11175,7 +11206,8 @@
       "corroborating_sources": [
         "mit_tech_review"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "40fbc828-e261-45f5-9122-dea054a0cdfb",
@@ -11274,7 +11306,8 @@
       "corroborating_sources": [
         "microsoft_research"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "759113e0-158f-4b2b-94bb-f92f0c95b4e0",
@@ -11378,7 +11411,8 @@
       "corroborating_sources": [
         "microsoft_research"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "bc14c150-2f0a-4ff3-9ca0-307ae6bf83ab",
@@ -11487,7 +11521,8 @@
       "corroborating_sources": [
         "arxiv"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "a829da9a-94a6-4bfe-a947-77ca79b4b565",
@@ -11594,7 +11629,8 @@
       "corroborating_sources": [
         "deepmind"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "9e5460eb-4b91-4190-b74a-4c9987f89625",
@@ -11734,7 +11770,8 @@
       "corroborating_sources": [
         "alignment_forum"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "c1ac4e57-4a28-4587-9bd2-89b108270d52",
@@ -11829,7 +11866,8 @@
       "corroborating_sources": [
         "nvidia"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "7b60738a-7754-4f42-a855-4c3a89b9ba8f",
@@ -11933,7 +11971,8 @@
       "corroborating_sources": [
         "nvidia"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "2f7490f9-8049-46b7-8231-1b8cbd37c223",
@@ -12030,7 +12069,8 @@
       "corroborating_sources": [
         "mit_tech_review"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "e7477a28-2f61-49c3-a453-a06852697d2c",
@@ -12127,7 +12167,8 @@
       "corroborating_sources": [
         "mit_tech_review"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "3185683b-e523-4cf4-9e5d-13b521d65da5",
@@ -12224,7 +12265,8 @@
       "corroborating_sources": [
         "deepmind"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "db8dc1f6-7165-419d-b42f-43856d047c99",
@@ -12324,7 +12366,8 @@
       "corroborating_sources": [
         "deepmind"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "49edc398-523d-4b92-97d2-e7db3c50fbc7",
@@ -12424,7 +12467,8 @@
       "corroborating_sources": [
         "aws_ml"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "df8146e2-3bc7-4d99-b421-a04e7cb020fb",
@@ -12590,7 +12634,8 @@
       "corroborating_sources": [
         "aws_ml"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "b859e929-8c86-4965-86fd-5f0f4c66b07a",
@@ -12685,7 +12730,8 @@
       "corroborating_sources": [
         "huggingface_blog"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "6ba519c4-955e-493d-bb4b-990e3d96d1eb",
@@ -12780,7 +12826,8 @@
       "corroborating_sources": [
         "huggingface_blog"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "d61e370f-1935-41a7-a935-a8be4220f8b0",
@@ -12877,7 +12924,8 @@
       "corroborating_sources": [
         "meta_engineering"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "be488e3d-b09c-4cf7-8c7e-95b535988f4b",
@@ -12975,7 +13023,8 @@
       "corroborating_sources": [
         "meta_engineering"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "63b5b9fa-3a44-4d37-9e79-1977cf070af9",
@@ -13070,7 +13119,8 @@
       "corroborating_sources": [
         "openai"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "628d70fe-7754-47ed-a37d-cb78398c761d",
@@ -13165,7 +13215,8 @@
       "corroborating_sources": [
         "openai"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "b31cf731-6acf-4e23-aa8a-5c27e6b187a8",
@@ -13268,7 +13319,8 @@
       "corroborating_sources": [
         "import_ai"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "2702a97e-45a5-4e1a-a000-71f5434e4774",
@@ -13365,7 +13417,8 @@
       "corroborating_sources": [
         "import_ai"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "82d7957e-227f-4562-9f6e-8389721484d0",
@@ -13462,7 +13515,8 @@
       "corroborating_sources": [
         "alignment_forum"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "575425aa-02c7-48a1-b1b9-0dc81df7a9bf",
@@ -13593,7 +13647,8 @@
       "corroborating_sources": [
         "alignment_forum"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "92b88d85-9199-44c5-a628-111bea7f9a8c",
@@ -13745,7 +13800,8 @@
       "corroborating_sources": [
         "microsoft_research"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "6605352a-947d-4ed3-92df-637dc19cffea",
@@ -13840,7 +13896,8 @@
       "corroborating_sources": [
         "microsoft_research"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "e8839cb3-e8d1-45b1-98d5-d90291d97268",
@@ -13939,7 +13996,8 @@
       "corroborating_sources": [
         "arxiv"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "1500d183-0459-4f8e-bba4-099baf236ce9",
@@ -14039,7 +14097,8 @@
       "corroborating_sources": [
         "arxiv"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "14192c72-b7be-4bef-a535-ccbf307f1bd5",
@@ -14137,7 +14196,8 @@
       "corroborating_sources": [
         "ars_technica"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "a46f5247-b535-4ed1-b2ba-8b40c5766478",
@@ -14232,7 +14292,8 @@
       "corroborating_sources": [
         "ars_technica"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "acf79ae9-d854-4f3e-a7da-6ba8c725a6ca",
@@ -14329,7 +14390,8 @@
       "corroborating_sources": [
         "huggingface"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "bd054b37-e271-4c4e-b7b1-ff80b7248e5f",
@@ -14455,7 +14517,8 @@
       "corroborating_sources": [
         "huggingface"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "40d1c8d8-0845-4922-8b28-9e22065093b0",
@@ -14553,7 +14616,8 @@
       "corroborating_sources": [
         "bair"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "a5f6ed96-4aac-4d52-9fb7-f0c0cef5de5e",
@@ -14657,7 +14721,8 @@
       "corroborating_sources": [
         "bair"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "ec2c66f9-f7fa-49da-b1da-ea7031ca2dac",
@@ -14752,7 +14817,8 @@
       "corroborating_sources": [
         "google_research"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "e3def71b-1d70-4e99-96e1-c79ad0ad4d66",
@@ -14847,7 +14913,8 @@
       "corroborating_sources": [
         "google_research"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "9c8723ae-62b9-4cb8-b0e1-e95e0adfd639",
@@ -14950,7 +15017,8 @@
       "corroborating_sources": [
         "hackernews"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "5d459bcd-75cd-4f71-834b-ea31c98cca9a",
@@ -15054,7 +15122,8 @@
       "corroborating_sources": [
         "hackernews"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "835828fd-22f6-4abb-876b-55ec48b49487",
@@ -15155,7 +15224,8 @@
       "corroborating_sources": [
         "github"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "7c4125d3-f834-4ecc-9c86-cb8112bdeb96",
@@ -15255,7 +15325,8 @@
       "corroborating_sources": [
         "github"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "2ffaf337-cfd8-4e49-b1d0-b08eee4e6448",
@@ -15354,7 +15425,8 @@
       "corroborating_sources": [
         "github"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "93302c0e-ff36-4a46-a080-c741573edd93",
@@ -15451,7 +15523,8 @@
       "corroborating_sources": [
         "github"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "2e27f69e-82d0-4c88-b4d8-c75b87b9f588",
@@ -15552,7 +15625,8 @@
       "corroborating_sources": [
         "mit_tech_review"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "b8784c48-b473-4ed8-9c90-6299451f2f39",
@@ -15651,7 +15725,8 @@
       "corroborating_sources": [
         "github"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "daafeab5-3bac-46cf-90c9-58082dd49bbd",
@@ -15748,7 +15823,8 @@
       "corroborating_sources": [
         "github"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "5c2336cf-6960-494e-a25d-54cec7791664",
@@ -15845,7 +15921,8 @@
       "corroborating_sources": [
         "github"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     },
     {
       "id": "99253321-ef03-4631-8d79-64333cefcc92",
@@ -15944,7 +16021,8 @@
       "corroborating_sources": [
         "github"
       ],
-      "source_multiplicity": 1
+      "source_multiplicity": 1,
+      "data_origin": "verified_external"
     }
   ],
   "feeds": [
@@ -15963,7 +16041,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "deepmind_blog",
@@ -15980,7 +16059,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "nvidia_blog",
@@ -15997,7 +16077,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "meta_engineering",
@@ -16014,7 +16095,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "aws_ml_blog",
@@ -16031,7 +16113,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "huggingface_blog",
@@ -16048,7 +16131,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "google_research",
@@ -16065,7 +16149,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "microsoft_research",
@@ -16082,7 +16167,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "bair_blog",
@@ -16099,7 +16185,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "alignment_forum",
@@ -16116,7 +16203,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "mit_tech_review",
@@ -16133,7 +16221,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "ars_technica",
@@ -16150,7 +16239,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "import_ai",
@@ -16167,7 +16257,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "hn_ai_signals",
@@ -16184,7 +16275,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "arxiv_cs_ai",
@@ -16201,7 +16293,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "huggingface_papers",
@@ -16218,7 +16311,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "github_frontier",
@@ -16235,7 +16329,8 @@
       "last_error": null,
       "last_fetched_count": 2,
       "last_ingested_count": 0,
-      "last_duplicate_count": 2
+      "last_duplicate_count": 2,
+      "data_origin": "illustrative_seed"
     }
   ],
   "parameterSetSignals": [
@@ -16243,253 +16338,295 @@
       "parameter_set_id": "f1fffbed-3cde-4f20-a9b7-0945e759348e",
       "signal_id": "9e5460eb-4b91-4190-b74a-4c9987f89625",
       "influence_description": "Evidence signal (ai_capability, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.6744
+      "influence_weight": 0.6744,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "f1fffbed-3cde-4f20-a9b7-0945e759348e",
       "signal_id": "d6f9c4af-a48d-478d-8b28-fc71090e8e8c",
       "influence_description": "Evidence signal (ai_capability, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.3186
+      "influence_weight": 0.3186,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "f1fffbed-3cde-4f20-a9b7-0945e759348e",
       "signal_id": "7ef432b2-e3f9-4ab7-92b6-b344da8dcd7f",
       "influence_description": "Evidence signal (ai_capability, polarity=negative) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.5387
+      "influence_weight": 0.5387,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "f1fffbed-3cde-4f20-a9b7-0945e759348e",
       "signal_id": "a7b30e95-624a-4622-ab6f-c4304953d4a1",
       "influence_description": "Evidence signal (ai_capability, polarity=neutral) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.5726
+      "influence_weight": 0.5726,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "bf460062-0540-4b7b-b18d-5de79ccd3573",
       "signal_id": "8e7100eb-3336-4e76-a48e-6a28d183f0b4",
       "influence_description": "Evidence signal (alignment_and_safety, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.8965
+      "influence_weight": 0.8965,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "bf460062-0540-4b7b-b18d-5de79ccd3573",
       "signal_id": "a829da9a-94a6-4bfe-a947-77ca79b4b565",
       "influence_description": "Evidence signal (alignment_and_safety, polarity=neutral) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.3795
+      "influence_weight": 0.3795,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "bf460062-0540-4b7b-b18d-5de79ccd3573",
       "signal_id": "52384286-d710-437f-8d8c-c1f2bdb8e062",
       "influence_description": "Evidence signal (compute_and_hardware, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.8831
+      "influence_weight": 0.8831,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "bf460062-0540-4b7b-b18d-5de79ccd3573",
       "signal_id": "bc14c150-2f0a-4ff3-9ca0-307ae6bf83ab",
       "influence_description": "Evidence signal (economic_and_labor, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.2676
+      "influence_weight": 0.2676,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "21abbe90-bd8f-48f9-be94-2f783a15cefd",
       "signal_id": "52384286-d710-437f-8d8c-c1f2bdb8e062",
       "influence_description": "Evidence signal (compute_and_hardware, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.8831
+      "influence_weight": 0.8831,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "21abbe90-bd8f-48f9-be94-2f783a15cefd",
       "signal_id": "4ee9d935-9442-4e32-9eec-eb1f4539d14f",
       "influence_description": "Evidence signal (compute_and_hardware, polarity=neutral) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.3079
+      "influence_weight": 0.3079,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "21abbe90-bd8f-48f9-be94-2f783a15cefd",
       "signal_id": "759113e0-158f-4b2b-94bb-f92f0c95b4e0",
       "influence_description": "Evidence signal (economic_and_labor, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.2797
+      "influence_weight": 0.2797,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "21abbe90-bd8f-48f9-be94-2f783a15cefd",
       "signal_id": "30ffea9c-dc00-4dff-a2cc-f11ea0edf3d0",
       "influence_description": "Evidence signal (geopolitics_and_security, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.5245
+      "influence_weight": 0.5245,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "123de386-2917-4293-8efd-4667713a1874",
       "signal_id": "759113e0-158f-4b2b-94bb-f92f0c95b4e0",
       "influence_description": "Evidence signal (economic_and_labor, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.2797
+      "influence_weight": 0.2797,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "123de386-2917-4293-8efd-4667713a1874",
       "signal_id": "bc14c150-2f0a-4ff3-9ca0-307ae6bf83ab",
       "influence_description": "Evidence signal (economic_and_labor, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.2676
+      "influence_weight": 0.2676,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "123de386-2917-4293-8efd-4667713a1874",
       "signal_id": "30ffea9c-dc00-4dff-a2cc-f11ea0edf3d0",
       "influence_description": "Evidence signal (geopolitics_and_security, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.5245
+      "influence_weight": 0.5245,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "123de386-2917-4293-8efd-4667713a1874",
       "signal_id": "c90c03f5-aaff-4031-b5d7-c1f58c5287cc",
       "influence_description": "Evidence signal (governance_and_policy, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.72
+      "influence_weight": 0.72,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "06e7ac19-dabd-4e1c-a5ea-f87c2648c08e",
       "signal_id": "30ffea9c-dc00-4dff-a2cc-f11ea0edf3d0",
       "influence_description": "Evidence signal (geopolitics_and_security, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.5245
+      "influence_weight": 0.5245,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "06e7ac19-dabd-4e1c-a5ea-f87c2648c08e",
       "signal_id": "40fbc828-e261-45f5-9122-dea054a0cdfb",
       "influence_description": "Evidence signal (geopolitics_and_security, polarity=neutral) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.2697
+      "influence_weight": 0.2697,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "06e7ac19-dabd-4e1c-a5ea-f87c2648c08e",
       "signal_id": "c90c03f5-aaff-4031-b5d7-c1f58c5287cc",
       "influence_description": "Evidence signal (governance_and_policy, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.72
+      "influence_weight": 0.72,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "06e7ac19-dabd-4e1c-a5ea-f87c2648c08e",
       "signal_id": "9e5460eb-4b91-4190-b74a-4c9987f89625",
       "influence_description": "Evidence signal (ai_capability, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.6744
+      "influence_weight": 0.6744,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "4141a47b-db2e-407f-a1a4-58e69610dd8b",
       "signal_id": "8244e54a-f11a-4d06-8800-c6bb649a4060",
       "influence_description": "Evidence signal (governance_and_policy, polarity=negative) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.2487
+      "influence_weight": 0.2487,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "4141a47b-db2e-407f-a1a4-58e69610dd8b",
       "signal_id": "c90c03f5-aaff-4031-b5d7-c1f58c5287cc",
       "influence_description": "Evidence signal (governance_and_policy, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.72
+      "influence_weight": 0.72,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "4141a47b-db2e-407f-a1a4-58e69610dd8b",
       "signal_id": "7ef432b2-e3f9-4ab7-92b6-b344da8dcd7f",
       "influence_description": "Evidence signal (ai_capability, polarity=negative) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.5387
+      "influence_weight": 0.5387,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "4141a47b-db2e-407f-a1a4-58e69610dd8b",
       "signal_id": "8e7100eb-3336-4e76-a48e-6a28d183f0b4",
       "influence_description": "Evidence signal (alignment_and_safety, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.8965
+      "influence_weight": 0.8965,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "f3603d0f-5e56-42fc-a285-1fd086a7187f",
       "signal_id": "d6f9c4af-a48d-478d-8b28-fc71090e8e8c",
       "influence_description": "Evidence signal (ai_capability, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.3186
+      "influence_weight": 0.3186,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "f3603d0f-5e56-42fc-a285-1fd086a7187f",
       "signal_id": "9e5460eb-4b91-4190-b74a-4c9987f89625",
       "influence_description": "Evidence signal (ai_capability, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.6744
+      "influence_weight": 0.6744,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "f3603d0f-5e56-42fc-a285-1fd086a7187f",
       "signal_id": "a7b30e95-624a-4622-ab6f-c4304953d4a1",
       "influence_description": "Evidence signal (ai_capability, polarity=neutral) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.5726
+      "influence_weight": 0.5726,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "f3603d0f-5e56-42fc-a285-1fd086a7187f",
       "signal_id": "7ef432b2-e3f9-4ab7-92b6-b344da8dcd7f",
       "influence_description": "Evidence signal (ai_capability, polarity=negative) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.5387
+      "influence_weight": 0.5387,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "b3312cee-e63b-4d13-8c05-e74bfd8cec2f",
       "signal_id": "a829da9a-94a6-4bfe-a947-77ca79b4b565",
       "influence_description": "Evidence signal (alignment_and_safety, polarity=neutral) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.3795
+      "influence_weight": 0.3795,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "b3312cee-e63b-4d13-8c05-e74bfd8cec2f",
       "signal_id": "8e7100eb-3336-4e76-a48e-6a28d183f0b4",
       "influence_description": "Evidence signal (alignment_and_safety, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.8965
+      "influence_weight": 0.8965,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "b3312cee-e63b-4d13-8c05-e74bfd8cec2f",
       "signal_id": "4ee9d935-9442-4e32-9eec-eb1f4539d14f",
       "influence_description": "Evidence signal (compute_and_hardware, polarity=neutral) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.3079
+      "influence_weight": 0.3079,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "b3312cee-e63b-4d13-8c05-e74bfd8cec2f",
       "signal_id": "759113e0-158f-4b2b-94bb-f92f0c95b4e0",
       "influence_description": "Evidence signal (economic_and_labor, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.2797
+      "influence_weight": 0.2797,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "0d046555-db5b-401f-9294-2ca78ed77074",
       "signal_id": "52384286-d710-437f-8d8c-c1f2bdb8e062",
       "influence_description": "Evidence signal (compute_and_hardware, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.8831
+      "influence_weight": 0.8831,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "0d046555-db5b-401f-9294-2ca78ed77074",
       "signal_id": "4ee9d935-9442-4e32-9eec-eb1f4539d14f",
       "influence_description": "Evidence signal (compute_and_hardware, polarity=neutral) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.3079
+      "influence_weight": 0.3079,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "0d046555-db5b-401f-9294-2ca78ed77074",
       "signal_id": "bc14c150-2f0a-4ff3-9ca0-307ae6bf83ab",
       "influence_description": "Evidence signal (economic_and_labor, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.2676
+      "influence_weight": 0.2676,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "0d046555-db5b-401f-9294-2ca78ed77074",
       "signal_id": "40fbc828-e261-45f5-9122-dea054a0cdfb",
       "influence_description": "Evidence signal (geopolitics_and_security, polarity=neutral) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.2697
+      "influence_weight": 0.2697,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "68cac6fc-8716-4636-9c56-37be58fb4f59",
       "signal_id": "a829da9a-94a6-4bfe-a947-77ca79b4b565",
       "influence_description": "Evidence signal (alignment_and_safety, polarity=neutral) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.3795
+      "influence_weight": 0.3795,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "68cac6fc-8716-4636-9c56-37be58fb4f59",
       "signal_id": "40fbc828-e261-45f5-9122-dea054a0cdfb",
       "influence_description": "Evidence signal (geopolitics_and_security, polarity=neutral) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.2697
+      "influence_weight": 0.2697,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "68cac6fc-8716-4636-9c56-37be58fb4f59",
       "signal_id": "8244e54a-f11a-4d06-8800-c6bb649a4060",
       "influence_description": "Evidence signal (governance_and_policy, polarity=negative) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.2487
+      "influence_weight": 0.2487,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "8bdebd20-99bb-4cc2-9557-d11cbb8cb5cd",
       "signal_id": "d6f9c4af-a48d-478d-8b28-fc71090e8e8c",
       "influence_description": "Evidence signal (ai_capability, polarity=positive) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.3186
+      "influence_weight": 0.3186,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "8bdebd20-99bb-4cc2-9557-d11cbb8cb5cd",
       "signal_id": "a7b30e95-624a-4622-ab6f-c4304953d4a1",
       "influence_description": "Evidence signal (ai_capability, polarity=neutral) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.5726
+      "influence_weight": 0.5726,
+      "data_origin": "illustrative_seed"
     },
     {
       "parameter_set_id": "8bdebd20-99bb-4cc2-9557-d11cbb8cb5cd",
       "signal_id": "8244e54a-f11a-4d06-8800-c6bb649a4060",
       "influence_description": "Evidence signal (governance_and_policy, polarity=negative) applied during EvidenceParameterGenerator",
-      "influence_weight": 0.2487
+      "influence_weight": 0.2487,
+      "data_origin": "illustrative_seed"
     }
   ],
   "scenarios": [
@@ -16619,7 +16756,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.703Z",
       "updated_at": "2026-12-17T09:46:08.703Z",
-      "validated_at": "2026-12-17T09:46:08.703Z"
+      "validated_at": "2026-12-17T09:46:08.703Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "c874d7d7-b23b-465d-9b90-d3d7ca75f889",
@@ -16750,7 +16888,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.723Z",
       "updated_at": "2026-12-17T09:46:08.723Z",
-      "validated_at": "2026-12-17T09:46:08.723Z"
+      "validated_at": "2026-12-17T09:46:08.723Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "40484887-2c23-45f2-9ff7-413a11fc38e1",
@@ -16876,7 +17015,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.726Z",
       "updated_at": "2026-12-17T09:46:08.726Z",
-      "validated_at": "2026-12-17T09:46:08.726Z"
+      "validated_at": "2026-12-17T09:46:08.726Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "ddf2f1c7-080f-47fb-baaa-edeafdb7c846",
@@ -17003,7 +17143,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.729Z",
       "updated_at": "2026-12-17T09:46:08.729Z",
-      "validated_at": "2026-12-17T09:46:08.729Z"
+      "validated_at": "2026-12-17T09:46:08.729Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "9f6151b4-9fa4-4fba-9fe5-40299b47627d",
@@ -17130,7 +17271,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.733Z",
       "updated_at": "2026-12-17T09:46:08.733Z",
-      "validated_at": "2026-12-17T09:46:08.733Z"
+      "validated_at": "2026-12-17T09:46:08.733Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "56c52f5e-39d6-4996-b479-a1d4e3eb6c5a",
@@ -17258,7 +17400,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.737Z",
       "updated_at": "2026-12-17T09:46:08.737Z",
-      "validated_at": "2026-12-17T09:46:08.737Z"
+      "validated_at": "2026-12-17T09:46:08.737Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "78ba695d-8214-4723-a68b-c5d567e74f1e",
@@ -17386,7 +17529,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.761Z",
       "updated_at": "2026-12-17T09:46:08.761Z",
-      "validated_at": "2026-12-17T09:46:08.761Z"
+      "validated_at": "2026-12-17T09:46:08.761Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "7f33c22a-02b8-4c6e-9316-5f7b022ceb1c",
@@ -17514,7 +17658,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.770Z",
       "updated_at": "2026-12-17T09:46:08.770Z",
-      "validated_at": "2026-12-17T09:46:08.770Z"
+      "validated_at": "2026-12-17T09:46:08.770Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "8ea0acab-d101-47f0-926b-3393621f15ff",
@@ -17640,7 +17785,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.775Z",
       "updated_at": "2026-12-17T09:46:08.775Z",
-      "validated_at": "2026-12-17T09:46:08.775Z"
+      "validated_at": "2026-12-17T09:46:08.775Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "2ae88a79-e031-485d-830c-ca1b2953b77d",
@@ -17768,7 +17914,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.780Z",
       "updated_at": "2026-12-17T09:46:08.780Z",
-      "validated_at": "2026-12-17T09:46:08.780Z"
+      "validated_at": "2026-12-17T09:46:08.780Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "a294db26-0e67-4b91-b668-1bf9baceda6a",
@@ -17896,7 +18043,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.785Z",
       "updated_at": "2026-12-17T09:46:08.785Z",
-      "validated_at": "2026-12-17T09:46:08.785Z"
+      "validated_at": "2026-12-17T09:46:08.785Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "dea1566c-7adb-425e-a346-87925da0621d",
@@ -18024,7 +18172,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.791Z",
       "updated_at": "2026-12-17T09:46:08.791Z",
-      "validated_at": "2026-12-17T09:46:08.791Z"
+      "validated_at": "2026-12-17T09:46:08.791Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "c7836ac2-7fbb-454d-9140-5abd263c2084",
@@ -18152,7 +18301,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.799Z",
       "updated_at": "2026-12-17T09:46:08.799Z",
-      "validated_at": "2026-12-17T09:46:08.799Z"
+      "validated_at": "2026-12-17T09:46:08.799Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "65d089bd-a2ac-4191-8fe9-e27a88c0fbde",
@@ -18285,7 +18435,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.810Z",
       "updated_at": "2026-12-17T09:46:08.810Z",
-      "validated_at": "2026-12-17T09:46:08.810Z"
+      "validated_at": "2026-12-17T09:46:08.810Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "f926bf21-b9a5-441f-9908-5cc55bfed644",
@@ -18412,7 +18563,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.819Z",
       "updated_at": "2026-12-17T09:46:08.819Z",
-      "validated_at": "2026-12-17T09:46:08.819Z"
+      "validated_at": "2026-12-17T09:46:08.819Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "5ad24a55-bbf3-4e9d-8eb6-dc3d9a6d2fdc",
@@ -18543,7 +18695,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.841Z",
       "updated_at": "2026-12-17T09:46:08.841Z",
-      "validated_at": "2026-12-17T09:46:08.841Z"
+      "validated_at": "2026-12-17T09:46:08.841Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "3d9c1560-baae-43b7-9eed-43b2c95223ca",
@@ -18674,7 +18827,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.856Z",
       "updated_at": "2026-12-17T09:46:08.856Z",
-      "validated_at": "2026-12-17T09:46:08.856Z"
+      "validated_at": "2026-12-17T09:46:08.856Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "7f1011af-457e-469c-9920-c11b4c4f6c6e",
@@ -18900,7 +19054,8 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.903Z",
       "updated_at": "2026-12-17T09:46:08.903Z",
-      "validated_at": "2026-12-17T09:46:08.903Z"
+      "validated_at": "2026-12-17T09:46:08.903Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "7f43a809-804c-4a64-b051-ca97c4d1abab",
@@ -19126,219 +19281,262 @@
       "status": "validated",
       "created_at": "2026-12-17T09:46:08.918Z",
       "updated_at": "2026-12-17T09:46:08.918Z",
-      "validated_at": "2026-12-17T09:46:08.918Z"
+      "validated_at": "2026-12-17T09:46:08.918Z",
+      "data_origin": "illustrative_seed"
     }
   ],
   "scenarioSignals": [
     {
       "scenario_id": "78ba695d-8214-4723-a68b-c5d567e74f1e",
       "signal_id": "9e5460eb-4b91-4190-b74a-4c9987f89625",
-      "relationship_description": "Evidence signal (ai_capability, polarity=positive) propagated from parameter set f1fffbed-3cde-4f20-a9b7-0945e759348e (weight=0.6744)"
+      "relationship_description": "Evidence signal (ai_capability, polarity=positive) propagated from parameter set f1fffbed-3cde-4f20-a9b7-0945e759348e (weight=0.6744)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "78ba695d-8214-4723-a68b-c5d567e74f1e",
       "signal_id": "d6f9c4af-a48d-478d-8b28-fc71090e8e8c",
-      "relationship_description": "Evidence signal (ai_capability, polarity=positive) propagated from parameter set f1fffbed-3cde-4f20-a9b7-0945e759348e (weight=0.3186)"
+      "relationship_description": "Evidence signal (ai_capability, polarity=positive) propagated from parameter set f1fffbed-3cde-4f20-a9b7-0945e759348e (weight=0.3186)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "78ba695d-8214-4723-a68b-c5d567e74f1e",
       "signal_id": "7ef432b2-e3f9-4ab7-92b6-b344da8dcd7f",
-      "relationship_description": "Evidence signal (ai_capability, polarity=negative) propagated from parameter set f1fffbed-3cde-4f20-a9b7-0945e759348e (weight=0.5387)"
+      "relationship_description": "Evidence signal (ai_capability, polarity=negative) propagated from parameter set f1fffbed-3cde-4f20-a9b7-0945e759348e (weight=0.5387)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "78ba695d-8214-4723-a68b-c5d567e74f1e",
       "signal_id": "a7b30e95-624a-4622-ab6f-c4304953d4a1",
-      "relationship_description": "Evidence signal (ai_capability, polarity=neutral) propagated from parameter set f1fffbed-3cde-4f20-a9b7-0945e759348e (weight=0.5726)"
+      "relationship_description": "Evidence signal (ai_capability, polarity=neutral) propagated from parameter set f1fffbed-3cde-4f20-a9b7-0945e759348e (weight=0.5726)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "7f33c22a-02b8-4c6e-9316-5f7b022ceb1c",
       "signal_id": "8e7100eb-3336-4e76-a48e-6a28d183f0b4",
-      "relationship_description": "Evidence signal (alignment_and_safety, polarity=positive) propagated from parameter set bf460062-0540-4b7b-b18d-5de79ccd3573 (weight=0.8965)"
+      "relationship_description": "Evidence signal (alignment_and_safety, polarity=positive) propagated from parameter set bf460062-0540-4b7b-b18d-5de79ccd3573 (weight=0.8965)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "7f33c22a-02b8-4c6e-9316-5f7b022ceb1c",
       "signal_id": "a829da9a-94a6-4bfe-a947-77ca79b4b565",
-      "relationship_description": "Evidence signal (alignment_and_safety, polarity=neutral) propagated from parameter set bf460062-0540-4b7b-b18d-5de79ccd3573 (weight=0.3795)"
+      "relationship_description": "Evidence signal (alignment_and_safety, polarity=neutral) propagated from parameter set bf460062-0540-4b7b-b18d-5de79ccd3573 (weight=0.3795)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "7f33c22a-02b8-4c6e-9316-5f7b022ceb1c",
       "signal_id": "52384286-d710-437f-8d8c-c1f2bdb8e062",
-      "relationship_description": "Evidence signal (compute_and_hardware, polarity=positive) propagated from parameter set bf460062-0540-4b7b-b18d-5de79ccd3573 (weight=0.8831)"
+      "relationship_description": "Evidence signal (compute_and_hardware, polarity=positive) propagated from parameter set bf460062-0540-4b7b-b18d-5de79ccd3573 (weight=0.8831)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "7f33c22a-02b8-4c6e-9316-5f7b022ceb1c",
       "signal_id": "bc14c150-2f0a-4ff3-9ca0-307ae6bf83ab",
-      "relationship_description": "Evidence signal (economic_and_labor, polarity=positive) propagated from parameter set bf460062-0540-4b7b-b18d-5de79ccd3573 (weight=0.2676)"
+      "relationship_description": "Evidence signal (economic_and_labor, polarity=positive) propagated from parameter set bf460062-0540-4b7b-b18d-5de79ccd3573 (weight=0.2676)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "8ea0acab-d101-47f0-926b-3393621f15ff",
       "signal_id": "52384286-d710-437f-8d8c-c1f2bdb8e062",
-      "relationship_description": "Evidence signal (compute_and_hardware, polarity=positive) propagated from parameter set 21abbe90-bd8f-48f9-be94-2f783a15cefd (weight=0.8831)"
+      "relationship_description": "Evidence signal (compute_and_hardware, polarity=positive) propagated from parameter set 21abbe90-bd8f-48f9-be94-2f783a15cefd (weight=0.8831)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "8ea0acab-d101-47f0-926b-3393621f15ff",
       "signal_id": "4ee9d935-9442-4e32-9eec-eb1f4539d14f",
-      "relationship_description": "Evidence signal (compute_and_hardware, polarity=neutral) propagated from parameter set 21abbe90-bd8f-48f9-be94-2f783a15cefd (weight=0.3079)"
+      "relationship_description": "Evidence signal (compute_and_hardware, polarity=neutral) propagated from parameter set 21abbe90-bd8f-48f9-be94-2f783a15cefd (weight=0.3079)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "8ea0acab-d101-47f0-926b-3393621f15ff",
       "signal_id": "759113e0-158f-4b2b-94bb-f92f0c95b4e0",
-      "relationship_description": "Evidence signal (economic_and_labor, polarity=positive) propagated from parameter set 21abbe90-bd8f-48f9-be94-2f783a15cefd (weight=0.2797)"
+      "relationship_description": "Evidence signal (economic_and_labor, polarity=positive) propagated from parameter set 21abbe90-bd8f-48f9-be94-2f783a15cefd (weight=0.2797)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "8ea0acab-d101-47f0-926b-3393621f15ff",
       "signal_id": "30ffea9c-dc00-4dff-a2cc-f11ea0edf3d0",
-      "relationship_description": "Evidence signal (geopolitics_and_security, polarity=positive) propagated from parameter set 21abbe90-bd8f-48f9-be94-2f783a15cefd (weight=0.5245)"
+      "relationship_description": "Evidence signal (geopolitics_and_security, polarity=positive) propagated from parameter set 21abbe90-bd8f-48f9-be94-2f783a15cefd (weight=0.5245)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "2ae88a79-e031-485d-830c-ca1b2953b77d",
       "signal_id": "759113e0-158f-4b2b-94bb-f92f0c95b4e0",
-      "relationship_description": "Evidence signal (economic_and_labor, polarity=positive) propagated from parameter set 123de386-2917-4293-8efd-4667713a1874 (weight=0.2797)"
+      "relationship_description": "Evidence signal (economic_and_labor, polarity=positive) propagated from parameter set 123de386-2917-4293-8efd-4667713a1874 (weight=0.2797)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "2ae88a79-e031-485d-830c-ca1b2953b77d",
       "signal_id": "bc14c150-2f0a-4ff3-9ca0-307ae6bf83ab",
-      "relationship_description": "Evidence signal (economic_and_labor, polarity=positive) propagated from parameter set 123de386-2917-4293-8efd-4667713a1874 (weight=0.2676)"
+      "relationship_description": "Evidence signal (economic_and_labor, polarity=positive) propagated from parameter set 123de386-2917-4293-8efd-4667713a1874 (weight=0.2676)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "2ae88a79-e031-485d-830c-ca1b2953b77d",
       "signal_id": "30ffea9c-dc00-4dff-a2cc-f11ea0edf3d0",
-      "relationship_description": "Evidence signal (geopolitics_and_security, polarity=positive) propagated from parameter set 123de386-2917-4293-8efd-4667713a1874 (weight=0.5245)"
+      "relationship_description": "Evidence signal (geopolitics_and_security, polarity=positive) propagated from parameter set 123de386-2917-4293-8efd-4667713a1874 (weight=0.5245)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "2ae88a79-e031-485d-830c-ca1b2953b77d",
       "signal_id": "c90c03f5-aaff-4031-b5d7-c1f58c5287cc",
-      "relationship_description": "Evidence signal (governance_and_policy, polarity=positive) propagated from parameter set 123de386-2917-4293-8efd-4667713a1874 (weight=0.72)"
+      "relationship_description": "Evidence signal (governance_and_policy, polarity=positive) propagated from parameter set 123de386-2917-4293-8efd-4667713a1874 (weight=0.72)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "a294db26-0e67-4b91-b668-1bf9baceda6a",
       "signal_id": "30ffea9c-dc00-4dff-a2cc-f11ea0edf3d0",
-      "relationship_description": "Evidence signal (geopolitics_and_security, polarity=positive) propagated from parameter set 06e7ac19-dabd-4e1c-a5ea-f87c2648c08e (weight=0.5245)"
+      "relationship_description": "Evidence signal (geopolitics_and_security, polarity=positive) propagated from parameter set 06e7ac19-dabd-4e1c-a5ea-f87c2648c08e (weight=0.5245)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "a294db26-0e67-4b91-b668-1bf9baceda6a",
       "signal_id": "40fbc828-e261-45f5-9122-dea054a0cdfb",
-      "relationship_description": "Evidence signal (geopolitics_and_security, polarity=neutral) propagated from parameter set 06e7ac19-dabd-4e1c-a5ea-f87c2648c08e (weight=0.2697)"
+      "relationship_description": "Evidence signal (geopolitics_and_security, polarity=neutral) propagated from parameter set 06e7ac19-dabd-4e1c-a5ea-f87c2648c08e (weight=0.2697)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "a294db26-0e67-4b91-b668-1bf9baceda6a",
       "signal_id": "c90c03f5-aaff-4031-b5d7-c1f58c5287cc",
-      "relationship_description": "Evidence signal (governance_and_policy, polarity=positive) propagated from parameter set 06e7ac19-dabd-4e1c-a5ea-f87c2648c08e (weight=0.72)"
+      "relationship_description": "Evidence signal (governance_and_policy, polarity=positive) propagated from parameter set 06e7ac19-dabd-4e1c-a5ea-f87c2648c08e (weight=0.72)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "a294db26-0e67-4b91-b668-1bf9baceda6a",
       "signal_id": "9e5460eb-4b91-4190-b74a-4c9987f89625",
-      "relationship_description": "Evidence signal (ai_capability, polarity=positive) propagated from parameter set 06e7ac19-dabd-4e1c-a5ea-f87c2648c08e (weight=0.6744)"
+      "relationship_description": "Evidence signal (ai_capability, polarity=positive) propagated from parameter set 06e7ac19-dabd-4e1c-a5ea-f87c2648c08e (weight=0.6744)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "dea1566c-7adb-425e-a346-87925da0621d",
       "signal_id": "8244e54a-f11a-4d06-8800-c6bb649a4060",
-      "relationship_description": "Evidence signal (governance_and_policy, polarity=negative) propagated from parameter set 4141a47b-db2e-407f-a1a4-58e69610dd8b (weight=0.2487)"
+      "relationship_description": "Evidence signal (governance_and_policy, polarity=negative) propagated from parameter set 4141a47b-db2e-407f-a1a4-58e69610dd8b (weight=0.2487)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "dea1566c-7adb-425e-a346-87925da0621d",
       "signal_id": "c90c03f5-aaff-4031-b5d7-c1f58c5287cc",
-      "relationship_description": "Evidence signal (governance_and_policy, polarity=positive) propagated from parameter set 4141a47b-db2e-407f-a1a4-58e69610dd8b (weight=0.72)"
+      "relationship_description": "Evidence signal (governance_and_policy, polarity=positive) propagated from parameter set 4141a47b-db2e-407f-a1a4-58e69610dd8b (weight=0.72)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "dea1566c-7adb-425e-a346-87925da0621d",
       "signal_id": "7ef432b2-e3f9-4ab7-92b6-b344da8dcd7f",
-      "relationship_description": "Evidence signal (ai_capability, polarity=negative) propagated from parameter set 4141a47b-db2e-407f-a1a4-58e69610dd8b (weight=0.5387)"
+      "relationship_description": "Evidence signal (ai_capability, polarity=negative) propagated from parameter set 4141a47b-db2e-407f-a1a4-58e69610dd8b (weight=0.5387)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "dea1566c-7adb-425e-a346-87925da0621d",
       "signal_id": "8e7100eb-3336-4e76-a48e-6a28d183f0b4",
-      "relationship_description": "Evidence signal (alignment_and_safety, polarity=positive) propagated from parameter set 4141a47b-db2e-407f-a1a4-58e69610dd8b (weight=0.8965)"
+      "relationship_description": "Evidence signal (alignment_and_safety, polarity=positive) propagated from parameter set 4141a47b-db2e-407f-a1a4-58e69610dd8b (weight=0.8965)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "c7836ac2-7fbb-454d-9140-5abd263c2084",
       "signal_id": "d6f9c4af-a48d-478d-8b28-fc71090e8e8c",
-      "relationship_description": "Evidence signal (ai_capability, polarity=positive) propagated from parameter set f3603d0f-5e56-42fc-a285-1fd086a7187f (weight=0.3186)"
+      "relationship_description": "Evidence signal (ai_capability, polarity=positive) propagated from parameter set f3603d0f-5e56-42fc-a285-1fd086a7187f (weight=0.3186)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "c7836ac2-7fbb-454d-9140-5abd263c2084",
       "signal_id": "9e5460eb-4b91-4190-b74a-4c9987f89625",
-      "relationship_description": "Evidence signal (ai_capability, polarity=positive) propagated from parameter set f3603d0f-5e56-42fc-a285-1fd086a7187f (weight=0.6744)"
+      "relationship_description": "Evidence signal (ai_capability, polarity=positive) propagated from parameter set f3603d0f-5e56-42fc-a285-1fd086a7187f (weight=0.6744)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "c7836ac2-7fbb-454d-9140-5abd263c2084",
       "signal_id": "a7b30e95-624a-4622-ab6f-c4304953d4a1",
-      "relationship_description": "Evidence signal (ai_capability, polarity=neutral) propagated from parameter set f3603d0f-5e56-42fc-a285-1fd086a7187f (weight=0.5726)"
+      "relationship_description": "Evidence signal (ai_capability, polarity=neutral) propagated from parameter set f3603d0f-5e56-42fc-a285-1fd086a7187f (weight=0.5726)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "c7836ac2-7fbb-454d-9140-5abd263c2084",
       "signal_id": "7ef432b2-e3f9-4ab7-92b6-b344da8dcd7f",
-      "relationship_description": "Evidence signal (ai_capability, polarity=negative) propagated from parameter set f3603d0f-5e56-42fc-a285-1fd086a7187f (weight=0.5387)"
+      "relationship_description": "Evidence signal (ai_capability, polarity=negative) propagated from parameter set f3603d0f-5e56-42fc-a285-1fd086a7187f (weight=0.5387)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "65d089bd-a2ac-4191-8fe9-e27a88c0fbde",
       "signal_id": "a829da9a-94a6-4bfe-a947-77ca79b4b565",
-      "relationship_description": "Evidence signal (alignment_and_safety, polarity=neutral) propagated from parameter set b3312cee-e63b-4d13-8c05-e74bfd8cec2f (weight=0.3795)"
+      "relationship_description": "Evidence signal (alignment_and_safety, polarity=neutral) propagated from parameter set b3312cee-e63b-4d13-8c05-e74bfd8cec2f (weight=0.3795)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "65d089bd-a2ac-4191-8fe9-e27a88c0fbde",
       "signal_id": "8e7100eb-3336-4e76-a48e-6a28d183f0b4",
-      "relationship_description": "Evidence signal (alignment_and_safety, polarity=positive) propagated from parameter set b3312cee-e63b-4d13-8c05-e74bfd8cec2f (weight=0.8965)"
+      "relationship_description": "Evidence signal (alignment_and_safety, polarity=positive) propagated from parameter set b3312cee-e63b-4d13-8c05-e74bfd8cec2f (weight=0.8965)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "65d089bd-a2ac-4191-8fe9-e27a88c0fbde",
       "signal_id": "4ee9d935-9442-4e32-9eec-eb1f4539d14f",
-      "relationship_description": "Evidence signal (compute_and_hardware, polarity=neutral) propagated from parameter set b3312cee-e63b-4d13-8c05-e74bfd8cec2f (weight=0.3079)"
+      "relationship_description": "Evidence signal (compute_and_hardware, polarity=neutral) propagated from parameter set b3312cee-e63b-4d13-8c05-e74bfd8cec2f (weight=0.3079)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "65d089bd-a2ac-4191-8fe9-e27a88c0fbde",
       "signal_id": "759113e0-158f-4b2b-94bb-f92f0c95b4e0",
-      "relationship_description": "Evidence signal (economic_and_labor, polarity=positive) propagated from parameter set b3312cee-e63b-4d13-8c05-e74bfd8cec2f (weight=0.2797)"
+      "relationship_description": "Evidence signal (economic_and_labor, polarity=positive) propagated from parameter set b3312cee-e63b-4d13-8c05-e74bfd8cec2f (weight=0.2797)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "f926bf21-b9a5-441f-9908-5cc55bfed644",
       "signal_id": "52384286-d710-437f-8d8c-c1f2bdb8e062",
-      "relationship_description": "Evidence signal (compute_and_hardware, polarity=positive) propagated from parameter set 0d046555-db5b-401f-9294-2ca78ed77074 (weight=0.8831)"
+      "relationship_description": "Evidence signal (compute_and_hardware, polarity=positive) propagated from parameter set 0d046555-db5b-401f-9294-2ca78ed77074 (weight=0.8831)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "f926bf21-b9a5-441f-9908-5cc55bfed644",
       "signal_id": "4ee9d935-9442-4e32-9eec-eb1f4539d14f",
-      "relationship_description": "Evidence signal (compute_and_hardware, polarity=neutral) propagated from parameter set 0d046555-db5b-401f-9294-2ca78ed77074 (weight=0.3079)"
+      "relationship_description": "Evidence signal (compute_and_hardware, polarity=neutral) propagated from parameter set 0d046555-db5b-401f-9294-2ca78ed77074 (weight=0.3079)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "f926bf21-b9a5-441f-9908-5cc55bfed644",
       "signal_id": "bc14c150-2f0a-4ff3-9ca0-307ae6bf83ab",
-      "relationship_description": "Evidence signal (economic_and_labor, polarity=positive) propagated from parameter set 0d046555-db5b-401f-9294-2ca78ed77074 (weight=0.2676)"
+      "relationship_description": "Evidence signal (economic_and_labor, polarity=positive) propagated from parameter set 0d046555-db5b-401f-9294-2ca78ed77074 (weight=0.2676)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "f926bf21-b9a5-441f-9908-5cc55bfed644",
       "signal_id": "40fbc828-e261-45f5-9122-dea054a0cdfb",
-      "relationship_description": "Evidence signal (geopolitics_and_security, polarity=neutral) propagated from parameter set 0d046555-db5b-401f-9294-2ca78ed77074 (weight=0.2697)"
+      "relationship_description": "Evidence signal (geopolitics_and_security, polarity=neutral) propagated from parameter set 0d046555-db5b-401f-9294-2ca78ed77074 (weight=0.2697)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "5ad24a55-bbf3-4e9d-8eb6-dc3d9a6d2fdc",
       "signal_id": "a829da9a-94a6-4bfe-a947-77ca79b4b565",
-      "relationship_description": "Evidence signal (alignment_and_safety, polarity=neutral) propagated from parameter set 68cac6fc-8716-4636-9c56-37be58fb4f59 (weight=0.3795)"
+      "relationship_description": "Evidence signal (alignment_and_safety, polarity=neutral) propagated from parameter set 68cac6fc-8716-4636-9c56-37be58fb4f59 (weight=0.3795)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "5ad24a55-bbf3-4e9d-8eb6-dc3d9a6d2fdc",
       "signal_id": "40fbc828-e261-45f5-9122-dea054a0cdfb",
-      "relationship_description": "Evidence signal (geopolitics_and_security, polarity=neutral) propagated from parameter set 68cac6fc-8716-4636-9c56-37be58fb4f59 (weight=0.2697)"
+      "relationship_description": "Evidence signal (geopolitics_and_security, polarity=neutral) propagated from parameter set 68cac6fc-8716-4636-9c56-37be58fb4f59 (weight=0.2697)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "5ad24a55-bbf3-4e9d-8eb6-dc3d9a6d2fdc",
       "signal_id": "8244e54a-f11a-4d06-8800-c6bb649a4060",
-      "relationship_description": "Evidence signal (governance_and_policy, polarity=negative) propagated from parameter set 68cac6fc-8716-4636-9c56-37be58fb4f59 (weight=0.2487)"
+      "relationship_description": "Evidence signal (governance_and_policy, polarity=negative) propagated from parameter set 68cac6fc-8716-4636-9c56-37be58fb4f59 (weight=0.2487)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "3d9c1560-baae-43b7-9eed-43b2c95223ca",
       "signal_id": "d6f9c4af-a48d-478d-8b28-fc71090e8e8c",
-      "relationship_description": "Evidence signal (ai_capability, polarity=positive) propagated from parameter set 8bdebd20-99bb-4cc2-9557-d11cbb8cb5cd (weight=0.3186)"
+      "relationship_description": "Evidence signal (ai_capability, polarity=positive) propagated from parameter set 8bdebd20-99bb-4cc2-9557-d11cbb8cb5cd (weight=0.3186)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "3d9c1560-baae-43b7-9eed-43b2c95223ca",
       "signal_id": "a7b30e95-624a-4622-ab6f-c4304953d4a1",
-      "relationship_description": "Evidence signal (ai_capability, polarity=neutral) propagated from parameter set 8bdebd20-99bb-4cc2-9557-d11cbb8cb5cd (weight=0.5726)"
+      "relationship_description": "Evidence signal (ai_capability, polarity=neutral) propagated from parameter set 8bdebd20-99bb-4cc2-9557-d11cbb8cb5cd (weight=0.5726)",
+      "data_origin": "illustrative_seed"
     },
     {
       "scenario_id": "3d9c1560-baae-43b7-9eed-43b2c95223ca",
       "signal_id": "8244e54a-f11a-4d06-8800-c6bb649a4060",
-      "relationship_description": "Evidence signal (governance_and_policy, polarity=negative) propagated from parameter set 8bdebd20-99bb-4cc2-9557-d11cbb8cb5cd (weight=0.2487)"
+      "relationship_description": "Evidence signal (governance_and_policy, polarity=negative) propagated from parameter set 8bdebd20-99bb-4cc2-9557-d11cbb8cb5cd (weight=0.2487)",
+      "data_origin": "illustrative_seed"
     }
   ],
   "validationResults": [
@@ -19363,7 +19561,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.703Z"
+      "created_at": "2026-12-17T09:46:08.703Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "628aa3fd-9b0a-4fe1-b88f-7ce2e0f03631",
@@ -19386,7 +19585,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.703Z"
+      "created_at": "2026-12-17T09:46:08.703Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "7c10118e-1000-462a-9143-e7fb89d4e40f",
@@ -19409,7 +19609,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.703Z"
+      "created_at": "2026-12-17T09:46:08.703Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "954b1ef9-09f7-43d2-a272-f200961991f0",
@@ -19436,7 +19637,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.723Z"
+      "created_at": "2026-12-17T09:46:08.723Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "4f398389-f113-45ec-ae65-9620a2a8f4e0",
@@ -19470,7 +19672,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.723Z"
+      "created_at": "2026-12-17T09:46:08.723Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "0a67612c-7279-4962-b226-d87260221e41",
@@ -19497,7 +19700,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.723Z"
+      "created_at": "2026-12-17T09:46:08.723Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "bf458b9d-a61c-4de5-ae95-ba1cb092ce6c",
@@ -19524,7 +19728,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.723Z"
+      "created_at": "2026-12-17T09:46:08.723Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "6283fed4-5337-44b0-9758-12a79f2b4d10",
@@ -19551,7 +19756,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.723Z"
+      "created_at": "2026-12-17T09:46:08.723Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "1a6acc30-b7ea-4020-9c60-707fd479874e",
@@ -19578,7 +19784,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.723Z"
+      "created_at": "2026-12-17T09:46:08.723Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "d97193ea-f144-449f-b8c7-a450565e2026",
@@ -19601,7 +19808,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.726Z"
+      "created_at": "2026-12-17T09:46:08.726Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "8c14db62-87f5-4d3b-8550-e01751e7fdb3",
@@ -19624,7 +19832,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.726Z"
+      "created_at": "2026-12-17T09:46:08.726Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "91e46f65-f24d-4165-bc66-58be9206d698",
@@ -19647,7 +19856,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.726Z"
+      "created_at": "2026-12-17T09:46:08.726Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "f20856d6-5a3a-4582-a420-0d773d409fb7",
@@ -19670,7 +19880,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.729Z"
+      "created_at": "2026-12-17T09:46:08.729Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "294b8bd7-adca-4134-8246-8ba5851a00ed",
@@ -19693,7 +19904,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.729Z"
+      "created_at": "2026-12-17T09:46:08.729Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "a7f15284-2283-479f-81a1-e223ceb381db",
@@ -19716,7 +19928,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.729Z"
+      "created_at": "2026-12-17T09:46:08.729Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "d82a7796-9d06-459d-8201-9b34d2e30ba5",
@@ -19739,7 +19952,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.733Z"
+      "created_at": "2026-12-17T09:46:08.733Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "29cf9364-2e1c-4528-b62d-09e6baaa6067",
@@ -19762,7 +19976,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.733Z"
+      "created_at": "2026-12-17T09:46:08.733Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "aaf0fac2-fc26-4c08-b0fe-ddad8d346117",
@@ -19785,7 +20000,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.733Z"
+      "created_at": "2026-12-17T09:46:08.733Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "aa7acdc4-8065-4ae7-9a6d-36402e0a565a",
@@ -19808,7 +20024,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.737Z"
+      "created_at": "2026-12-17T09:46:08.737Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "9606ccfe-14f0-4a39-a3f7-a4ae7b5de799",
@@ -19831,7 +20048,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.737Z"
+      "created_at": "2026-12-17T09:46:08.737Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "0d50441c-ba0c-4195-ae64-1f00422b8912",
@@ -19854,7 +20072,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.737Z"
+      "created_at": "2026-12-17T09:46:08.737Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "c5c76037-8ff0-4575-a570-c6249e3cac92",
@@ -19877,7 +20096,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.761Z"
+      "created_at": "2026-12-17T09:46:08.761Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "2c57a823-f4bc-419e-a58c-d683a001a16c",
@@ -19900,7 +20120,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.761Z"
+      "created_at": "2026-12-17T09:46:08.761Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "ab25c1c4-038c-40a3-84dc-bf6461d52330",
@@ -19923,7 +20144,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.761Z"
+      "created_at": "2026-12-17T09:46:08.761Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "ab78e521-6900-4e3c-b67d-2ebaeabafa9c",
@@ -19946,7 +20168,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.770Z"
+      "created_at": "2026-12-17T09:46:08.770Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "be66f055-99a6-4c14-aba9-223fbf8e7c99",
@@ -19969,7 +20192,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.770Z"
+      "created_at": "2026-12-17T09:46:08.770Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "3274aba1-b5f8-4453-8bf7-1c1588538a1e",
@@ -19992,7 +20216,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.770Z"
+      "created_at": "2026-12-17T09:46:08.770Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "c6c458f7-95bb-4ec0-b2c6-78d97df7901c",
@@ -20015,7 +20240,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.775Z"
+      "created_at": "2026-12-17T09:46:08.775Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "4b920174-2baa-4c05-886c-d2d52c9cec45",
@@ -20038,7 +20264,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.775Z"
+      "created_at": "2026-12-17T09:46:08.775Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "94d0842e-425f-4b84-9ae3-1c9f65733fdd",
@@ -20061,7 +20288,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.775Z"
+      "created_at": "2026-12-17T09:46:08.775Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "bc91bd17-f60b-4488-8810-691d236757a0",
@@ -20084,7 +20312,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.780Z"
+      "created_at": "2026-12-17T09:46:08.780Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "55ff989b-bce6-4a9c-bc53-231c10807c95",
@@ -20107,7 +20336,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.780Z"
+      "created_at": "2026-12-17T09:46:08.780Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "e632fe69-772b-4bc7-8ad5-4d15890b6087",
@@ -20130,7 +20360,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.780Z"
+      "created_at": "2026-12-17T09:46:08.780Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "b890e11d-ad7b-4ba3-9765-454a5fc6326f",
@@ -20153,7 +20384,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.785Z"
+      "created_at": "2026-12-17T09:46:08.785Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "cb5d51a9-d593-49d3-9b62-c26a61e94dcb",
@@ -20176,7 +20408,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.785Z"
+      "created_at": "2026-12-17T09:46:08.785Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "7f726d5e-820f-410e-8482-b80b4db73447",
@@ -20199,7 +20432,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.785Z"
+      "created_at": "2026-12-17T09:46:08.785Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "d09ee1f6-5714-4c97-b551-526c68ab8fc0",
@@ -20222,7 +20456,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.791Z"
+      "created_at": "2026-12-17T09:46:08.791Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "7389edce-4718-4c91-8f04-b82ae61eefc9",
@@ -20245,7 +20480,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.791Z"
+      "created_at": "2026-12-17T09:46:08.791Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "fb3e03bb-ebec-4dd9-a724-786b1c4fa0d8",
@@ -20268,7 +20504,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.791Z"
+      "created_at": "2026-12-17T09:46:08.791Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "ba92d118-0299-44e6-9add-2ce4d6423d9f",
@@ -20291,7 +20528,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.799Z"
+      "created_at": "2026-12-17T09:46:08.799Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "40e9cff6-5f8e-4618-a7cc-f7a0001ad219",
@@ -20314,7 +20552,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.799Z"
+      "created_at": "2026-12-17T09:46:08.799Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "a28d7ee8-a5ea-4f5f-b2c1-2166731b5603",
@@ -20337,7 +20576,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.799Z"
+      "created_at": "2026-12-17T09:46:08.799Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "ff933a9e-efec-461b-84a3-653ae200220b",
@@ -20364,7 +20604,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.810Z"
+      "created_at": "2026-12-17T09:46:08.810Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "26d7c6d5-609e-4d8a-b2c3-c852c8ad9644",
@@ -20398,7 +20639,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.810Z"
+      "created_at": "2026-12-17T09:46:08.810Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "b2d2cea4-075f-43f1-aafb-da51bb39a08c",
@@ -20425,7 +20667,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.810Z"
+      "created_at": "2026-12-17T09:46:08.810Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "e6a3a233-aa39-4a5f-99ad-c196d867e2b7",
@@ -20452,7 +20695,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.810Z"
+      "created_at": "2026-12-17T09:46:08.810Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "90038c25-9ee3-4e9a-8c95-0dc9d6b19c79",
@@ -20479,7 +20723,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.810Z"
+      "created_at": "2026-12-17T09:46:08.810Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "1b94204d-a74d-401b-adaf-020618ee5ad1",
@@ -20506,7 +20751,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.810Z"
+      "created_at": "2026-12-17T09:46:08.810Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "ad6dad0a-e072-4f22-b4f5-20f93fffbf92",
@@ -20529,7 +20775,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.819Z"
+      "created_at": "2026-12-17T09:46:08.819Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "c9bef4c0-60a8-478e-80cd-4e133c2382be",
@@ -20552,7 +20799,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.819Z"
+      "created_at": "2026-12-17T09:46:08.819Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "932d9b00-75cd-4b3c-bbdc-ce49ea880d9d",
@@ -20575,7 +20823,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.819Z"
+      "created_at": "2026-12-17T09:46:08.819Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "65f1773e-5ad7-47f1-b5b6-b977a7e44277",
@@ -20602,7 +20851,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.841Z"
+      "created_at": "2026-12-17T09:46:08.841Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "3ea130d6-c468-4d6f-a484-7a3a94f2b8c5",
@@ -20636,7 +20886,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.841Z"
+      "created_at": "2026-12-17T09:46:08.841Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "5c352a2d-6c30-40e8-b9c5-01e796106609",
@@ -20663,7 +20914,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.841Z"
+      "created_at": "2026-12-17T09:46:08.841Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "b7e8eff2-c1cb-429b-83e4-459e5f6d64f0",
@@ -20690,7 +20942,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.841Z"
+      "created_at": "2026-12-17T09:46:08.841Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "4cb2aff5-f1ea-4404-85c2-5037e02ae1c4",
@@ -20717,7 +20970,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.841Z"
+      "created_at": "2026-12-17T09:46:08.841Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "153ef377-2ea4-439d-bb1b-dcb28de72b0c",
@@ -20744,7 +20998,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.841Z"
+      "created_at": "2026-12-17T09:46:08.841Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "474b7efc-8b51-4c4e-9d2d-9c769bcee913",
@@ -20771,7 +21026,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.856Z"
+      "created_at": "2026-12-17T09:46:08.856Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "5d9a6945-3986-40c1-81d3-bcf0dcc13a5f",
@@ -20805,7 +21061,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.856Z"
+      "created_at": "2026-12-17T09:46:08.856Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "79c71446-7395-4467-a418-3b8642b8ac0f",
@@ -20832,7 +21089,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.856Z"
+      "created_at": "2026-12-17T09:46:08.856Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "6792d3fc-8c46-4e43-bc94-1f10d575b78a",
@@ -20859,7 +21117,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.856Z"
+      "created_at": "2026-12-17T09:46:08.856Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "ff5ddf9c-9f18-450a-9e70-3a0c9f473416",
@@ -20886,7 +21145,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.856Z"
+      "created_at": "2026-12-17T09:46:08.856Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "72554551-6d6d-4c18-beaa-8e05316cccc1",
@@ -20913,7 +21173,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.856Z"
+      "created_at": "2026-12-17T09:46:08.856Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "49d1ff74-44c1-455f-91f7-1b5d95d76bb5",
@@ -20940,7 +21201,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.903Z"
+      "created_at": "2026-12-17T09:46:08.903Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "b9f7e4a9-ccbf-4362-b136-fb98c58f425b",
@@ -20974,7 +21236,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.903Z"
+      "created_at": "2026-12-17T09:46:08.903Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "dbbe2b5b-538c-4ecc-ace5-57f0b5ea9414",
@@ -21001,7 +21264,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.903Z"
+      "created_at": "2026-12-17T09:46:08.903Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "8ade1245-a1a8-4895-846a-404c941ae1b1",
@@ -21028,7 +21292,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.903Z"
+      "created_at": "2026-12-17T09:46:08.903Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "d1525c8e-f45a-4010-8d24-a624572f02cb",
@@ -21055,7 +21320,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.903Z"
+      "created_at": "2026-12-17T09:46:08.903Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "da7fdc07-f0c9-4560-bbec-19e1ce8f69e3",
@@ -21082,7 +21348,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.903Z"
+      "created_at": "2026-12-17T09:46:08.903Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "082d6906-c957-4ace-8943-996f2421bcfe",
@@ -21109,7 +21376,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.918Z"
+      "created_at": "2026-12-17T09:46:08.918Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "484a12b8-a99f-4e37-bd33-30f1769d8fb2",
@@ -21143,7 +21411,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.918Z"
+      "created_at": "2026-12-17T09:46:08.918Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "d30e8b73-c509-4220-b230-fd3f100d0d4b",
@@ -21170,7 +21439,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.918Z"
+      "created_at": "2026-12-17T09:46:08.918Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "a91b81d2-3b43-4129-b723-e35edd7504b2",
@@ -21197,7 +21467,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.918Z"
+      "created_at": "2026-12-17T09:46:08.918Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "1e84602e-31b3-4707-a4ce-03399b45ce4b",
@@ -21224,7 +21495,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.918Z"
+      "created_at": "2026-12-17T09:46:08.918Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "dfb154c0-deef-41c7-a2ef-3c61d8f20f36",
@@ -21251,7 +21523,8 @@
         "ollama_fallback_triggered": false,
         "ollama_error": null
       },
-      "created_at": "2026-12-17T09:46:08.918Z"
+      "created_at": "2026-12-17T09:46:08.918Z",
+      "data_origin": "illustrative_seed"
     }
   ],
   "quantitativeObservations": [
@@ -21264,7 +21537,8 @@
       "source_name": "Epoch AI Compute Index",
       "source_url": "https://epoch.ai/data/notable-ai-models",
       "note": "Baseline frontier training FLOP elasticity prior to optical interconnect scaling.",
-      "created_at": "2026-12-17T09:46:08.666Z"
+      "created_at": "2026-12-17T09:46:08.666Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "a0cff434-92c2-468d-a33f-5262d7af3f69",
@@ -21275,7 +21549,8 @@
       "source_name": "Epoch AI Compute Index",
       "source_url": "https://epoch.ai/data/notable-ai-models",
       "note": "Annualized compute-efficiency gain reflecting sparse routing and FP8/FP4 kernels.",
-      "created_at": "2026-12-17T09:46:08.666Z"
+      "created_at": "2026-12-17T09:46:08.666Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "13299c55-045d-46f5-bf7b-b75135a09b4a",
@@ -21286,7 +21561,8 @@
       "source_name": "UK AISI & METR Joint Evaluations",
       "source_url": "https://www.aisi.gov.uk/research",
       "note": "Baseline frontier autonomous containment and corrigibility evaluation suite.",
-      "created_at": "2026-12-17T09:46:08.666Z"
+      "created_at": "2026-12-17T09:46:08.666Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "5734b5d1-8653-49a5-ad8f-1bbe0cbaeacd",
@@ -21297,7 +21573,8 @@
       "source_name": "UK AISI & METR Joint Evaluations",
       "source_url": "https://www.aisi.gov.uk/research",
       "note": "Improved adversarial robustness under circuit-tracing and staged sandboxing.",
-      "created_at": "2026-12-17T09:46:08.666Z"
+      "created_at": "2026-12-17T09:46:08.666Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "348785ab-070d-43bc-809c-e45c45d3d78c",
@@ -21308,7 +21585,8 @@
       "source_name": "OECD AI Workforce Observatory",
       "source_url": "https://oecd.ai/en/wonk/ai-labor-displacement",
       "note": "Year-over-year task automation shift across software, legal, and analyst postings.",
-      "created_at": "2026-12-17T09:46:08.666Z"
+      "created_at": "2026-12-17T09:46:08.666Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "8217d32e-2620-40a6-a53d-15cf8ba3d924",
@@ -21319,7 +21597,8 @@
       "source_name": "OECD AI Workforce Observatory",
       "source_url": "https://oecd.ai/en/wonk/ai-labor-displacement",
       "note": "Accelerated routine cognitive task substitution across mid-market service firms.",
-      "created_at": "2026-12-17T09:46:08.666Z"
+      "created_at": "2026-12-17T09:46:08.666Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "decd3374-b669-4a38-85be-f1fff5d848d4",
@@ -21330,7 +21609,8 @@
       "source_name": "Global Compute Governance Registry",
       "source_url": "https://arxiv.org/abs/2611.02904",
       "note": "Share of >10^25 FLOP frontier clusters operating under bilateral safety telemetry.",
-      "created_at": "2026-12-17T09:46:08.666Z"
+      "created_at": "2026-12-17T09:46:08.666Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "284dcf38-48f6-4e3b-a0cf-89fe74ced619",
@@ -21341,7 +21621,8 @@
       "source_name": "Global Compute Governance Registry",
       "source_url": "https://arxiv.org/abs/2611.02904",
       "note": "Expansion of national AI Safety Institute pre-deployment compute reporting portals.",
-      "created_at": "2026-12-17T09:46:08.666Z"
+      "created_at": "2026-12-17T09:46:08.666Z",
+      "data_origin": "illustrative_seed"
     }
   ],
   "foresightScorecards": [
@@ -21356,7 +21637,10 @@
       "resolution_note": "Resolved YES via statutory AI safety institute reporting thresholds enacted across EU AI Act GPAI and UK/US bilateral commitments.",
       "brier_score": 0.0484,
       "created_at": "2026-12-17T09:46:08.666Z",
-      "updated_at": "2026-12-17T09:46:08.666Z"
+      "updated_at": "2026-12-17T09:46:08.666Z",
+      "data_origin": "illustrative_seed",
+      "verification_status": "needs_primary_source_re_adjudication",
+      "adjudication_note": "Seed resolution lacks primary-source URLs and dated adjudication record; re-adjudicate G7/OECD pre-deployment evaluation claim against primary statutes/commitments before citing in empirical backtests."
     },
     {
       "id": "af9ada13-16b7-4755-bc91-15ad5156e989",
@@ -21369,7 +21653,9 @@
       "resolution_note": "Resolved NO: multilateral coordination remained centered on voluntary commitments and export controls rather than a ratified UN prohibition treaty.",
       "brier_score": 0.0256,
       "created_at": "2026-12-17T09:46:08.666Z",
-      "updated_at": "2026-12-17T09:46:08.666Z"
+      "updated_at": "2026-12-17T09:46:08.666Z",
+      "data_origin": "illustrative_seed",
+      "verification_status": "needs_primary_source_re_adjudication"
     },
     {
       "id": "f72f2abb-18ad-4971-8801-32fd1388cdd5",
@@ -21382,7 +21668,8 @@
       "resolution_note": null,
       "brier_score": null,
       "created_at": "2026-12-17T09:46:08.666Z",
-      "updated_at": "2026-12-17T09:46:08.666Z"
+      "updated_at": "2026-12-17T09:46:08.666Z",
+      "data_origin": "illustrative_seed"
     },
     {
       "id": "92d01338-2096-4738-845d-c05dcabc2e73",
@@ -21395,7 +21682,8 @@
       "resolution_note": null,
       "brier_score": null,
       "created_at": "2026-12-17T09:46:08.666Z",
-      "updated_at": "2026-12-17T09:46:08.666Z"
+      "updated_at": "2026-12-17T09:46:08.666Z",
+      "data_origin": "illustrative_seed"
     }
   ]
 }

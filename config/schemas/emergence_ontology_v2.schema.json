@@ -1,0 +1,85 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://oasios.local/schemas/emergence_ontology_v2.schema.json",
+  "title": "OASIOS Extended Emergence Ontology 2.0",
+  "description": "Additive opt-in emergence metadata schema allowing emerged, not_emerged, or unresolved status; covert, hidden_by_humans, announced, or not_applicable visibility; multi-actor observer beliefs with evidence basis; and past/present/future timelines. Version 1 scenarios omit this block entirely and must never have these fields inferred.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ontology_version",
+    "emergence_status",
+    "visibility",
+    "observer_beliefs",
+    "timeline"
+  ],
+  "properties": {
+    "ontology_version": {
+      "type": "string",
+      "enum": ["2.0"]
+    },
+    "emergence_status": {
+      "type": "string",
+      "enum": ["emerged", "not_emerged", "unresolved"]
+    },
+    "visibility": {
+      "type": "string",
+      "enum": ["covert", "hidden_by_humans", "announced", "not_applicable"]
+    },
+    "observer_beliefs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "actor_group",
+          "belief_status",
+          "confidence",
+          "evidence_basis",
+          "source_refs"
+        ],
+        "properties": {
+          "actor_group": { "type": "string", "minLength": 1 },
+          "belief_status": {
+            "type": "string",
+            "enum": [
+              "believes_emerged",
+              "believes_not_emerged",
+              "uncertain",
+              "unaware"
+            ]
+          },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "evidence_basis": { "type": "string", "minLength": 1 },
+          "source_refs": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "timeline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "temporal_stance",
+        "reference_year",
+        "offset_years",
+        "uncertainty_window_years",
+        "note"
+      ],
+      "properties": {
+        "temporal_stance": {
+          "type": "string",
+          "enum": ["past", "present", "future", "undetermined"]
+        },
+        "reference_year": { "type": ["integer", "null"] },
+        "offset_years": { "type": ["number", "null"] },
+        "uncertainty_window_years": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,4 +1,6 @@
 import { EpistemicLegend } from "./EpistemicLegend";
+import { EpistemicClaimsCard } from "./pdf/EpistemicClaimsCard";
+import { buildEpistemicClaimsLedger } from "../utils/epistemicReportClaims";
 import {
   DiagnosticGateSummaryCard,
   isSampleSizeOnlyGate,
@@ -1095,6 +1097,14 @@ export function PdfReportTab({
                 </div>
               </div>
 
+              <EpistemicClaimsCard
+                ledger={buildEpistemicClaimsLedger({
+                  data,
+                  signals,
+                  mode: "brief",
+                })}
+              />
+
               {activeCustomPhaseSpace.includeInReport && (
                 <div className="print-break-inside-avoid space-y-2.5 rounded border border-slate-200 bg-white p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1119,6 +1129,13 @@ export function PdfReportTab({
             </div>
           ) : (
             <div className="space-y-10 p-6 sm:p-8">
+            <EpistemicClaimsCard
+              ledger={buildEpistemicClaimsLedger({
+                data,
+                signals,
+                mode: "dossier",
+              })}
+            />
             {/* 01. Executive Summary */}
             {config.includeExecutiveSummary && (
               <section className="print-break-inside-avoid space-y-5">

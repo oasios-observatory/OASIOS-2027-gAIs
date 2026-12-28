@@ -262,3 +262,82 @@ export function readForecastEvaluationInput(path: string, cutoff: string, asOf: 
 export function exportForecastScorecards(path: string, cutoff: string, asOf: string) {
   return readForecastEvaluationInput(path, cutoff, asOf).cards;
 }
+
+export interface DueForecastItem {
+  id: string;
+  question: string;
+  domain: string;
+  target_date: string;
+  latest_prob: number;
+  latest_recorded_at: string;
+  status: "overdue" | "due_today" | "upcoming";
+  days_from_as_of: number;
+}
+
+export interface DueForecastReport {
+  registry_head: string | null;
+  as_of: string;
+  upcoming_window_days: number;
+  total_open: number;
+  total_resolved: number;
+  overdue: DueForecastItem[];
+  due_today: DueForecastItem[];
+  upcoming: DueForecastItem[];
+}
+
+export function listDueForecasts(
+  path: string,
+  asOf: string,
+  upcomingWindowDays = 30
+): DueForecastReport {
+  const asOfDay = day(asOf, "as_of");
+  const windowDays = Math.max(0, Math.trunc(upcomingWindowDays));
+  const { forecasts, head } = replay(readFileSync(path, "utf8"));
+  const asOfMs = Date.parse(`${asOfDay}T00:00:00.000Z`);
+
+  const overdue: DueForecastItem[] = [];
+  const due_today: DueForecastItem[] = [];
+  const upcoming: DueForecastItem[] = [];
+  let totalOpen = 0;
+  let totalResolved = 0;
+
+  for (const { identity, revisions, resolution } of forecasts.values()) {
+    if (resolution) {
+      totalResolved += 1;
+      continue;
+    }
+    totalOpen += 1;
+    const latestRev = revisions.at(-1);
+    if (!latestRev) continue;
+    const targetMs = Date.parse(`${identity.target_date}T00:00:00.000Z`);
+    const daysDiff = Math.round((targetMs - asOfMs) / (1000 * 60 * 60 * 24));
+    const baseItem = {
+      id: identity.id,
+      question: identity.question,
+      domain: identity.domain,
+      target_date: identity.target_date,
+      latest_prob: latestRev.value.forecast_prob,
+      latest_recorded_at: latestRev.at,
+      days_from_as_of: daysDiff,
+    };
+    if (daysDiff < 0) {
+      overdue.push({ ...baseItem, status: "overdue" });
+    } else if (daysDiff === 0) {
+      due_today.push({ ...baseItem, status: "due_today" });
+    } else if (daysDiff <= windowDays) {
+      upcoming.push({ ...baseItem, status: "upcoming" });
+    }
+  }
+
+  return {
+    registry_head: head,
+    as_of: asOfDay,
+    upcoming_window_days: windowDays,
+    total_open: totalOpen,
+    total_resolved: totalResolved,
+    overdue: overdue.sort((a, b) => a.target_date.localeCompare(b.target_date)),
+    due_today: due_today.sort((a, b) => a.id.localeCompare(b.id)),
+    upcoming: upcoming.sort((a, b) => a.target_date.localeCompare(b.target_date)),
+  };
+}
+

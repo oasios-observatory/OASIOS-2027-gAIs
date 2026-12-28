@@ -23,6 +23,10 @@ import {
 } from "lucide-react";
 import type { DocSectionId } from "./DocumentationTab";
 import { SimulationLabPanel } from "./SimulationLabPanel";
+import { EvidenceSnapshotDiffPanel } from "./EvidenceSnapshotDiffPanel";
+import { RobustFindingsCard } from "./RobustFindingsCard";
+import { assessRobustFindings } from "../utils/robustFindings";
+import type { ReportDataPayload } from "../utils/reportAnalytics";
 import {
   deleteForesightScorecardDoc,
   deleteQuantitativeObservationDoc,
@@ -37,6 +41,7 @@ import type {
   ForesightScorecard,
   QuantitativeObservation,
   ScorecardStatus,
+  SignalItem,
 } from "../types";
 import {
   CorrelationMatrixHeatmap,
@@ -88,6 +93,8 @@ export function AnalysisTab({
   suite,
   quantitativeObservations,
   foresightScorecards,
+  signals,
+  reportData,
   customPhaseSpace,
   onCustomPhaseSpaceChange,
   onRefresh,
@@ -102,6 +109,8 @@ export function AnalysisTab({
   suite: AnalysisSuiteData | null;
   quantitativeObservations?: QuantitativeObservation[];
   foresightScorecards?: ForesightScorecard[];
+  signals?: SignalItem[];
+  reportData?: ReportDataPayload | null;
   customPhaseSpace?: CustomPhaseSpaceConfig;
   onCustomPhaseSpaceChange?: (next: CustomPhaseSpaceConfig) => void;
   onRefresh?: () => Promise<void>;
@@ -1925,6 +1934,12 @@ export function AnalysisTab({
       {/* View 5: Provenance & Calibration */}
       {view === "provenance" && (
         <div className="space-y-6">
+          <EvidenceSnapshotDiffPanel signals={signals ?? []} />
+          {reportData && (
+            <RobustFindingsCard
+              findings={assessRobustFindings({ report: reportData })}
+            />
+          )}
           {suite && (
             <div className="rounded-lg border border-slate-200 bg-white p-5">
               <h3 className="mb-4 text-sm font-semibold text-slate-900">

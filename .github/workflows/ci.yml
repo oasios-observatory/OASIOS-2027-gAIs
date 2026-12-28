@@ -1,0 +1,51 @@
+name: OASIOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OASIOS_AUTO_SYNC_ON_START: "false"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js (pinned to .nvmrc)
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - name: Setup Java 21 (for Firestore rules emulator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Install dependencies (authoritative npm lockfile)
+        run: npm ci
+
+      - name: Lint (schema parity, TypeScript, ESLint)
+        run: npm run lint
+
+      - name: Run automated tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Verify robustness replay baseline
+        run: npm run robustness -- --verify reports/robustness-v1.0.0-rc.1.json
+
+      - name: Verify synthetic discovery benchmark
+        run: npm run evaluate -- verify config/benchmarks/discovery-challenge-v1.json reports/synthetic-development-v0.9.0.json
+
+      - name: Run Firestore security rules emulator tests
+        run: |
+          npm install -g firebase-tools
+          npm run test:rules

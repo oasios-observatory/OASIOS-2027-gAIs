@@ -1085,6 +1085,8 @@ export function App() {
               suite={analysisSuite}
               quantitativeObservations={quantitativeObservations}
               foresightScorecards={foresightScorecards}
+              signals={signals}
+              reportData={reportData}
               customPhaseSpace={customPhaseSpace}
               onCustomPhaseSpaceChange={setCustomPhaseSpace}
               onRefresh={refreshAll}

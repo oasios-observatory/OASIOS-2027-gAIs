@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getSourceGovernance } from "./feedConnectors.ts";
 import { classifySignalResearchQuestions } from "./researchQuestionOntology.ts";
+import { isCueNegatedOrRejected } from "./signalNegation.ts";
 import type {
   DimensionDirectionAnnotation,
   EventClusteringSummary,
@@ -958,7 +959,11 @@ function collectMatches(regex: RegExp, text: string): string[] {
   const found = new Set<string>();
   let match: RegExpExecArray | null = re.exec(text);
   while (match !== null) {
-    found.add(match[0].toLowerCase().trim());
+    const start = match.index;
+    const end = start + match[0].length;
+    if (!isCueNegatedOrRejected(text, start, end)) {
+      found.add(match[0].toLowerCase().trim());
+    }
     match = re.exec(text);
   }
   return [...found];

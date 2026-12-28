@@ -47,7 +47,7 @@ The system implements four complementary scenario-generation approaches:
    Generates parameter sets through seeded randomized sampling with cross-field coherence invariants to explore a broad space of possible futures.
 
 2. **Evidence-Based Generation**  
-   Generates parameter sets conditioned on weak signals using a bounded Bayesian log-odds pathway (`bounded_bayesian_log_odds_v1`) with polarity-aware extraction and a strict 35% per-signal reuse cap.
+   Generates parameter sets conditioned on weak signals using a bounded **heuristic log-odds** pathway (legacy ID `bounded_bayesian_log_odds_v1`) with polarity-aware extraction and a strict 35% per-signal reuse cap.
 
 3. **Genetic Generation**  
    Uses a seeded NSGA-II genetic algorithm with categorical-aware operators to evolve parameter sets through tournament selection, domain crossover, mutation, and repair.
@@ -111,7 +111,7 @@ Parameter values are generated using predefined distributions and enforced cross
 
 ## 3.2 Evidence-Based Generation
 
-Evidence-based generation conditions baseline priors using external weak signals processed by Signal Intelligence via the `bounded_bayesian_log_odds_v1` pathway (see [`docs/EVIDENCE_PATHWAY_DESIGN.md`](docs/EVIDENCE_PATHWAY_DESIGN.md)):
+Evidence-based generation conditions baseline priors using external weak signals processed by Signal Intelligence via the bounded **heuristic log-odds** pathway (legacy ID `bounded_bayesian_log_odds_v1`; see [`docs/EVIDENCE_PATHWAY_DESIGN.md`](docs/EVIDENCE_PATHWAY_DESIGN.md)):
 
 1. Live feed collection (SSRF-safe RSS/Atom, arXiv, Hacker News) or manual signal ingestion
 2. Signal normalization & SHA-256 duplicate detection
@@ -278,7 +278,7 @@ OASIOS runs as a full-stack TypeScript web platform optimized for deterministic 
 
 | Component | Technology |
 |---|---|
-| Language & Runtime | TypeScript, Node.js >= 24.12 (`npm start` uses native TS stripping; `npm run test:rules` requires Node >= 24.12), `tsx` |
+| Language & Runtime | TypeScript, Node.js >= 22.18.0 (`24.12.0+` LTS recommended & pinned in `.nvmrc` to match `@firebase/*` peer declarations; `npm start` uses native TS stripping), `tsx` |
 | Backend HTTP Server | Express 5 (`server.ts`, `server/routes.ts`) |
 | Frontend & Bundler | React 19, Vite 8, Tailwind CSS v4, Lucide icons |
 | PDF & Visual Analytics | jsPDF (`src/utils/generateOasiosPdf.ts`), SVG phase-space & chart components |
@@ -292,7 +292,7 @@ OASIOS runs as a full-stack TypeScript web platform optimized for deterministic 
 
 ## Hardware Requirements
 
-- **Deterministic / Offline Mode**: Any modern Linux, macOS, or Windows machine with Node.js >= 24.12 and ~512 MB RAM.
+- **Deterministic / Offline Mode**: Any modern Linux, macOS, or Windows machine with Node.js >= 22.18.0 (`24.12.0+` LTS recommended) and ~512 MB RAM.
 - **With Local Ollama LLM (`Gemma3:4b` default)**: 8–16 GB RAM recommended (GPU optional).
 
 ## Performance Considerations
@@ -427,7 +427,7 @@ OASIOS runs as a full-stack **Node.js + Express 5 + React/Vite** application (`h
 
 ## Option A: Cross-Platform Interactive Setup (Linux, macOS, Windows)
 
-Requires **Node.js >= 24.12** (for native TypeScript stripping on `npm start`; **Node.js >= 24.12** if running `npm run test:rules`). From the downloaded or cloned workspace directory:
+Requires **Node.js >= 22.18.0** (`24.12.0+` LTS recommended & pinned in `.nvmrc` to match `@firebase/*` peer declarations; **npm** with `package-lock.json` is the authoritative package manager). From the downloaded or cloned workspace directory:
 
 ```bash
 npm run setup
@@ -447,7 +447,7 @@ npm run setup -- --with-ollama  # Also verify/pull Ollama model (default: Gemma3
 npm run setup -- --port 3001 -y # Non-interactive install configured for port 3001
 ```
 
-Then start the application locally (`HOST` defaults to `127.0.0.1`; pass `HOST=0.0.0.0` or `--host 0.0.0.0` to bind externally):
+Then start the application locally (`HOST` defaults to `127.0.0.1`; external binds such as `HOST=0.0.0.0` or `--host 0.0.0.0` require `OASIOS_API_TOKEN` for `/api/*`):
 ```bash
 npm run start:local             # Cross-platform production server (http://localhost:3000)
 npm run dev                     # Development server (Vite middleware + Express API)
@@ -485,8 +485,8 @@ oasios uninstall  # Remove launcher & services (add --purge to remove data)
 
 ## Option C: Manual Step-by-Step Setup
 
-1. **Install Node.js >= 24.12** (`>= 24.12` if running `npm run test:rules`) from https://nodejs.org/
-2. **Install & configure**:
+1. **Install Node.js >= 22.18.0** (`24.12.0+` LTS recommended & pinned in `.nvmrc`) from https://nodejs.org/
+2. **Install & configure** (`npm` with `package-lock.json` is authoritative):
    ```bash
    npm ci
    cp .env.example .env    # Windows PowerShell: Copy-Item .env.example .env
@@ -574,7 +574,7 @@ Scenario generation and scenario evaluation are treated as distinct processes, a
 
 **Development Stage:** Active full-stack TypeScript implementation.
 
-All five pipelines (`speculative`, `evidence_based` via `bounded_bayesian_log_odds_v1`, NSGA-II `genetic` evolution, 2–12 actor `multi_asi` synthesis, and statistically isolated `controlled` exploration with locked parameters, 11 versioned canonical presets, One-Factor Ladder, Paired A/B Diff, and A → B linear interpolation), along with Draft-07 schema parity checks, 3-stage semantic/consistency validation with targeted repair, diagnostic publication gates, temporal trajectories, uncertainty quantification, structured wildcard branching, cross-feed event clustering, interactive 30D scenario & 8D signal phase-space visualizations, Simulation Lab & Time-Series Research panels, lazy-loaded tab bundles, PDF/HTML reporting, duplicate-checked database export/import merge, versioned Discovery JSON backup/import, **Local-First** IndexedDB v2 per-record & Discovery persistence (with automatic legacy migration), optional Ollama LLM synthesis, opt-in Firestore Cloud Sync (controls consolidated inside Database & Storage), and `TRUST_PROXY`-gated forwarded-host origin checks are implemented and covered by **198 automated tests** (198 passing, 0 `todo`; 18/18 negative controls detected) via `npm test` across 26 backend test files (`server/__tests__/`) and 6 frontend test files (`src/__tests__/`), plus Firestore emulator security-rule tests (`npm run test:rules`).
+All five pipelines (`speculative`, `evidence_based` via heuristic log-odds / legacy ID `bounded_bayesian_log_odds_v1`, NSGA-II `genetic` evolution, 2–12 actor `multi_asi` synthesis, and statistically isolated `controlled` exploration with locked parameters, 11 versioned canonical presets, One-Factor Ladder, Paired A/B Diff, and A → B linear interpolation), along with Draft-07 schema parity checks (plus additive opt-in Extended Emergence Ontology 2.0 preserving v1 scenarios untouched), 3-stage semantic/consistency validation with targeted repair, diagnostic publication gates, temporal trajectories, uncertainty quantification, structured wildcard branching, cross-feed event clustering, interactive 30D scenario & 8D signal phase-space visualizations, Simulation Lab & Time-Series Research panels, lazy-loaded tab bundles, PDF/HTML reporting (including Daily Signal Brief PDF export), duplicate-checked database export/import merge, versioned Discovery JSON backup/import, **Local-First** IndexedDB v2 per-record & Discovery persistence (with automatic legacy migration), optional Ollama LLM synthesis, opt-in Firestore Cloud Sync (controls consolidated inside Database & Storage), socket-verified loopback/Host checks with external-bind bearer auth (`OASIOS_API_TOKEN`), `TRUST_PROXY`-gated forwarded-host origin checks, GitHub Actions CI workflow, scheduled collection digest runner with stale-feed/failure reporting, low-confidence/conflict review queue triage, forecast due-for-resolution checks, evidence snapshot comparisons with signal-level attribution, robust-findings survival checks across seed/gain/method axes, a streamlined Signals → Scenarios → Report guided path with progressive disclosure, and Short Brief / Full Dossier epistemic claim ledgers linking facts to sources are implemented and covered by **366 automated tests** (12 suites, 0 `todo`; 18/18 negative controls detected) via `npm test` across 45 backend test files (`server/__tests__/`) and 30 frontend test files (`src/__tests__/`), plus Firestore emulator security-rule tests (`npm run test:rules`).
 
 ---
 

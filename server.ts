@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -152,9 +153,12 @@ export function enforceSameOriginForMutations(
   const trustProxy =
     process.env.TRUST_PROXY === "true" ||
     (process.env.TRUST_PROXY !== "false" && Boolean(process.env.K_SERVICE));
+  const socketIsLoopback = isLoopbackAddress(req.socket?.remoteAddress);
   const allowedHosts = new Set<string>();
   const rawHost = req.get("host")?.trim().toLowerCase();
-  if (rawHost) allowedHosts.add(rawHost);
+  if (rawHost && isAllowedApiHost(rawHost, process.env, socketIsLoopback)) {
+    allowedHosts.add(rawHost);
+  }
   if (process.env.APP_URL) {
     try {
       allowedHosts.add(new URL(process.env.APP_URL).host.toLowerCase());
@@ -195,6 +199,33 @@ function parseHostnameAndHost(raw: string): { host: string; hostname: string } |
 
 const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
+function isValidIpv4Loopback(ip: string): boolean {
+  const parts = ip.split(".");
+  if (parts.length !== 4) return false;
+  const nums = parts.map((p) => (/^\d+$/.test(p) ? Number(p) : -1));
+  if (nums.some((n) => n < 0 || n > 255)) return false;
+  return nums[0] === 127;
+}
+
+export function isLoopbackAddress(address: string | undefined): boolean {
+  if (!address) return false;
+  const normalized = address.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (normalized === "::1") return true;
+  if (normalized.startsWith("::ffff:")) {
+    return isValidIpv4Loopback(normalized.slice(7));
+  }
+  return isValidIpv4Loopback(normalized);
+}
+
+export function isLoopbackBindHost(host: string): boolean {
+  const normalized = host.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  return normalized === "localhost" || normalized === "::1" || isValidIpv4Loopback(normalized);
+}
+
+function isManagedProxyEnv(env: NodeJS.ProcessEnv): boolean {
+  return env.TRUST_PROXY !== "false" && Boolean(env.K_SERVICE);
+}
+
 export function getAllowedApiHosts(env: NodeJS.ProcessEnv = process.env): Set<string> {
   const allowed = new Set<string>();
   const addEntry = (value: string | undefined) => {
@@ -214,11 +245,17 @@ export function getAllowedApiHosts(env: NodeJS.ProcessEnv = process.env): Set<st
   return allowed;
 }
 
-function isAllowedApiHost(rawHost: string | undefined, env: NodeJS.ProcessEnv): boolean {
+function isAllowedApiHost(
+  rawHost: string | undefined,
+  env: NodeJS.ProcessEnv,
+  socketIsLoopback: boolean
+): boolean {
   if (!rawHost) return false;
   const parsed = parseHostnameAndHost(rawHost);
   if (!parsed) return false;
-  if (LOOPBACK_HOSTNAMES.has(parsed.hostname)) return true;
+  if (LOOPBACK_HOSTNAMES.has(parsed.hostname)) {
+    return socketIsLoopback;
+  }
   const allowed = getAllowedApiHosts(env);
   return allowed.has(parsed.host) || allowed.has(parsed.hostname);
 }
@@ -229,11 +266,60 @@ export function enforceAllowedHost(
   next: express.NextFunction
 ): void {
   const rawHost = req.get("host");
-  if (!isAllowedApiHost(rawHost, process.env)) {
+  const socketIsLoopback = isLoopbackAddress(req.socket?.remoteAddress);
+  if (!isAllowedApiHost(rawHost, process.env, socketIsLoopback)) {
     res.status(403).json({ error: "Untrusted Host header rejected." });
     return;
   }
   next();
+}
+
+function tokensMatch(expected: string, provided: string): boolean {
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(provided, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+export function createExternalApiTokenGuard(
+  options?: { bindHost?: string; env?: NodeJS.ProcessEnv }
+): express.RequestHandler {
+  return (req, res, next) => {
+    if (req.path === "/health") {
+      next();
+      return;
+    }
+    const env = options?.env ?? process.env;
+    const configuredToken = env.OASIOS_API_TOKEN?.trim() || "";
+    const bindHost = options?.bindHost ?? resolveHost(process.argv, env);
+    const externallyBound = !isLoopbackBindHost(bindHost);
+
+    // Require bearer auth whenever OASIOS_API_TOKEN is set or the server is bound externally
+    // (unless explicitly called from a loopback socket when no token is configured).
+    if (!configuredToken && !externallyBound) {
+      next();
+      return;
+    }
+    if (!configuredToken && externallyBound) {
+      if (isLoopbackAddress(req.socket?.remoteAddress)) {
+        next();
+        return;
+      }
+      res.status(401).json({
+        error: "API token required for externally bound server. Configure OASIOS_API_TOKEN.",
+      });
+      return;
+    }
+
+    const authHeader = req.get("authorization")?.trim() ?? "";
+    const match = /^bearer\s+(.+)$/i.exec(authHeader);
+    const providedToken = match?.[1]?.trim() ?? "";
+    if (!providedToken || !tokensMatch(configuredToken, providedToken)) {
+      res.status(401).json({ error: "Valid Authorization: Bearer token required." });
+      return;
+    }
+    next();
+  };
 }
 
 const LARGE_JSON_BODY_PATHS = new Set([
@@ -257,6 +343,7 @@ const LARGE_JSON_BODY_PATHS = new Set([
 export function createOasiosApp(options?: {
   isProd?: boolean;
   distDir?: string;
+  bindHost?: string;
 }): express.Express {
   const app = express();
   const defaultJsonParser = express.json({ limit: "2mb" });
@@ -268,6 +355,7 @@ export function createOasiosApp(options?: {
     return defaultJsonParser(req, res, next);
   });
   app.use("/api", enforceAllowedHost);
+  app.use("/api", createExternalApiTokenGuard({ bindHost: options?.bindHost }));
   app.use(enforceSameOriginForMutations);
 
   app.use("/api", createApiRouter());
@@ -368,7 +456,18 @@ export function startServer(): void {
   const port = resolvePort();
   const host = resolveHost();
   const isProd = process.env.NODE_ENV === "production";
-  const app = createOasiosApp({ isProd });
+  if (
+    !isLoopbackBindHost(host) &&
+    !process.env.OASIOS_API_TOKEN?.trim() &&
+    !isManagedProxyEnv(process.env)
+  ) {
+    console.error(
+      `\n[OASIOS] Refusing to bind externally (${host}) without OASIOS_API_TOKEN.\n` +
+        `Set OASIOS_API_TOKEN in your environment (or .env), or bind to 127.0.0.1.\n`
+    );
+    process.exit(1);
+  }
+  const app = createOasiosApp({ isProd, bindHost: host });
 
   const server = app.listen(port, host, () => {
     console.log(

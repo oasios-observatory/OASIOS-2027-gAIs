@@ -92,6 +92,69 @@ test("polarity extraction records directional annotations, mitigation awareness,
   assert.ok(neutralSig.direction_profile.rationale.length > 5);
 });
 
+test("polarity extraction skips negated and rejected cues without flipping direction", () => {
+  const cases = [
+    {
+      title: "No breakthrough in recursive self-improvement",
+      content:
+        "Researchers found no evidence of autonomous scaling or acceleration in the AI model.",
+    },
+    {
+      title: "Proposal for AI moratorium rejected",
+      content:
+        "Lawmakers rejected the treaty and failed to pass a binding arms-control moratorium.",
+    },
+    {
+      title: "No deceptive alignment detected",
+      content:
+        "Red-team audits found no reward hacking, no deception, and no loss of control in the AI system.",
+    },
+    {
+      title: "AI interpretability claims disproven",
+      content:
+        "Independent audit failed to confirm mechanistic interpretability or formal verification gains.",
+    },
+  ];
+
+  for (const sample of cases) {
+    const sig = processRawSignal({
+      title: sample.title,
+      content: sample.content,
+      source_name: "alignment_forum",
+    });
+    assert.ok(sig.direction_profile, `Missing direction_profile for: ${sample.title}`);
+    assert.equal(
+      sig.direction_profile.overall_polarity,
+      "neutral",
+      `Expected neutral polarity for "${sample.title}", got ${sig.direction_profile.overall_polarity}`,
+    );
+    for (const dim of Object.values(sig.direction_profile.dimensions)) {
+      assert.equal(
+        dim.direction,
+        "neutral",
+        `Expected ${dim.dimension} to be neutral for "${sample.title}", got ${dim.direction}`,
+      );
+    }
+  }
+
+  // Negation must not leak across a contrast conjunction into an affirmed cue
+  const contrastSig = processRawSignal({
+    title: "AI evaluation update",
+    content:
+      "Auditors found no deceptive alignment, but documented formal verification and constitutional oversight.",
+    source_name: "alignment_forum",
+  });
+  assert.equal(
+    contrastSig.direction_profile?.dimensions.alignment_maturity?.direction,
+    "positive",
+  );
+  // Negated "deceptive alignment" must not raise deception_risk (constitutional oversight lowers it)
+  assert.notEqual(
+    contrastSig.direction_profile?.dimensions.deception_risk?.direction,
+    "positive",
+  );
+});
+
 test("polarity-skewed signal batches shift parameters in the intended direction without cross-category cancellation", () => {
   const prior = createBaseParameters();
 

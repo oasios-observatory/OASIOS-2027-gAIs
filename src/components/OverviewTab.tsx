@@ -5,7 +5,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
-  Compass,
   Database,
   FlaskConical,
   HardDrive,
@@ -19,7 +18,8 @@ import {
   BookOpen,
 } from "lucide-react";
 import { routeHref } from "../utils/workflow";
-import { GUIDED_PATHS, type GuidedPathId } from "../utils/guidedPaths";
+import type { GuidedPathId } from "../utils/guidedPaths";
+import { AnalystGuidedWorkbench } from "./AnalystGuidedWorkbench";
 import { methods } from "../utils/trajectoryComparison";
 import { lazy, Suspense } from "react";
 import { ScenarioLandscape } from "./ScenarioLandscape";
@@ -418,39 +418,13 @@ export function OverviewTab({
         </div>
       </section>
 
-      {onStartGuidedPath && (
-        <section className="obs-card obs-card-pad">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-[#102a43]">
-                <Compass size={17} aria-hidden="true" className="text-teal-700" />
-                Optional guided research paths
-              </h3>
-              <p className="mt-0.5 text-xs text-slate-600">
-                Follow step-by-step orientation across existing tools without hiding direct expert access. Navigation never alters saved records.
-              </p>
-            </div>
-          </div>
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {GUIDED_PATHS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => onStartGuidedPath(p.id)}
-                className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-left transition hover:border-teal-500 hover:bg-teal-50/40 cursor-pointer"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#102a43]">{p.title}</span>
-                  <span className="rounded bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                    {p.badge} · {p.steps.length} steps
-                  </span>
-                </div>
-                <p className="mt-1 text-[11px] leading-snug text-slate-600">{p.shortDesc}</p>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+      <AnalystGuidedWorkbench
+        signalCount={signals.length || data?.totals.signals || 0}
+        scenarioCount={scenarios.length || data?.totals.scenarios || 0}
+        experimentCount={experiments.length || data?.totals.experiments || 0}
+        hasAnalysisSuite={hasAnalysisSuite}
+        onStartGuidedPath={onStartGuidedPath}
+      />
 
       <a
         href="#/output/docs?guide=intelligence"

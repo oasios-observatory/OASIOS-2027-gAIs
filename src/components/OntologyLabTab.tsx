@@ -26,6 +26,7 @@ import {
 } from "../utils/ontologyGraph";
 import { routeHref } from "../utils/workflow";
 import { ObsScrollRegion } from "./ui/ObservatoryPrimitives";
+import { EmergenceOntologyV2Panel } from "./EmergenceOntologyV2Panel";
 
 interface OntologyLabTabProps {
   scenarios: ScenarioItem[];
@@ -1584,6 +1585,8 @@ export function OntologyLabTab({ scenarios }: OntologyLabTabProps) {
           )}
         </ObsScrollRegion>
       </div>
+
+      <EmergenceOntologyV2Panel scenarios={scenarios} />
     </div>
   );
 }
