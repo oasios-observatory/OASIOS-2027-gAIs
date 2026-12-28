@@ -901,6 +901,13 @@ export function App() {
                   experiments={experiments}
                   scenarios={scenarios}
                   report={reportData?.diagnostic_gate ?? analysisSuite?.diagnostic_gate}
+                  onGateSaved={(experimentId, nextGate) => {
+                    setExperiments((prev) =>
+                      prev.map((exp) =>
+                        exp.id === experimentId ? { ...exp, diagnostic_gate: nextGate } : exp,
+                      ),
+                    );
+                  }}
                 />
               </Suspense>
             </ModuleErrorBoundary>

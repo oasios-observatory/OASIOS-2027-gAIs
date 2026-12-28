@@ -4,6 +4,10 @@ import { EPISTEMIC_LEGEND_TEXT } from "./epistemicInterpretation";
 import {drawAudience,type ResearchData} from "./pdfSections/audience.ts";
 import {getParameterLabel,parameterMeta,formatParameterValue} from "./parameterLabels.ts";
 import {resolveEffectiveSections,titles} from "./reportPresets.ts";
+import {
+  FICTIONAL_REPORT_NAMES_LABEL,
+  applyFictionalNamesToScenarios,
+} from "./reportFictionalNames.ts";
 import { jsPDF } from "jspdf";
 import type {
   CustomPhaseSpaceConfig,
@@ -2807,7 +2811,11 @@ export function generateOasiosPdfReport(input: {
   logoDataUrl?: string | null;
 }): { filename: string; pageCount: number } {
   const config={...resolveEffectiveSections(input.config.reportMode),...input.config};
-  const { data, filteredScenarios, exemplarScenarios, explanations, logoDataUrl } = input;
+  const { data, filteredScenarios, explanations, logoDataUrl } = input;
+  const exemplarScenarios = applyFictionalNamesToScenarios(
+    input.exemplarScenarios,
+    Boolean(config.useFictionalReportNames)
+  );
   const c = createCursor();
   const { doc, margin, contentWidth } = c;
 
@@ -2991,6 +2999,9 @@ export function generateOasiosPdfReport(input: {
     ]);
 
     drawExplanationBox(c,"Readiness gate",data.diagnostic_gate?.publication_state.toUpperCase()??"Assessment unavailable");
+    if (config.useFictionalReportNames) {
+      drawExplanationBox(c, "Fictional Names Disclosure", FICTIONAL_REPORT_NAMES_LABEL);
+    }
     drawExplanationBox(c, "Executive Synthesis", explanations.executiveSynthesis);
     drawExplanationBox(c, "Epistemic legend", RESEARCH_LEGEND + "\n\n" + EPISTEMIC_LEGEND_TEXT);
     drawExplanationBox(
@@ -3072,6 +3083,9 @@ export function generateOasiosPdfReport(input: {
   }
 
   drawExplanationBox(c, "Epistemic legend", RESEARCH_LEGEND + "\n\n" + EPISTEMIC_LEGEND_TEXT);
+  if (config.useFictionalReportNames) {
+    drawExplanationBox(c, "Fictional Names Disclosure", FICTIONAL_REPORT_NAMES_LABEL);
+  }
 
   // 01. Executive Summary & Cross-Method Trade-Off Callout
   if (config.includeExecutiveSummary) {
@@ -3674,6 +3688,9 @@ export function generateOasiosPdfReport(input: {
       `Structured Scenario Briefings (${phasedBriefings.length} Curated Exemplars: Foundations -> Scaling -> Pivot -> Emergence -> Equilibrium)`,
       62
     );
+    if (config.useFictionalReportNames) {
+      drawExplanationBox(c, "Fictional Names Disclosure", FICTIONAL_REPORT_NAMES_LABEL);
+    }
 
     phasedBriefings.forEach((briefing, idx) => {
       drawScenarioBriefingCard(c, briefing, idx, config.includeScenarioParameters);

@@ -24,11 +24,13 @@
         }
     },
     "diagnostic_gates": {
-        "_note": "Initial automated diagnostic gate thresholds for batch & report clearance; subject to human review.",
+        "_note": "Automated diagnostic gate thresholds for batch & report clearance; subject to human review. semantic_warnings_per_scenario_block_threshold set to 0.10 (note: on small batches n<10, a single non-entity warning blocks).",
         "evidence_min_n_eff": 3.0,
         "top1_provenance_capture_max_pct": 35,
         "max_semantic_warnings_validated": 0,
         "semantic_warnings_block_threshold": 12,
+        "semantic_warnings_per_scenario_advisory_threshold": 0,
+        "semantic_warnings_per_scenario_block_threshold": 0.1,
         "max_boilerplate_rate_pct": 10,
         "max_unverified_source_share_pct": 25,
         "max_single_source_share_pct": 30,

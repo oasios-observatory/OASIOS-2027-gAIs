@@ -95,6 +95,8 @@ export function ScenariosTab({
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [detail, setDetail] = useState<ScenarioDetailResponse | null>(null);
   const [auditMessage, setAuditMessage] = useState<string | null>(null);
+  const [entityRepairBusy, setEntityRepairBusy] = useState(false);
+  const [entityRepairMessage, setEntityRepairMessage] = useState<string | null>(null);
   const [branchingKey, setBranchingKey] = useState<string | null>(null);
   const [branchError, setBranchError] = useState<string | null>(null);
   const [trajectoryFallback, setTrajectoryFallback] = useState<{
@@ -224,6 +226,7 @@ export function ScenariosTab({
       return;
     }
     setAuditMessage(null);
+    setEntityRepairMessage(null);
 
     const localScenario = scenarios.find((s) => s.id === activeId);
     if (user && localScenario) {
@@ -307,6 +310,55 @@ export function ScenariosTab({
     setAuditMessage(
       `Re-audit completed: ${data.passed ? "PASSED" : "FAILED"} (${data.termination_reason}, repairs=${data.repairs_applied})`
     );
+  }
+
+  async function handleRepairEntityNames() {
+    if (!activeId || !detail || entityRepairBusy) return;
+    setEntityRepairBusy(true);
+    setEntityRepairMessage(null);
+    try {
+      const res = await fetch(
+        `/api/scenarios/${encodeURIComponent(activeId)}/repair-entity-names`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        },
+      );
+      const data = (await res.json().catch(() => null)) as {
+        repaired?: boolean;
+        scenario?: { id: string; title: string } | null;
+        repair_log?: {
+          replacements?: Array<{ old_name: string; new_role: string; fields_changed: string[] }>;
+          rejected_reasons?: string[];
+        };
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setEntityRepairMessage(data?.error ?? "Unable to repair invented entity names.");
+        return;
+      }
+      if (!data?.repaired) {
+        const reasons = data?.repair_log?.rejected_reasons ?? [];
+        setEntityRepairMessage(
+          reasons.length > 0
+            ? `Original kept unchanged: ${reasons.join(" ")}`
+            : "No undeclared invented entity names required repair.",
+        );
+        return;
+      }
+      const summary = (data.repair_log?.replacements ?? [])
+        .map((r) => `"${r.old_name}" → "${r.new_role}" (${r.fields_changed.join(", ")})`)
+        .join("; ");
+      setEntityRepairMessage(
+        `Saved new repaired version (original kept unchanged): ${summary || data.scenario?.title || "new version created"}.`,
+      );
+      onRefresh?.();
+    } catch {
+      setEntityRepairMessage("Failed to reach entity repair endpoint.");
+    } finally {
+      setEntityRepairBusy(false);
+    }
   }
 
   async function handleBranchWildcard(
@@ -738,6 +790,14 @@ export function ScenariosTab({
                   <FileSearch className="h-3.5 w-3.5" />
                   Re-Audit Rules
                 </button>
+                <button
+                  type="button"
+                  disabled={entityRepairBusy}
+                  onClick={() => void handleRepairEntityNames()}
+                  className="inline-flex items-center gap-1.5 rounded border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                >
+                  {entityRepairBusy ? "Repairing…" : "Repair invented names"}
+                </button>
               </div>
 
               <div className="mt-4 space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
@@ -775,6 +835,29 @@ export function ScenariosTab({
               {auditMessage && (
                 <div className="mt-3 rounded border border-teal-200 bg-teal-50 px-3 py-2 text-xs text-teal-900">
                   {auditMessage}
+                </div>
+              )}
+              {entityRepairMessage && (
+                <div className="mt-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                  {entityRepairMessage}
+                </div>
+              )}
+              {(detail.scenario.assembled_data.validation?.entity_name_repaired ||
+                detail.scenario.assembled_data.provenance?.entity_name_repair?.accepted) && (
+                <div className="mt-3 rounded border border-amber-300 bg-amber-50/80 px-3 py-2 text-xs text-amber-950">
+                  <strong>Entity-name repaired version</strong>
+                  {detail.scenario.assembled_data.provenance?.entity_name_repair?.version_number
+                    ? ` (v${detail.scenario.assembled_data.provenance.entity_name_repair.version_number})`
+                    : ""}
+                  {" — "}counted apart from unmodified originals.{" "}
+                  {(
+                    detail.scenario.assembled_data.provenance?.entity_name_repair?.replacements ?? []
+                  )
+                    .map(
+                      (r) =>
+                        `"${r.old_name}" → "${r.new_role}" (${r.fields_changed.join(", ")})`,
+                    )
+                    .join("; ")}
                 </div>
               )}
 

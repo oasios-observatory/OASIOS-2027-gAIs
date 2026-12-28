@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import type express from "express";
 import { buildAnalysisSuite } from "../analysisEngine.ts";
-import { evaluateDiagnosticGate } from "../diagnosticGate.ts";
+import { appendGateVerdictHistory, evaluateDiagnosticGate } from "../diagnosticGate.ts";
 import {
   resolveExperimentDefaults,
   runEvolutionPipeline,
@@ -494,7 +494,15 @@ export function registerPipelineAndTransferRoutes(
   });
 
   router.post("/pipeline/reassess-batch", (req, res) => {
-    const { experimentId, scenarios, signals, validationRecords, sourceGovernanceOverrides } = req.body ?? {};
+    const {
+      experimentId,
+      scenarios,
+      signals,
+      validationRecords,
+      sourceGovernanceOverrides,
+      save,
+      previousGate,
+    } = req.body ?? {};
     if (!experimentId || !Array.isArray(scenarios) || !scenarios.length ||
         !scenarios.every(s => s?.experiment_id === experimentId && s.id && s.assembled_data?.scenario) ||
         !Array.isArray(signals) || !Array.isArray(validationRecords)) {
@@ -502,12 +510,24 @@ export function registerPipelineAndTransferRoutes(
     }
     try {
       const ids = new Set(scenarios.map(s=>s.id));
+      const shouldSave = save === true;
       const gate = withSourceGovernanceOverrides(sourceGovernanceOverrides, () =>
         evaluateDiagnosticGate({
           scope:"batch", scenarios, signals,
           validationResults:validationRecords.filter(v=>ids.has(v.scenario_id)),
-          persistedForAudit:false
+          persistedForAudit:shouldSave
         }));
+      if (shouldSave) {
+        const saved = store.saveReassessedGate(String(experimentId), gate);
+        if (saved) {
+          return res.json(saved);
+        }
+        const fallbackPrevious =
+          previousGate && typeof previousGate === "object"
+            ? (previousGate as Parameters<typeof appendGateVerdictHistory>[0])
+            : null;
+        return res.json(appendGateVerdictHistory(fallbackPrevious, gate));
+      }
       return res.json(gate);
     } catch {
       return res.status(400).json({error:"Could not evaluate this historical batch."});

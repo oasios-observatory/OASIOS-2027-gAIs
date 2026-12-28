@@ -181,17 +181,15 @@ test("synthetic near-replicate batch is automatically blocked with machine-reada
   assert.equal(gate.metrics.boilerplate_rate_pct, 100);
 
   const codes = new Set(gate.blocking_reasons.map((r) => r.code));
-  const flagCodes = new Set(gate.flag_reasons.map((r) => r.code));
   assert.ok(codes.has("EVIDENCE_COHORT_LOW_N_EFF"));
   assert.ok(codes.has("TOP1_PROVENANCE_CAPTURE_EXCEEDED"));
-  assert.ok(!codes.has("SEMANTIC_WARNINGS_ON_VALIDATED_EXCEEDED"));
-  assert.ok(flagCodes.has("SEMANTIC_WARNINGS_ON_VALIDATED_ADVISORY"));
+  assert.ok(codes.has("SEMANTIC_WARNINGS_ON_VALIDATED_EXCEEDED"));
   assert.ok(codes.has("BOILERPLATE_RATE_EXCEEDED"));
   assert.equal(gate.resample_recommended, true);
   assert.equal(gate.can_resample, true);
 });
 
-test("semantic warnings > 12 block the batch with SEMANTIC_WARNINGS_ON_VALIDATED_EXCEEDED", () => {
+test("entity warnings never block; non-entity semantic warning rate > threshold blocks the batch", () => {
   const baseParams = createBaseParameters();
   const payload = synthesizeScenarioPayload(baseParams, "ps-sw-block", "speculative", 910);
   const scenario: ScenarioRecord = {
@@ -221,37 +219,67 @@ test("semantic warnings > 12 block the batch with SEMANTIC_WARNINGS_ON_VALIDATED
     validated_at: new Date().toISOString(),
   };
 
-  const warnings = Array.from({ length: 13 }, (_, idx) => ({
+  const entityOnlyWarnings = Array.from({ length: 13 }, (_, idx) => ({
     code: "INVENTED_ENTITY_NAME",
-    message: `Warning ${idx + 1}`,
+    message: `Entity warning ${idx + 1}`,
     path: "narrative_arcs.catalyst",
     severity: "warning" as const,
   }));
-  const validationResults: ValidationRecord[] = [
-    {
-      id: "vr-sw-block-1",
-      scenario_id: scenario.id,
-      validation_stage: "semantic",
-      validator_name: "SemanticValidator",
-      passed: true,
-      errors: [],
-      warnings,
-      correction_iteration: 0,
-      execution_metadata: {},
-      created_at: new Date().toISOString(),
-    },
-  ];
-
-  const gate = evaluateDiagnosticGate({
+  const entityGate = evaluateDiagnosticGate({
     scope: "batch",
     scenarios: [scenario],
-    validationResults,
+    validationResults: [
+      {
+        id: "vr-sw-ent-1",
+        scenario_id: scenario.id,
+        validation_stage: "semantic",
+        validator_name: "SemanticValidator",
+        passed: true,
+        errors: [],
+        warnings: entityOnlyWarnings,
+        correction_iteration: 0,
+        execution_metadata: {},
+        created_at: new Date().toISOString(),
+      },
+    ],
+    persistedForAudit: true,
+  });
+  assert.equal(entityGate.publication_state, "cleared");
+  assert.equal(entityGate.metrics.entity_warnings_on_validated, 13);
+  assert.equal(entityGate.metrics.semantic_warnings_on_validated, 0);
+  assert.equal(entityGate.semantic_warning_details?.length, 13);
+
+  const nonEntityGate = evaluateDiagnosticGate({
+    scope: "batch",
+    scenarios: [scenario],
+    validationResults: [
+      {
+        id: "vr-sw-block-1",
+        scenario_id: scenario.id,
+        validation_stage: "semantic",
+        validator_name: "SemanticValidator",
+        passed: true,
+        errors: [],
+        warnings: [
+          {
+            code: "TEXT_PARAMETER_CONFLICT",
+            message: "Conflict warning",
+            path: "narrative_arcs.catalyst",
+            severity: "warning" as const,
+          },
+        ],
+        correction_iteration: 0,
+        execution_metadata: {},
+        created_at: new Date().toISOString(),
+      },
+    ],
     persistedForAudit: true,
   });
 
-  assert.equal(gate.publication_state, "blocked");
-  assert.equal(gate.metrics.semantic_warnings_on_validated, 13);
-  const blockCodes = new Set(gate.blocking_reasons.map((r) => r.code));
+  assert.equal(nonEntityGate.publication_state, "blocked");
+  assert.equal(nonEntityGate.metrics.semantic_warnings_on_validated, 1);
+  assert.equal(nonEntityGate.metrics.semantic_warnings_per_scenario, 1);
+  const blockCodes = new Set(nonEntityGate.blocking_reasons.map((r) => r.code));
   assert.ok(blockCodes.has("SEMANTIC_WARNINGS_ON_VALIDATED_EXCEEDED"));
 });
 

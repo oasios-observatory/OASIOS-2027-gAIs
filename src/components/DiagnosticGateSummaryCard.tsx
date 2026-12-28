@@ -93,10 +93,19 @@ export function DiagnosticGateSummaryCard({
         </div>
         <div className="rounded border border-slate-200 bg-white/90 px-3 py-2">
           <div className="font-sans text-[10px] font-medium text-slate-500">
-            Sem. Warn (adv &gt; {gate.thresholds.max_semantic_warnings_validated}, block &gt; {gate.thresholds.semantic_warnings_block_threshold ?? 12})
+            Sem. Warn Rate (block &gt;{" "}
+            {(gate.thresholds.semantic_warnings_per_scenario_block_threshold ?? 0.1).toFixed(2)}
+            /sc)
           </div>
           <div className="mt-0.5 font-bold text-slate-900 tabular-nums">
-            {gate.metrics.semantic_warnings_on_validated}
+            {gate.metrics.semantic_warnings_per_scenario != null
+              ? `${gate.metrics.semantic_warnings_per_scenario.toFixed(2)}/sc`
+              : gate.metrics.semantic_warnings_on_validated}
+            {(gate.metrics.entity_warnings_on_validated ?? 0) > 0 && (
+              <span className="ml-1 font-sans text-[10px] font-normal text-slate-500">
+                (+{gate.metrics.entity_warnings_on_validated} entity info)
+              </span>
+            )}
           </div>
         </div>
         <div className="rounded border border-slate-200 bg-white/90 px-3 py-2">

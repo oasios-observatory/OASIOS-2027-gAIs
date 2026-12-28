@@ -21,6 +21,11 @@ import {
   toUtcDateKey,
 } from "../utils/periodicBrief";
 import { PeriodicBriefPreview } from "./pdf/PeriodicBriefPreview";
+import {
+  FICTIONAL_REPORT_NAMES_LABEL,
+  FICTIONAL_REPORT_ROLE_ENTRIES,
+  applyFictionalNamesToScenarios,
+} from "../utils/reportFictionalNames";
 import {flushArtifacts,readArtifact} from "../utils/artifacts";
 import {readDiscoveryDigest} from "../services/discoveryStorage";
 import {go,useRoute} from "../utils/workflow";
@@ -117,7 +122,7 @@ export function PdfReportTab({
   useEffect(()=>{
    if(mode && Object.hasOwn(titles,mode)){
     const key=mode as ReportMode;
-    setConfig(prev=>prev.reportMode===key?prev:{...prev,...resolveReportPreset(key),title:"OASIOS | "+titles[key],subtitle:key==="deep_dive"?"Full analytical archive":key==="weekly_brief"?"7-day operational intelligence brief":key==="monthly_brief"?"30-day strategic synthesis brief":"Research and decision support"});
+    setConfig(prev=>prev.reportMode===key?prev:{...prev,...resolveReportPreset(key),useFictionalReportNames:prev.useFictionalReportNames??false,title:"OASIOS | "+titles[key],subtitle:key==="deep_dive"?"Full analytical archive":key==="weekly_brief"?"7-day operational intelligence brief":key==="monthly_brief"?"30-day strategic synthesis brief":"Research and decision support"});
    }
   },[mode]);
 
@@ -192,9 +197,16 @@ export function PdfReportTab({
     return buildObservatoryHealth(data);
   }, [data]);
 
+  const reportExemplarScenarios = useMemo(() => {
+    return applyFictionalNamesToScenarios(
+      exemplarScenarios,
+      Boolean(config.useFictionalReportNames)
+    );
+  }, [exemplarScenarios, config.useFictionalReportNames]);
+
   const phasedBriefings = useMemo(() => {
-    return buildPhasedScenarioBriefings(exemplarScenarios);
-  }, [exemplarScenarios]);
+    return buildPhasedScenarioBriefings(reportExemplarScenarios);
+  }, [reportExemplarScenarios]);
 
   const limitationsGuide = useMemo(() => {
     if (!data) return null;
@@ -263,7 +275,10 @@ export function PdfReportTab({
       data,
       signals,
       experiments,
-      scenarios: scenarios ?? data.scenarios,
+      scenarios: applyFictionalNamesToScenarios(
+        scenarios ?? data.scenarios,
+        Boolean(config.useFictionalReportNames)
+      ),
       feeds,
       hasDiscoverySnapshot: hasDiscoveryDigest,
     });
@@ -271,6 +286,7 @@ export function PdfReportTab({
     data,
     config.reportMode,
     config.periodEndDate,
+    config.useFictionalReportNames,
     signals,
     experiments,
     scenarios,
@@ -301,7 +317,7 @@ export function PdfReportTab({
       await flushArtifacts();
       const canonical=config.includeControlledStressTests?await fetch("/api/reports/canonical-presets/latest").then(r=>r.ok?r.json():undefined).catch(()=>undefined):undefined;
       const discoveryDigest=discoveryScope?((await readDiscoveryDigest<NonNullable<ResearchData["discovery"]>>(discoveryScope))??undefined):undefined;
-      const briefForPdf=isPeriodicBriefMode(config.reportMode)?buildPeriodicBrief({mode:config.reportMode,endDate:config.periodEndDate,data,signals,experiments,scenarios:scenarios??data.scenarios,feeds,hasDiscoverySnapshot:Boolean(discoveryDigest)}):undefined;
+      const briefForPdf=isPeriodicBriefMode(config.reportMode)?buildPeriodicBrief({mode:config.reportMode,endDate:config.periodEndDate,data,signals,experiments,scenarios:applyFictionalNamesToScenarios(scenarios??data.scenarios,Boolean(config.useFictionalReportNames)),feeds,hasDiscoverySnapshot:Boolean(discoveryDigest)}):undefined;
       const research:ResearchData={discovery:discoveryDigest,canonical,experiments,feeds,signals,brief:briefForPdf,scenarios,ladder:readArtifact("ladder"),signalImpact:readArtifact("signalImpact"),paired:readArtifact("paired"),composition:readArtifact("topology"),controlled:readArtifact("controlled"),interpolation:readArtifact("interpolation"),simulation:readArtifact("simulation")};
       const sweep=research.simulation?.data.report_summary;
       const simulation_lab_summary=sweep&&(!data.simulation_lab_summary||sweep.saved_at>data.simulation_lab_summary.saved_at)?sweep:data.simulation_lab_summary;
@@ -311,7 +327,7 @@ export function PdfReportTab({
         data:{...data,simulation_lab_summary},
         config: { ...config, customPhaseSpace: activeCustomPhaseSpace },
         filteredScenarios,
-        exemplarScenarios,
+        exemplarScenarios: reportExemplarScenarios,
         explanations,
         logoDataUrl,
       });
@@ -328,6 +344,9 @@ export function PdfReportTab({
     const bundle = {
       oasios_metadata: buildStandardReportMetadata(),
       report_config: { ...config, customPhaseSpace: activeCustomPhaseSpace },
+      fictional_names_disclosure: config.useFictionalReportNames
+        ? FICTIONAL_REPORT_NAMES_LABEL
+        : null,
       custom_phase_space: activeCustomPhaseSpace.includeInReport
         ? {
             config: activeCustomPhaseSpace,
@@ -787,6 +806,51 @@ export function PdfReportTab({
                 </span>
               </span>
             </label>
+
+            <div className="rounded border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-800">
+              <label className="flex cursor-pointer items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={Boolean(config.useFictionalReportNames)}
+                  onChange={(e) =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      useFictionalReportNames: e.target.checked,
+                    }))
+                  }
+                  className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                />
+                <span>
+                  <span className="font-medium text-slate-900">
+                    Use fictional organization names (report only)
+                  </span>
+                  <span className="block text-[11px] leading-snug text-slate-600">
+                    Maps descriptive roles to fixed fictional names in report output only. Stored text, validation, and comparisons stay unchanged.
+                  </span>
+                </span>
+              </label>
+              {config.useFictionalReportNames && (
+                <div className="mt-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-900">
+                  Label added: {FICTIONAL_REPORT_NAMES_LABEL}
+                </div>
+              )}
+              <details className="mt-1.5 text-[11px] text-slate-600">
+                <summary className="cursor-pointer font-medium text-slate-700 hover:text-slate-900">
+                  View role-to-name formula ({FICTIONAL_REPORT_ROLE_ENTRIES.length})
+                </summary>
+                <p className="mt-1 text-[10px] leading-snug text-slate-500">
+                  Name = abbreviation + (scenario start year - 12) + organization type. Uses trajectory start year when present, otherwise creation year.
+                </p>
+                <dl className="mt-1.5 max-h-40 space-y-1 overflow-y-auto rounded border border-slate-200 bg-white p-2 font-mono text-[10px]">
+                  {FICTIONAL_REPORT_ROLE_ENTRIES.map(({ role, formula }) => (
+                    <div key={role} className="flex justify-between gap-2">
+                      <dt className="text-slate-500">{role}</dt>
+                      <dd className="text-right text-slate-900">{formula}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+            </div>
           </div>
 
           <div className="mt-5 space-y-2 border-t border-slate-100 pt-4">
@@ -954,6 +1018,11 @@ export function PdfReportTab({
           {config.includeControlledStressTests&&<p>Non-empirical counterfactuals, excluded from pooled stats.</p>}
           {config.includeCollisionDiagnostics&&<p>Publication gate · {data.diagnostic_gate?.publication_state??"Unavailable"} · {data.diagnostic_gate?.colliding_pairs_total??"Unknown"} pairs</p>}</section>
           <div className="px-5 pb-3"><EpistemicLegend /></div>
+          {config.useFictionalReportNames && (
+            <div className="mx-5 mb-3 rounded border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900">
+              {FICTIONAL_REPORT_NAMES_LABEL}
+            </div>
+          )}
           {periodicBrief ? (
             <PeriodicBriefPreview
               brief={periodicBrief}
@@ -2558,7 +2627,7 @@ export function PdfReportTab({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {exemplarScenarios.map((sc) => (
+                        {reportExemplarScenarios.map((sc) => (
                           <tr key={sc.id} className="hover:bg-slate-50">
                             <td className="px-3 py-2 font-mono text-[11px] font-semibold text-teal-800 whitespace-nowrap">
                               {sc.exemplar_role}
@@ -3006,7 +3075,7 @@ export function PdfReportTab({
             {config.includeTrajectoryAndUncertainty && (
               <TrajectoryUncertaintySection
                 summary={trajectoryUncertaintySummary}
-                exemplarScenarios={exemplarScenarios}
+                exemplarScenarios={reportExemplarScenarios}
               />
             )}
 

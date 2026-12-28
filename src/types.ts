@@ -269,6 +269,24 @@ export interface EvolutionProvenance {
   model_version?: string;
   corpus_sha256?: string;
   counterfactual_branch?: WildcardBranchProvenance;
+  entity_name_repair?: EntityNameRepairLog;
+}
+
+export interface EntityRepairChangeEntry {
+  old_name: string;
+  new_role: string;
+  fields_changed: string[];
+}
+
+export interface EntityNameRepairLog {
+  repaired_at: string;
+  source_scenario_id?: string | null;
+  version_number?: number;
+  method: "llm_reprompt" | "deterministic_role_map" | "hybrid";
+  replacements: EntityRepairChangeEntry[];
+  changed_fields: string[];
+  rejected_reasons: string[];
+  accepted: boolean;
 }
 
 export interface WildcardParameterDelta {
@@ -348,6 +366,7 @@ export interface DiagnosticGateReason {
     | "cohort_n_eff"
     | "top1_provenance_capture_pct"
     | "semantic_warnings_validated"
+    | "semantic_warnings_per_scenario"
     | "unrelated_boilerplate_rate_pct" | "duplicate_pairs" | "boilerplate_rate_pct"
     | "unverified_source_share_pct"
     | "batch_sample_size"
@@ -412,12 +431,28 @@ export interface SemanticWarningDetail {
   correction_iteration: number;
 }
 
+export interface DiagnosticGateVerdictHistoryEntry {
+  publication_state: PublicationState;
+  evaluated_at: string;
+  rule_version: string;
+  similarity_algorithm_version?: string;
+  replaced_at: string;
+  replaced_by_rule_version: string;
+  semantic_warnings_on_validated?: number;
+  entity_warnings_on_validated?: number;
+  semantic_warnings_per_scenario?: number;
+  blocking_codes?: string[];
+  flag_codes?: string[];
+}
+
 export interface DiagnosticGateAssessment {
   colliding_pairs?: CollisionPair[];
   colliding_pairs_total?: number;
   colliding_pairs_truncated?: boolean;
   semantic_warning_details?: SemanticWarningDetail[];
   similarity_algorithm_version?: string;
+  rule_version?: string;
+  verdict_history?: DiagnosticGateVerdictHistoryEntry[];
   lineage_warning?: string;
   recovery_hint?: string;
 
@@ -429,6 +464,8 @@ export interface DiagnosticGateAssessment {
     top1_provenance_capture_max_pct: number;
     max_semantic_warnings_validated: number;
     semantic_warnings_block_threshold?: number;
+    semantic_warnings_per_scenario_advisory_threshold?: number;
+    semantic_warnings_per_scenario_block_threshold?: number;
     max_boilerplate_rate_pct: number;
     max_unverified_source_share_pct?: number;
     max_single_source_share_pct?: number;
@@ -445,6 +482,8 @@ export interface DiagnosticGateAssessment {
     top1_signal_id: string | null;
     top1_signal_title: string | null;
     semantic_warnings_on_validated: number;
+    entity_warnings_on_validated?: number;
+    semantic_warnings_per_scenario?: number;
     boilerplate_scenarios: number;
     boilerplate_rate_pct: number;
     unrelated_boilerplate_rate_pct?: number;
@@ -644,6 +683,8 @@ export interface ScenarioItem {
       repair_sources?: Record<string, "llm_reprompt" | "template_padding">;
       llm_reprompts_applied?: number;
       template_padding_applied?: number;
+      entity_name_repaired?: boolean;
+      entity_name_repair_log?: EntityNameRepairLog;
     };
     provenance?: EvolutionProvenance;
     uncertainty_quantification?: ScenarioUncertaintyQuantification;

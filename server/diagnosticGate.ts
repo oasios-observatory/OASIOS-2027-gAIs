@@ -7,6 +7,7 @@ import type {
   BoilerplatePairBreakdown,
   DiagnosticGateAssessment,
   DiagnosticGateReason,
+  DiagnosticGateVerdictHistoryEntry,
   GenerationMethod,
   ParameterSetSignalLink,
   PublicationState,
@@ -28,11 +29,16 @@ import {
   type FullSpaceParameterProfile,
 } from "../src/utils/gowerDistance.ts";
 
+export const GATE_RULE_VERSION = "gate-rules-v2";
+export const ENTITY_WARNING_CODE = "INVENTED_ENTITY_NAME";
+
 export interface DiagnosticGateConfig {
   evidence_min_n_eff: number;
   top1_provenance_capture_max_pct: number;
   max_semantic_warnings_validated: number;
   semantic_warnings_block_threshold: number;
+  semantic_warnings_per_scenario_advisory_threshold: number;
+  semantic_warnings_per_scenario_block_threshold: number;
   max_boilerplate_rate_pct: number;
   max_unverified_source_share_pct: number;
   max_single_source_share_pct: number;
@@ -46,6 +52,8 @@ const DEFAULT_GATE_CONFIG: DiagnosticGateConfig = {
   top1_provenance_capture_max_pct: 35,
   max_semantic_warnings_validated: 0,
   semantic_warnings_block_threshold: 12,
+  semantic_warnings_per_scenario_advisory_threshold: 0,
+  semantic_warnings_per_scenario_block_threshold: 0.1,
   max_boilerplate_rate_pct: 10,
   max_unverified_source_share_pct: 25,
   max_single_source_share_pct: 30,
@@ -55,7 +63,49 @@ const DEFAULT_GATE_CONFIG: DiagnosticGateConfig = {
 };
 
 const ROUND1 = (n: number) => Math.round(n * 10) / 10;
+const ROUND3 = (n: number) => Math.round(n * 1000) / 1000;
 const DETERMINISTIC_TEMPLATE_MODEL = "oasios-deterministic-template-v2";
+
+export function appendGateVerdictHistory(
+  previous: DiagnosticGateAssessment | null | undefined,
+  next: DiagnosticGateAssessment,
+  replacedAt: string = new Date().toISOString(),
+): DiagnosticGateAssessment {
+  if (!previous) {
+    return {
+      ...next,
+      rule_version: next.rule_version ?? GATE_RULE_VERSION,
+    };
+  }
+  const priorHistory: DiagnosticGateVerdictHistoryEntry[] = Array.isArray(previous.verdict_history)
+    ? [...previous.verdict_history]
+    : [];
+  const nextRuleVersion = next.rule_version ?? GATE_RULE_VERSION;
+  const entry: DiagnosticGateVerdictHistoryEntry = {
+    publication_state: previous.publication_state,
+    evaluated_at: previous.evaluated_at,
+    rule_version: previous.rule_version ?? previous.similarity_algorithm_version ?? "legacy",
+    ...(previous.similarity_algorithm_version
+      ? { similarity_algorithm_version: previous.similarity_algorithm_version }
+      : {}),
+    replaced_at: replacedAt,
+    replaced_by_rule_version: nextRuleVersion,
+    semantic_warnings_on_validated: previous.metrics.semantic_warnings_on_validated,
+    ...(previous.metrics.entity_warnings_on_validated != null
+      ? { entity_warnings_on_validated: previous.metrics.entity_warnings_on_validated }
+      : {}),
+    ...(previous.metrics.semantic_warnings_per_scenario != null
+      ? { semantic_warnings_per_scenario: previous.metrics.semantic_warnings_per_scenario }
+      : {}),
+    blocking_codes: previous.blocking_reasons.map((r) => r.code),
+    flag_codes: previous.flag_reasons.map((r) => r.code),
+  };
+  return {
+    ...next,
+    rule_version: nextRuleVersion,
+    verdict_history: [...priorHistory, entry],
+  };
+}
 
 export function resolveDiagnosticGateConfig(): DiagnosticGateConfig {
   try {
@@ -82,6 +132,16 @@ export function resolveDiagnosticGateConfig(): DiagnosticGateConfig {
           DEFAULT_GATE_CONFIG.semantic_warnings_block_threshold,
           0,
         ),
+      ),
+      semantic_warnings_per_scenario_advisory_threshold: num(
+        g.semantic_warnings_per_scenario_advisory_threshold,
+        DEFAULT_GATE_CONFIG.semantic_warnings_per_scenario_advisory_threshold,
+        0,
+      ),
+      semantic_warnings_per_scenario_block_threshold: num(
+        g.semantic_warnings_per_scenario_block_threshold,
+        DEFAULT_GATE_CONFIG.semantic_warnings_per_scenario_block_threshold,
+        0,
       ),
       max_boilerplate_rate_pct: num(
         g.max_boilerplate_rate_pct,
@@ -346,6 +406,7 @@ export function evaluateDiagnosticGate(input: {
   }
 
   let semanticWarningsOnValidated = 0;
+  let entityWarningsOnValidated = 0;
   let nonSemanticWarningsOnValidated = 0;
   const boilerplateScenarioIds = new Set<string>();
   const validationFlaggedScenarioIds = new Set<string>();
@@ -372,8 +433,12 @@ export function evaluateDiagnosticGate(input: {
 
   for (const vr of latestValidationByScenarioStage.values()) {
     if (vr.validation_stage === "semantic" && validatedSet.has(vr.scenario_id)) {
-      semanticWarningsOnValidated += vr.warnings.length;
       for (const w of vr.warnings) {
+        if (w.code === ENTITY_WARNING_CODE) {
+          entityWarningsOnValidated += 1;
+        } else {
+          semanticWarningsOnValidated += 1;
+        }
         semanticWarningDetails.push({
           scenario_id: vr.scenario_id,
           scenario_title: scenarioTitleById.get(vr.scenario_id) ?? vr.scenario_id,
@@ -679,29 +744,35 @@ export function evaluateDiagnosticGate(input: {
     });
   }
 
-  // 3. Semantic warning count on validated scenarios:
-  //    > semantic_warnings_block_threshold -> BLOCKED
-  //    > max_semantic_warnings_validated (and <= block threshold) -> FLAGGED (advisory)
-  if (semanticWarningsOnValidated > cfg.semantic_warnings_block_threshold) {
+  // 3. Non-entity semantic warning rate on validated scenarios (batch & corpus):
+  //    INVENTED_ENTITY_NAME warnings remain visible in semantic_warning_details and
+  //    metrics.entity_warnings_on_validated, but never count toward blocking or advisory rate.
+  const semanticWarningsPerScenario =
+    validatedScenarios > 0 ? ROUND3(semanticWarningsOnValidated / validatedScenarios) : 0;
+  const entityNote =
+    entityWarningsOnValidated > 0
+      ? ` (${entityWarningsOnValidated} entity-name warning(s) shown separately and excluded from blocking.)`
+      : "";
+  if (semanticWarningsPerScenario > cfg.semantic_warnings_per_scenario_block_threshold) {
     blockingReasons.push({
       code: "SEMANTIC_WARNINGS_ON_VALIDATED_EXCEEDED",
-      metric: "semantic_warnings_validated",
+      metric: "semantic_warnings_per_scenario",
       severity: "blocking",
-      observed: semanticWarningsOnValidated,
-      threshold: cfg.semantic_warnings_block_threshold,
+      observed: semanticWarningsPerScenario,
+      threshold: cfg.semantic_warnings_per_scenario_block_threshold,
       operator: ">",
-      message: `Validated scenarios carry ${semanticWarningsOnValidated} semantic warning(s), exceeding the blocking threshold of ${cfg.semantic_warnings_block_threshold}.`,
+      message: `Validated scenarios carry ${semanticWarningsOnValidated} non-entity semantic warning(s) across ${validatedScenarios} validated scenario(s) (${semanticWarningsPerScenario.toFixed(2)}/scenario), exceeding the blocking rate threshold of ${cfg.semantic_warnings_per_scenario_block_threshold.toFixed(2)}/scenario.${entityNote}`,
     });
-  } else if (semanticWarningsOnValidated > cfg.max_semantic_warnings_validated) {
+  } else if (semanticWarningsPerScenario > cfg.semantic_warnings_per_scenario_advisory_threshold) {
     flagReasons.push({
       code: "SEMANTIC_WARNINGS_ON_VALIDATED_ADVISORY",
-      metric: "semantic_warnings_validated",
+      metric: "semantic_warnings_per_scenario",
       severity: "advisory",
       reason_class: "quality",
-      observed: semanticWarningsOnValidated,
-      threshold: cfg.max_semantic_warnings_validated,
+      observed: semanticWarningsPerScenario,
+      threshold: cfg.semantic_warnings_per_scenario_advisory_threshold,
       operator: ">",
-      message: `Validated scenarios carry ${semanticWarningsOnValidated} soft semantic warning(s) (advisory above ${cfg.max_semantic_warnings_validated}; blocks above ${cfg.semantic_warnings_block_threshold}).`,
+      message: `Validated scenarios carry ${semanticWarningsOnValidated} non-entity semantic warning(s) across ${validatedScenarios} validated scenario(s) (${semanticWarningsPerScenario.toFixed(2)}/scenario; advisory above ${cfg.semantic_warnings_per_scenario_advisory_threshold.toFixed(2)}/scenario, blocks above ${cfg.semantic_warnings_per_scenario_block_threshold.toFixed(2)}/scenario).${entityNote}`,
     });
   }
 
@@ -856,6 +927,10 @@ export function evaluateDiagnosticGate(input: {
       top1_provenance_capture_max_pct: cfg.top1_provenance_capture_max_pct,
       max_semantic_warnings_validated: cfg.max_semantic_warnings_validated,
       semantic_warnings_block_threshold: cfg.semantic_warnings_block_threshold,
+      semantic_warnings_per_scenario_advisory_threshold:
+        cfg.semantic_warnings_per_scenario_advisory_threshold,
+      semantic_warnings_per_scenario_block_threshold:
+        cfg.semantic_warnings_per_scenario_block_threshold,
       max_boilerplate_rate_pct: cfg.max_boilerplate_rate_pct,
       max_unverified_source_share_pct: cfg.max_unverified_source_share_pct,
       max_single_source_share_pct: cfg.max_single_source_share_pct,
@@ -866,6 +941,7 @@ export function evaluateDiagnosticGate(input: {
     colliding_pairs_truncated: totalObservedPairs > pairs.length,
     semantic_warning_details: semanticWarningDetails,
     similarity_algorithm_version: "quantity-jaccard-v2",
+    rule_version: GATE_RULE_VERSION,
     ...(lineage.size
       ? {
           lineage_warning: `Shared sections affect ${lineage.size} related scenarios. Review inherited prose.`,
@@ -887,6 +963,8 @@ export function evaluateDiagnosticGate(input: {
       top1_signal_id: top1SignalId,
       top1_signal_title: top1Title,
       semantic_warnings_on_validated: semanticWarningsOnValidated,
+      entity_warnings_on_validated: entityWarningsOnValidated,
+      semantic_warnings_per_scenario: semanticWarningsPerScenario,
       boilerplate_scenarios: boilerplateScenarios,
       boilerplate_rate_pct: boilerplateRatePct,
       boilerplate_breakdown: boilerplateBreakdown,

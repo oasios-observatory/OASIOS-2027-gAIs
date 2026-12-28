@@ -59,6 +59,7 @@ export function resolveReportPreset(reportMode: ReportMode) {
     includeMultiAsiTopology: all,
     includeCollisionDiagnostics: audit || monthly,
     includePossibilityMap: all,
+    useFictionalReportNames: false,
   };
 }
 export function resolveEffectiveSections(

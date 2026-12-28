@@ -5,6 +5,7 @@ import type {
   ReportConfig,
   ReportDataPayload,
 } from "../../utils/reportAnalytics";
+import { FICTIONAL_REPORT_NAMES_LABEL } from "../../utils/reportFictionalNames";
 
 export function BriefingsAndLimitationsSection({
   config,
@@ -29,6 +30,11 @@ export function BriefingsAndLimitationsSection({
             <h2 className="mt-0.5 text-lg font-semibold text-slate-900">
               Curated Trajectory Briefings ({phasedBriefings.length} Exemplars: Foundations → Scaling → Pivot → Emergence → Equilibrium)
             </h2>
+            {config.useFictionalReportNames && (
+              <p className="mt-1.5 inline-block rounded border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900">
+                {FICTIONAL_REPORT_NAMES_LABEL}
+              </p>
+            )}
           </div>
 
           {phasedBriefings.length === 0 ? (

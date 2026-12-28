@@ -19,12 +19,38 @@ export interface ComparisonExplanation {
   evidenceCountB: number;
   repairCountA: number;
   repairCountB: number;
+  entityNameRepairedA: boolean;
+  entityNameRepairedB: boolean;
+  entityNameRepairedCount: number;
   reconstructedA: boolean;
   reconstructedB: boolean;
   changedInputs: ParameterDiffEntry[];
   unchangedCount: number;
   compatibilityWarnings: string[];
   mixedControlledEmpirical: boolean;
+}
+
+export function isEntityNameRepaired(sc: ScenarioItem): boolean {
+  return Boolean(
+    sc.assembled_data?.validation?.entity_name_repaired ||
+      sc.assembled_data?.provenance?.entity_name_repair?.accepted,
+  );
+}
+
+export function countEntityNameRepairedScenarios(scenarios: ScenarioItem[]): {
+  total: number;
+  repaired: number;
+  unrepaired: number;
+} {
+  let repaired = 0;
+  for (const sc of scenarios) {
+    if (isEntityNameRepaired(sc)) repaired += 1;
+  }
+  return {
+    total: scenarios.length,
+    repaired,
+    unrepaired: scenarios.length - repaired,
+  };
 }
 
 function repairCountOf(sc: ScenarioItem): number {
@@ -52,6 +78,10 @@ export function explainScenarioPair(a: ScenarioItem, b: ScenarioItem): Compariso
 
   const repairCountA = repairCountOf(a);
   const repairCountB = repairCountOf(b);
+
+  const entityNameRepairedA = isEntityNameRepaired(a);
+  const entityNameRepairedB = isEntityNameRepaired(b);
+  const entityNameRepairedCount = (entityNameRepairedA ? 1 : 0) + (entityNameRepairedB ? 1 : 0);
 
   const reconstructedA = Boolean(a.assembled_data?.provenance?.trajectory_reconstructed);
   const reconstructedB = Boolean(b.assembled_data?.provenance?.trajectory_reconstructed);
@@ -118,6 +148,17 @@ export function explainScenarioPair(a: ScenarioItem, b: ScenarioItem): Compariso
       `Automatic invariant repairs applied (A: ${repairCountA}, B: ${repairCountB}). Check actual post-repair inputs below before attributing deltas.`,
     );
   }
+  if (entityNameRepairedCount > 0) {
+    const which =
+      entityNameRepairedA && entityNameRepairedB
+        ? "both A and B"
+        : entityNameRepairedA
+          ? "A"
+          : "B";
+    compatibilityWarnings.push(
+      `Entity-name repair version involved (${which}). Counted apart from unmodified originals.`,
+    );
+  }
   if (reconstructedA || reconstructedB) {
     compatibilityWarnings.push(
       "One or both trajectories were reconstructed rather than stored directly at generation time.",
@@ -137,6 +178,9 @@ export function explainScenarioPair(a: ScenarioItem, b: ScenarioItem): Compariso
     evidenceCountB,
     repairCountA,
     repairCountB,
+    entityNameRepairedA,
+    entityNameRepairedB,
+    entityNameRepairedCount,
     reconstructedA,
     reconstructedB,
     changedInputs,

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { buildBaseAllowedEntitySet, maskAllowedPhrases } from "./entityAllowlist.ts";
 import { mapToScenarioSpecification } from "./parameterEngine.ts";
 import {
   validateParametersDetailed,
@@ -186,26 +187,8 @@ const CONSONANT_SOUND_VOWEL_INITIAL_RE =
   /^(uni|use|user|usu|eu|one|once|ubiqu|uran|utop|ukra)/i;
 
 const MID_SENTENCE_PROPER_NOUN_RE = /([a-z,;]\s+)([A-Z][a-z]{2,})\b/g;
-const ALLOWED_PROPER_NOUNS = new Set([
-  "fortune", "gaussian", "bayesian", "pareto", "nash", "markov", "monte", "carlo",
-  "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
-  "january", "february", "march", "april", "may", "june", "july", "august",
-  "september", "october", "november", "december",
-  "north", "south", "east", "west", "northern", "southern", "eastern", "western",
-  "european", "asian", "african", "american", "chinese", "indian", "pacific",
-  "atlantic", "arctic", "global", "silicon", "valley", "united", "nations", "states",
-  "union", "geneva", "brussels", "washington", "beijing", "tokyo", "london", "paris",
-  "berlin", "new", "york", "treaty", "accord", "council", "commission", "board",
-  "authority", "agency", "institute", "center", "lab", "laboratory", "fund", "bank",
-  "tribunal", "charter", "act", "protocol", "standard", "index", "multi", "asi",
-  "parliamentary", "federal", "national", "sovereign", "economic", "geopolitical",
-  "societal", "alignment", "europe", "asia", "africa", "america", "britain", "japan",
-  "china", "india", "taiwan", "korea", "singapore", "canada", "australia",
-  "the", "and", "for", "with", "from", "into", "strategic", "initiative", "project",
-  "operation", "program", "system", "systems", "network", "networks", "foundation",
-  "alliance", "coalition", "compact", "office", "department", "ministry", "bureau",
-  "sino", "indo", "euro", "pan", "trans",
-]);
+const CAMEL_CASE_ENTITY_RE = /\b([A-Z][a-z]+[A-Z][A-Za-z0-9]*)\b/g;
+const ALLOWED_PROPER_NOUNS = buildBaseAllowedEntitySet();
 
 const STOPWORDS = new Set([
   "the",
@@ -723,21 +706,33 @@ export function runSemanticValidation(
     }
   }
   const flaggedEntities = new Set<string>();
+  const maybeFlagEntity = (candidate: string, fieldPath: string): void => {
+    const lower = candidate.toLowerCase();
+    if (allowedEntities.has(lower) || flaggedEntities.has(lower)) return;
+    flaggedEntities.add(lower);
+    issues.push({
+      code: "INVENTED_ENTITY_NAME",
+      message: `Capitalized entity name '${candidate}' is not present in title, actors, or structured parameters.`,
+      path: fieldPath,
+      severity: "warning",
+    });
+  };
   for (const [fieldPath, text] of texts) {
     if (fieldPath === "title") continue;
+    const maskedText = maskAllowedPhrases(text);
+
+    // 1. Standard capitalized mid-sentence proper nouns (e.g., "Verity", "Chronos")
     MID_SENTENCE_PROPER_NOUN_RE.lastIndex = 0;
     let entityMatch: RegExpExecArray | null;
-    while ((entityMatch = MID_SENTENCE_PROPER_NOUN_RE.exec(text)) !== null) {
-      const candidate = entityMatch[2];
-      const lower = candidate.toLowerCase();
-      if (allowedEntities.has(lower) || flaggedEntities.has(lower)) continue;
-      flaggedEntities.add(lower);
-      issues.push({
-        code: "INVENTED_ENTITY_NAME",
-        message: `Capitalized entity name '${candidate}' is not present in title, actors, or structured parameters.`,
-        path: fieldPath,
-        severity: "warning",
-      });
+    while ((entityMatch = MID_SENTENCE_PROPER_NOUN_RE.exec(maskedText)) !== null) {
+      maybeFlagEntity(entityMatch[2], fieldPath);
+    }
+
+    // 2. CamelCase entity names anywhere in the text (e.g., "GlobalSynapse", "NeuroGrid")
+    CAMEL_CASE_ENTITY_RE.lastIndex = 0;
+    let camelMatch: RegExpExecArray | null;
+    while ((camelMatch = CAMEL_CASE_ENTITY_RE.exec(maskedText)) !== null) {
+      maybeFlagEntity(camelMatch[1], fieldPath);
     }
   }
 

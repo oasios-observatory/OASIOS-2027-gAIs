@@ -417,6 +417,11 @@ export default function TrajectoryComparison({
                   <div className="mt-0.5 font-semibold text-[#102a43] tabular-nums">
                     A: {explanation.repairCountA} · B: {explanation.repairCountB}
                   </div>
+                  {explanation.entityNameRepairedCount > 0 && (
+                    <div className="mt-0.5 text-[10px] font-medium text-amber-800">
+                      Entity-name repaired: {explanation.entityNameRepairedCount}/2
+                    </div>
+                  )}
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
                   <div className="text-[10.5px] font-medium text-slate-500 uppercase">Evidence coverage</div>

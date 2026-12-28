@@ -434,6 +434,32 @@ export function registerExperimentsAndScenariosRoutes(
     }
   });
 
+  router.post("/scenarios/:id/repair-entity-names", async (req, res) => {
+    const body = (req.body ?? {}) as {
+      role_overrides?: Record<string, string>;
+      target_names?: string[];
+    };
+    try {
+      const result = await store.repairScenarioEntityNames(req.params.id, {
+        roleOverrides:
+          body.role_overrides && typeof body.role_overrides === "object"
+            ? body.role_overrides
+            : undefined,
+        targetNames: Array.isArray(body.target_names)
+          ? body.target_names.filter((n): n is string => typeof n === "string")
+          : undefined,
+      });
+      return res.status(result.repaired ? 201 : 200).json(result);
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Failed to repair invented entity names.";
+      const code = /not found/i.test(msg) ? 404 : 400;
+      return res.status(code).json({ error: msg });
+    }
+  });
+
   router.post("/scenarios/validate", (req, res) => {
     const body = req.body as {
       payload?: ScenarioPayload;

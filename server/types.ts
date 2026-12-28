@@ -462,6 +462,7 @@ export interface DiagnosticGateReason {
     | "cohort_n_eff"
     | "top1_provenance_capture_pct"
     | "semantic_warnings_validated"
+    | "semantic_warnings_per_scenario"
     | "unrelated_boilerplate_rate_pct" | "duplicate_pairs" | "boilerplate_rate_pct"
     | "unverified_source_share_pct"
     | "batch_sample_size"
@@ -526,12 +527,28 @@ export interface SemanticWarningDetail {
   correction_iteration: number;
 }
 
+export interface DiagnosticGateVerdictHistoryEntry {
+  publication_state: PublicationState;
+  evaluated_at: string;
+  rule_version: string;
+  similarity_algorithm_version?: string;
+  replaced_at: string;
+  replaced_by_rule_version: string;
+  semantic_warnings_on_validated?: number;
+  entity_warnings_on_validated?: number;
+  semantic_warnings_per_scenario?: number;
+  blocking_codes?: string[];
+  flag_codes?: string[];
+}
+
 export interface DiagnosticGateAssessment {
   colliding_pairs?: CollisionPair[];
   colliding_pairs_total?: number;
   colliding_pairs_truncated?: boolean;
   semantic_warning_details?: SemanticWarningDetail[];
   similarity_algorithm_version?: string;
+  rule_version?: string;
+  verdict_history?: DiagnosticGateVerdictHistoryEntry[];
   lineage_warning?: string;
   recovery_hint?: string;
 
@@ -543,6 +560,8 @@ export interface DiagnosticGateAssessment {
     top1_provenance_capture_max_pct: number;
     max_semantic_warnings_validated: number;
     semantic_warnings_block_threshold?: number;
+    semantic_warnings_per_scenario_advisory_threshold?: number;
+    semantic_warnings_per_scenario_block_threshold?: number;
     max_boilerplate_rate_pct: number;
     max_unverified_source_share_pct?: number;
     max_single_source_share_pct?: number;
@@ -559,6 +578,8 @@ export interface DiagnosticGateAssessment {
     top1_signal_id: string | null;
     top1_signal_title: string | null;
     semantic_warnings_on_validated: number;
+    entity_warnings_on_validated?: number;
+    semantic_warnings_per_scenario?: number;
     boilerplate_scenarios: number;
     boilerplate_rate_pct: number;
     unrelated_boilerplate_rate_pct?: number;

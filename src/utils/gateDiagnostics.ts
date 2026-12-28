@@ -75,9 +75,9 @@ const VALIDATION_GUIDANCE: Record<string, IssueGuidance> = {
     howToFix: "Rerun with a stronger/more specific model or deterministic fallback, and inspect the prompt context if using Ollama.",
   },
   INVENTED_ENTITY_NAME: {
-    label: "Invented entity or institution",
-    whatItMeans: "The narrative mentions a fabricated named organization, person, or project instead of generic institutional phrasing.",
-    howToFix: "Regenerate with Ollama using a stricter/lower temperature or switch to the deterministic template to remove hallucinated names.",
+    label: "Invented entity or institution (non-blocking)",
+    whatItMeans: "The narrative mentions a possible fabricated proper noun instead of a descriptive institutional role. Shown for review only—does not count toward gate blocking.",
+    howToFix: "Replace the name with a descriptive role (e.g., 'the grid operator') or regenerate if you want strictly generic institutional wording.",
   },
   BATCH_BOILERPLATE_DUPLICATE: {
     label: "Repeated prose inside batch",
@@ -193,10 +193,10 @@ export function getValidationIssueGuidance(code: string): IssueGuidance {
 
 const GATE_REASON_GUIDES: Record<string, GateReasonGuide> = {
   SEMANTIC_WARNINGS_ON_VALIDATED_EXCEEDED: {
-    title: "Semantic warnings found on validated scenarios",
-    whyItMatters: "The publication gate allows 0 unresolved semantic warnings on validated scenarios so contradictory or glitched prose is not silently published.",
+    title: "Non-entity semantic warning rate exceeded",
+    whyItMatters: "The publication gate caps non-entity semantic warnings per validated scenario so contradictory or glitched prose is caught proportionally across small batches and large corpora. Entity-name warnings stay visible but never block.",
     steps: [
-      "Check the culprit list below for scenarios tagged with semantic warnings (marked BLOCKING).",
+      "Check the culprit list below for scenarios tagged with non-entity semantic warnings (marked BLOCKING).",
       "Expand each culprit to see the exact warning code, field path, raw message, and fix tip.",
       "Open the scenario in Scenarios to inspect its full text and repair history.",
       "To clear the batch: delete/archive the offending run or rerun a new experiment with a different seed (or adjust Ollama model/temperature).",
@@ -433,11 +433,15 @@ export function buildScenarioDiagnostics(input: {
     gate?.blocking_reasons.some((r) => r.code === "TOP1_PROVENANCE_CAPTURE_EXCEEDED") ?? false;
   const boilerplateExceeded =
     gate?.blocking_reasons.some((r) => r.code === "BOILERPLATE_RATE_EXCEEDED") ?? false;
+  const semBlockRate = gate?.thresholds.semantic_warnings_per_scenario_block_threshold;
+  const semRate = gate?.metrics.semantic_warnings_per_scenario;
   const semBlockLimit = gate?.thresholds.semantic_warnings_block_threshold ?? 12;
   const totalSemWarnings = gate?.metrics.semantic_warnings_on_validated ?? 0;
   const semExceeded =
     gate?.blocking_reasons.some((r) => r.code === "SEMANTIC_WARNINGS_ON_VALIDATED_EXCEEDED") ??
-    totalSemWarnings > semBlockLimit;
+    (semBlockRate != null && semRate != null
+      ? semRate > semBlockRate
+      : totalSemWarnings > semBlockLimit);
 
   const rows: ScenarioDiagnosticRow[] = scoped.map((sc) => {
     const scPairs = pairs.filter((p) => p.scenario_a_id === sc.id || p.scenario_b_id === sc.id);
@@ -451,6 +455,8 @@ export function buildScenarioDiagnostics(input: {
     );
 
     const semanticWarnings = sc.status === "validated" ? (semBySc.get(sc.id) ?? []) : [];
+    const entityWarnings = semanticWarnings.filter((w) => w.code === "INVENTED_ENTITY_NAME");
+    const nonEntitySemanticWarnings = semanticWarnings.filter((w) => w.code !== "INVENTED_ENTITY_NAME");
     const rejectedSemWarnings = sc.status !== "validated" ? (semBySc.get(sc.id) ?? []) : [];
     const otherWarnings = otherWarnBySc.get(sc.id) ?? [];
     const errors = [...(errBySc.get(sc.id) ?? []), ...rejectedSemWarnings];
@@ -472,10 +478,16 @@ export function buildScenarioDiagnostics(input: {
           : `Near duplicate (${duplicatePairs.length})`,
       );
     }
-    if (semanticWarnings.length > 0) {
+    if (nonEntitySemanticWarnings.length > 0) {
       role = semExceeded ? "blocking" : role === "blocking" ? "blocking" : "flagged";
       badges.push(
-        `${semanticWarnings.length} semantic warning${semanticWarnings.length === 1 ? "" : "s"}`,
+        `${nonEntitySemanticWarnings.length} semantic warning${nonEntitySemanticWarnings.length === 1 ? "" : "s"}`,
+      );
+    }
+    if (entityWarnings.length > 0) {
+      if (role === "clear") role = "info";
+      badges.push(
+        `${entityWarnings.length} entity warning${entityWarnings.length === 1 ? "" : "s"} (non-blocking)`,
       );
     }
     if (hardGatePairs.length > 0) {

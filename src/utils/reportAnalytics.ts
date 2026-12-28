@@ -501,6 +501,7 @@ export interface ReportConfig {
   includeRecentScenarios: boolean;
   includeScenarioParameters: boolean;
   includeLimitationsGuide: boolean;
+  useFictionalReportNames?: boolean;
   customPhaseSpace?: CustomPhaseSpaceConfig;
 }
 

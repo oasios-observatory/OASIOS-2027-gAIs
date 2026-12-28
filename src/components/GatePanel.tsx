@@ -97,6 +97,7 @@ export function GatePanel({
   validationRecords,
   sourceGovernanceOverrides,
   id,
+  onGateSaved,
 }: {
   experiments: ExperimentSummary[];
   scenarios: ScenarioItem[];
@@ -105,9 +106,12 @@ export function GatePanel({
   sourceGovernanceOverrides: SourceGovernanceOverride[];
   report?: DiagnosticGateAssessment;
   id: string | null;
+  onGateSaved?: (experimentId: string, gate: DiagnosticGateAssessment) => void;
 }) {
   const [preview, setPreview] = useState<DiagnosticGateAssessment | null>(null);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState("");
   const [error, setError] = useState("");
   const [showGuide, setShowGuide] = useState(true);
   const [scenarioFilter, setScenarioFilter] = useState<ScenarioFilterMode>("all");
@@ -178,10 +182,12 @@ export function GatePanel({
     return items;
   }, [scenarioDiagnostics]);
 
-  async function reassess() {
+  async function reassess(save = false) {
     if (!id) return;
-    setBusy(true);
+    if (save) setSaving(true);
+    else setBusy(true);
     setError("");
+    setSaveMessage("");
     try {
       const batch = scenarios.filter((s) => s.experiment_id === id);
       const ids = new Set(batch.map((s) => s.id));
@@ -194,6 +200,8 @@ export function GatePanel({
           signals,
           validationRecords: validationRecords.filter((r) => ids.has(r.scenario_id)),
           sourceGovernanceOverrides,
+          save,
+          previousGate: save ? (historical ?? null) : undefined,
         }),
       });
       if (!response.ok) {
@@ -201,11 +209,20 @@ export function GatePanel({
         throw new Error(body?.error || "Unable to reassess. Check that the experiment has scenarios.");
       }
       const nextGate = (await response.json()) as DiagnosticGateAssessment;
-      setPreview(nextGate);
+      if (save) {
+        setPreview(null);
+        setSaveMessage(
+          `Saved new verdict (${nextGate.publication_state.toUpperCase()}, ${nextGate.rule_version ?? "gate-rules-v2"}). Previous verdict preserved in history.`,
+        );
+        onGateSaved?.(id, nextGate);
+      } else {
+        setPreview(nextGate);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Reassessment unavailable.");
     } finally {
       setBusy(false);
+      setSaving(false);
     }
   }
 
@@ -387,11 +404,28 @@ export function GatePanel({
         </div>
 
         {preview && (
-          <div className="mt-3 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs text-teal-900">
-            <strong>Live preview active:</strong> Showing freshly computed pairs and semantic details for
-            the current scenarios. Original saved gate status was{" "}
-            <strong className="uppercase">{historical?.publication_state ?? "unavailable"}</strong>. Saved
-            records are unchanged.
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs text-teal-900">
+            <div>
+              <strong>Live preview active:</strong> Showing freshly computed pairs and semantic details for
+              the current scenarios. Original saved gate status was{" "}
+              <strong className="uppercase">{historical?.publication_state ?? "unavailable"}</strong>. Saved
+              records are unchanged until you save.
+            </div>
+            {id && (
+              <button
+                type="button"
+                disabled={saving || busy}
+                onClick={() => void reassess(true)}
+                className="obs-primary !min-h-[32px] shrink-0 !px-3 !py-1 !text-xs"
+              >
+                {saving ? "Saving…" : "Save new verdict"}
+              </button>
+            )}
+          </div>
+        )}
+        {saveMessage && (
+          <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+            {saveMessage}
           </div>
         )}
         {error && (
@@ -452,7 +486,11 @@ export function GatePanel({
           </div>
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-teal-200/70 pt-2.5 text-[11px] text-slate-600">
             <span>
-              <strong>Semantic warnings:</strong> advisory &gt; {gate?.thresholds.max_semantic_warnings_validated ?? 0}, blocks &gt; {gate?.thresholds.semantic_warnings_block_threshold ?? 12} on validated scenarios
+              <strong>Non-entity semantic rate:</strong> advisory &gt;{" "}
+              {(gate?.thresholds.semantic_warnings_per_scenario_advisory_threshold ?? 0).toFixed(2)}/sc,
+              blocks &gt;{" "}
+              {(gate?.thresholds.semantic_warnings_per_scenario_block_threshold ?? 0.1).toFixed(2)}/sc
+              (entity warnings shown separately, never block)
             </span>
             <span>
               <strong>Duplicates:</strong> max 0 pairs &ge; 98% similar
@@ -553,15 +591,28 @@ export function GatePanel({
 
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <MetricCard
-                label="Semantic warnings"
-                value={`${m.semantic_warnings_on_validated}`}
-                limit={`blocks > ${gate.thresholds.semantic_warnings_block_threshold ?? 12} (adv > ${gate.thresholds.max_semantic_warnings_validated})`}
+                label="Semantic warning rate"
+                value={
+                  m.semantic_warnings_per_scenario != null
+                    ? `${m.semantic_warnings_per_scenario.toFixed(2)} / sc`
+                    : `${m.semantic_warnings_on_validated}`
+                }
+                limit={
+                  m.semantic_warnings_per_scenario != null
+                    ? `blocks > ${(gate.thresholds.semantic_warnings_per_scenario_block_threshold ?? 0.1).toFixed(2)}/sc · ${m.semantic_warnings_on_validated} non-entity` +
+                      ((m.entity_warnings_on_validated ?? 0) > 0
+                        ? ` · ${m.entity_warnings_on_validated} entity info`
+                        : "")
+                    : `blocks > ${gate.thresholds.semantic_warnings_block_threshold ?? 12} (adv > ${gate.thresholds.max_semantic_warnings_validated})`
+                }
                 status={
-                  m.semantic_warnings_on_validated >
-                  (gate.thresholds.semantic_warnings_block_threshold ?? 12)
+                  gate.blocking_reasons.some(
+                    (r) => r.code === "SEMANTIC_WARNINGS_ON_VALIDATED_EXCEEDED",
+                  )
                     ? "bad"
-                    : m.semantic_warnings_on_validated >
-                        gate.thresholds.max_semantic_warnings_validated
+                    : gate.flag_reasons.some(
+                          (r) => r.code === "SEMANTIC_WARNINGS_ON_VALIDATED_ADVISORY",
+                        )
                       ? "warn"
                       : "ok"
                 }
@@ -634,6 +685,30 @@ export function GatePanel({
             )}
             {gate.lineage_warning && (
               <p className="mt-1 text-[11px] text-slate-600">{gate.lineage_warning}</p>
+            )}
+            {gate.verdict_history && gate.verdict_history.length > 0 && (
+              <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-700">
+                <div className="mb-1.5 font-semibold text-[#102a43]">
+                  Previous saved verdicts ({gate.verdict_history.length})
+                </div>
+                <ul className="space-y-1 font-mono text-[10.5px]">
+                  {[...gate.verdict_history].reverse().map((h, idx) => (
+                    <li key={`${h.evaluated_at}-${idx}`} className="flex flex-wrap items-center gap-x-2">
+                      <span className="font-bold uppercase text-slate-900">{h.publication_state}</span>
+                      <span>· {new Date(h.evaluated_at).toLocaleString()}</span>
+                      <span>· rules: {h.rule_version}</span>
+                      {h.semantic_warnings_per_scenario != null
+                        ? <span>· rate: {h.semantic_warnings_per_scenario.toFixed(2)}/sc</span>
+                        : h.semantic_warnings_on_validated != null
+                          ? <span>· sem warn: {h.semantic_warnings_on_validated}</span>
+                          : null}
+                      {h.entity_warnings_on_validated != null && h.entity_warnings_on_validated > 0 && (
+                        <span>· entity info: {h.entity_warnings_on_validated}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
 

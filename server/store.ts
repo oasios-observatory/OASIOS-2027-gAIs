@@ -5,9 +5,15 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  appendGateVerdictHistory,
   evaluateDiagnosticGate,
   resolveDiagnosticGateConfig,
 } from "./diagnosticGate.ts";
+import {
+  repairInventedEntityNames,
+  type EntityNameRepairLog,
+  type RepromptFieldArgs,
+} from "./entityNameRepair.ts";
 import {
   runEvolutionPipeline,
   type BreedingMode,
@@ -1748,6 +1754,162 @@ export class OasiosStore {
       validated: finalOut.validated,
       rejected: finalOut.rejected,
       diagnostic_gate: enrichedGate,
+    };
+  }
+
+  saveReassessedGate(
+    experimentId: string,
+    nextGate: DiagnosticGateAssessment,
+  ): DiagnosticGateAssessment | null {
+    const exp = this.experiments.get(experimentId);
+    if (!exp) return null;
+    const withHistory = appendGateVerdictHistory(exp.diagnostic_gate, {
+      ...nextGate,
+      persisted_for_audit: true,
+    });
+    exp.diagnostic_gate = withHistory;
+    exp.configuration = {
+      ...(exp.configuration ?? {}),
+      diagnostic_gate: withHistory,
+    };
+    exp.updated_at = new Date().toISOString();
+    this.saveToDisk();
+    return withHistory;
+  }
+
+  async repairScenarioEntityNames(
+    scenarioId: string,
+    options?: {
+      roleOverrides?: Record<string, string>;
+      targetNames?: string[];
+      repromptField?: (args: RepromptFieldArgs) => Promise<string | null>;
+    },
+  ): Promise<{
+    repaired: boolean;
+    original: ScenarioRecord;
+    scenario: ScenarioRecord | null;
+    repair_log: EntityNameRepairLog;
+    remaining_warnings: Array<{ code: string; message: string; path: string | null; severity: "error" | "warning" }>;
+  }> {
+    const orig = this.scenarios.get(scenarioId);
+    if (!orig) {
+      throw new Error(`Scenario "${scenarioId}" not found.`);
+    }
+
+    const allowedProperNouns: string[] = [];
+    const multiAsi = (
+      orig.assembled_data?.provenance as
+        | { multi_asi?: { asi_instances?: Array<{ codename?: string; sponsor_name?: string }> } }
+        | undefined
+    )?.multi_asi;
+    if (Array.isArray(multiAsi?.asi_instances)) {
+      for (const inst of multiAsi.asi_instances) {
+        if (typeof inst.codename === "string") allowedProperNouns.push(inst.codename);
+        if (typeof inst.sponsor_name === "string") allowedProperNouns.push(inst.sponsor_name);
+      }
+    }
+
+    const priorVersions = [...this.scenarios.values()].filter((s) => {
+      const rep = (
+        s.assembled_data?.provenance as
+          | { entity_name_repair?: { source_scenario_id?: string | null } }
+          | undefined
+      )?.entity_name_repair;
+      return rep?.source_scenario_id === orig.id;
+    });
+    const versionNumber = priorVersions.length + 2;
+
+    const repairRes = await repairInventedEntityNames({
+      payload: orig.assembled_data.scenario,
+      parameters: orig.structured_data,
+      allowedProperNouns,
+      targetNames: options?.targetNames,
+      roleOverrides: options?.roleOverrides,
+      repromptField: options?.repromptField,
+      sourceScenarioId: orig.id,
+      versionNumber,
+    });
+
+    if (!repairRes.accepted || !repairRes.changed) {
+      return {
+        repaired: false,
+        original: orig,
+        scenario: null,
+        repair_log: repairRes.log,
+        remaining_warnings: repairRes.remainingWarnings,
+      };
+    }
+
+    const now = new Date().toISOString();
+    const newId = crypto.randomUUID();
+    const repairedPayload = repairRes.payload;
+    const newScenario: ScenarioRecord = {
+      ...structuredClone(orig),
+      id: newId,
+      title: repairedPayload.title,
+      summary: repairedPayload.executive_summary,
+      narrative: [
+        `CATALYST: ${repairedPayload.narrative_arcs.catalyst}`,
+        `ACCELERATION: ${repairedPayload.narrative_arcs.acceleration}`,
+        `INFLECTION POINT: ${repairedPayload.narrative_arcs.inflection_point}`,
+        `STABILIZATION: ${repairedPayload.narrative_arcs.stabilization}`,
+      ].join("\n\n"),
+      assembled_data: {
+        ...structuredClone(orig.assembled_data),
+        scenario: repairedPayload,
+        provenance: {
+          ...(structuredClone(orig.assembled_data.provenance) ?? {}),
+          entity_name_repair: repairRes.log,
+        },
+        validation: {
+          ...(structuredClone(orig.assembled_data.validation) ?? {}),
+          entity_name_repaired: true,
+          entity_name_repair_log: repairRes.log,
+        },
+      },
+      parent_scenario_ids: [orig.id],
+      created_at: now,
+      updated_at: now,
+    };
+
+    // Never overwrite the original scenario — always store as a new versioned record
+    this.scenarios.set(newId, newScenario);
+
+    const origLinks = this.scenarioSignals.filter((l) => l.scenario_id === orig.id);
+    for (const link of origLinks) {
+      this.scenarioSignals.push({
+        ...link,
+        scenario_id: newId,
+      });
+    }
+
+    const origValidations = this.validationResults.filter((v) => v.scenario_id === orig.id);
+    for (const vr of origValidations) {
+      if (vr.validation_stage === "semantic") {
+        this.validationResults.push({
+          ...structuredClone(vr),
+          id: crypto.randomUUID(),
+          scenario_id: newId,
+          warnings: repairRes.remainingWarnings,
+          created_at: now,
+        });
+      } else {
+        this.validationResults.push({
+          ...structuredClone(vr),
+          id: crypto.randomUUID(),
+          scenario_id: newId,
+          created_at: now,
+        });
+      }
+    }
+
+    this.saveToDisk();
+    return {
+      repaired: true,
+      original: orig,
+      scenario: newScenario,
+      repair_log: repairRes.log,
+      remaining_warnings: repairRes.remainingWarnings,
     };
   }
 
