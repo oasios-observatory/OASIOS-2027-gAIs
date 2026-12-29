@@ -1,0 +1,44 @@
+{
+  "schema_version": "dvl-trend-mapping-rules-v1",
+  "mapping_rules_version": "dvl-trend-map-v1",
+  "description": "Versioned mapping rules for DVL Milestone D5 trend_based scenarios. Publication frequency alone may never modify protected capability parameters.",
+  "variant_multipliers": {
+    "continuation": 1.0,
+    "acceleration": 1.5,
+    "saturation": 0.5,
+    "reversal": -0.75
+  },
+  "default_horizon_steps": 1,
+  "rules": [
+    {
+      "rule_id": "map-activity-race-intensity",
+      "metric": "eligible_event_count",
+      "target_parameter": "geopolitical_competition.race_intensity",
+      "min": 0.0,
+      "max": 1.0,
+      "slope_scale": 0.04,
+      "max_abs_delta": 0.2,
+      "change_kind": "trend_rule",
+      "rationale": "Sustained changes in non-digest signal activity rate proxy competitive attention, not real-world capability progress."
+    },
+    {
+      "rule_id": "map-safety-enforcement-attention",
+      "metric": "category:safety",
+      "target_parameter": "governance_regime.enforcement_capacity",
+      "min": 0.0,
+      "max": 1.0,
+      "slope_scale": 0.03,
+      "max_abs_delta": 0.15,
+      "change_kind": "trend_rule",
+      "rationale": "Rising safety-domain signal activity is mapped conservatively to governance/enforcement attention."
+    }
+  ],
+  "protected_capability_parameters": [
+    "ai_capability_progression.recursive_self_improvement_rate",
+    "ai_capability_progression.horizon_years",
+    "technological_development.algorithmic_efficiency_gain",
+    "ai_architecture.agentic_autonomy",
+    "ai_architecture.interpretability_level",
+    "asi_emergence.strategic_decisiveness"
+  ]
+}
