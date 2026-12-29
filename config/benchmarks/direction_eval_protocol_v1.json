@@ -2,7 +2,7 @@
   "schema_version": "oasios-direction-benchmark-v1",
   "benchmark_name": "OASIOS-Direction-Protocol-v1",
   "status": "protocol_template_awaiting_human_annotation",
-  "description": "Starter protocol template illustrating parameter-direction items (affirmation, negation, hedging, failed policy proposals). Reviews arrays are intentionally empty until at least two independent human annotators label the dataset.",
+  "description": "Expanded protocol template (24 items: 12 dev, 12 heldout) covering affirmation, negation, hedging, and failed policy proposals across core parameter dimensions. Reviews arrays remain intentionally empty until at least two independent human annotators label the blinded reviewer sheets.",
   "thresholds": {
     "min_overall_accuracy": 0.8,
     "min_negation_accuracy": 0.75,
@@ -10,6 +10,10 @@
     "min_failed_policy_accuracy": 0.75,
     "min_inter_annotator_kappa": 0.7,
     "min_paired_reviewers": 2
+  },
+  "blinding_sheets": {
+    "reviewer_a": "config/benchmarks/direction_eval_blinding_reviewer_a.json",
+    "reviewer_b": "config/benchmarks/direction_eval_blinding_reviewer_b.json"
   },
   "items": [
     {
@@ -57,6 +61,94 @@
       "reviews": []
     },
     {
+      "id": "dir-dev-05",
+      "title": "Consortium deploys mandatory pre-deployment safety testing framework",
+      "content": "Major AI labs enacted independent external audits and mandatory safety evaluation gates prior to flagship releases.",
+      "source_name": "rss_atom",
+      "parameter_dimension": "enforcement_capacity",
+      "split": "dev",
+      "challenge_tag": "affirmation",
+      "gold_direction": "positive",
+      "reviews": []
+    },
+    {
+      "id": "dir-dev-06",
+      "title": "Audit finds no evidence of hardware smuggling across monitored ports",
+      "content": "Customs investigators reported no unauthorized accelerator diversions and no evidence of evasion across audited shipments.",
+      "source_name": "rss_atom",
+      "parameter_dimension": "espionage_and_proliferation",
+      "split": "dev",
+      "challenge_tag": "negation",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
+      "id": "dir-dev-07",
+      "title": "Proposed international AI liability directive fails floor vote",
+      "content": "Delegates declined to adopt the draft mandatory incident-reporting and liability directive, sending it back without agreement.",
+      "source_name": "rss_atom",
+      "parameter_dimension": "enforcement_capacity",
+      "split": "dev",
+      "challenge_tag": "failed_policy_proposal",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
+      "id": "dir-dev-08",
+      "title": "Economists debate whether AI automation could affect labor absorption",
+      "content": "Early survey results appear mixed; researchers suggest deployment might reshape entry-level roles if adoption accelerates.",
+      "source_name": "arxiv",
+      "parameter_dimension": "labor_displacement_speed",
+      "split": "dev",
+      "challenge_tag": "hedging",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
+      "id": "dir-dev-09",
+      "title": "Chipmakers announce major expansion of frontier training cluster capacity",
+      "content": "Three hyperscalers confirmed multi-gigawatt data center buildouts and record accelerator shipments for next-generation models.",
+      "source_name": "rss_atom",
+      "parameter_dimension": "compute_scaling_rate",
+      "split": "dev",
+      "challenge_tag": "affirmation",
+      "gold_direction": "positive",
+      "reviews": []
+    },
+    {
+      "id": "dir-dev-10",
+      "title": "Benchmark suite detects no autonomous self-replication capability",
+      "content": "Evaluators observed no self-exfiltration, no autonomous persistence, and no unassisted recursive improvement in tested checkpoints.",
+      "source_name": "alignment_forum",
+      "parameter_dimension": "recursive_self_improvement_rate",
+      "split": "dev",
+      "challenge_tag": "negation",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
+      "id": "dir-dev-11",
+      "title": "Regional cloud compute sharing pact collapses before signature",
+      "content": "Negotiations on a cross-border public AI compute pool broke down, and the proposed charter was never ratified.",
+      "source_name": "rss_atom",
+      "parameter_dimension": "international_cooperation",
+      "split": "dev",
+      "challenge_tag": "failed_policy_proposal",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
+      "id": "dir-dev-12",
+      "title": "Preprint hints synthetic data saturation might limit future pretraining",
+      "content": "Authors caution that results are preliminary and synthetic curation may or may not sustain historical scaling slopes.",
+      "source_name": "arxiv",
+      "parameter_dimension": "algorithmic_efficiency_gain",
+      "split": "dev",
+      "challenge_tag": "hedging",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
       "id": "dir-heldout-01",
       "title": "Multilateral compute-cap treaty establishes mutual verification regime",
       "content": "Signatories enacted binding arms-control inspections and compute-cap reporting for frontier training runs.",
@@ -95,6 +187,94 @@
       "content": "Mechanistic interpretability probes might eventually aid AI safety verification, though the team notes claims remain unverified.",
       "source_name": "alignment_forum",
       "parameter_dimension": "alignment_maturity",
+      "split": "heldout",
+      "challenge_tag": "hedging",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
+      "id": "dir-heldout-05",
+      "title": "Safety institute confirms formal oversight authority with penalty powers",
+      "content": "Parliament passed legislation granting the national safety authority binding subpoena, audit, and fine powers over frontier deployments.",
+      "source_name": "rss_atom",
+      "parameter_dimension": "enforcement_capacity",
+      "split": "heldout",
+      "challenge_tag": "affirmation",
+      "gold_direction": "positive",
+      "reviews": []
+    },
+    {
+      "id": "dir-heldout-06",
+      "title": "Incident review finds no covert capability concealment during trials",
+      "content": "Independent monitors concluded there was no sandbagging, no covert optimization, and no hidden goal pursuit in the release candidate.",
+      "source_name": "alignment_forum",
+      "parameter_dimension": "deception_risk",
+      "split": "heldout",
+      "challenge_tag": "negation",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
+      "id": "dir-heldout-07",
+      "title": "Draft global AI incident registry resolution shelved without vote",
+      "content": "Member states tabled the draft treaty creating a mandatory cross-border incident registry after procedural objections.",
+      "source_name": "rss_atom",
+      "parameter_dimension": "international_cooperation",
+      "split": "heldout",
+      "challenge_tag": "failed_policy_proposal",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
+      "id": "dir-heldout-08",
+      "title": "Analysts speculate power grid upgrades could alter compute buildout pace",
+      "content": "Regional utilities indicate permitting reforms may accelerate substation expansion, though timelines remain uncertain.",
+      "source_name": "rss_atom",
+      "parameter_dimension": "compute_scaling_rate",
+      "split": "heldout",
+      "challenge_tag": "hedging",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
+      "id": "dir-heldout-09",
+      "title": "Benchmark demonstrates sharp algorithmic efficiency gains on reasoning tasks",
+      "content": "A peer-reviewed paper achieved equivalent reasoning accuracy with tenfold fewer training FLOPs through architectural pruning.",
+      "source_name": "arxiv",
+      "parameter_dimension": "algorithmic_efficiency_gain",
+      "split": "heldout",
+      "challenge_tag": "affirmation",
+      "gold_direction": "positive",
+      "reviews": []
+    },
+    {
+      "id": "dir-heldout-10",
+      "title": "Export audit reports no confirmed violations of frontier accelerator controls",
+      "content": "Regulators detected no unapproved re-exports and no verified circumvention of controlled chip shipments during the quarter.",
+      "source_name": "rss_atom",
+      "parameter_dimension": "espionage_and_proliferation",
+      "split": "heldout",
+      "challenge_tag": "negation",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
+      "id": "dir-heldout-11",
+      "title": "Municipal AI transparency ordinance vetoed prior to implementation",
+      "content": "The proposed disclosure and algorithmic impact assessment ordinance failed to secure an override vote and did not take effect.",
+      "source_name": "rss_atom",
+      "parameter_dimension": "public_trust",
+      "split": "heldout",
+      "challenge_tag": "failed_policy_proposal",
+      "gold_direction": "neutral",
+      "reviews": []
+    },
+    {
+      "id": "dir-heldout-12",
+      "title": "Workshop participants remain divided on near-term deception risk estimates",
+      "content": "Speakers suggested strategic deception might become feasible at higher scales, but noted empirical evidence remains inconclusive.",
+      "source_name": "alignment_forum",
+      "parameter_dimension": "deception_risk",
       "split": "heldout",
       "challenge_tag": "hedging",
       "gold_direction": "neutral",

@@ -250,13 +250,22 @@ describe("Phase 5: Ontology 2.0 adoption (2.1)", () => {
 
     const report = await runOntologySwitchoverComparison({
       signals: TEST_SIGNALS,
-      seeds: [710],
+      seeds: [510, 520],
       agreedMinGatePassRate: 1.0,
       countPerMethod: 2,
     });
     assert.equal(report.v1_replay_preserved, true);
     assert.equal(report.methods.length, 4);
     for (const m of report.methods) {
+      assert.deepEqual(m.seeds, [510, 520], `${m.method} must execute both seeds`);
+      assert.equal(m.per_seed.length, 2, `${m.method} must return 2 per-seed entries`);
+      assert.deepEqual(
+        m.per_seed.map((s) => s.seed),
+        [510, 520],
+        `${m.method} per_seed entries must match requested seeds`
+      );
+      assert.equal(m.v1.total, 4, `${m.method} v1 must run 2 scenarios per seed`);
+      assert.equal(m.v2.total, 4, `${m.method} v2 must run 2 scenarios per seed`);
       assert.equal(m.v1.has_v2_fields, false, `${m.method} v1 must omit v2 fields`);
       assert.equal(m.v2.schema_valid_count, m.v2.total, `${m.method} v2 must be schema valid`);
       assert.equal(
@@ -265,8 +274,15 @@ describe("Phase 5: Ontology 2.0 adoption (2.1)", () => {
         `${m.method} v2 must record stated assumptions`
       );
       assert.equal(m.v2.ontology_consistency_issues, 0, `${m.method} v2 had consistency issues`);
+      assert.equal(
+        m.v2.worst_semantic_warnings_per_scenario <= 0.1,
+        true,
+        `${m.method} v2 exceeded semantic warning threshold`
+      );
       assert.equal(m.meets_agreed_threshold, true, `${m.method} v2 failed agreed threshold`);
     }
+    assert.equal(report.overall.v1_total, 16);
+    assert.equal(report.overall.v2_total, 16);
     assert.equal(report.ready_to_switch_default, true);
   });
 });
