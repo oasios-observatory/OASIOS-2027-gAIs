@@ -1,0 +1,119 @@
+{
+  "schema_version": "dvl-embedding-smoke-v1",
+  "description": "Multilingual prerequisite smoke benchmark (EN/SR/JA/ZH positive equivalents vs. unrelated negative pairs) validating local embedding model geometry before DVL D2 clustering.",
+  "min_margin": 0.25,
+  "pairs": [
+    {
+      "id": "pos-en-dup-1",
+      "label": "positive",
+      "kind": "en_duplicate",
+      "text_a": "Independent safety evaluators reported autonomous agent sandboxing failures during multi-step tool use.",
+      "text_b": "Third-party auditors found that autonomous AI agents bypassed sandbox restrictions while executing chained tool calls."
+    },
+    {
+      "id": "pos-en-dup-2",
+      "label": "positive",
+      "kind": "en_duplicate",
+      "text_a": "Data center operators signed long-term geothermal power purchase agreements to supply frontier training clusters.",
+      "text_b": "Compute infrastructure firms locked in multi-year geothermal energy contracts for large-scale AI training facilities."
+    },
+    {
+      "id": "pos-en-dup-3",
+      "label": "positive",
+      "kind": "en_duplicate",
+      "text_a": "Regulators introduced mandatory incident disclosure rules within 72 hours for critical model outages.",
+      "text_b": "Oversight authorities now require frontier AI providers to report severe system failures within three days."
+    },
+    {
+      "id": "pos-en-dup-4",
+      "label": "positive",
+      "kind": "en_duplicate",
+      "text_a": "Open-weight chiplet interconnect standards reduced inter-node latency for distributed inference.",
+      "text_b": "A new open interconnect specification lowers communication latency across multi-node AI inference chips."
+    },
+    {
+      "id": "pos-en-sr-1",
+      "label": "positive",
+      "kind": "cross_lingual_en_sr",
+      "text_a": "National cybersecurity agencies published joint guidance on defending machine learning pipelines from data poisoning.",
+      "text_b": "Nacionalne agencije za sajber bezbednost objavile su zajedničke smernice za zaštitu sistema mašinskog učenja od trovanja podataka."
+    },
+    {
+      "id": "pos-en-sr-2",
+      "label": "positive",
+      "kind": "cross_lingual_en_sr",
+      "text_a": "Universities formed a consortium to share compute grants for open climate simulation models.",
+      "text_b": "Univerziteti su osnovali konzorcijum za deljenje računarskih resursa za otvorene klimatske simulacione modele."
+    },
+    {
+      "id": "pos-en-ja-1",
+      "label": "positive",
+      "kind": "cross_lingual_en_ja",
+      "text_a": "Semiconductor foundries expanded advanced packaging capacity to ease accelerator supply bottlenecks.",
+      "text_b": "半導体ファウンドリはAIアクセラレータの供給不足を緩和するため先端パッケージング能力を拡大した。"
+    },
+    {
+      "id": "pos-en-zh-1",
+      "label": "positive",
+      "kind": "cross_lingual_en_zh",
+      "text_a": "Researchers released a benchmark measuring long-horizon planning reliability under delayed feedback.",
+      "text_b": "研究人员发布了一项基准测试，用于衡量人工智能在延迟反馈条件下的长期规划可靠性。"
+    },
+    {
+      "id": "neg-1",
+      "label": "negative",
+      "kind": "unrelated",
+      "text_a": "Independent safety evaluators reported autonomous agent sandboxing failures during multi-step tool use.",
+      "text_b": "Municipal transit officials approved weekend maintenance schedules for three commuter rail bridges."
+    },
+    {
+      "id": "neg-2",
+      "label": "negative",
+      "kind": "unrelated",
+      "text_a": "Data center operators signed long-term geothermal power purchase agreements to supply frontier training clusters.",
+      "text_b": "Botanists cataloged a drought-tolerant wildflower species growing along coastal limestone cliffs."
+    },
+    {
+      "id": "neg-3",
+      "label": "negative",
+      "kind": "unrelated",
+      "text_a": "Regulators introduced mandatory incident disclosure rules within 72 hours for critical model outages.",
+      "text_b": "A bakery cooperative opened a sourdough training kitchen near the central harbor market."
+    },
+    {
+      "id": "neg-4",
+      "label": "negative",
+      "kind": "unrelated",
+      "text_a": "Open-weight chiplet interconnect standards reduced inter-node latency for distributed inference.",
+      "text_b": "Amateur astronomers photographed a faint comet passing behind the eastern mountain ridge."
+    },
+    {
+      "id": "neg-5",
+      "label": "negative",
+      "kind": "cross_lingual_unrelated_en_sr",
+      "text_a": "Semiconductor foundries expanded advanced packaging capacity to ease accelerator supply bottlenecks.",
+      "text_b": "Turistička organizacija najavila je letnji festival akustične gitare na gradskom trgu."
+    },
+    {
+      "id": "neg-6",
+      "label": "negative",
+      "kind": "cross_lingual_unrelated_en_ja",
+      "text_a": "National cybersecurity agencies published joint guidance on defending machine learning pipelines from data poisoning.",
+      "text_b": "今週の地方競馬では芝コースの雨天対策として新しい排水設備が試験導入された。"
+    },
+    {
+      "id": "neg-7",
+      "label": "negative",
+      "kind": "cross_lingual_unrelated_en_zh",
+      "text_a": "Universities formed a consortium to share compute grants for open climate simulation models.",
+      "text_b": "本地图书馆将于下周举办传统陶瓷茶具修复与上釉工艺讲座。"
+    },
+    {
+      "id": "neg-8",
+      "label": "negative",
+      "kind": "unrelated",
+      "text_a": "Researchers released a benchmark measuring long-horizon planning reliability under delayed feedback.",
+      "text_b": "Regional ferry operators replaced aging diesel propellers on two island passenger vessels."
+    }
+  ]
+}

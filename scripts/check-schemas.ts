@@ -335,7 +335,29 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.exit(1);
   }
 
+  // Validate DVL topic pool v1 schema
+  const topicSchemaPath = path.resolve(ROOT, "config", "schemas", "dvl_topic_pool_v1.schema.json");
+  const topicSchema = JSON.parse(fs.readFileSync(topicSchemaPath, "utf-8")) as JsonSchemaNode;
+  if (topicSchema.$schema !== "http://json-schema.org/draft-07/schema#") {
+    console.error("dvl_topic_pool_v1.schema.json must declare Draft-07 $schema");
+    process.exit(1);
+  }
+  const topicActions = topicSchema.properties?.action?.enum ?? [];
+  for (const requiredAction of ["propose", "approve", "merge", "reject", "record_match"]) {
+    if (!topicActions.includes(requiredAction)) {
+      console.error(`dvl_topic_pool_v1.schema.json missing action "${requiredAction}"`);
+      process.exit(1);
+    }
+  }
+  const topicStatuses = topicSchema.properties?.payload?.properties?.status?.enum ?? [];
+  for (const requiredStatus of ["proposed", "approved", "merged", "rejected"]) {
+    if (!topicStatuses.includes(requiredStatus)) {
+      console.error(`dvl_topic_pool_v1.schema.json missing topic status "${requiredStatus}"`);
+      process.exit(1);
+    }
+  }
+
   console.log(
-    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified; DVL panel ${loadedPanel.panel.panel_version} ${loadedPanel.panel.sources.length} feeds verified; forecast_registry_v2 schema verified).`
+    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified; DVL panel ${loadedPanel.panel.panel_version} ${loadedPanel.panel.sources.length} feeds verified; forecast_registry_v2 & dvl_topic_pool_v1 schemas verified).`
   );
 }
