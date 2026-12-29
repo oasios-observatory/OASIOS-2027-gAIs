@@ -2,6 +2,11 @@ import crypto from "node:crypto";
 import { buildAnalysisSuite } from "./analysisEngine.ts";
 import { resolveDiagnosticGateConfig } from "./diagnosticGate.ts";
 import {
+  buildEmergenceOntologyV2ForScenario,
+  type EmergenceOntologyV2GenerationOptions,
+  type OntologyVersion,
+} from "./emergenceOntologyV2Engine.ts";
+import {
   runEvolutionPipeline,
   type BreedingMode,
   type CrossoverStrategy,
@@ -114,6 +119,8 @@ export async function executeExperimentStateless(input: {
   objective?: EvolutionObjective;
   mutation_rate?: number;
   mutation_strength?: number;
+  ontology_version?: OntologyVersion;
+  ontology_v2_options?: EmergenceOntologyV2GenerationOptions;
 }): Promise<{
   experiment: ExperimentRecord;
   parameterSets: ParameterSetRecord[];
@@ -176,6 +183,8 @@ export async function executeExperimentStateless(input: {
       use_ollama: Boolean(input.use_ollama),
       model: input.model,
       temperature: input.temperature,
+      ontology_version: input.ontology_version,
+      ontology_v2_options: input.ontology_v2_options,
     });
 
     if (input.created_at) {
@@ -231,6 +240,8 @@ export async function executeExperimentStateless(input: {
         use_ollama: Boolean(input.use_ollama),
         model: input.model,
         temperature: input.temperature,
+        ontology_version: input.ontology_version,
+        ontology_v2_options: input.ontology_v2_options,
       });
       parameterSets.push(...out.parameterSets);
       scenarios.push(...out.scenarios.map((s) => ({ ...s, linked_signals: [] })));
@@ -387,6 +398,18 @@ export async function executeExperimentStateless(input: {
     };
     parameterSets.push(paramSet);
 
+    const isOntologyV2 = input.ontology_version === "2.0";
+    const emergenceOntologyV2 = isOntologyV2
+      ? buildEmergenceOntologyV2ForScenario({
+          parameters,
+          method: input.generation_method,
+          seed,
+          createdAtIso: psNow,
+          sourceRefs: selectedSignals.map((s) => s.id),
+          overrides: input.ontology_v2_options,
+        })
+      : null;
+
     const genOut = await generateNarrativeWithOptionalOllama(
       parameters,
       paramSetId,
@@ -402,6 +425,7 @@ export async function executeExperimentStateless(input: {
         ...(typeof input.max_llm_reprompts === "number"
           ? { maxLlmReprompts: input.max_llm_reprompts }
           : {}),
+        ontologyV2: emergenceOntologyV2,
       }
     );
 
@@ -426,6 +450,9 @@ export async function executeExperimentStateless(input: {
       llmRepromptAttempts: genOut.llmRepromptAttempts,
       llmRepromptFields: genOut.llmRepromptFields,
       llmRepromptRejectedFields: genOut.llmRepromptRejectedFields,
+      ontologyVersion: isOntologyV2 ? "2.0" : "1.0",
+      emergenceOntologyV2,
+      linkedSignalCount: selectedSignals.length,
     });
     batchPayloads.push(built.finalPayload);
 

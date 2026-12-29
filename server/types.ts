@@ -592,6 +592,13 @@ export interface DiagnosticGateAssessment {
     top1_unverified_source_share_pct?: number;
     controlled_scenarios_excluded?: number;
     empirical_coverage_label?: string;
+    ontology_v2_gate?: {
+      v2_scenarios_count: number;
+      v2_valid_count: number;
+      v2_pass_rate: number;
+      v2_consistency_issues: number;
+      v1_scenarios_count: number;
+    };
   };
   blocking_reasons: DiagnosticGateReason[];
   flag_reasons: DiagnosticGateReason[];
@@ -835,12 +842,17 @@ export interface ScenarioRecord {
     uncertainty_quantification?: ScenarioUncertaintyQuantification;
     trajectory?: ScenarioTrajectory;
     structured_wildcards?: StructuredWildcardShock[];
+    emergence_ontology_v2?: import("../src/utils/emergenceOntologyV2.ts").EmergenceOntologyV2;
+    emergence_evidence_assumption?: import("./emergenceOntologyV2Engine.ts").EmergenceEvidenceAssumptionV2;
   };
   generation_method: GenerationMethod;
   model_name: string;
   model_version: string;
   prompt_version: string;
   schema_version: string;
+  ontology_version?: "1.0" | "2.0";
+  emergence_ontology_v2?: import("../src/utils/emergenceOntologyV2.ts").EmergenceOntologyV2;
+  emergence_evidence_assumption?: import("./emergenceOntologyV2Engine.ts").EmergenceEvidenceAssumptionV2;
   random_seed: number | null;
   parent_scenario_ids: string[];
   research_question_ids?: string[];

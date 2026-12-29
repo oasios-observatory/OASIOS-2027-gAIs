@@ -977,6 +977,28 @@ export function evaluateDiagnosticGate(input: {
       ...(isPureControlledBatch
         ? { empirical_coverage_label: "researcher-controlled / non-empirical" }
         : {}),
+      ...(() => {
+        const v2Scenarios = input.scenarios.filter(
+          (sc) => sc.ontology_version === "2.0" || Boolean(sc.emergence_ontology_v2)
+        );
+        if (v2Scenarios.length === 0) return {};
+        const v2Ids = new Set(v2Scenarios.map((sc) => sc.id));
+        const v2Valid = v2Scenarios.filter((sc) => sc.status === "validated").length;
+        const v2Issues = (input.validationResults ?? []).reduce((sum, vr) => {
+          if (!v2Ids.has(vr.scenario_id)) return sum;
+          if (vr.validator_name !== "EmergenceOntologyV2Validator") return sum;
+          return sum + vr.errors.length + vr.warnings.length;
+        }, 0);
+        return {
+          ontology_v2_gate: {
+            v2_scenarios_count: v2Scenarios.length,
+            v2_valid_count: v2Valid,
+            v2_pass_rate: Math.round((v2Valid / v2Scenarios.length) * 1000) / 1000,
+            v2_consistency_issues: v2Issues,
+            v1_scenarios_count: input.scenarios.length - v2Scenarios.length,
+          },
+        };
+      })(),
     },
     blocking_reasons: blockingReasons,
     flag_reasons: flagReasons,

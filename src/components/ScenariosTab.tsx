@@ -81,6 +81,8 @@ export function ScenariosTab({
   >("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [takeoffFilter, setTakeoffFilter] = useState<string>("all");
+  const [ontologyVersionFilter, setOntologyVersionFilter] = useState<"all" | "1.0" | "2.0">("all");
+  const [emergenceStatusFilter, setEmergenceStatusFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [sortBy, setSortBy] = useState<
     | "default"
@@ -129,6 +131,8 @@ export function ScenariosTab({
     generatorFilter !== "all" ||
     statusFilter !== "all" ||
     takeoffFilter !== "all" ||
+    ontologyVersionFilter !== "all" ||
+    emergenceStatusFilter !== "all" ||
     searchQuery.trim() !== "" ||
     sortBy !== "default";
 
@@ -143,8 +147,16 @@ export function ScenariosTab({
     setGeneratorFilter("all");
     setStatusFilter("all");
     setTakeoffFilter("all");
+    setOntologyVersionFilter("all");
+    setEmergenceStatusFilter("all");
     setSearchQuery("");
   }, [reviewScope, experimentFilter, linkedScenario]);
+
+  const getOntologyVersion = (s: ScenarioItem): "1.0" | "2.0" =>
+    s.ontology_version === "2.0" ||
+    Boolean(s.emergence_ontology_v2 ?? s.assembled_data?.emergence_ontology_v2)
+      ? "2.0"
+      : "1.0";
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -160,6 +172,13 @@ export function ScenariosTab({
         if (generatorFilter === "fallback" && kind !== "fallback") return false;
       }
       if (statusFilter !== "all" && s.status !== statusFilter) return false;
+      if (ontologyVersionFilter !== "all" && getOntologyVersion(s) !== ontologyVersionFilter) {
+        return false;
+      }
+      if (emergenceStatusFilter !== "all") {
+        const v2 = s.emergence_ontology_v2 ?? s.assembled_data?.emergence_ontology_v2;
+        if (!v2 || v2.emergence_status !== emergenceStatusFilter) return false;
+      }
       if (
         takeoffFilter !== "all" &&
         s.structured_data.asi_emergence?.takeoff_speed !== takeoffFilter
@@ -171,6 +190,7 @@ export function ScenariosTab({
           s.title,
           s.model_name,
           s.generation_method,
+          getOntologyVersion(s),
           ...(s.assembled_data.scenario.regime_tags ?? []),
         ]
           .join(" ")
@@ -209,6 +229,8 @@ export function ScenariosTab({
     generatorFilter,
     statusFilter,
     takeoffFilter,
+    ontologyVersionFilter,
+    emergenceStatusFilter,
     searchQuery,
     sortBy,
     sortDir,
@@ -600,6 +622,29 @@ export function ScenariosTab({
                   </option>
                 ))}
               </select>
+              <select
+                aria-label="Filter by ontology version"
+                value={ontologyVersionFilter}
+                onChange={(e) =>
+                  setOntologyVersionFilter(e.target.value as "all" | "1.0" | "2.0")
+                }
+                className="rounded border border-slate-300 px-2 py-1 text-xs"
+              >
+                <option value="all">All ontology versions</option>
+                <option value="1.0">Ontology v1.0</option>
+                <option value="2.0">Ontology v2.0</option>
+              </select>
+              <select
+                aria-label="Filter by emergence status"
+                value={emergenceStatusFilter}
+                onChange={(e) => setEmergenceStatusFilter(e.target.value)}
+                className="rounded border border-slate-300 px-2 py-1 text-xs"
+              >
+                <option value="all">All emergence statuses</option>
+                <option value="emerged">v2: emerged</option>
+                <option value="not_emerged">v2: not emerged</option>
+                <option value="unresolved">v2: unresolved</option>
+              </select>
             </div>
             <div className="flex items-center gap-1.5">
               <select
@@ -690,6 +735,15 @@ export function ScenariosTab({
                     </span>
                   </div>
                   <div className="mt-1.5 flex flex-wrap gap-2 text-xs text-slate-600">
+                    <span
+                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                        getOntologyVersion(sc) === "2.0"
+                          ? "bg-violet-100 text-violet-800"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      v{getOntologyVersion(sc)}
+                    </span>
                     <span>{methods[sc.generation_method]}</span>
                     <span>seed={sc.random_seed ?? "—"}</span>
                     <span>{sc.assembled_data.scenario.target_horizon_years}y</span>
@@ -747,8 +801,34 @@ export function ScenariosTab({
             <div className="rounded-lg border border-slate-200 bg-white p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1 basis-96">
-                  <p className="text-xs font-semibold text-teal-800">{methods[detail.scenario.generation_method]} · {detail.scenario.assembled_data.scenario.target_horizon_years} years</p>
+                  <p className="text-xs font-semibold text-teal-800">
+                    {methods[detail.scenario.generation_method]} · Ontology v{getOntologyVersion(detail.scenario)} · {detail.scenario.assembled_data.scenario.target_horizon_years} years
+                  </p>
                   <h2 className="mt-1 break-words text-xl font-semibold text-slate-900">{detail.scenario.assembled_data.scenario.title}</h2>
+                  {(() => {
+                    const v2 =
+                      detail.scenario.emergence_ontology_v2 ??
+                      detail.scenario.assembled_data?.emergence_ontology_v2;
+                    if (!v2) return null;
+                    const assumption =
+                      detail.scenario.emergence_evidence_assumption ??
+                      detail.scenario.assembled_data?.emergence_evidence_assumption;
+                    return (
+                      <div className="mt-2 rounded border border-violet-200 bg-violet-50/70 p-2.5 text-xs text-violet-950">
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px]">
+                          <span>status=<strong>{v2.emergence_status}</strong></span>
+                          <span>visibility=<strong>{v2.visibility}</strong></span>
+                          <span>stance=<strong>{v2.timeline.temporal_stance}</strong></span>
+                          <span>offset={v2.timeline.offset_years ?? "null"}y</span>
+                        </div>
+                        {assumption && (
+                          <p className="mt-1 text-[11px] text-violet-900">
+                            <strong>Stated assumption:</strong> {assumption.rationale}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
                   <details className="mt-2 text-xs text-slate-600">
                     <summary className="cursor-pointer font-medium">Generator, seed and prompt</summary>
                     <div className="mt-1 flex flex-wrap items-center gap-2 break-all font-mono text-xs text-slate-600">

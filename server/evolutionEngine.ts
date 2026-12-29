@@ -12,6 +12,12 @@ import {
 } from "./pipelineShared.ts";
 import { SeededRandom } from "./prng.ts";
 import { generateNarrativeWithOptionalOllama } from "./scenarioEngine.ts";
+import {
+  buildEmergenceOntologyV2ForScenario,
+  crossoverAndMutateOntologyV2,
+  type EmergenceOntologyV2GenerationOptions,
+  type OntologyVersion,
+} from "./emergenceOntologyV2Engine.ts";
 import type {
   ExperimentRecord,
   GeneMutation,
@@ -971,6 +977,8 @@ export async function runEvolutionPipeline(input: {
   use_ollama?: boolean;
   model?: string;
   temperature?: number | null;
+  ontology_version?: OntologyVersion;
+  ontology_v2_options?: EmergenceOntologyV2GenerationOptions;
 }): Promise<{
   experiment: ExperimentRecord;
   parameterSets: ParameterSetRecord[];
@@ -1440,6 +1448,57 @@ export async function runEvolutionPipeline(input: {
     };
     parameterSets.push(paramSet);
 
+    const isOntologyV2 = input.ontology_version === "2.0";
+    let emergenceOntologyV2 = null;
+    let ontologyV2RejectedCombinations: string[] = [];
+    let ontologyV2MutatedFields: string[] = [];
+    if (isOntologyV2) {
+      const parentA = input.parent_scenarios[i % input.parent_scenarios.length];
+      const parentB =
+        input.parent_scenarios[(i + 1) % input.parent_scenarios.length] ?? parentA;
+      const ontoA =
+        parentA.emergence_ontology_v2 ??
+        parentA.assembled_data?.emergence_ontology_v2 ??
+        buildEmergenceOntologyV2ForScenario({
+          parameters: parentA.structured_data,
+          method: "genetic",
+          seed: child.seed + 11,
+          createdAtIso: psNow,
+          overrides: input.ontology_v2_options,
+        });
+      const ontoB =
+        parentB.emergence_ontology_v2 ??
+        parentB.assembled_data?.emergence_ontology_v2 ??
+        buildEmergenceOntologyV2ForScenario({
+          parameters: parentB.structured_data,
+          method: "genetic",
+          seed: child.seed + 29,
+          createdAtIso: psNow,
+          overrides: input.ontology_v2_options,
+        });
+      if (input.ontology_v2_options && Object.keys(input.ontology_v2_options).length > 0) {
+        emergenceOntologyV2 = buildEmergenceOntologyV2ForScenario({
+          parameters: child.parameters,
+          method: "genetic",
+          seed: child.seed,
+          createdAtIso: psNow,
+          overrides: input.ontology_v2_options,
+        });
+      } else {
+        const evolved = crossoverAndMutateOntologyV2({
+          parentA: ontoA,
+          parentB: ontoB,
+          rng: new SeededRandom(child.seed + 997),
+          mutationRate: input.mutation_rate ?? expDefaults.default_mutation_rate,
+          parameters: child.parameters,
+          createdAtIso: psNow,
+        });
+        emergenceOntologyV2 = evolved.ontology;
+        ontologyV2RejectedCombinations = evolved.rejectedCombinations;
+        ontologyV2MutatedFields = evolved.mutatedFields;
+      }
+    }
+
     const genOut = await generateNarrativeWithOptionalOllama(
       child.parameters,
       paramSetId,
@@ -1447,7 +1506,7 @@ export async function runEvolutionPipeline(input: {
       child.seed,
       Boolean(input.use_ollama),
       input.model || ollamaCfg.pipeline_default_model,
-      { temperature: input.temperature }
+      { temperature: input.temperature, ontologyV2: emergenceOntologyV2 }
     );
 
     const built = buildScenarioRecordWithValidation({
@@ -1485,12 +1544,20 @@ export async function runEvolutionPipeline(input: {
         mutations_applied: child.mutationsApplied,
         parameter_repairs: child.repairsApplied,
         fitness: child.fitness,
+        ...(isOntologyV2
+          ? {
+              ontology_v2_rejected_combinations: ontologyV2RejectedCombinations,
+              ontology_v2_mutated_fields: ontologyV2MutatedFields,
+            }
+          : {}),
       },
       peerPayloads: batchPayloads,
       preRepromptPayload: genOut.preRepromptPayload ?? null,
       llmRepromptAttempts: genOut.llmRepromptAttempts,
       llmRepromptFields: genOut.llmRepromptFields,
       llmRepromptRejectedFields: genOut.llmRepromptRejectedFields,
+      ontologyVersion: isOntologyV2 ? "2.0" : "1.0",
+      emergenceOntologyV2,
     });
     const finalScenario = built.finalPayload;
     batchPayloads.push(finalScenario);

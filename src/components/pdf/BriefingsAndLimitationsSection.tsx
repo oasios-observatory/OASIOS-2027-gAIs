@@ -74,6 +74,10 @@ export function BriefingsAndLimitationsSection({
                           {sc.status === "validated" ? "well-formed" : sc.status}
                         </span>
                         <span aria-hidden="true">·</span>
+                        <span className="font-semibold text-violet-800">
+                          ontology=v{sc.ontology_version === "2.0" || sc.emergence_ontology_v2 || sc.assembled_data?.emergence_ontology_v2 ? "2.0" : "1.0"}
+                        </span>
+                        <span aria-hidden="true">·</span>
                         <span>
                           gen={sc.model_name === "oasios-deterministic-template-v2" ? "deterministic-template-v2" : sc.model_name}
                           {typeof sc.assembled_data.provenance?.llm_temperature === "number" &&
@@ -91,6 +95,19 @@ export function BriefingsAndLimitationsSection({
                       <div className="mt-2 font-mono text-[11px] text-teal-800">
                         Regimes: {sc.assembled_data.scenario.regime_tags.join(" · ")}
                       </div>
+                      {(() => {
+                        const v2 = sc.emergence_ontology_v2 ?? sc.assembled_data?.emergence_ontology_v2;
+                        if (!v2) return null;
+                        const assumption =
+                          sc.emergence_evidence_assumption ??
+                          sc.assembled_data?.emergence_evidence_assumption;
+                        return (
+                          <div className="mt-1.5 font-mono text-[11px] text-violet-800">
+                            Emergence v2: status={v2.emergence_status} · visibility={v2.visibility} · stance={v2.timeline.temporal_stance} ({v2.timeline.offset_years ?? "null"}y)
+                            {assumption ? " · basis=stated_assumption" : ""}
+                          </div>
+                        );
+                      })()}
                       {sc.assembled_data.provenance?.multi_asi && (
                         <div className="mt-1.5 font-mono text-[11px] text-violet-700">
                           Multi-ASI Topology: regime={sc.assembled_data.provenance.multi_asi.ecosystem_regime} · {sc.assembled_data.provenance.multi_asi.ecosystem_metrics.asi_count} ASIs (

@@ -2608,7 +2608,7 @@ export function PdfReportTab({
                       Table 3. Curated Exemplar Scenario Matrix (n={exemplarScenarios.length} Selected from {filteredScenarios.length} Scoped Trajectories)
                     </h3>
                     <span className="font-mono text-[11px] text-slate-500">
-                      Strongest · Extremes · Corpus Centroid
+                      Strongest · Extremes · Corpus Centroid · v1={filteredScenarios.filter((s) => !(s.ontology_version === "2.0" || s.emergence_ontology_v2 || s.assembled_data?.emergence_ontology_v2)).length} · v2={filteredScenarios.filter((s) => s.ontology_version === "2.0" || s.emergence_ontology_v2 || s.assembled_data?.emergence_ontology_v2).length}
                     </span>
                   </div>
                   <div className="overflow-x-auto rounded border border-slate-200">
@@ -2618,6 +2618,7 @@ export function PdfReportTab({
                           <th className="px-3 py-2 font-medium">Exemplar Role</th>
                           <th className="px-3 py-2 font-medium">Scenario</th>
                           <th className="px-3 py-2 font-medium">Method</th>
+                          <th className="px-3 py-2 font-medium">Ont.</th>
                           <th className="px-3 py-2 text-right font-medium">Horizon</th>
                           <th className="px-3 py-2 font-medium">Takeoff</th>
                           <th className="px-3 py-2 text-right font-medium">Decis.</th>
@@ -2642,6 +2643,9 @@ export function PdfReportTab({
                             </td>
                             <td className="px-3 py-2 font-mono text-[11px] text-slate-600">
                               {sc.generation_method}
+                            </td>
+                            <td className="px-3 py-2 font-mono text-[11px] text-violet-700">
+                              v{sc.ontology_version === "2.0" || sc.emergence_ontology_v2 || sc.assembled_data?.emergence_ontology_v2 ? "2.0" : "1.0"}
                             </td>
                             <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-900">
                               {sc.assembled_data.scenario.target_horizon_years}y

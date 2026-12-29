@@ -10,7 +10,13 @@ import {
   type RepairableScenarioSection,
   synthesizeScenarioSection,
 } from "./scenarioEngine.ts";
+import {
+  validateOntologyV2Combination,
+  type EmergenceEvidenceAssumptionV2,
+  type EmergenceOntologyV2,
+} from "./emergenceOntologyV2Engine.ts";
 import type {
+  GenerationMethod,
   ParameterConfig,
   RepairSource,
   ScenarioPayload,
@@ -1295,6 +1301,173 @@ export interface ValidateWithRepairOptions {
   peerPayloads?: Array<ScenarioPayload | Record<string, unknown>>;
   randomSeed?: number | null;
   allowedProperNouns?: string[];
+  emergenceOntologyV2?: EmergenceOntologyV2 | null;
+  emergenceEvidenceAssumption?: EmergenceEvidenceAssumptionV2 | null;
+  generationMethod?: GenerationMethod;
+}
+
+export function validateEmergenceOntologyV2Consistency(
+  payload: ScenarioPayload,
+  ontology: EmergenceOntologyV2,
+  options?: {
+    method?: GenerationMethod;
+    evidenceAssumption?: EmergenceEvidenceAssumptionV2 | null;
+  }
+): ValidatorResult {
+  const started = Date.now();
+  const errors: ValidationIssue[] = [];
+  const warnings: ValidationIssue[] = [];
+
+  const combo = validateOntologyV2Combination(ontology);
+  for (const msg of combo.errors) {
+    errors.push({
+      code: "ONTOLOGY_V2_INVALID",
+      message: msg,
+      path: "emergence_ontology_v2",
+      severity: "error",
+    });
+  }
+
+  const corpusText = [
+    payload.title,
+    payload.executive_summary,
+    payload.narrative_arcs.catalyst,
+    payload.narrative_arcs.acceleration,
+    payload.narrative_arcs.inflection_point,
+    payload.narrative_arcs.stabilization,
+  ].join(" ");
+
+  if (
+    ontology.emergence_status === "not_emerged" &&
+    /\b(has already emerged|already achieved superintelligence|post[- ]emergence equilibrium)\b/i.test(
+      corpusText
+    )
+  ) {
+    errors.push({
+      code: "ONTOLOGY_V2_STATUS_NARRATIVE_MISMATCH",
+      message:
+        'Narrative claims ASI has already emerged, conflicting with emergence_status "not_emerged".',
+      path: "executive_summary",
+      severity: "error",
+    });
+  }
+
+  if (
+    ontology.emergence_status === "unresolved" &&
+    !/\b(unresolved|disputed|uncertain|unconfirmed|conflicting)\b/i.test(corpusText)
+  ) {
+    warnings.push({
+      code: "ONTOLOGY_V2_STATUS_NARRATIVE_MISMATCH",
+      message:
+        'emergence_status is "unresolved" but the narrative does not mention dispute or uncertainty.',
+      path: "executive_summary",
+      severity: "warning",
+    });
+  }
+
+  if (
+    ontology.emergence_status === "emerged" &&
+    ontology.visibility === "covert" &&
+    /\b(formal public announcement|publicly announced|announced worldwide|press conference)\b/i.test(
+      corpusText
+    )
+  ) {
+    errors.push({
+      code: "ONTOLOGY_V2_VISIBILITY_NARRATIVE_MISMATCH",
+      message:
+        'Narrative claims public announcement, conflicting with visibility "covert".',
+      path: "executive_summary",
+      severity: "error",
+    });
+  }
+
+  if (
+    ontology.emergence_status === "emerged" &&
+    ontology.visibility === "announced" &&
+    /\b(remains covert|under covert concealment|hidden from the public)\b/i.test(
+      corpusText
+    )
+  ) {
+    errors.push({
+      code: "ONTOLOGY_V2_VISIBILITY_NARRATIVE_MISMATCH",
+      message:
+        'Narrative claims covert or hidden emergence, conflicting with visibility "announced".',
+      path: "executive_summary",
+      severity: "error",
+    });
+  }
+
+  if (
+    ontology.emergence_status === "emerged" &&
+    ontology.visibility === "hidden_by_humans" &&
+    /\b(formal public announcement|publicly announced)\b/i.test(corpusText)
+  ) {
+    errors.push({
+      code: "ONTOLOGY_V2_VISIBILITY_NARRATIVE_MISMATCH",
+      message:
+        'Narrative claims public announcement, conflicting with visibility "hidden_by_humans".',
+      path: "executive_summary",
+      severity: "error",
+    });
+  }
+
+  if (ontology.timeline.temporal_stance === "past") {
+    if (/\b(projected horizon extends|decades ahead|will emerge in the distant future)\b/i.test(corpusText)) {
+      warnings.push({
+        code: "ONTOLOGY_V2_TEMPORAL_MISMATCH",
+        message:
+          'timeline.temporal_stance is "past" but narrative describes emergence strictly in the future.',
+        path: "executive_summary",
+        severity: "warning",
+      });
+    }
+  }
+
+  // Check observer belief alignment when beliefs explicitly diverge
+  const statuses = new Set(ontology.observer_beliefs.map((b) => b.belief_status));
+  const hasSplitBeliefs =
+    statuses.has("believes_emerged") &&
+    (statuses.has("believes_not_emerged") || statuses.has("unaware") || statuses.has("uncertain"));
+  if (
+    hasSplitBeliefs &&
+    !/\b(diverge|disput|uncertain|unaware|hidden|covert|conflicting|believe)\b/i.test(
+      corpusText
+    )
+  ) {
+    warnings.push({
+      code: "ONTOLOGY_V2_BELIEF_NARRATIVE_MISMATCH",
+      message:
+        "Observer beliefs diverge across actor groups, but the narrative does not reflect differing beliefs or awareness.",
+      path: "executive_summary",
+      severity: "warning",
+    });
+  }
+
+  if (options?.method === "evidence_based") {
+    const assumption = options.evidenceAssumption;
+    if (
+      !assumption ||
+      assumption.basis !== "stated_assumption" ||
+      assumption.signal_support !== "cannot_establish_covert_emergence"
+    ) {
+      errors.push({
+        code: "ONTOLOGY_V2_EVIDENCE_ASSUMPTION_MISSING",
+        message:
+          "Evidence-based v2 scenarios must record emergence status and visibility as stated assumptions (signals cannot establish covert emergence).",
+        path: "emergence_evidence_assumption",
+        severity: "error",
+      });
+    }
+  }
+
+  return {
+    stage: "consistency",
+    validator_name: "EmergenceOntologyV2Validator",
+    passed: errors.length === 0,
+    errors,
+    warnings,
+    duration_seconds: Math.max(0.001, (Date.now() - started) / 1000),
+  };
 }
 
 export function validateScenarioWithRepair(
@@ -1357,6 +1530,18 @@ export function validateScenarioWithRepair(
       settings.consistency.strategic_decisiveness_tolerance
     );
     const results = [r1, r2, r3];
+    if (options?.emergenceOntologyV2) {
+      results.push(
+        validateEmergenceOntologyV2Consistency(
+          current,
+          options.emergenceOntologyV2,
+          {
+            method: options.generationMethod,
+            evidenceAssumption: options.emergenceEvidenceAssumption ?? null,
+          }
+        )
+      );
+    }
     return {
       iteration: iter,
       passed: results.every((r) => r.passed),

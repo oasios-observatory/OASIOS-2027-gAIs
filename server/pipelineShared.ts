@@ -23,6 +23,12 @@ import {
   buildUncertaintyQuantification,
   type EvidenceDimensionSummaryInput,
 } from "./trajectoryEngine.ts";
+import { buildScenarioTrajectoryV2 } from "./trajectoryEngineV2.ts";
+import {
+  buildEmergenceEvidenceAssumption,
+  type EmergenceOntologyV2,
+  type OntologyVersion,
+} from "./emergenceOntologyV2Engine.ts";
 import { loadValidationSettings, validateScenarioWithRepair } from "./validationEngine.ts";
 import { buildStructuredWildcards } from "./wildcardShockBuilder.ts";
 
@@ -171,6 +177,9 @@ export function buildScenarioRecordWithValidation(input: {
   llmRepromptAttempts?: number;
   llmRepromptFields?: string[];
   llmRepromptRejectedFields?: string[];
+  ontologyVersion?: OntologyVersion;
+  emergenceOntologyV2?: EmergenceOntologyV2 | null;
+  linkedSignalCount?: number;
 }): {
   scenario: ScenarioRecord;
   validationRecords: ValidationRecord[];
@@ -197,6 +206,16 @@ export function buildScenarioRecordWithValidation(input: {
       if (typeof inst.sponsor_name === "string") allowedProperNouns.push(inst.sponsor_name);
     }
   }
+  const isOntologyV2 =
+    input.ontologyVersion === "2.0" && Boolean(input.emergenceOntologyV2);
+  const nowPre = input.timestamp ?? new Date().toISOString();
+  const evidenceAssumptionV2 = isOntologyV2
+    ? buildEmergenceEvidenceAssumption({
+        ontology: input.emergenceOntologyV2!,
+        linkedSignalCount: input.linkedSignalCount ?? 0,
+        recordedAtIso: nowPre,
+      })
+    : null;
   const hasPreReprompt = Boolean(input.preRepromptPayload && llmRepromptFields.length > 0);
   const preCheck = hasPreReprompt
     ? validateScenarioWithRepair(input.preRepromptPayload!, input.parameters, {
@@ -204,12 +223,26 @@ export function buildScenarioRecordWithValidation(input: {
         peerPayloads: input.peerPayloads,
         randomSeed: input.seed,
         allowedProperNouns,
+        ...(isOntologyV2
+          ? {
+              emergenceOntologyV2: input.emergenceOntologyV2,
+              emergenceEvidenceAssumption: evidenceAssumptionV2,
+              generationMethod: input.method,
+            }
+          : {}),
       })
     : null;
   const validation = validateScenarioWithRepair(input.payload, input.parameters, {
     peerPayloads: input.peerPayloads,
     randomSeed: input.seed,
     allowedProperNouns,
+    ...(isOntologyV2
+      ? {
+          emergenceOntologyV2: input.emergenceOntologyV2,
+          emergenceEvidenceAssumption: evidenceAssumptionV2,
+          generationMethod: input.method,
+        }
+      : {}),
   });
   const combinedReports = preCheck
     ? [
@@ -312,12 +345,20 @@ export function buildScenarioRecordWithValidation(input: {
     provenance,
   });
 
-  const trajectory = buildScenarioTrajectory({
-    parameters: input.parameters,
-    uncertainty: uncertaintyQuantification,
-    createdAtIso: now,
-    provenance,
-  });
+  const trajectory = isOntologyV2
+    ? buildScenarioTrajectoryV2({
+        parameters: input.parameters,
+        ontology: input.emergenceOntologyV2!,
+        uncertainty: uncertaintyQuantification,
+        createdAtIso: now,
+        provenance,
+      })
+    : buildScenarioTrajectory({
+        parameters: input.parameters,
+        uncertainty: uncertaintyQuantification,
+        createdAtIso: now,
+        provenance,
+      });
 
   const structuredWildcards = buildStructuredWildcards(
     input.parameters,
@@ -357,12 +398,25 @@ export function buildScenarioRecordWithValidation(input: {
       uncertainty_quantification: uncertaintyQuantification,
       trajectory,
       structured_wildcards: structuredWildcards,
+      ...(isOntologyV2
+        ? {
+            emergence_ontology_v2: input.emergenceOntologyV2!,
+            emergence_evidence_assumption: evidenceAssumptionV2!,
+          }
+        : {}),
     },
     generation_method: input.method,
     model_name: input.modelUsed,
     model_version: input.modelVersion,
-    prompt_version: input.promptVersion ?? "v1.1",
+    prompt_version: input.promptVersion ?? (isOntologyV2 ? "v2.0" : "v1.1"),
     schema_version: input.schemaVersion ?? "0.1.0",
+    ...(isOntologyV2
+      ? {
+          ontology_version: "2.0" as const,
+          emergence_ontology_v2: input.emergenceOntologyV2!,
+          emergence_evidence_assumption: evidenceAssumptionV2!,
+        }
+      : {}),
     random_seed: input.seed,
     parent_scenario_ids: input.parentScenarioIds ?? [],
     research_question_ids: ontologyTag.research_question_ids,

@@ -20,6 +20,11 @@ import {
   readableTakeoffPhrase,
   withIndefiniteArticle,
 } from "./scenarioEngine.ts";
+import {
+  buildEmergenceOntologyV2ForScenario,
+  type EmergenceOntologyV2GenerationOptions,
+  type OntologyVersion,
+} from "./emergenceOntologyV2Engine.ts";
 import type {
   AsiAlignmentPosture,
   AsiArchitecture,
@@ -1274,6 +1279,8 @@ export interface RunMultiAsiInput {
   use_ollama?: boolean;
   model?: string;
   temperature?: number | null;
+  ontology_version?: OntologyVersion;
+  ontology_v2_options?: EmergenceOntologyV2GenerationOptions;
 }
 
 export interface MultiAsiRunOutput {
@@ -1393,6 +1400,17 @@ export async function runMultiAsiPipeline(
     ),
   ].join("\n");
 
+  const isOntologyV2 = input.ontology_version === "2.0";
+  const emergenceOntologyV2 = isOntologyV2
+    ? buildEmergenceOntologyV2ForScenario({
+        parameters,
+        method: "multi_asi",
+        seed,
+        createdAtIso: input.created_at ?? now,
+        overrides: input.ontology_v2_options,
+      })
+    : null;
+
   const ollamaCfg = resolveOllamaConfig();
   const genOut = await generateNarrativeWithOptionalOllama(
     parameters,
@@ -1405,6 +1423,7 @@ export async function runMultiAsiPipeline(
       baselineOverride: baselinePayload,
       promptContextOverride: multiAsiPromptContext,
       temperature: input.temperature,
+      ontologyV2: emergenceOntologyV2,
     }
   );
 
@@ -1416,7 +1435,7 @@ export async function runMultiAsiPipeline(
     payload: genOut.payload,
     modelUsed: genOut.modelUsed,
     modelVersion: genOut.modelVersion,
-    promptVersion: "multi-asi-v1",
+    promptVersion: isOntologyV2 ? "multi-asi-v2" : "multi-asi-v1",
     generatorClass: "MultiAsiEcosystemSynthesizer",
     generatorVersion: "0.1.0",
     ollamaRequested: Boolean(input.use_ollama),
@@ -1435,6 +1454,8 @@ export async function runMultiAsiPipeline(
     llmRepromptAttempts: genOut.llmRepromptAttempts,
     llmRepromptFields: genOut.llmRepromptFields,
     llmRepromptRejectedFields: genOut.llmRepromptRejectedFields,
+    ontologyVersion: isOntologyV2 ? "2.0" : "1.0",
+    emergenceOntologyV2,
   });
 
   const passedCount = built.scenario.status === "validated" ? 1 : 0;

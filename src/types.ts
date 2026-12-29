@@ -484,6 +484,13 @@ export interface DiagnosticGateAssessment {
     semantic_warnings_on_validated: number;
     entity_warnings_on_validated?: number;
     semantic_warnings_per_scenario?: number;
+    ontology_v2_gate?: {
+      v2_scenarios_count: number;
+      v2_valid_count: number;
+      v2_pass_rate: number;
+      v2_consistency_issues: number;
+      v1_scenarios_count: number;
+    };
     boilerplate_scenarios: number;
     boilerplate_rate_pct: number;
     unrelated_boilerplate_rate_pct?: number;
@@ -690,6 +697,31 @@ export interface ScenarioItem {
     uncertainty_quantification?: ScenarioUncertaintyQuantification;
     trajectory?: ScenarioTrajectory;
     structured_wildcards?: StructuredWildcardShock[];
+    emergence_ontology_v2?: import("./utils/emergenceOntologyV2").EmergenceOntologyV2;
+    emergence_evidence_assumption?: {
+      basis: "stated_assumption";
+      signal_support: "cannot_establish_covert_emergence";
+      rationale: string;
+      assumptions_stated: {
+        emergence_status: string;
+        visibility: string;
+      };
+      linked_signal_count: number;
+      recorded_at: string;
+    };
+  };
+  ontology_version?: "1.0" | "2.0";
+  emergence_ontology_v2?: import("./utils/emergenceOntologyV2").EmergenceOntologyV2;
+  emergence_evidence_assumption?: {
+    basis: "stated_assumption";
+    signal_support: "cannot_establish_covert_emergence";
+    rationale: string;
+    assumptions_stated: {
+      emergence_status: string;
+      visibility: string;
+    };
+    linked_signal_count: number;
+    recorded_at: string;
   };
   parent_scenario_ids?: string[];
   research_question_ids?: string[];

@@ -10,6 +10,11 @@ import {
 } from "./ollamaClient.ts";
 import { mapToScenarioSpecification } from "./parameterEngine.ts";
 import { SeededRandom } from "./prng.ts";
+import {
+  applyOntologyV2NarrativeFraming,
+  buildOntologyV2PromptBlock,
+  type EmergenceOntologyV2,
+} from "./emergenceOntologyV2Engine.ts";
 import type { GenerationMethod, ParameterConfig, ScenarioPayload } from "./types.ts";
 
 const NATIVE_FETCH = globalThis.fetch;
@@ -1850,10 +1855,11 @@ export async function generateNarrativeWithOptionalOllama(
     minSummaryWords?: number;
     minSectionWords?: number;
     allowTemplateFallback?: boolean;
+    ontologyV2?: EmergenceOntologyV2 | null;
   }
 ): Promise<NarrativeGenerationResult> {
   const allowTemplateFallback = options?.allowTemplateFallback !== false;
-  const baseline =
+  const rawBaseline =
     options?.baselineOverride ??
     synthesizeScenarioPayload(
       parameters,
@@ -1861,12 +1867,25 @@ export async function generateNarrativeWithOptionalOllama(
       generationMethod,
       randomSeed
     );
+  const baseline = options?.ontologyV2
+    ? applyOntologyV2NarrativeFraming(
+        rawBaseline,
+        options.ontologyV2,
+        generationMethod
+      )
+    : rawBaseline;
+  const ontologyPromptSuffix = options?.ontologyV2
+    ? buildOntologyV2PromptBlock(options.ontologyV2, generationMethod)
+    : "";
+  const effectivePromptOverride = [options?.promptContextOverride, ontologyPromptSuffix]
+    .filter((s): s is string => Boolean(s && s.trim().length > 0))
+    .join("\n\n") || undefined;
   const repro = computeScenarioReproducibilityMetadata(
     parameters,
     parameterSetId,
     generationMethod,
     randomSeed,
-    options?.promptContextOverride
+    effectivePromptOverride
   );
 
   if (useOllama) {
@@ -1918,8 +1937,8 @@ export async function generateNarrativeWithOptionalOllama(
       generationMethod,
       randomSeed
     );
-    const promptContext = options?.promptContextOverride
-      ? `${spec.prompt_context}\n\n${options.promptContextOverride}`
+    const promptContext = effectivePromptOverride
+      ? `${spec.prompt_context}\n\n${effectivePromptOverride}`
       : spec.prompt_context;
     const semDefaults = readSemanticPromptSettings();
     const effectiveMinSummaryWords =
