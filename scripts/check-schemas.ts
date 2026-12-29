@@ -357,7 +357,29 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
   }
 
+  // Validate DVL hypothesis v1 schema
+  const hypSchemaPath = path.resolve(ROOT, "config", "schemas", "dvl_hypothesis_v1.schema.json");
+  const hypSchema = JSON.parse(fs.readFileSync(hypSchemaPath, "utf-8")) as JsonSchemaNode;
+  if (hypSchema.$schema !== "http://json-schema.org/draft-07/schema#") {
+    console.error("dvl_hypothesis_v1.schema.json must declare Draft-07 $schema");
+    process.exit(1);
+  }
+  const hypActions = hypSchema.properties?.action?.enum ?? [];
+  for (const requiredAction of ["propose", "auto_reject", "edit", "approve", "reject", "expire", "resolve", "dispute"]) {
+    if (!hypActions.includes(requiredAction)) {
+      console.error(`dvl_hypothesis_v1.schema.json missing action "${requiredAction}"`);
+      process.exit(1);
+    }
+  }
+  const hypStatuses = hypSchema.properties?.payload?.properties?.status?.enum ?? [];
+  for (const requiredStatus of ["candidate", "auto_rejected", "edited", "approved", "rejected", "expired", "resolved"]) {
+    if (!hypStatuses.includes(requiredStatus)) {
+      console.error(`dvl_hypothesis_v1.schema.json missing status "${requiredStatus}"`);
+      process.exit(1);
+    }
+  }
+
   console.log(
-    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified; DVL panel ${loadedPanel.panel.panel_version} ${loadedPanel.panel.sources.length} feeds verified; forecast_registry_v2 & dvl_topic_pool_v1 schemas verified).`
+    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified; DVL panel ${loadedPanel.panel.panel_version} ${loadedPanel.panel.sources.length} feeds verified; forecast_registry_v2, dvl_topic_pool_v1 & dvl_hypothesis_v1 schemas verified).`
   );
 }

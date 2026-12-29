@@ -1,0 +1,84 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://oasios.local/schemas/dvl_hypothesis_v1.schema.json",
+  "title": "OASIOS DVL Hypothesis v1 Ledger Entry",
+  "description": "Append-only hash-chained ledger schema for weekly testable hypotheses, automated quality rejection, immutable edits, pre-window approval, expiry, dual-mode resolution, and dispute tracking. Strictly isolated from scenario inputs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "action",
+    "recorded_at",
+    "previous_sha256",
+    "payload",
+    "sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "dvl-hypothesis-v1"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "propose",
+        "auto_reject",
+        "edit",
+        "approve",
+        "reject",
+        "expire",
+        "resolve",
+        "dispute"
+      ]
+    },
+    "recorded_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "previous_sha256": {
+      "type": ["string", "null"],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "payload": {
+      "type": "object",
+      "required": ["hypothesis_id"],
+      "properties": {
+        "hypothesis_id": { "type": "string", "minLength": 1 },
+        "status": {
+          "type": "string",
+          "enum": [
+            "candidate",
+            "auto_rejected",
+            "edited",
+            "approved",
+            "rejected",
+            "expired",
+            "resolved"
+          ]
+        },
+        "source_kind": {
+          "type": "string",
+          "enum": ["category", "approved_topic", "unusual_change"]
+        },
+        "comparator": {
+          "type": "string",
+          "enum": [">", ">=", "<", "<=", "between"]
+        },
+        "evidence_source": {
+          "type": "string",
+          "enum": ["internal_snapshot", "external_primary_source"]
+        },
+        "data_origin": {
+          "const": "inference_hypothesis"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["true", "false", "ambiguous", "insufficient_data"]
+        }
+      }
+    }
+  }
+}
