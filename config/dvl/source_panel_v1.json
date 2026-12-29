@@ -1,0 +1,109 @@
+{
+  "schema_version": "dvl-source-panel-v1",
+  "panel_version": "dvl-panel-v1",
+  "description": "Versioned OASIOS DVL source panel partitioning the 17 seed feeds by tier, root domain (for independence checks), and digest/aggregator exclusion status.",
+  "sources": [
+    {
+      "feed_id": "openai_news",
+      "tier": "core",
+      "root_domain": "openai.com",
+      "is_digest_or_aggregator": false
+    },
+    {
+      "feed_id": "deepmind_blog",
+      "tier": "core",
+      "root_domain": "deepmind.google",
+      "is_digest_or_aggregator": false
+    },
+    {
+      "feed_id": "nvidia_blog",
+      "tier": "core",
+      "root_domain": "nvidia.com",
+      "is_digest_or_aggregator": false
+    },
+    {
+      "feed_id": "meta_engineering",
+      "tier": "core",
+      "root_domain": "fb.com",
+      "is_digest_or_aggregator": false
+    },
+    {
+      "feed_id": "aws_ml_blog",
+      "tier": "core",
+      "root_domain": "aws.amazon.com",
+      "is_digest_or_aggregator": false
+    },
+    {
+      "feed_id": "huggingface_blog",
+      "tier": "core",
+      "root_domain": "huggingface.co",
+      "is_digest_or_aggregator": false
+    },
+    {
+      "feed_id": "google_research",
+      "tier": "core",
+      "root_domain": "research.google",
+      "is_digest_or_aggregator": false
+    },
+    {
+      "feed_id": "microsoft_research",
+      "tier": "core",
+      "root_domain": "microsoft.com",
+      "is_digest_or_aggregator": false
+    },
+    {
+      "feed_id": "bair_blog",
+      "tier": "core",
+      "root_domain": "berkeley.edu",
+      "is_digest_or_aggregator": false
+    },
+    {
+      "feed_id": "alignment_forum",
+      "tier": "core",
+      "root_domain": "alignmentforum.org",
+      "is_digest_or_aggregator": false
+    },
+    {
+      "feed_id": "mit_tech_review",
+      "tier": "supplemental",
+      "root_domain": "technologyreview.com",
+      "is_digest_or_aggregator": false
+    },
+    {
+      "feed_id": "ars_technica",
+      "tier": "supplemental",
+      "root_domain": "arstechnica.com",
+      "is_digest_or_aggregator": false
+    },
+    {
+      "feed_id": "arxiv_cs_ai",
+      "tier": "core",
+      "root_domain": "arxiv.org",
+      "is_digest_or_aggregator": false
+    },
+    {
+      "feed_id": "github_frontier",
+      "tier": "core",
+      "root_domain": "github.com",
+      "is_digest_or_aggregator": false
+    },
+    {
+      "feed_id": "import_ai",
+      "tier": "supplemental",
+      "root_domain": "importai.substack.com",
+      "is_digest_or_aggregator": true
+    },
+    {
+      "feed_id": "hn_ai_signals",
+      "tier": "supplemental",
+      "root_domain": "hn.algolia.com",
+      "is_digest_or_aggregator": true
+    },
+    {
+      "feed_id": "huggingface_papers",
+      "tier": "supplemental",
+      "root_domain": "huggingface.co",
+      "is_digest_or_aggregator": true
+    }
+  ]
+}

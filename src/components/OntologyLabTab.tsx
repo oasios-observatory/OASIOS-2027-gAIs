@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import {
   ArrowRight,
   Download,
+  FileText,
   GitBranch,
   Globe2,
   Layers,
@@ -429,6 +430,29 @@ export function OntologyLabTab({ scenarios }: OntologyLabTabProps) {
     URL.revokeObjectURL(url);
   };
 
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
+
+  const handleExportPdf = async () => {
+    setExportingPdf(true);
+    setPdfNotice(null);
+    try {
+      const { downloadOntologyPdf } = await import("../utils/generateOntologyPdf");
+      const result = downloadOntologyPdf({
+        graph,
+        scenarios,
+        selection,
+      });
+      setPdfNotice(`Saved ${result.filename} (${result.pageCount} pages)`);
+    } catch (err) {
+      setPdfNotice(
+        err instanceof Error ? `PDF export failed: ${err.message}` : "PDF export failed.",
+      );
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   // Selected entity metadata for the inspector panel
   const selectedParam =
     selection?.kind === "parameter" ? paramById.get(selection.id) ?? null : null;
@@ -520,22 +544,36 @@ export function OntologyLabTab({ scenarios }: OntologyLabTabProps) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={handleExportJson}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 border border-white/20 text-white transition cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Export Ontology JSON
-            </button>
-            <a
-              href={routeHref("controlled", "mode=manual")}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-teal-500 hover:bg-teal-400 text-[#0c2336] transition"
-            >
-              Open Controlled Lab
-              <ArrowRight className="w-3.5 h-3.5" />
-            </a>
+          <div className="flex flex-col items-start lg:items-end gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => void handleExportPdf()}
+                disabled={exportingPdf}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium bg-white/15 hover:bg-white/25 border border-white/25 text-white transition cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                {exportingPdf ? "Rendering PDF..." : "Export Ontology PDF"}
+              </button>
+              <button
+                type="button"
+                onClick={handleExportJson}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 border border-white/20 text-white transition cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export Ontology JSON
+              </button>
+              <a
+                href={routeHref("controlled", "mode=manual")}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-teal-500 hover:bg-teal-400 text-[#0c2336] transition whitespace-nowrap shrink-0"
+              >
+                Open Controlled Lab
+                <ArrowRight className="w-3.5 h-3.5" />
+              </a>
+            </div>
+            {pdfNotice && (
+              <span className="font-mono text-[11px] text-teal-200">{pdfNotice}</span>
+            )}
           </div>
         </div>
       </div>

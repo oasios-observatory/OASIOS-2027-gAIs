@@ -1,5 +1,9 @@
 import { jsPDF } from "jspdf";
 import type { DailySignalBriefRecord } from "../components/DailySignalBriefPanel";
+import {
+  DVL_PANEL_VERSION,
+  isDigestOrAggregatorFeed,
+} from "./reportFeatureSummaries";
 
 function pdfSafe(input: string | number | null | undefined): string {
   if (input === null || input === undefined) return "";
@@ -111,7 +115,7 @@ export function buildDailyBriefPdfDoc(brief: DailySignalBriefRecord): jsPDF {
     ? new Date(brief.generated_at).toISOString().replace("T", " ").slice(0, 16) + " UTC"
     : brief.generated_at;
   doc.text(
-    pdfSafe(`${windowLabel(brief)}  |  ${generatedLabel}  |  ${modeLabel(brief)}`),
+    pdfSafe(`${windowLabel(brief)}  |  ${generatedLabel}  |  ${modeLabel(brief)}  |  Panel: ${DVL_PANEL_VERSION}`),
     margin,
     24.3
   );
@@ -269,7 +273,7 @@ export function buildDailyBriefPdfDoc(brief: DailySignalBriefRecord): jsPDF {
     y += focusH + 5;
   }
 
-  // Domain & source breakdown
+  // Domain & source breakdown with vector share bars + DVL panel classification
   if (brief.metrics.by_classification.length > 0 || brief.metrics.top_sources.length > 0) {
     drawSectionHeading("Deterministic Distribution Breakdown");
     const colW = (contentW - 6) / 2;
@@ -277,22 +281,31 @@ export function buildDailyBriefPdfDoc(brief: DailySignalBriefRecord): jsPDF {
       Math.min(6, brief.metrics.by_classification.length),
       Math.min(6, brief.metrics.top_sources.length)
     );
-    ensureSpace(8 + rowsMax * 4.4);
+    ensureSpace(12 + rowsMax * 5.6);
     const startY = y;
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.6);
     doc.setTextColor(71, 85, 105);
-    doc.text("By Classification", margin, startY);
-    doc.text("Top Sources", margin + colW + 6, startY);
+    doc.text("By Classification (Share Bar)", margin, startY);
+    doc.text("Top Sources (DVL Panel v1)", margin + colW + 6, startY);
     y = startY + 4;
 
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.8);
+    const maxClsPct = Math.max(
+      1,
+      ...brief.metrics.by_classification.slice(0, 6).map((r) => r.share_pct)
+    );
+    const maxSrcPct = Math.max(
+      1,
+      ...brief.metrics.top_sources.slice(0, 6).map((r) => r.share_pct)
+    );
+
     brief.metrics.by_classification.slice(0, 6).forEach((row, idx) => {
-      const ry = y + idx * 4.3;
+      const ry = y + idx * 5.4;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
       doc.setTextColor(30, 41, 59);
-      doc.text(pdfSafe(row.classification.slice(0, 32)), margin, ry);
+      doc.text(pdfSafe(row.classification.slice(0, 28)), margin, ry);
       doc.setTextColor(100, 116, 139);
       doc.text(
         pdfSafe(`${row.count} (${row.share_pct.toFixed(1)}%)`),
@@ -300,12 +313,27 @@ export function buildDailyBriefPdfDoc(brief: DailySignalBriefRecord): jsPDF {
         ry,
         { align: "right" }
       );
+      doc.setFillColor(226, 232, 240);
+      doc.rect(margin, ry + 1.1, colW, 1.4, "F");
+      doc.setFillColor(15, 118, 110);
+      doc.rect(
+        margin,
+        ry + 1.1,
+        Math.max(1.2, (row.share_pct / maxClsPct) * colW),
+        1.4,
+        "F"
+      );
     });
+
     brief.metrics.top_sources.slice(0, 6).forEach((row, idx) => {
-      const ry = y + idx * 4.3;
+      const ry = y + idx * 5.4;
       const sx = margin + colW + 6;
-      doc.setTextColor(30, 41, 59);
-      doc.text(pdfSafe(row.source.slice(0, 32)), sx, ry);
+      const isAgg = isDigestOrAggregatorFeed(row.source);
+      const display = isAgg ? `${row.source.slice(0, 22)} [agg]` : row.source.slice(0, 28);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(isAgg ? 180 : 30, isAgg ? 83 : 41, isAgg ? 9 : 59);
+      doc.text(pdfSafe(display), sx, ry);
       doc.setTextColor(100, 116, 139);
       doc.text(
         pdfSafe(`${row.count} (${row.share_pct.toFixed(1)}%)`),
@@ -313,8 +341,78 @@ export function buildDailyBriefPdfDoc(brief: DailySignalBriefRecord): jsPDF {
         ry,
         { align: "right" }
       );
+      doc.setFillColor(226, 232, 240);
+      doc.rect(sx, ry + 1.1, colW, 1.4, "F");
+      doc.setFillColor(isAgg ? 217 : 49, isAgg ? 119 : 83, isAgg ? 6 : 114);
+      doc.rect(
+        sx,
+        ry + 1.1,
+        Math.max(1.2, (row.share_pct / maxSrcPct) * colW),
+        1.4,
+        "F"
+      );
     });
-    y += rowsMax * 4.3 + 4;
+    y += rowsMax * 5.4 + 4;
+
+    // Directional Polarity stacked bar + DVL / Citation audit summary
+    const pol = brief.metrics.polarity;
+    const polTotal = pol.positive + pol.negative + pol.neutral + pol.unspecified;
+    ensureSpace(19);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.4);
+    doc.setTextColor(71, 85, 105);
+    doc.text("Directional Polarity", margin, y);
+    y += 2;
+    const barW = contentW;
+    if (polTotal > 0) {
+      const segs: Array<[number, [number, number, number]]> = [
+        [pol.positive, [15, 118, 110]],
+        [pol.negative, [217, 119, 6]],
+        [pol.neutral, [100, 116, 139]],
+        [pol.unspecified, [203, 213, 225]],
+      ];
+      let bx = margin;
+      for (const [count, rgb] of segs) {
+        if (count <= 0) continue;
+        const w = (count / polTotal) * barW;
+        doc.setFillColor(rgb[0], rgb[1], rgb[2]);
+        doc.rect(bx, y, w, 2.8, "F");
+        bx += w;
+      }
+    } else {
+      doc.setFillColor(226, 232, 240);
+      doc.rect(margin, y, barW, 2.8, "F");
+    }
+    y += 5.4;
+    doc.setFont("courier", "normal");
+    doc.setFontSize(6.9);
+    doc.setTextColor(71, 85, 105);
+    doc.text(
+      pdfSafe(
+        `Positive: ${pol.positive}  |  Negative: ${pol.negative}  |  Neutral: ${pol.neutral}  |  Unspecified: ${pol.unspecified}`
+      ),
+      margin,
+      y
+    );
+    y += 4;
+
+    const aggNames = brief.metrics.top_sources
+      .filter((s) => isDigestOrAggregatorFeed(s.source))
+      .map((s) => s.source);
+    const auditLine =
+      `Source panel ${DVL_PANEL_VERSION}: ` +
+      (aggNames.length > 0
+        ? `[agg] flags digest/aggregator feeds (${aggNames.join(", ")}) excluded from independent DVL counts. `
+        : `no digest/aggregator feeds in top sources (import_ai, hn_ai_signals, huggingface_papers excluded in DVL snapshots). `) +
+      `Audit: ${brief.citation_audit.valid_refs.length} cited | ${brief.citation_audit.uncited_signal_count} uncited | ${brief.metrics.undated_excluded} undated excluded | ${brief.metrics.publication_fallback_count} pub-date fallback. ` +
+      `Frozen weekly DVL snapshots exclude illustrative_seed records.`;
+    const auditLines = doc.splitTextToSize(pdfSafe(auditLine), contentW) as string[];
+    ensureSpace(auditLines.length * 3.4 + 2);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.9);
+    doc.setTextColor(100, 116, 139);
+    doc.text(auditLines, margin, y);
+    y += auditLines.length * 3.4 + 3;
   }
 
   // Grounding Signals reference table

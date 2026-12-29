@@ -1,0 +1,266 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { canonicalJson } from "../src/utils/packageEncoding.ts";
+import { clusterEvents, DEDUP_VERSION, type EventCluster } from "./eventDeduplicator.ts";
+import type { SourcePanelV1 } from "./sourcePanel.ts";
+import type { SignalRecord } from "./types.ts";
+
+export const RULES_VERSION = "dvl-week-rules-v1";
+export const CLASSIFIER_VERSION = "rule-multilabel-v2.1";
+export const CORE_MIN_SUCCESS_RATIO = 0.8;
+
+export interface SourceAttemptSummary {
+  feed_id: string;
+  status: "ok" | "error" | "skipped";
+  attempts: number;
+  error?: string | null;
+  recorded_at: string;
+}
+
+export interface IsoUtcWeekBounds {
+  iso_week: string;
+  week_start: string;
+  week_end: string;
+  cutoff_at: string;
+}
+
+export interface WeeklySnapshotV1 {
+  schema_version: "dvl-weekly-snapshot-v1";
+  iso_week: string;
+  week_start: string;
+  week_end: string;
+  cutoff_at: string;
+  frozen_at: string;
+  panel_version: string;
+  panel_sha256: string;
+  classifier_version: string;
+  dedup_version: string;
+  rules_version: string;
+  completeness: "complete" | "incomplete";
+  core_sources_total: number;
+  core_sources_succeeded: number;
+  core_success_ratio: number;
+  missing_sources: string[];
+  raw_eligible_signal_count: number;
+  eligible_event_count: number;
+  dedup_ratio: number | null;
+  excluded_seed_or_generated_count: number;
+  late_arrivals_count: number;
+  by_category: Record<string, number>;
+  by_source_status: Record<string, number>;
+  included_signal_ids: string[];
+  clusters: EventCluster[];
+  snapshot_sha256: string;
+}
+
+export interface LateArrivalEntry {
+  signal_id: string;
+  iso_week: string;
+  publication_date: string | null;
+  collection_date: string;
+  logged_at: string;
+  reason: "collected_after_cutoff";
+}
+
+export function getIsoUtcWeekBounds(isoWeek: string): IsoUtcWeekBounds {
+  const match = /^(\d{4})-W(\d{2})$/.exec(isoWeek.trim());
+  if (!match) {
+    throw new Error(`Invalid ISO UTC week "${isoWeek}" (expected YYYY-Www).`);
+  }
+  const year = Number.parseInt(match[1], 10);
+  const week = Number.parseInt(match[2], 10);
+  if (week < 1 || week > 53) {
+    throw new Error(`ISO week number out of range: ${week}`);
+  }
+
+  // ISO week 1 always contains January 4th (UTC).
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const jan4Day = jan4.getUTCDay() || 7; // 1=Mon .. 7=Sun
+  const week1MondayMs = jan4.getTime() - (jan4Day - 1) * 86_400_000;
+  const startMs = week1MondayMs + (week - 1) * 7 * 86_400_000;
+  const endMs = startMs + 7 * 86_400_000 - 1;
+  // Freeze runs Tuesday 00:00:00.000Z (48 hours after week close).
+  // Wait: week close is Sunday 23:59:59.999Z -> Monday 00:00:00.000Z + 24h = Tuesday 00:00:00.000Z.
+  // Align cutoff to exact Tuesday 00:00:00.000Z per D0-04 spec.
+  const cutoffMs = startMs + 8 * 86_400_000;
+
+  return {
+    iso_week: `${year}-W${String(week).padStart(2, "0")}`,
+    week_start: new Date(startMs).toISOString(),
+    week_end: new Date(endMs).toISOString(),
+    cutoff_at: new Date(cutoffMs).toISOString(),
+  };
+}
+
+function isExcludedSeedOrGenerated(signal: SignalRecord): boolean {
+  if (signal.data_origin === "illustrative_seed") return true;
+  const meta = signal.metadata as Record<string, unknown> | undefined;
+  if (meta?.oasios_generated === true) return true;
+  if (meta?.origin === "oasios_generated") return true;
+  return false;
+}
+
+export function recomputeWeeklySnapshotSha256(snapshot: WeeklySnapshotV1): string {
+  const { snapshot_sha256: _ignored, ...body } = snapshot;
+  void _ignored;
+  return crypto.createHash("sha256").update(canonicalJson(body)).digest("hex");
+}
+
+export function freezeWeeklySnapshot(input: {
+  isoWeek: string;
+  signals: SignalRecord[];
+  sourceAttempts: SourceAttemptSummary[];
+  panel: SourcePanelV1;
+  panelSha256: string;
+  frozenAt: string;
+  classifierVersion?: string;
+}): WeeklySnapshotV1 {
+  const bounds = getIsoUtcWeekBounds(input.isoWeek);
+  const startMs = Date.parse(bounds.week_start);
+  const endMs = Date.parse(bounds.week_end);
+  const cutoffMs = Date.parse(bounds.cutoff_at);
+
+  const eligibleSignals: SignalRecord[] = [];
+  let excludedSeedOrGenerated = 0;
+  let lateArrivals = 0;
+
+  for (const sig of input.signals) {
+    if (isExcludedSeedOrGenerated(sig)) {
+      excludedSeedOrGenerated += 1;
+      continue;
+    }
+    if (!sig.publication_date) {
+      continue;
+    }
+    const pubMs = Date.parse(sig.publication_date);
+    if (!Number.isFinite(pubMs) || pubMs < startMs || pubMs > endMs) {
+      continue;
+    }
+    const colMs = Date.parse(sig.collection_date || sig.created_at);
+    if (!Number.isFinite(colMs) || colMs > cutoffMs) {
+      lateArrivals += 1;
+      continue;
+    }
+    eligibleSignals.push(sig);
+  }
+
+  const dedup = clusterEvents(eligibleSignals, input.panel);
+
+  const coreIds = input.panel.sources
+    .filter((s) => s.tier === "core")
+    .map((s) => s.feed_id)
+    .sort();
+
+  const attemptsByFeed = new Map<string, SourceAttemptSummary[]>();
+  for (const att of input.sourceAttempts) {
+    const arr = attemptsByFeed.get(att.feed_id) ?? [];
+    arr.push(att);
+    attemptsByFeed.set(att.feed_id, arr);
+  }
+
+  const missingSources: string[] = [];
+  let coreSucceeded = 0;
+  for (const coreId of coreIds) {
+    const attempts = attemptsByFeed.get(coreId) ?? [];
+    const anyOk = attempts.some((a) => a.status === "ok");
+    if (anyOk) {
+      coreSucceeded += 1;
+    } else {
+      missingSources.push(coreId);
+    }
+  }
+
+  const coreSuccessRatio =
+    coreIds.length > 0 ? Number((coreSucceeded / coreIds.length).toFixed(4)) : 0;
+  const completeness: "complete" | "incomplete" =
+    missingSources.length > 0 || coreSuccessRatio < CORE_MIN_SUCCESS_RATIO
+      ? "incomplete"
+      : "complete";
+
+  const byCategory: Record<string, number> = {};
+  const repIds = new Set(dedup.clusters.map((c) => c.representative_signal_id));
+  for (const sig of eligibleSignals) {
+    if (!repIds.has(sig.id)) continue;
+    const cat = sig.classification || "unclassified";
+    byCategory[cat] = (byCategory[cat] ?? 0) + 1;
+  }
+
+  const bySourceStatus: Record<string, number> = { ok: 0, error: 0, skipped: 0 };
+  for (const att of input.sourceAttempts) {
+    bySourceStatus[att.status] = (bySourceStatus[att.status] ?? 0) + 1;
+  }
+
+  const body = {
+    schema_version: "dvl-weekly-snapshot-v1" as const,
+    iso_week: bounds.iso_week,
+    week_start: bounds.week_start,
+    week_end: bounds.week_end,
+    cutoff_at: bounds.cutoff_at,
+    frozen_at: input.frozenAt,
+    panel_version: input.panel.panel_version,
+    panel_sha256: input.panelSha256,
+    classifier_version: input.classifierVersion ?? CLASSIFIER_VERSION,
+    dedup_version: DEDUP_VERSION,
+    rules_version: RULES_VERSION,
+    completeness,
+    core_sources_total: coreIds.length,
+    core_sources_succeeded: coreSucceeded,
+    core_success_ratio: coreSuccessRatio,
+    missing_sources: missingSources,
+    raw_eligible_signal_count: eligibleSignals.length,
+    eligible_event_count: dedup.deduplicated_event_count,
+    dedup_ratio: dedup.dedup_ratio,
+    excluded_seed_or_generated_count: excludedSeedOrGenerated,
+    late_arrivals_count: lateArrivals,
+    by_category: byCategory,
+    by_source_status: bySourceStatus,
+    included_signal_ids: eligibleSignals.map((s) => s.id).sort(),
+    clusters: dedup.clusters,
+  };
+
+  const snapshotSha256 = crypto
+    .createHash("sha256")
+    .update(canonicalJson(body))
+    .digest("hex");
+
+  return {
+    ...body,
+    snapshot_sha256: snapshotSha256,
+  };
+}
+
+/**
+ * Appends signals that arrived after a week's frozen cutoff to a separate
+ * late-arrivals JSON log so the frozen weekly snapshot file is never mutated.
+ */
+export function appendLateArrivals(
+  lateLogPath: string,
+  isoWeek: string,
+  lateSignals: SignalRecord[],
+  loggedAt: string
+): LateArrivalEntry[] {
+  const resolved = path.resolve(lateLogPath);
+  fs.mkdirSync(path.dirname(resolved), { recursive: true });
+  const existing: LateArrivalEntry[] = fs.existsSync(resolved)
+    ? (JSON.parse(fs.readFileSync(resolved, "utf8")) as LateArrivalEntry[])
+    : [];
+  const seen = new Set(existing.map((e) => `${e.iso_week}:${e.signal_id}`));
+  const added: LateArrivalEntry[] = [];
+  for (const sig of lateSignals) {
+    const key = `${isoWeek}:${sig.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    added.push({
+      signal_id: sig.id,
+      iso_week: isoWeek,
+      publication_date: sig.publication_date,
+      collection_date: sig.collection_date || sig.created_at,
+      logged_at: loggedAt,
+      reason: "collected_after_cutoff",
+    });
+  }
+  const next = [...existing, ...added];
+  fs.writeFileSync(resolved, JSON.stringify(next, null, 2) + "\n", "utf8");
+  return added;
+}

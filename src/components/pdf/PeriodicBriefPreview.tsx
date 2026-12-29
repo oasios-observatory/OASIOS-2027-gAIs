@@ -142,6 +142,30 @@ export function PeriodicBriefPreview({
         ))}
       </div>
 
+      {/* Data Origin, DVL Panel & Ontology v1/v2 Strip */}
+      <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 text-[11px] sm:grid-cols-3">
+        <div className="space-y-0.5">
+          <div className="font-semibold text-[#102a43]">Signal Data Origin</div>
+          <div className="font-mono tabular-nums text-slate-600">
+            {brief.dataOrigins.verifiedExternal} verified · {brief.dataOrigins.illustrativeSeed} seed · {brief.dataOrigins.unspecified} unspecified
+          </div>
+        </div>
+        <div className="space-y-0.5 sm:border-l sm:border-slate-100 sm:pl-3">
+          <div className="font-semibold text-[#102a43]">
+            Source Panel ({brief.sourcePanel.panelVersion})
+          </div>
+          <div className="font-mono tabular-nums text-slate-600">
+            {brief.sourcePanel.primarySourcesInWindow} primary · {brief.sourcePanel.digestSourcesInWindow} digest/agg
+          </div>
+        </div>
+        <div className="space-y-0.5 sm:border-l sm:border-slate-100 sm:pl-3">
+          <div className="font-semibold text-[#102a43]">Ontology &amp; Repairs</div>
+          <div className="font-mono tabular-nums text-slate-600">
+            v1 {brief.ontologyBreakdown.v1Count} · v2 {brief.ontologyBreakdown.v2Count} · {brief.ontologyBreakdown.entityNameRepairedCount} repaired
+          </div>
+        </div>
+      </div>
+
       {/* Monthly Weekly Sub-Buckets */}
       {isMonthly && brief.subBuckets.length > 0 && (
         <section className="rounded-lg border border-slate-200 bg-white p-4">
@@ -222,7 +246,14 @@ export function PeriodicBriefPreview({
                   key={s.source}
                   className="flex items-center justify-between gap-2 text-xs"
                 >
-                  <span className="truncate text-slate-700">{s.source}</span>
+                  <span className="truncate text-slate-700">
+                    {s.source}
+                    {s.isDigestOrAggregator && (
+                      <span className="ml-1.5 font-mono text-[10px] text-amber-700">
+                        · agg
+                      </span>
+                    )}
+                  </span>
                   <span className="shrink-0 font-mono text-[11px] tabular-nums text-slate-600">
                     {s.count} ({s.sharePct}%)
                   </span>

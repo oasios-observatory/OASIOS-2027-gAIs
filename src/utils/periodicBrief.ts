@@ -5,6 +5,12 @@ import type {
   SignalItem,
 } from "../types";
 import type { ReportDataPayload } from "./reportAnalytics";
+import {
+  DVL_PANEL_VERSION,
+  isDigestOrAggregatorFeed,
+  summarizeOntologyAndRepairs,
+  summarizeSignalOrigins,
+} from "./reportFeatureSummaries.ts";
 
 export type PeriodicBriefMode = "weekly_brief" | "monthly_brief";
 
@@ -55,6 +61,7 @@ export interface PeriodicBriefSourceRow {
   source: string;
   count: number;
   sharePct: number;
+  isDigestOrAggregator: boolean;
 }
 
 export interface PeriodicBriefExperimentRow {
@@ -103,6 +110,26 @@ export interface PeriodicBriefSummary {
     negative: number;
     neutral: number;
     unspecified: number;
+  };
+  dataOrigins: {
+    verifiedExternal: number;
+    illustrativeSeed: number;
+    unspecified: number;
+  };
+  sourcePanel: {
+    panelVersion: string;
+    primarySourcesInWindow: number;
+    digestSourcesInWindow: number;
+    digestSourceNames: string[];
+  };
+  ontologyBreakdown: {
+    v1Count: number;
+    v2Count: number;
+    emerged: number;
+    notEmerged: number;
+    unresolved: number;
+    disputedCount: number;
+    entityNameRepairedCount: number;
   };
   domainShifts: PeriodicBriefDomainShift[];
   topSignals: PeriodicBriefSignalRow[];
@@ -409,9 +436,41 @@ export function buildPeriodicBrief(input: {
         currSignals.length > 0
           ? Math.round((count / currSignals.length) * 1000) / 10
           : 0,
+      isDigestOrAggregator: isDigestOrAggregatorFeed(source),
     }))
     .sort((a, b) => b.count - a.count || a.source.localeCompare(b.source))
     .slice(0, mode === "weekly_brief" ? 6 : 10);
+
+  const allWindowSources = [...currSourceCounts.keys()];
+  const digestSourceNames = allWindowSources.filter((src) =>
+    isDigestOrAggregatorFeed(src),
+  );
+  const sourcePanel = {
+    panelVersion: DVL_PANEL_VERSION,
+    primarySourcesInWindow: allWindowSources.length - digestSourceNames.length,
+    digestSourcesInWindow: digestSourceNames.length,
+    digestSourceNames,
+  };
+
+  const originStats = summarizeSignalOrigins(currSignals.map((s) => s.item));
+  const dataOrigins = {
+    verifiedExternal: originStats.verifiedExternal,
+    illustrativeSeed: originStats.illustrativeSeed,
+    unspecified: originStats.unspecified,
+  };
+
+  const ontStats = summarizeOntologyAndRepairs(
+    currNonControlled as Array<Partial<ScenarioItem> & Record<string, unknown>>,
+  );
+  const ontologyBreakdown = {
+    v1Count: ontStats.v1Count,
+    v2Count: ontStats.v2Count,
+    emerged: ontStats.emergenceStatus.emerged,
+    notEmerged: ontStats.emergenceStatus.not_emerged,
+    unresolved: ontStats.emergenceStatus.unresolved,
+    disputedCount: ontStats.disputedCount,
+    entityNameRepairedCount: ontStats.entityNameRepairedCount,
+  };
 
   const topSourceSharePct = topSources[0]?.sharePct ?? 0;
 
@@ -525,6 +584,16 @@ export function buildPeriodicBrief(input: {
         : "Expand active feeds or Discovery watchlists to build a thicker 30-day evidence window.",
     );
   }
+  if (dataOrigins.illustrativeSeed > 0) {
+    actions.push(
+      `${dataOrigins.illustrativeSeed} signal${dataOrigins.illustrativeSeed === 1 ? "" : "s"} in this window are marked illustrative_seed; frozen DVL weekly snapshots exclude seed records.`,
+    );
+  }
+  if (sourcePanel.digestSourcesInWindow > 0) {
+    actions.push(
+      `Digest/aggregator feeds active (${sourcePanel.digestSourceNames.join(", ")}); panel ${DVL_PANEL_VERSION} excludes them from independent source counts.`,
+    );
+  }
   if (feedSummary.errors > 0) {
     actions.push(
       `Investigate ${feedSummary.errors} failing feed${feedSummary.errors === 1 ? "" : "s"} (${feedSummary.errorNames.join(", ")}) in Discover → Signal Feeds.`,
@@ -584,6 +653,9 @@ export function buildPeriodicBrief(input: {
         ? Math.round((confSum / currSignals.length) * 1000) / 1000
         : null,
     polarity,
+    dataOrigins,
+    sourcePanel,
+    ontologyBreakdown,
     domainShifts,
     topSignals,
     topSources,

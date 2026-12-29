@@ -3,8 +3,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { syncFeedsStateless } from "./pipelineStateless.ts";
 import { partitionSignalsForParameters, type ReviewQueueOptions } from "./reviewQueue.ts";
+import { canonicalJson } from "../src/utils/packageEncoding.ts";
+import type { SourcePanelV1 } from "./sourcePanel.ts";
 import type { FeedSourceRecord } from "./feedConnectors.ts";
 import type { SignalRecord } from "./types.ts";
+
+export interface SourceStatusEntry {
+  feed_id: string;
+  feed_name: string;
+  status: "ok" | "error" | "skipped";
+  fetched: number;
+  error: string | null;
+  recorded_at: string;
+}
 
 export interface FailedSourceEntry {
   feed_id: string;
@@ -46,6 +57,9 @@ export interface ScheduledDigest {
     by_reason: Record<string, number>;
   };
   new_signal_ids: string[];
+  panel_version?: string;
+  panel_sha256?: string;
+  source_statuses?: SourceStatusEntry[];
   digest_sha256: string;
 }
 
@@ -56,6 +70,8 @@ export interface ScheduledCollectionOptions {
   staleAfterHours?: number;
   now?: Date;
   outputDir?: string;
+  panel?: SourcePanelV1;
+  panelSha256?: string;
   reviewOptions?: ReviewQueueOptions;
   syncFn?: typeof syncFeedsStateless;
 }
@@ -155,6 +171,39 @@ export async function runScheduledCollection(
   const staleFeeds = detectStaleFeeds(syncRes.updated_feeds, staleAfterHours, new Date(completedAt));
   const reviewPartition = partitionSignalsForParameters(newSignals, options.reviewOptions);
 
+  const resultByFeed = new Map(syncRes.results.map((r) => [r.feed_id, r]));
+  const sourceStatuses: SourceStatusEntry[] = options.feeds.map((feed) => {
+    if (!feed.enabled) {
+      return {
+        feed_id: feed.id,
+        feed_name: feed.name,
+        status: "skipped",
+        fetched: 0,
+        error: "Feed disabled",
+        recorded_at: completedAt,
+      };
+    }
+    const r = resultByFeed.get(feed.id);
+    if (!r) {
+      return {
+        feed_id: feed.id,
+        feed_name: feed.name,
+        status: "skipped",
+        fetched: 0,
+        error: "No sync result recorded",
+        recorded_at: completedAt,
+      };
+    }
+    return {
+      feed_id: r.feed_id,
+      feed_name: r.name,
+      status: r.status === "ok" ? "ok" : "error",
+      fetched: r.fetched ?? 0,
+      error: r.error ?? null,
+      recorded_at: completedAt,
+    };
+  });
+
   const body = {
     schema_version: "oasios-scheduled-digest-v1" as const,
     run_id: runId,
@@ -180,11 +229,14 @@ export async function runScheduledCollection(
       by_reason: reviewPartition.summary.by_reason,
     },
     new_signal_ids: newSignals.map((s) => s.id),
+    ...(options.panel ? { panel_version: options.panel.panel_version } : {}),
+    ...(options.panelSha256 ? { panel_sha256: options.panelSha256 } : {}),
+    source_statuses: sourceStatuses,
   };
 
   const digestSha256 = crypto
     .createHash("sha256")
-    .update(JSON.stringify(body))
+    .update(canonicalJson(body))
     .digest("hex");
 
   const digest: ScheduledDigest = {
@@ -205,5 +257,84 @@ export async function runScheduledCollection(
     new_signals: newSignals,
     updated_feeds: syncRes.updated_feeds,
     digest_path: digestPath,
+  };
+}
+
+/**
+ * Atomically persists newly collected signals and updated feed sync metadata to
+ * a target JSON store. Refuses to mutate data/seed/oasios_store.json directly.
+ * Returns without rewriting when no new signals or feed changes exist.
+ */
+export function persistScheduledSyncToStore(
+  targetStorePath: string,
+  newSignals: SignalRecord[],
+  updatedFeeds: FeedSourceRecord[]
+): {
+  signals_added: number;
+  feeds_updated: number;
+  wrote_file: boolean;
+  backup_path: string | null;
+} {
+  const resolved = path.resolve(targetStorePath);
+  const seedResolved = path.resolve(process.cwd(), "data", "seed", "oasios_store.json");
+  if (resolved === seedResolved) {
+    throw new Error("Refusing to write scheduled sync output directly to data/seed/oasios_store.json.");
+  }
+
+  const rawText = fs.readFileSync(resolved, "utf8");
+  const store = JSON.parse(rawText) as {
+    feeds?: FeedSourceRecord[];
+    signals?: SignalRecord[];
+    [key: string]: unknown;
+  };
+
+  const existingSignals = Array.isArray(store.signals) ? store.signals : [];
+  const existingHashes = new Set(existingSignals.map((s) => s.content_hash));
+  const toAdd = newSignals.filter((s) => !existingHashes.has(s.content_hash));
+
+  const existingFeeds = Array.isArray(store.feeds) ? store.feeds : [];
+  const updatedById = new Map(updatedFeeds.map((f) => [f.id, f]));
+  let feedsUpdated = 0;
+  const nextFeeds = existingFeeds.map((feed) => {
+    const candidate = updatedById.get(feed.id);
+    if (!candidate) return feed;
+    if (canonicalJson(candidate) === canonicalJson(feed)) return feed;
+    feedsUpdated += 1;
+    return candidate;
+  });
+
+  if (toAdd.length === 0 && feedsUpdated === 0) {
+    return {
+      signals_added: 0,
+      feeds_updated: 0,
+      wrote_file: false,
+      backup_path: null,
+    };
+  }
+
+  const backupPath = `${resolved}.bak`;
+  fs.copyFileSync(resolved, backupPath);
+
+  const nextStore = {
+    ...store,
+    feeds: nextFeeds,
+    signals: [...existingSignals, ...toAdd],
+  };
+  const tmpPath = `${resolved}.tmp-${process.pid}-${crypto.randomBytes(4).toString("hex")}`;
+  const payload = JSON.stringify(nextStore, null, 2) + "\n";
+  const fd = fs.openSync(tmpPath, "w");
+  try {
+    fs.writeFileSync(fd, payload, "utf8");
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  fs.renameSync(tmpPath, resolved);
+
+  return {
+    signals_added: toAdd.length,
+    feeds_updated: feedsUpdated,
+    wrote_file: true,
+    backup_path: backupPath,
   };
 }

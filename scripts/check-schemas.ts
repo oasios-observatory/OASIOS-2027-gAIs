@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { loadSourcePanel, validateSourcePanel } from "../server/sourcePanel.ts";
 
 interface JsonSchemaNode {
   $schema?: string;
@@ -293,7 +294,30 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
     process.exit(1);
   }
+
+  // Validate DVL source panel v1 schema & seed feed parity
+  const panelSchemaPath = path.resolve(ROOT, "config", "schemas", "source_panel_v1.schema.json");
+  const seedStorePath = path.resolve(ROOT, "data", "seed", "oasios_store.json");
+  const panelSchema = JSON.parse(fs.readFileSync(panelSchemaPath, "utf-8")) as JsonSchemaNode;
+  if (panelSchema.$schema !== "http://json-schema.org/draft-07/schema#") {
+    console.error("source_panel_v1.schema.json must declare Draft-07 $schema");
+    process.exit(1);
+  }
+  const seedStore = JSON.parse(fs.readFileSync(seedStorePath, "utf-8")) as {
+    feeds?: Array<{ id: string }>;
+  };
+  const knownFeedIds = new Set((seedStore.feeds ?? []).map((f) => f.id));
+  const loadedPanel = loadSourcePanel();
+  const panelCheck = validateSourcePanel(loadedPanel.panel, knownFeedIds);
+  if (!panelCheck.ok) {
+    console.error("DVL source_panel_v1 validation FAILED:");
+    for (const err of panelCheck.errors) {
+      console.error(`  - ${err}`);
+    }
+    process.exit(1);
+  }
+
   console.log(
-    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified).`
+    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified; DVL panel ${loadedPanel.panel.panel_version} ${loadedPanel.panel.sources.length} feeds verified).`
   );
 }

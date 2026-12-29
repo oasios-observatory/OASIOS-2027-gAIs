@@ -984,6 +984,8 @@ export function App() {
               workspaceError={workspaceError}
               hasAnalysisSuite={Boolean(analysisSuite)}
               foresightScorecardCount={foresightScorecards.length}
+              feeds={feeds}
+              foresightScorecards={foresightScorecards}
               onStartGuidedPath={startGuidedPath}
               onRefresh={refreshAll}
               onSelectScenario={(id) => {
@@ -1112,6 +1114,7 @@ export function App() {
               feeds={feeds}
               scenarios={scenarios}
               signals={signals}
+              foresightScorecards={foresightScorecards}
               initialData={reportData}
               loadError={reportError}
               customPhaseSpace={customPhaseSpace}

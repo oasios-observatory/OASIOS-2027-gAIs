@@ -28,8 +28,14 @@ import {
 } from "../utils/reportFictionalNames";
 import {flushArtifacts,readArtifact} from "../utils/artifacts";
 import {readDiscoveryDigest} from "../services/discoveryStorage";
-import {go,useRoute} from "../utils/workflow";
+import {go,routeHref,useRoute} from "../utils/workflow";
 import type {ResearchData} from "../utils/pdfSections/audience";
+import {
+  summarizeDvlSourcePanel,
+  summarizeForesightScorecards,
+  summarizeOntologyAndRepairs,
+} from "../utils/reportFeatureSummaries";
+import type { ForesightScorecard } from "../types";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
@@ -71,7 +77,7 @@ import { BriefingsAndLimitationsSection } from "./pdf/BriefingsAndLimitationsSec
 import { TrajectoryUncertaintySection } from "./pdf/TrajectoryUncertaintySection";
 
 export function PdfReportTab({
-  discoveryScope,experiments,feeds,scenarios,signals,
+  discoveryScope,experiments,feeds,scenarios,signals,foresightScorecards,
   initialData,
   loadError,
   customPhaseSpace,
@@ -82,6 +88,7 @@ export function PdfReportTab({
   experiments?:ResearchData["experiments"];
   feeds?:ResearchData["feeds"];scenarios?:ResearchData["scenarios"];
   signals?:SignalItem[];
+  foresightScorecards?:ForesightScorecard[];
   initialData?: ReportDataPayload | null;
   loadError?: string | null;
   customPhaseSpace?: CustomPhaseSpaceConfig;
@@ -318,7 +325,7 @@ export function PdfReportTab({
       const canonical=config.includeControlledStressTests?await fetch("/api/reports/canonical-presets/latest").then(r=>r.ok?r.json():undefined).catch(()=>undefined):undefined;
       const discoveryDigest=discoveryScope?((await readDiscoveryDigest<NonNullable<ResearchData["discovery"]>>(discoveryScope))??undefined):undefined;
       const briefForPdf=isPeriodicBriefMode(config.reportMode)?buildPeriodicBrief({mode:config.reportMode,endDate:config.periodEndDate,data,signals,experiments,scenarios:applyFictionalNamesToScenarios(scenarios??data.scenarios,Boolean(config.useFictionalReportNames)),feeds,hasDiscoverySnapshot:Boolean(discoveryDigest)}):undefined;
-      const research:ResearchData={discovery:discoveryDigest,canonical,experiments,feeds,signals,brief:briefForPdf,scenarios,ladder:readArtifact("ladder"),signalImpact:readArtifact("signalImpact"),paired:readArtifact("paired"),composition:readArtifact("topology"),controlled:readArtifact("controlled"),interpolation:readArtifact("interpolation"),simulation:readArtifact("simulation")};
+      const research:ResearchData={discovery:discoveryDigest,canonical,experiments,feeds,signals,foresightScorecards,brief:briefForPdf,scenarios,ladder:readArtifact("ladder"),signalImpact:readArtifact("signalImpact"),paired:readArtifact("paired"),composition:readArtifact("topology"),controlled:readArtifact("controlled"),interpolation:readArtifact("interpolation"),simulation:readArtifact("simulation")};
       const sweep=research.simulation?.data.report_summary;
       const simulation_lab_summary=sweep&&(!data.simulation_lab_summary||sweep.saved_at>data.simulation_lab_summary.saved_at)?sweep:data.simulation_lab_summary;
       const { generateOasiosPdfReport } = await import("../utils/generateOasiosPdf");
@@ -935,6 +942,37 @@ export function PdfReportTab({
               <dt className="text-slate-500">Visualizations & Tables</dt>
               <dd className="text-slate-900">10 Charts · 7 Tables</dd>
             </div>
+            <div className="flex justify-between">
+              <dt className="text-slate-500">Ontology (v1 / v2)</dt>
+              <dd className="text-slate-900">
+                {(() => {
+                  const s = summarizeOntologyAndRepairs(
+                    filteredScenarios as unknown as Array<Record<string, unknown>>,
+                  );
+                  return `${s.v1Count} / ${s.v2Count} (${s.entityNameRepairedCount} rep.)`;
+                })()}
+              </dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-slate-500">DVL Source Panel</dt>
+              <dd className="text-slate-900">
+                {(() => {
+                  const p = summarizeDvlSourcePanel(feeds ?? []);
+                  return `${p.primaryCount} primary · ${p.digestCount} agg`;
+                })()}
+              </dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-slate-500">Foresight Scorecards</dt>
+              <dd className="text-slate-900">
+                {(() => {
+                  const fc = summarizeForesightScorecards(foresightScorecards ?? []);
+                  return fc.total > 0
+                    ? `${fc.total} (${fc.needsReAdjudication} re-adj.)`
+                    : "0";
+                })()}
+              </dd>
+            </div>
             <div>
               <dt className="text-slate-500">Scenario Generator / LLM</dt>
               <dd className="font-mono text-[11px] text-slate-900">
@@ -942,6 +980,14 @@ export function PdfReportTab({
               </dd>
             </div>
           </dl>
+          <div className="mt-3 border-t border-slate-100 pt-2.5">
+            <a
+              href={routeHref("ontology-lab")}
+              className="text-[11px] font-medium text-teal-800 hover:underline"
+            >
+              Need the frozen 0.9.0 + v2 Ontology PDF? Open Ontology Lab →
+            </a>
+          </div>
         </div>
       </aside>
 

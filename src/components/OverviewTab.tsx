@@ -20,6 +20,7 @@ import {
 import { routeHref } from "../utils/workflow";
 import type { GuidedPathId } from "../utils/guidedPaths";
 import { AnalystGuidedWorkbench } from "./AnalystGuidedWorkbench";
+import { ObservatoryFeatureAtlas } from "./ObservatoryFeatureAtlas";
 import { methods } from "../utils/trajectoryComparison";
 import { lazy, Suspense } from "react";
 import { ScenarioLandscape } from "./ScenarioLandscape";
@@ -32,6 +33,8 @@ const PossibilityMapPreview = lazy(() =>
 import type { ParameterSetDoc } from "../services/firestoreOasios";
 import type {
   ExperimentSummary,
+  FeedSourceItem,
+  ForesightScorecard,
   ScenarioItem,
   SignalItem,
   ValidationRecord,
@@ -68,6 +71,8 @@ export function OverviewTab({
   workspaceError = null,
   hasAnalysisSuite = false,
   foresightScorecardCount = 0,
+  feeds = [],
+  foresightScorecards = [],
   onStartGuidedPath,
 }: {
   data: OverviewData | null;
@@ -88,6 +93,8 @@ export function OverviewTab({
   workspaceError?: string | null;
   hasAnalysisSuite?: boolean;
   foresightScorecardCount?: number;
+  feeds?: FeedSourceItem[];
+  foresightScorecards?: ForesightScorecard[];
   onStartGuidedPath?: (pathId: GuidedPathId) => void;
 }) {
   if (!data) {
@@ -566,6 +573,15 @@ export function OverviewTab({
           ))}
         </div>
       </div>
+
+      <ObservatoryFeatureAtlas
+        experiments={experiments}
+        scenarios={scenarios}
+        signals={signals}
+        feeds={feeds}
+        foresightScorecards={foresightScorecards}
+        hasAnalysisSuite={hasAnalysisSuite}
+      />
 
       <a href={routeHref("storage")} className="obs-secondary">
         <Database size={15} />

@@ -2,6 +2,7 @@ import type { PdfSectionCursor, PdfSectionHelpers } from "./trajectoryUncertaint
 import type { ReportDataPayload, ReportConfig, ReportSimulationLabSummary } from "../reportAnalytics";
 import type {
   FeedSourceItem,
+  ForesightScorecard,
   MultiAsiComposition,
   ControlledGenerationMetadata,
   ScenarioItem,
@@ -22,6 +23,13 @@ import {
   isPeriodicBriefMode,
   type PeriodicBriefSummary,
 } from "../periodicBrief.ts";
+import {
+  DVL_PANEL_VERSION,
+  isDigestOrAggregatorFeed,
+  summarizeForesightScorecards,
+  summarizeOntologyAndRepairs,
+  summarizeSignalOrigins,
+} from "../reportFeatureSummaries.ts";
 import type { SignalItem } from "../../types";
 type Params = ScenarioItem["structured_data"];
 type Pair = {
@@ -36,6 +44,7 @@ export interface ResearchData {
   experiments?: import("../../types").ExperimentSummary[];
   feeds?: FeedSourceItem[];
   signals?: SignalItem[];
+  foresightScorecards?: ForesightScorecard[];
   brief?: PeriodicBriefSummary;
   canonical?: {
     engine: string;
@@ -150,6 +159,25 @@ export function drawAudience(
         `${brief.blockedExperimentsInWindow} blocked | ${brief.controlledScenariosInWindow} ctrl`,
       ],
     ]);
+    table(
+      "Window data origin, DVL source panel & ontology summary",
+      ["Dimension", "Summary"],
+      [
+        [
+          "Signal data origin",
+          `${brief.dataOrigins.verifiedExternal} verified external | ${brief.dataOrigins.illustrativeSeed} illustrative_seed | ${brief.dataOrigins.unspecified} unspecified`,
+        ],
+        [
+          `Source panel (${brief.sourcePanel.panelVersion})`,
+          `${brief.sourcePanel.primarySourcesInWindow} primary | ${brief.sourcePanel.digestSourcesInWindow} digest/agg${brief.sourcePanel.digestSourceNames.length ? ` (${brief.sourcePanel.digestSourceNames.join(", ")})` : ""}`,
+        ],
+        [
+          "Ontology & repairs (window)",
+          `v1.0: ${brief.ontologyBreakdown.v1Count} | v2.0: ${brief.ontologyBreakdown.v2Count} (emerged=${brief.ontologyBreakdown.emerged}, unresolved=${brief.ontologyBreakdown.unresolved}, not_emerged=${brief.ontologyBreakdown.notEmerged}) | entity-name repaired: ${brief.ontologyBreakdown.entityNameRepairedCount}`,
+        ],
+      ],
+      [62, 116],
+    );
     if (brief.domainShifts.length) {
       table(
         "Domain classification shifts vs. prior period",
@@ -189,10 +217,15 @@ export function drawAudience(
     }
     if (brief.topSources.length) {
       table(
-        "Source activity and concentration",
-        ["Source", "Signals", "Share (%)"],
-        brief.topSources.map((s) => [s.source, s.count, s.sharePct]),
-        [108, 35, 35],
+        `Source activity and concentration (${brief.sourcePanel.panelVersion})`,
+        ["Source", "Role", "Signals", "Share (%)"],
+        brief.topSources.map((s) => [
+          s.source,
+          s.isDigestOrAggregator ? "digest/agg" : "primary",
+          s.count,
+          s.sharePct,
+        ]),
+        [88, 28, 30, 32],
       );
     }
     if (brief.experiments.length) {
@@ -271,17 +304,38 @@ export function drawAudience(
         `${gov.total_sources} sources across ${gov.independence_group_count} independence groups. ${gov.unverified_or_crowd_signals} signals are unverified or crowd sourced.`,
       );
     table(
-      "Feed health",
-      ["Feed", "Enabled", "Last sync", "Status", "Ingested"],
+      `Feed health & DVL panel role (${DVL_PANEL_VERSION})`,
+      ["Feed", "Panel", "Enabled", "Last sync", "Status", "Ingested"],
       (research.feeds ?? []).map((f) => [
         f.name,
+        isDigestOrAggregatorFeed(f.id) || isDigestOrAggregatorFeed(f.name)
+          ? "digest/agg"
+          : "primary",
         f.enabled ? "Yes" : "No",
         f.last_synced_at,
         f.last_status,
         f.last_ingested_count,
       ]),
-      [56, 18, 46, 30, 28],
+      [48, 22, 16, 42, 28, 22],
     );
+    if (research.signals?.length) {
+      const origin = summarizeSignalOrigins(research.signals);
+      table(
+        "Signal data origin & ontology review status",
+        ["Category", "Breakdown"],
+        [
+          [
+            "Data origin",
+            `Verified external: ${origin.verifiedExternal} | Illustrative seed: ${origin.illustrativeSeed} | Unspecified: ${origin.unspecified}`,
+          ],
+          [
+            "Review status",
+            `Mapped: ${origin.mapped} | Quarantined: ${origin.quarantined} | Rejected: ${origin.rejected} | Unreviewed: ${origin.unreviewed}`,
+          ],
+        ],
+        [48, 130],
+      );
+    }
     table(
       "Leading sources",
       ["Source", "Review", "Group", "Signals"],
@@ -750,6 +804,69 @@ export function drawAudience(
       records,
       [34, 52, 22, 46, 24],
     );
+  if (
+    config.reportMode === "deep_dive" ||
+    config.reportMode === "executive_brief" ||
+    config.reportMode === "validation_sensitivity_report" ||
+    config.reportMode === "signal_intelligence_digest"
+  ) {
+    const ont = summarizeOntologyAndRepairs(
+      sc as Array<Partial<ScenarioItem> & Record<string, unknown>>,
+    );
+    const scSummary = summarizeForesightScorecards(research.foresightScorecards ?? []);
+    heading(
+      c,
+      "Updates",
+      "Ontology 2.0 adoption, entity-name repairs & foresight scorecards",
+    );
+    table(
+      "Ontology version, emergence status, repairs & scorecard status",
+      ["Dimension", "Value"],
+      [
+        [
+          "Ontology versions (no v1 inference)",
+          `v1.0: ${ont.v1Count} | v2.0: ${ont.v2Count}${ont.invalidV2Count > 0 ? ` (${ont.invalidV2Count} invalid)` : ""}`,
+        ],
+        [
+          "Ontology v2 emergence status",
+          ont.v2Count > 0
+            ? `emerged: ${ont.emergenceStatus.emerged} | unresolved: ${ont.emergenceStatus.unresolved} | not_emerged: ${ont.emergenceStatus.not_emerged} | disputed beliefs: ${ont.disputedCount}`
+            : "No Ontology 2.0 scenarios in scope (v1 records are not inferred).",
+        ],
+        [
+          "Ontology v2 visibility & timeline",
+          ont.v2Count > 0
+            ? `covert=${ont.visibility.covert}, hidden=${ont.visibility.hidden_by_humans}, announced=${ont.visibility.announced} | past=${ont.temporalStance.past}, present=${ont.temporalStance.present}, future=${ont.temporalStance.future}, undet=${ont.temporalStance.undetermined} | stated assumptions=${ont.statedAssumptionCount}`
+            : "n/a (v1 default active)",
+        ],
+        [
+          "Entity-name repairs (Stage 3)",
+          `${ont.entityNameRepairedCount} of ${ont.total} scenarios repaired`,
+        ],
+        [
+          "Foresight scorecards",
+          scSummary.total > 0
+            ? `total=${scSummary.total} | open=${scSummary.open} | yes=${scSummary.resolvedYes} | no=${scSummary.resolvedNo} | ambiguous=${scSummary.ambiguous} | needs re-adjudication=${scSummary.needsReAdjudication}`
+            : "No foresight scorecards loaded in this report scope.",
+        ],
+      ],
+      [62, 116],
+    );
+    if (ont.v2Records.length > 0 && config.reportMode === "deep_dive") {
+      table(
+        "Ontology 2.0 scenario breakdown (first 12)",
+        ["Scenario", "Status", "Visibility", "Timeline", "Disputed"],
+        ont.v2Records.slice(0, 12).map((rec) => [
+          rec.title.length > 44 ? rec.title.slice(0, 41) + "..." : rec.title,
+          rec.ontology.emergence_status,
+          rec.ontology.visibility,
+          `${rec.ontology.timeline.temporal_stance}${rec.ontology.timeline.offset_years !== null ? ` (${rec.ontology.timeline.offset_years >= 0 ? "+" : ""}${rec.ontology.timeline.offset_years}y)` : ""}`,
+          rec.disputed ? "Yes" : "No",
+        ]),
+        [68, 28, 30, 32, 20],
+      );
+    }
+  }
   if (config.reportMode !== "deep_dive" && config.reportMode !== "executive_brief")
     box(
       c,
