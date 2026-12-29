@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
+  Download,
   FileText,
   Filter,
   FlaskConical,
@@ -27,6 +28,7 @@ import {
   type StudyCohortSummary,
 } from "../utils/studyPlan";
 import { go } from "../utils/workflow";
+import { generateBatchPdf } from "../utils/generateScenarioCollectionPdf";
 
 export interface StudyBatchRequest {
   method: GenerationMethod;
@@ -607,6 +609,23 @@ export function StudySynthesisPanel({
                         className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
                       >
                         Map
+                      </button>
+                      <button
+                        type="button"
+                        disabled={study.totalScenarios === 0}
+                        onClick={() => {
+                          const expSet = new Set(study.experimentIds);
+                          const studyScenarios = scenarios.filter((s) => expSet.has(s.experiment_id));
+                          generateBatchPdf(studyScenarios, study.studyName, {
+                            title: `Study Batch Report: ${study.studyName}`,
+                            scopeLabel: `${study.experimentIds.length} batch(es) | ${studyScenarios.length} scenario(s)`,
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 rounded border border-teal-300 bg-white px-2 py-0.5 text-[11px] font-medium text-teal-800 hover:bg-teal-50 disabled:opacity-40"
+                        title="Download all scenarios in this study as a batch PDF"
+                      >
+                        <Download className="h-3 w-3" aria-hidden="true" />
+                        Batch PDF
                       </button>
                       <button
                         type="button"

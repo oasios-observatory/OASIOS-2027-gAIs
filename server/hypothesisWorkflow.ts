@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { canonicalJson } from "../src/utils/packageEncoding.ts";
 import {
   appendHypothesisEvent,
   readHypothesisLedger,
@@ -36,16 +37,23 @@ function evaluateThreshold(
 function readSnapshotMetric(
   metric: string,
   snapshot: WeeklySnapshotV1,
-  topicMatchCounts?: Record<string, number>
+  topicMatchCounts?: Record<string, number>,
+  knownCategories?: ReadonlySet<string>
 ): number | null {
   if (metric === "eligible_event_count") return snapshot.eligible_event_count;
   if (metric.startsWith("category_count:")) {
     const cat = metric.slice("category_count:".length);
+    if (knownCategories && !knownCategories.has(cat) && !(cat in snapshot.by_category)) {
+      return null;
+    }
     const val = snapshot.by_category[cat];
     return Number.isFinite(val) ? val : 0;
   }
   if (metric.startsWith("category_share:")) {
     const cat = metric.slice("category_share:".length);
+    if (knownCategories && !knownCategories.has(cat) && !(cat in snapshot.by_category)) {
+      return null;
+    }
     if (snapshot.eligible_event_count <= 0) return null;
     const val = snapshot.by_category[cat];
     return (Number.isFinite(val) ? val : 0) / snapshot.eligible_event_count;
@@ -184,7 +192,7 @@ export function editHypothesis(input: {
   });
 
   const childId = `${parent.hypothesis_id}-edit-${shortHash(
-    `${parent.hypothesis_id}:${at.toISOString()}:${changedFields.join(",")}`
+    `${parent.hypothesis_id}:${at.toISOString()}:${changedFields.join(",")}:${canonicalJson(merged)}`
   )}`;
 
   appendHypothesisEvent(
@@ -241,6 +249,7 @@ export function resolveHypothesis(input: {
   hypothesisId: string;
   targetSnapshot?: WeeklySnapshotV1;
   topicMatchCounts?: Record<string, number>;
+  knownCategories?: ReadonlySet<string>;
   observedExternal?: HypothesisResolutionOutcome;
   observedValue?: number | null;
   evidenceRef?: string;
@@ -276,7 +285,12 @@ export function resolveHypothesis(input: {
       return getHypothesisOrThrow(input.ledgerPath, rec.hypothesis_id);
     }
 
-    const obs = readSnapshotMetric(rec.metric, input.targetSnapshot, input.topicMatchCounts);
+    const obs = readSnapshotMetric(
+      rec.metric,
+      input.targetSnapshot,
+      input.topicMatchCounts,
+      input.knownCategories
+    );
     if (obs === null || !Number.isFinite(obs)) {
       appendHypothesisEvent(
         input.ledgerPath,

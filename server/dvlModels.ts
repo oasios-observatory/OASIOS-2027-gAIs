@@ -34,6 +34,11 @@ export interface SnapshotFilterInput {
   snapshots: WeeklySnapshotV1[];
   cutoffAt: string;
   targetWeekStart?: string;
+  matchVersions?: {
+    panel_version?: string;
+    classifier_version?: string;
+    dedup_version?: string;
+  };
 }
 
 /**
@@ -55,6 +60,18 @@ export function filterTrainingSnapshots(input: SnapshotFilterInput): WeeklySnaps
   const byWeek = new Map<string, WeeklySnapshotV1>();
   for (const snap of input.snapshots) {
     if (snap.completeness !== "complete") continue;
+    if (input.matchVersions?.panel_version && snap.panel_version !== input.matchVersions.panel_version) {
+      continue;
+    }
+    if (
+      input.matchVersions?.classifier_version &&
+      snap.classifier_version !== input.matchVersions.classifier_version
+    ) {
+      continue;
+    }
+    if (input.matchVersions?.dedup_version && snap.dedup_version !== input.matchVersions.dedup_version) {
+      continue;
+    }
     const snapCutoffMs = Date.parse(snap.cutoff_at);
     const snapEndMs = Date.parse(snap.week_end);
     if (!Number.isFinite(snapCutoffMs) || !Number.isFinite(snapEndMs)) continue;

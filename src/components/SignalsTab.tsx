@@ -154,6 +154,19 @@ function parseCustomFeedsBackup(rawText: string): {
   return { entries, invalidCount };
 }
 
+function formatFeedSyncDateTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return parsed.toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function SignalsTab({
   user,
   signals,
@@ -1322,17 +1335,26 @@ export function SignalsTab({
                       <span className="text-slate-500">pending initial sync</span>
                     )}
                     {feed.last_status === "ok" && (
-                      <span className="text-emerald-700">
-                        ok ·{" "}
-                        {feed.last_synced_at
-                          ? new Date(feed.last_synced_at).toLocaleTimeString()
-                          : ""}
-                      </span>
+                      <div className="leading-tight">
+                        <span className="text-emerald-700">ok</span>
+                        {feed.last_synced_at && (
+                          <div className="mt-0.5 text-[10px] tabular-nums text-slate-500 whitespace-nowrap">
+                            {formatFeedSyncDateTime(feed.last_synced_at)}
+                          </div>
+                        )}
+                      </div>
                     )}
                     {feed.last_status === "error" && (
-                      <span className="text-rose-700">
-                        error: {feed.last_error ?? "sync failed"}
-                      </span>
+                      <div className="leading-tight">
+                        <span className="text-rose-700">
+                          error: {feed.last_error ?? "sync failed"}
+                        </span>
+                        {feed.last_synced_at && (
+                          <div className="mt-0.5 text-[10px] tabular-nums text-slate-500 whitespace-nowrap">
+                            {formatFeedSyncDateTime(feed.last_synced_at)}
+                          </div>
+                        )}
+                      </div>
                     )}
                   </td>
                   <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-700">

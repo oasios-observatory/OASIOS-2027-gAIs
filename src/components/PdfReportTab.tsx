@@ -74,6 +74,7 @@ import {
   type ReportDataPayload,
 } from "../utils/reportAnalytics";
 import { BriefingsAndLimitationsSection } from "./pdf/BriefingsAndLimitationsSection";
+import { generateSelectedScenariosPdf } from "../utils/generateScenarioCollectionPdf";
 import { TrajectoryUncertaintySection } from "./pdf/TrajectoryUncertaintySection";
 
 export function PdfReportTab({
@@ -103,6 +104,12 @@ export function PdfReportTab({
     filename: string;
     pageCount: number;
   } | null>(null);
+  const [selSearch, setSelSearch] = useState("");
+  const [selMethod, setSelMethod] = useState("all");
+  const [selStatus, setSelStatus] = useState("all");
+  const [selExperiment, setSelExperiment] = useState("all");
+  const [selOntology, setSelOntology] = useState<"all" | "1.0" | "2.0">("all");
+  const [selectedScenarioIds, setSelectedScenarioIds] = useState<string[]>([]);
   const [localCustomPhaseSpace, setLocalCustomPhaseSpace] =
     useState<CustomPhaseSpaceConfig>(DEFAULT_CUSTOM_PHASE_SPACE_CONFIG);
 
@@ -171,6 +178,56 @@ export function PdfReportTab({
     if (config.methodFilter === "all") return data.scenarios;
     return data.scenarios.filter((s) => s.generation_method === config.methodFilter);
   }, [data, config.methodFilter]);
+
+  const selectableScenarios = useMemo(() => {
+    const source = scenarios ?? data?.scenarios ?? [];
+    const q = selSearch.trim().toLowerCase();
+    return source.filter((sc) => {
+      if (selMethod !== "all" && sc.generation_method !== selMethod) return false;
+      if (selStatus !== "all" && sc.status !== selStatus) return false;
+      if (selExperiment !== "all" && sc.experiment_id !== selExperiment) return false;
+      if (selOntology !== "all") {
+        const raw = sc as unknown as Record<string, unknown>;
+        const hasV2 = Boolean(
+          raw.emergence_ontology_v2 ??
+            (sc.assembled_data as unknown as Record<string, unknown> | undefined)
+              ?.emergence_ontology_v2,
+        );
+        if (selOntology === "2.0" && !hasV2) return false;
+        if (selOntology === "1.0" && hasV2) return false;
+      }
+      if (q) {
+        const title = (sc.assembled_data?.scenario?.title ?? sc.title ?? "").toLowerCase();
+        const summary = (sc.assembled_data?.scenario?.executive_summary ?? sc.summary ?? "").toLowerCase();
+        const model = (sc.model_name ?? "").toLowerCase();
+        if (!title.includes(q) && !summary.includes(q) && !model.includes(q) && !sc.id.toLowerCase().includes(q)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [scenarios, data?.scenarios, selSearch, selMethod, selStatus, selExperiment, selOntology]);
+
+  const selectedScenarioList = useMemo(() => {
+    const source = scenarios ?? data?.scenarios ?? [];
+    const idSet = new Set(selectedScenarioIds);
+    return source.filter((sc) => idSet.has(sc.id));
+  }, [scenarios, data?.scenarios, selectedScenarioIds]);
+
+  const handleDownloadSelectedPdf = useCallback(() => {
+    if (selectedScenarioList.length === 0) return;
+    const prepared = applyFictionalNamesToScenarios(
+      selectedScenarioList,
+      Boolean(config.useFictionalReportNames),
+    );
+    const res = generateSelectedScenariosPdf(prepared, {
+      scopeLabel: `Selected ${prepared.length} scenario(s)`,
+      fictionalNamesNotice: config.useFictionalReportNames
+        ? FICTIONAL_REPORT_NAMES_LABEL
+        : null,
+    });
+    setLastExport({ filename: res.filename, pageCount: res.pageCount });
+  }, [selectedScenarioList, config.useFictionalReportNames]);
 
   const filteredPhasePoints = useMemo(() => {
     if (!data) return [];
@@ -987,6 +1044,143 @@ export function PdfReportTab({
             >
               Need the frozen 0.9.0 + v2 Ontology PDF? Open Ontology Lab →
             </a>
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-slate-200 bg-white p-4 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <div className="font-semibold text-slate-900">Selected Scenarios PDF</div>
+            <span className="font-mono text-[10.5px] tabular-nums text-teal-800">
+              {selectedScenarioList.length} sel · {selectableScenarios.length} shown
+            </span>
+          </div>
+          <div className="mt-2.5 space-y-2">
+            <input
+              type="search"
+              value={selSearch}
+              onChange={(e) => setSelSearch(e.target.value)}
+              placeholder="Filter title, model, or ID..."
+              aria-label="Filter scenarios for PDF selection"
+              className="w-full rounded border border-slate-300 px-2.5 py-1.5 text-[11px] text-slate-800 focus:border-teal-600 focus:outline-none"
+            />
+            <div className="grid grid-cols-2 gap-1.5">
+              <select
+                value={selMethod}
+                onChange={(e) => setSelMethod(e.target.value)}
+                aria-label="Filter selection by method"
+                className="rounded border border-slate-300 bg-white px-1.5 py-1 text-[11px] text-slate-700"
+              >
+                <option value="all">All methods</option>
+                <option value="speculative">Speculative</option>
+                <option value="evidence_based">Evidence-Based</option>
+                <option value="genetic">Genetic</option>
+                <option value="multi_asi">Multi-ASI</option>
+                <option value="controlled">Controlled</option>
+              </select>
+              <select
+                value={selStatus}
+                onChange={(e) => setSelStatus(e.target.value)}
+                aria-label="Filter selection by status"
+                className="rounded border border-slate-300 bg-white px-1.5 py-1 text-[11px] text-slate-700"
+              >
+                <option value="all">All statuses</option>
+                <option value="validated">Checks passed</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <select
+                value={selExperiment}
+                onChange={(e) => setSelExperiment(e.target.value)}
+                aria-label="Filter selection by batch"
+                className="rounded border border-slate-300 bg-white px-1.5 py-1 text-[11px] text-slate-700"
+              >
+                <option value="all">All batches</option>
+                {(experiments ?? []).map((exp) => (
+                  <option key={exp.id} value={exp.id}>
+                    {exp.name || exp.id}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={selOntology}
+                onChange={(e) => setSelOntology(e.target.value as "all" | "1.0" | "2.0")}
+                aria-label="Filter selection by ontology version"
+                className="rounded border border-slate-300 bg-white px-1.5 py-1 text-[11px] text-slate-700"
+              >
+                <option value="all">All ontologies</option>
+                <option value="1.0">Ontology v1.0</option>
+                <option value="2.0">Ontology v2.0</option>
+              </select>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = new Set(selectedScenarioIds);
+                  for (const sc of selectableScenarios) next.add(sc.id);
+                  setSelectedScenarioIds([...next]);
+                }}
+                className="font-medium text-teal-800 hover:underline"
+              >
+                Select all shown
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedScenarioIds([])}
+                className="font-medium text-slate-600 hover:underline"
+              >
+                Clear
+              </button>
+            </div>
+            <div className="max-h-52 space-y-1 overflow-y-auto rounded border border-slate-200 bg-slate-50/50 p-1.5">
+              {selectableScenarios.length === 0 ? (
+                <p className="p-2 text-center text-[11px] text-slate-500">
+                  No scenarios match these filters.
+                </p>
+              ) : (
+                selectableScenarios.map((sc) => {
+                  const checked = selectedScenarioIds.includes(sc.id);
+                  const label = sc.assembled_data?.scenario?.title ?? sc.title ?? sc.id;
+                  return (
+                    <label
+                      key={sc.id}
+                      className={`flex cursor-pointer items-start gap-2 rounded px-1.5 py-1 text-[11px] transition ${
+                        checked ? "bg-teal-50 text-teal-950" : "hover:bg-white text-slate-700"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          setSelectedScenarioIds((prev) =>
+                            e.target.checked
+                              ? [...prev, sc.id]
+                              : prev.filter((id) => id !== sc.id),
+                          );
+                        }}
+                        className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-teal-700"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{label}</span>
+                        <span className="font-mono text-[9.5px] text-slate-500">
+                          {sc.generation_method} · {sc.status} · {sc.assembled_data?.scenario?.target_horizon_years ?? "?"}y
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })
+              )}
+            </div>
+            <button
+              type="button"
+              disabled={selectedScenarioList.length === 0}
+              onClick={handleDownloadSelectedPdf}
+              className="flex w-full items-center justify-center gap-1.5 rounded-md border border-teal-700 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-900 transition hover:bg-teal-100 disabled:opacity-40"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download Selected PDF ({selectedScenarioList.length})
+            </button>
           </div>
         </div>
       </aside>

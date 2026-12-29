@@ -11,6 +11,7 @@ import {
   ArrowUpDown,
   CheckCircle2,
   Dna,
+  Download,
   FileSearch,
   GitBranch,
   Link2,
@@ -38,6 +39,7 @@ import type {
 } from "../types";
 
 import { coverageLabel } from "../utils/researchIntegrity";
+import { generateBatchPdf, generateScenarioPdf } from "../utils/generateScenarioCollectionPdf";
 
 interface ScenarioDetailResponse {
   scenario: ScenarioItem;
@@ -688,15 +690,32 @@ export function ScenariosTab({
             <a href={routeHref("scenarios")} className="font-medium underline">Clear</a>
           </div>}
           {experimentFilter && (
-            <div className="mb-3 flex items-center justify-between rounded bg-teal-50 px-2.5 py-1.5 text-xs text-teal-900">
-              <span>Filtered to 1 experiment</span>
-              <button
-                type="button"
-                onClick={onClearExperimentFilter}
-                className="font-medium underline"
-              >
-                Clear
-              </button>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded bg-teal-50 px-2.5 py-1.5 text-xs text-teal-900">
+              <span>Filtered to 1 experiment ({filtered.length})</span>
+              <div className="flex items-center gap-2">
+                {filtered.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      generateBatchPdf(
+                        filtered,
+                        experimentFilter,
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded border border-teal-300 bg-white px-2 py-0.5 text-[11px] font-medium text-teal-800 hover:bg-teal-100"
+                  >
+                    <Download className="h-3 w-3" />
+                    Batch PDF
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onClearExperimentFilter}
+                  className="font-medium underline"
+                >
+                  Clear
+                </button>
+              </div>
             </div>
           )}
           <div className="mb-3">
@@ -860,6 +879,14 @@ export function ScenariosTab({
                   </div>
                   </details>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => generateScenarioPdf(detail.scenario)}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-teal-700 bg-white px-3 py-2 text-xs font-medium text-teal-800 hover:bg-teal-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download PDF
+                </button>
                 <a className="rounded-md bg-teal-800 px-3 py-2 text-xs font-medium text-white hover:bg-teal-900"
                   href={routeHref("compare", new URLSearchParams({a:detail.scenario.id}).toString())}>Compare trajectories</a>
                 <button

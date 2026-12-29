@@ -177,7 +177,7 @@ export function scoreForecastBatch(items: ScorableForecastItem[]): ForecastBatch
       scoredThis = true;
     }
 
-    if (item.metric_type === "probability") {
+    if (item.metric_type === "probability" || item.metric_type === "share") {
       const itemBrier = brier(item.point_estimate, observed);
       if (itemBrier !== null) {
         brierValues.push(itemBrier);

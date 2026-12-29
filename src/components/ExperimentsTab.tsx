@@ -6,7 +6,7 @@ import {
 } from "../utils/reproductionLevels";
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "firebase/auth";
-import { AlertTriangle, Play, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { AlertTriangle, Download, Play, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { OllamaModelSelector } from "./OllamaModelSelector";
 import {
   DiagnosticGateSummaryCard,
@@ -32,6 +32,7 @@ import type {
   ValidationRecord,
 } from "../types";
 import { buildScenarioDiagnostics } from "../utils/gateDiagnostics";
+import { generateBatchPdf } from "../utils/generateScenarioCollectionPdf";
 
 const METHOD_LABELS: Record<GenerationMethod, string> = {
   speculative: "Speculative",
@@ -1913,6 +1914,22 @@ export function ExperimentsTab({
                             </button>
                           );
                         })()}
+                        <button
+                          type="button"
+                          disabled={scenarios.filter((s) => s.experiment_id === exp.id).length === 0}
+                          onClick={() =>
+                            generateBatchPdf(
+                              scenarios.filter((s) => s.experiment_id === exp.id),
+                              display.title,
+                              { scopeLabel: `Experiment ${exp.id} | ${exp.generation_method}` },
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded border border-teal-300 bg-white px-2 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-50 disabled:opacity-40 whitespace-nowrap"
+                          title="Download all scenarios in this batch as a PDF report"
+                        >
+                          <Download className="h-3 w-3" />
+                          PDF
+                        </button>
                         <button
                           type="button"
                           disabled={busyId === exp.id}
