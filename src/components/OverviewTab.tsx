@@ -21,6 +21,7 @@ import { routeHref } from "../utils/workflow";
 import type { GuidedPathId } from "../utils/guidedPaths";
 import { AnalystGuidedWorkbench } from "./AnalystGuidedWorkbench";
 import { ObservatoryFeatureAtlas } from "./ObservatoryFeatureAtlas";
+import { DvlStatusPanel } from "./DvlStatusPanel";
 import { methods } from "../utils/trajectoryComparison";
 import { lazy, Suspense } from "react";
 import { ScenarioLandscape } from "./ScenarioLandscape";
@@ -581,6 +582,12 @@ export function OverviewTab({
         feeds={feeds}
         foresightScorecards={foresightScorecards}
         hasAnalysisSuite={hasAnalysisSuite}
+      />
+
+      <DvlStatusPanel
+        feeds={feeds}
+        scenarios={scenarios}
+        foresightScorecards={foresightScorecards}
       />
 
       <a href={routeHref("storage")} className="obs-secondary">
