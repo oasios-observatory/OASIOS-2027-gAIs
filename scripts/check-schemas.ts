@@ -317,7 +317,25 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.exit(1);
   }
 
+  // Validate DVL forecast registry v2 schema
+  const regV2SchemaPath = path.resolve(ROOT, "config", "schemas", "forecast_registry_v2.schema.json");
+  const regV2Schema = JSON.parse(fs.readFileSync(regV2SchemaPath, "utf-8")) as JsonSchemaNode;
+  if (regV2Schema.$schema !== "http://json-schema.org/draft-07/schema#") {
+    console.error("forecast_registry_v2.schema.json must declare Draft-07 $schema");
+    process.exit(1);
+  }
+  const v2Actions = regV2Schema.properties?.action?.enum ?? [];
+  if (
+    !v2Actions.includes("register") ||
+    !v2Actions.includes("supersede") ||
+    !v2Actions.includes("resolve") ||
+    v2Actions.includes("amend")
+  ) {
+    console.error("forecast_registry_v2.schema.json action enum must be [register, supersede, resolve] (no amend)");
+    process.exit(1);
+  }
+
   console.log(
-    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified; DVL panel ${loadedPanel.panel.panel_version} ${loadedPanel.panel.sources.length} feeds verified).`
+    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified; DVL panel ${loadedPanel.panel.panel_version} ${loadedPanel.panel.sources.length} feeds verified; forecast_registry_v2 schema verified).`
   );
 }

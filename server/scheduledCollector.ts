@@ -276,8 +276,10 @@ export function persistScheduledSyncToStore(
   backup_path: string | null;
 } {
   const resolved = path.resolve(targetStorePath);
+  const realTarget = fs.existsSync(resolved) ? fs.realpathSync(resolved) : resolved;
   const seedResolved = path.resolve(process.cwd(), "data", "seed", "oasios_store.json");
-  if (resolved === seedResolved) {
+  const realSeed = fs.existsSync(seedResolved) ? fs.realpathSync(seedResolved) : seedResolved;
+  if (resolved === seedResolved || realTarget === realSeed) {
     throw new Error("Refusing to write scheduled sync output directly to data/seed/oasios_store.json.");
   }
 
@@ -312,8 +314,12 @@ export function persistScheduledSyncToStore(
     };
   }
 
-  const backupPath = `${resolved}.bak`;
-  fs.copyFileSync(resolved, backupPath);
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  let backupPath = `${resolved}.${stamp}.bak`;
+  if (fs.existsSync(backupPath)) {
+    backupPath = `${resolved}.${stamp}-${crypto.randomBytes(2).toString("hex")}.bak`;
+  }
+  fs.copyFileSync(realTarget, backupPath);
 
   const nextStore = {
     ...store,

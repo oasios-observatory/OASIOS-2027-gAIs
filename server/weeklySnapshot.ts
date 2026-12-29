@@ -8,7 +8,8 @@ import type { SignalRecord } from "./types.ts";
 
 export const RULES_VERSION = "dvl-week-rules-v1";
 export const CLASSIFIER_VERSION = "rule-multilabel-v2.1";
-export const CORE_MIN_SUCCESS_RATIO = 0.8;
+/** Grace window after Sunday 23:59:59.999Z close (24h = Tuesday 00:00:00.000Z). */
+export const FREEZE_GRACE_HOURS = 24;
 
 export interface SourceAttemptSummary {
   feed_id: string;
@@ -80,10 +81,8 @@ export function getIsoUtcWeekBounds(isoWeek: string): IsoUtcWeekBounds {
   const week1MondayMs = jan4.getTime() - (jan4Day - 1) * 86_400_000;
   const startMs = week1MondayMs + (week - 1) * 7 * 86_400_000;
   const endMs = startMs + 7 * 86_400_000 - 1;
-  // Freeze runs Tuesday 00:00:00.000Z (48 hours after week close).
-  // Wait: week close is Sunday 23:59:59.999Z -> Monday 00:00:00.000Z + 24h = Tuesday 00:00:00.000Z.
-  // Align cutoff to exact Tuesday 00:00:00.000Z per D0-04 spec.
-  const cutoffMs = startMs + 8 * 86_400_000;
+  // Freeze runs Tuesday 00:00:00.000Z (FREEZE_GRACE_HOURS = 24h after week close Sun 23:59:59.999Z).
+  const cutoffMs = startMs + 7 * 86_400_000 + FREEZE_GRACE_HOURS * 3_600_000;
 
   return {
     iso_week: `${year}-W${String(week).padStart(2, "0")}`,
@@ -152,8 +151,14 @@ export function freezeWeeklySnapshot(input: {
     .map((s) => s.feed_id)
     .sort();
 
+  // Filter health records by cutoff_at so late-recorded attempts cannot mutate a frozen week.
+  const eligibleAttempts = input.sourceAttempts.filter((att) => {
+    const recMs = Date.parse(att.recorded_at);
+    return Number.isFinite(recMs) && recMs <= cutoffMs;
+  });
+
   const attemptsByFeed = new Map<string, SourceAttemptSummary[]>();
-  for (const att of input.sourceAttempts) {
+  for (const att of eligibleAttempts) {
     const arr = attemptsByFeed.get(att.feed_id) ?? [];
     arr.push(att);
     attemptsByFeed.set(att.feed_id, arr);
@@ -173,10 +178,9 @@ export function freezeWeeklySnapshot(input: {
 
   const coreSuccessRatio =
     coreIds.length > 0 ? Number((coreSucceeded / coreIds.length).toFixed(4)) : 0;
+  // Strict 100% rule: every tier:"core" source must record at least one "ok" attempt by cutoff_at.
   const completeness: "complete" | "incomplete" =
-    missingSources.length > 0 || coreSuccessRatio < CORE_MIN_SUCCESS_RATIO
-      ? "incomplete"
-      : "complete";
+    missingSources.length > 0 ? "incomplete" : "complete";
 
   const byCategory: Record<string, number> = {};
   const repIds = new Set(dedup.clusters.map((c) => c.representative_signal_id));
@@ -187,7 +191,7 @@ export function freezeWeeklySnapshot(input: {
   }
 
   const bySourceStatus: Record<string, number> = { ok: 0, error: 0, skipped: 0 };
-  for (const att of input.sourceAttempts) {
+  for (const att of eligibleAttempts) {
     bySourceStatus[att.status] = (bySourceStatus[att.status] ?? 0) + 1;
   }
 

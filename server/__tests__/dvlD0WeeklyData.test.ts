@@ -398,4 +398,72 @@ describe("Sprint 2 — DVL Milestone D0 (Stable Weekly Data)", () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("Sprint 2 P1/P2 hardening: deduplicates Cyrillic titles, filters late sourceAttempts by cutoff_at, blocks symlink seed writes, and writes timestamped backups", () => {
+    const loaded = loadSourcePanel();
+
+    // 1. Unicode (Cyrillic) title deduplication across distinct URLs
+    const cyr1 = makeSignal({
+      id: "cyr-1",
+      title: "Исследовательская лаборатория опубликовала протокол безопасности моделей",
+      source_url: "https://openai.com/news/protocol-ru-1",
+      publication_date: "2026-12-16T08:00:00.000Z",
+      metadata: { feed_id: "openai_news" },
+      content_hash: "h-cyr1",
+    });
+    const cyr2 = makeSignal({
+      id: "cyr-2",
+      title: "Протокол безопасности моделей опубликовала исследовательская лаборатория",
+      source_url: "https://deepmind.google/blog/protocol-ru-2",
+      publication_date: "2026-12-16T14:00:00.000Z",
+      metadata: { feed_id: "deepmind_blog" },
+      content_hash: "h-cyr2",
+    });
+    const cyrClustered = clusterEvents([cyr1, cyr2], loaded.panel);
+    assert.equal(cyrClustered.deduplicated_event_count, 1);
+    assert.equal(cyrClustered.clusters[0].independent_source_count, 2);
+
+    // 2. Late sourceAttempts (recorded_at > cutoff_at) do not rescue an incomplete week or inflate counts
+    const coreSources = loaded.panel.sources.filter((s) => s.tier === "core");
+    const attemptsWithLateOk = coreSources.map((s, idx) => ({
+      feed_id: s.feed_id,
+      status: "ok" as const,
+      attempts: 1,
+      recorded_at: idx === 0 ? "2026-12-22T00:00:01.000Z" : "2026-12-20T12:00:00.000Z",
+    }));
+    const lateAttemptSnap = freezeWeeklySnapshot({
+      isoWeek: "2026-W51",
+      signals: [],
+      sourceAttempts: attemptsWithLateOk,
+      panel: loaded.panel,
+      panelSha256: loaded.panel_sha256,
+      frozenAt: "2026-12-22T00:00:00.000Z",
+    });
+    assert.equal(lateAttemptSnap.completeness, "incomplete");
+    assert.deepEqual(lateAttemptSnap.missing_sources, [coreSources[0].feed_id]);
+    assert.equal(lateAttemptSnap.by_source_status.ok, coreSources.length - 1);
+
+    // 3. Symlink guard refuses indirect writes to data/seed/oasios_store.json & preserves timestamped backups
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dvl-hardening-"));
+    try {
+      const seedPath = path.resolve(process.cwd(), "data/seed/oasios_store.json");
+      const linkPath = path.join(tmpDir, "seed-link.json");
+      fs.symlinkSync(seedPath, linkPath);
+      assert.throws(
+        () => persistScheduledSyncToStore(linkPath, [], []),
+        /Refusing to write scheduled sync output directly/
+      );
+
+      const isolatedPath = path.join(tmpDir, "isolated.json");
+      fs.writeFileSync(isolatedPath, JSON.stringify({ feeds: [], signals: [] }, null, 2));
+      const p1 = persistScheduledSyncToStore(isolatedPath, [cyr1], []);
+      const p2 = persistScheduledSyncToStore(isolatedPath, [cyr2], []);
+      assert.ok(p1.backup_path && p2.backup_path);
+      assert.notEqual(p1.backup_path, p2.backup_path);
+      assert.ok(fs.existsSync(p1.backup_path));
+      assert.ok(fs.existsSync(p2.backup_path));
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

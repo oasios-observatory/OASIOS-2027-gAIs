@@ -85,9 +85,11 @@ export function canonicalizeUrl(rawUrl: string | null | undefined): string | nul
 }
 
 export function tokenizeTitle(title: string): Set<string> {
+  // Preserve Unicode letters/digits so Cyrillic, Arabic, Greek, and accented Latin titles cluster.
+  // Follow-up: add character n-gram fallback for spaceless CJK scripts (Chinese/Japanese).
   const cleaned = title
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .split(/\s+/)
     .filter((tok) => tok.length >= 2 && !STOPWORDS.has(tok));
   return new Set(cleaned);

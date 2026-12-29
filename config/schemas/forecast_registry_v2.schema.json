@@ -1,0 +1,118 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://oasios.observatory/schemas/forecast_registry_v2.schema.json",
+  "title": "OASIOS Forecast Registry v2 Entry",
+  "description": "Append-only hash-chained ledger entry supporting numerical weekly forecasts (probability, count, share, interval), immutable supersession (no amend), and explicit insufficient_data resolution.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "action",
+    "recorded_at",
+    "previous_sha256",
+    "payload",
+    "sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "oasios-forecast-registry-v2"
+    },
+    "action": {
+      "type": "string",
+      "enum": ["register", "supersede", "resolve"]
+    },
+    "recorded_at": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "previous_sha256": {
+      "type": ["string", "null"],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "payload": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "supersedes_id": { "type": "string", "minLength": 1 },
+        "supersede_reason": { "type": "string", "minLength": 1 },
+        "question": { "type": "string", "minLength": 1 },
+        "domain": { "type": "string", "minLength": 1 },
+        "target_date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "resolution_criteria": { "type": "string", "minLength": 1 },
+        "metric_type": {
+          "type": "string",
+          "enum": ["probability", "count", "share", "interval"]
+        },
+        "point_estimate": { "type": ["number", "null"] },
+        "lower": { "type": ["number", "null"] },
+        "upper": { "type": ["number", "null"] },
+        "confidence_level": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "evidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cutoff_at",
+            "snapshot_sha256",
+            "iso_week",
+            "panel_version",
+            "rules_version",
+            "source_coverage"
+          ],
+          "properties": {
+            "cutoff_at": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+            },
+            "snapshot_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "iso_week": {
+              "type": "string",
+              "pattern": "^\\d{4}-W\\d{2}$"
+            },
+            "panel_version": { "type": "string", "minLength": 1 },
+            "rules_version": { "type": "string", "minLength": 1 },
+            "source_coverage": { "type": "string", "minLength": 1 }
+          }
+        },
+        "model": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "version",
+            "configuration_sha256",
+            "ontology_version"
+          ],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "version": { "type": "string", "minLength": 1 },
+            "configuration_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "ontology_version": { "type": "string", "minLength": 1 }
+          }
+        },
+        "status": {
+          "type": "string",
+          "enum": ["resolved_yes", "resolved_no", "ambiguous", "insufficient_data"]
+        },
+        "observed_value": { "type": ["number", "null"] },
+        "evidence_ref": { "type": "string", "minLength": 1 },
+        "resolution_note": { "type": "string", "minLength": 1 },
+        "reviewer": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

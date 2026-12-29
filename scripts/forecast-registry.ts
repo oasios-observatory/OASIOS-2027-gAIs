@@ -19,7 +19,7 @@ try {
     writeFileSync(output, JSON.stringify(result, null, 2) + "\n", {flag: "wx", mode: 0o600});
     console.log(`Processed ${cards.length} registered scorecards`);
   } else {
-    throw Error("Usage: forecast-registry register|amend|resolve LEDGER INPUT.json | verify LEDGER [EXPECTED_HEAD] | due LEDGER AS_OF [WINDOW_DAYS] | export|evaluate LEDGER CUTOFF AS_OF OUT.json");
+    throw Error("Usage: forecast-registry register|amend|resolve LEDGER INPUT.json (v1) | verify LEDGER [EXPECTED_HEAD] (v1+v2) | due LEDGER AS_OF [WINDOW_DAYS] (v1+v2) | export|evaluate LEDGER CUTOFF AS_OF OUT.json (v1)");
   }
 } catch (error) {
   console.error((error as Error).message);
