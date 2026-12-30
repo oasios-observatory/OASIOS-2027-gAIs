@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
+import { evidenceTime } from "./evidenceTime.ts";
+import { assertHypothesisSnapshotAvailable } from "./hypothesisTiming.ts";
 import {
-  appendHypothesisEvent,
+  appendHypothesisProposals,
   readHypothesisLedger,
   type BaselineForecastRef,
   type HypothesisComparator,
@@ -76,6 +78,14 @@ export function generateWeeklyHypotheses(input: {
   const targetBounds = getIsoUtcWeekBounds(input.targetWeek);
   const recordedAtDate = input.recordedAt ?? new Date();
   const recordedAtIso = recordedAtDate.toISOString();
+  if (recordedAtIso >= targetBounds.week_start) {
+    throw new Error(`Cannot generate hypotheses at or after window_start (${targetBounds.week_start}).`);
+  }
+  assertHypothesisSnapshotAvailable(input.snapshot, recordedAtDate);
+  const priorSnapshots = input.priorSnapshots.filter((snapshot) => snapshot.iso_week < input.snapshot.iso_week);
+  for (const snapshot of priorSnapshots) {
+    assertHypothesisSnapshotAvailable(snapshot, recordedAtDate);
+  }
   const targetWindow = {
     iso_week: targetBounds.iso_week,
     window_start: targetBounds.week_start,
@@ -90,7 +100,7 @@ export function generateWeeklyHypotheses(input: {
   });
   const defaultCite = validCitations.slice(0, Math.min(2, validCitations.length));
 
-  const completePriors = getCompletePriorSnapshots(input.priorSnapshots, input.snapshot.cutoff_at);
+  const completePriors = getCompletePriorSnapshots(priorSnapshots, input.snapshot.cutoff_at);
   const unusualRatio = input.unusualChangeRatio ?? UNUSUAL_CHANGE_RATIO;
 
   const drafts: Array<{ draft: HypothesisCandidateDraft; baseline: BaselineForecastRef | null }> = [];
@@ -161,7 +171,7 @@ export function generateWeeklyHypotheses(input: {
 
   // Track 2: Approved D2 topics only (strictly ignore proposed / rejected / merged)
   const approvedOnly = (input.approvedTopics ?? [])
-    .filter((t) => t.status === "approved")
+    .filter((t) => t.status === "approved" && evidenceTime(t.reviewed_at) <= recordedAtDate.getTime())
     .sort((a, b) => a.topic_id.localeCompare(b.topic_id))
     .slice(0, 1);
 
@@ -231,37 +241,42 @@ export function generateWeeklyHypotheses(input: {
   const candidates: HypothesisRecord[] = [];
   const autoRejected: HypothesisRecord[] = [];
 
-  for (let i = 0; i < capped.length; i += 1) {
-    const { draft, baseline } = capped[i];
-    const currentLedger = readHypothesisLedger(input.ledgerPath);
-    const validation = validateHypothesisCandidate(draft, {
-      existingHypotheses: currentLedger.hypotheses,
-      knownSignalMeta: input.knownSignalMeta,
-      recordedAt: recordedAtIso,
-    });
-
-    const hypId = `hyp-${targetBounds.iso_week}-${shortHash(
-      `${targetBounds.iso_week}:${draft.source_kind}:${draft.metric}:${draft.comparator}:${String(draft.threshold)}:${i}`
-    )}`;
-
-    const payload: Record<string, unknown> & { hypothesis_id: string } = {
-      hypothesis_id: hypId,
-      parent_hypothesis_id: null,
-      edit_reason: null,
-      edited_by: null,
-      changed_fields: [],
-      ...draft,
-      baseline_forecast_ref: baseline,
-      auto_reject_reasons: validation.valid ? [] : validation.reason_codes,
-    };
-
-    const action = validation.valid ? "propose" : "auto_reject";
-    appendHypothesisEvent(input.ledgerPath, action, payload, recordedAtDate);
-
-    const saved = readHypothesisLedger(input.ledgerPath).hypotheses.find(
-      (h) => h.hypothesis_id === hypId
-    )!;
-    if (validation.valid) candidates.push(saved);
+  const entries = appendHypothesisProposals(
+    input.ledgerPath,
+    capped.map(({ draft, baseline }, index) => (existingHypotheses, recordedAt) => {
+      if (recordedAt < recordedAtIso) {
+        throw new Error("Hypothesis generation clock moved backwards before append.");
+      }
+      const validation = validateHypothesisCandidate(draft, {
+        existingHypotheses,
+        knownSignalMeta: input.knownSignalMeta,
+        recordedAt,
+      });
+      const hypId = `hyp-${targetBounds.iso_week}-${shortHash(
+        `${targetBounds.iso_week}:${draft.source_kind}:${draft.metric}:${draft.comparator}:${String(draft.threshold)}:${index}`
+      )}`;
+      return {
+        action: validation.valid ? "propose" : "auto_reject",
+        payload: {
+          hypothesis_id: hypId,
+          parent_hypothesis_id: null,
+          edit_reason: null,
+          edited_by: null,
+          changed_fields: [],
+          ...draft,
+          baseline_forecast_ref: baseline,
+          auto_reject_reasons: validation.valid ? [] : validation.reason_codes,
+        },
+      };
+    }),
+    input.recordedAt
+  );
+  const savedById = new Map(
+    readHypothesisLedger(input.ledgerPath).hypotheses.map((record) => [record.hypothesis_id, record])
+  );
+  for (const entry of entries) {
+    const saved = savedById.get(entry.payload.hypothesis_id)!;
+    if (entry.action === "propose") candidates.push(saved);
     else autoRejected.push(saved);
   }
 

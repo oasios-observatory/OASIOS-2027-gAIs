@@ -12,6 +12,7 @@ import {
   type HypothesisCandidateDraft,
   type SignalCitationMeta,
 } from "./hypothesisValidator.ts";
+import { assertHypothesisOutcomeAvailable } from "./hypothesisTiming.ts";
 import type { WeeklySnapshotV1 } from "./weeklySnapshot.ts";
 
 function shortHash(text: string): string {
@@ -81,27 +82,6 @@ export function approveHypothesis(input: {
   reason?: string;
 }): HypothesisRecord {
   const rec = getHypothesisOrThrow(input.ledgerPath, input.hypothesisId);
-  const at = input.approvedAt ?? new Date();
-  const atIso = at.toISOString();
-
-  if (Date.parse(atIso) >= Date.parse(rec.target_window.window_start)) {
-    // Record expiry if still open when attempted past window_start
-    if (rec.status === "candidate" || rec.status === "edited") {
-      appendHypothesisEvent(
-        input.ledgerPath,
-        "expire",
-        {
-          hypothesis_id: rec.hypothesis_id,
-          review_reason: "Approval attempted at or after target window_start.",
-        },
-        at
-      );
-    }
-    throw new Error(
-      `Cannot approve hypothesis "${rec.hypothesis_id}" at or after window_start (${rec.target_window.window_start}); marked expired.`
-    );
-  }
-
   appendHypothesisEvent(
     input.ledgerPath,
     "approve",
@@ -109,10 +89,9 @@ export function approveHypothesis(input: {
       hypothesis_id: rec.hypothesis_id,
       status: "approved",
       reviewed_by: input.approvedBy.trim(),
-      reviewed_at: atIso,
       ...(input.reason?.trim() ? { review_reason: input.reason.trim() } : {}),
     },
-    at
+    input.approvedAt
   );
   return getHypothesisOrThrow(input.ledgerPath, rec.hypothesis_id);
 }
@@ -209,7 +188,7 @@ export function editHypothesis(input: {
       baseline_forecast_ref: parent.baseline_forecast_ref,
       auto_reject_reasons: validation.valid ? [] : validation.reason_codes,
     },
-    at
+    input.editedAt
   );
 
   return getHypothesisOrThrow(input.ledgerPath, childId);
@@ -261,70 +240,38 @@ export function resolveHypothesis(input: {
   const at = input.resolvedAt ?? new Date();
 
   if (rec.evidence_source === "internal_snapshot") {
-    if (!input.targetSnapshot) {
+    const snapshot = input.targetSnapshot;
+    if (!snapshot) {
       throw new Error(
         `Internal hypothesis "${rec.hypothesis_id}" requires targetSnapshot for automated resolution.`
       );
     }
-    if (input.targetSnapshot.completeness === "incomplete") {
-      appendHypothesisEvent(
-        input.ledgerPath,
-        "resolve",
-        {
-          hypothesis_id: rec.hypothesis_id,
-          status: "resolved",
-          outcome: "insufficient_data",
-          observed_value: null,
-          evidence_ref: input.targetSnapshot.snapshot_sha256,
-          resolved_by: "dvl_auto_resolver",
-          resolved_at: at.toISOString(),
-          resolution_note: `Target snapshot ${input.targetSnapshot.iso_week} is incomplete.`,
-        },
-        at
-      );
-      return getHypothesisOrThrow(input.ledgerPath, rec.hypothesis_id);
-    }
-
-    const obs = readSnapshotMetric(
+    assertHypothesisOutcomeAvailable(rec.target_window, snapshot, at);
+    const observed = snapshot.completeness === "incomplete" ? null : readSnapshotMetric(
       rec.metric,
-      input.targetSnapshot,
+      snapshot,
       input.topicMatchCounts,
       input.knownCategories
     );
-    if (obs === null || !Number.isFinite(obs)) {
-      appendHypothesisEvent(
-        input.ledgerPath,
-        "resolve",
-        {
-          hypothesis_id: rec.hypothesis_id,
-          status: "resolved",
-          outcome: "insufficient_data",
-          observed_value: null,
-          evidence_ref: input.targetSnapshot.snapshot_sha256,
-          resolved_by: "dvl_auto_resolver",
-          resolved_at: at.toISOString(),
-          resolution_note: `Metric "${rec.metric}" unavailable in snapshot ${input.targetSnapshot.iso_week}.`,
-        },
-        at
-      );
-      return getHypothesisOrThrow(input.ledgerPath, rec.hypothesis_id);
-    }
-
-    const passed = evaluateThreshold(obs, rec.comparator, rec.threshold);
+    const hasValue = observed !== null && Number.isFinite(observed);
     appendHypothesisEvent(
       input.ledgerPath,
       "resolve",
       {
         hypothesis_id: rec.hypothesis_id,
         status: "resolved",
-        outcome: passed ? "true" : "false",
-        observed_value: obs,
-        evidence_ref: input.targetSnapshot.snapshot_sha256,
+        outcome: hasValue ? (evaluateThreshold(observed, rec.comparator, rec.threshold) ? "true" : "false") : "insufficient_data",
+        observed_value: hasValue ? observed : null,
+        evidence_ref: snapshot.snapshot_sha256,
         resolved_by: "dvl_auto_resolver",
-        resolved_at: at.toISOString(),
-        resolution_note: `Observed ${obs} vs. ${rec.comparator} ${JSON.stringify(rec.threshold)} in ${input.targetSnapshot.iso_week}.`,
+        resolution_note: hasValue
+          ? `Observed ${observed} vs. ${rec.comparator} ${JSON.stringify(rec.threshold)} in ${snapshot.iso_week}.`
+          : snapshot.completeness === "incomplete"
+            ? `Target snapshot ${snapshot.iso_week} is incomplete.`
+            : `Metric "${rec.metric}" unavailable in snapshot ${snapshot.iso_week}.`,
       },
-      at
+      input.resolvedAt,
+      snapshot.frozen_at
     );
     return getHypothesisOrThrow(input.ledgerPath, rec.hypothesis_id);
   }
@@ -360,11 +307,10 @@ export function resolveHypothesis(input: {
       observed_value: outcome === "insufficient_data" ? null : (input.observedValue ?? null),
       evidence_ref: evidenceRef,
       resolved_by: resolvedBy,
-      resolved_at: at.toISOString(),
       resolution_note:
         input.resolutionNote?.trim() || `Manual primary-source resolution: ${outcome}.`,
     },
-    at
+    input.resolvedAt
   );
   return getHypothesisOrThrow(input.ledgerPath, rec.hypothesis_id);
 }

@@ -488,10 +488,10 @@ function withRegistryLock<T>(path: string, fn: (ctx: {target: string; exists: bo
   }
 }
 
-function appendEntryLine(target: string, exists: boolean, entry: AnyEntry) {
+function appendEntryLines(target: string, exists: boolean, entries: AnyEntry[]) {
   const fd = openSync(target, exists ? "a" : "ax", 0o600);
   try {
-    writeFileSync(fd, canonicalJson(entry) + "\n");
+    writeFileSync(fd, entries.map((entry) => canonicalJson(entry) + "\n").join(""));
     fsyncSync(fd);
   } finally {
     closeSync(fd);
@@ -512,29 +512,44 @@ export function appendForecastEvent(path: string, action: ActionV1, input: unkno
       payload: applyV1(registry.forecasts, action, recorded_at, input),
     };
     const entry: EntryV1 = {...body, sha256: fingerprint(body)};
-    appendEntryLine(target, exists, entry);
+    appendEntryLines(target, exists, [entry]);
     return entry;
   });
 }
 
 export function appendForecastEventV2(path: string, action: ActionV2, input: unknown, now = new Date()): EntryV2 {
+  return appendForecastEventsV2(path, action, [input], () => now)[0];
+}
+
+export function appendForecastEventsV2(
+  path: string,
+  action: ActionV2,
+  inputs: unknown[],
+  writeClock: () => Date,
+): EntryV2[] {
   if (action !== "register" && action !== "supersede" && action !== "resolve") {
     throw Error("Invalid v2 registry action (amend is disallowed in v2)");
   }
+  if (inputs.length === 0) return [];
   return withRegistryLock(path, ({target, exists, text}) => {
     const registry = replay(text);
-    const recorded_at = instant(now.toISOString(), "recorded_at");
+    const recorded_at = instant(writeClock().toISOString(), "recorded_at");
     if (registry.latest && recorded_at < registry.latest) throw Error("Registry timestamp moved backwards");
-    const body = {
-      schema_version: "oasios-forecast-registry-v2" as const,
-      action,
-      recorded_at,
-      previous_sha256: registry.head,
-      payload: applyV2(registry.forecasts, action, recorded_at, input),
-    };
-    const entry: EntryV2 = {...body, sha256: fingerprint(body)};
-    appendEntryLine(target, exists, entry);
-    return entry;
+    let previous_sha256 = registry.head;
+    const entries = inputs.map((input): EntryV2 => {
+      const body = {
+        schema_version: "oasios-forecast-registry-v2" as const,
+        action,
+        recorded_at,
+        previous_sha256,
+        payload: applyV2(registry.forecasts, action, recorded_at, input),
+      };
+      const entry = {...body, sha256: fingerprint(body)};
+      previous_sha256 = entry.sha256;
+      return entry;
+    });
+    appendEntryLines(target, exists, entries);
+    return entries;
   });
 }
 

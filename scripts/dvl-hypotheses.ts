@@ -32,6 +32,9 @@ function parseFlags(args: string[]): Record<string, string> {
 try {
   const [command, ...rest] = process.argv.slice(2);
   const flags = parseFlags(rest);
+  if (command !== "trial-8w" && rest.some((arg) => /^--(?:at|now|recorded-at)(?:=|$)/.test(arg))) {
+    throw new Error("Hypothesis writes use the process clock. Remove --at, --now, and --recorded-at.");
+  }
 
   if (command === "generate") {
     const ledgerPath = flags.ledger;
@@ -39,7 +42,7 @@ try {
     const targetWeek = flags["target-week"];
     if (!ledgerPath || !snapshotPath || !targetWeek) {
       throw new Error(
-        "Usage: dvl-hypotheses generate --ledger FILE --snapshot weekly.json --target-week YYYY-Www [--priors priors.json] [--topics pool.jsonl] [--recorded-at ISO]"
+        "Usage: dvl-hypotheses generate --ledger FILE --snapshot weekly.json --target-week YYYY-Www [--priors priors.json] [--topics pool.jsonl]"
       );
     }
     const snapshot = JSON.parse(readFileSync(snapshotPath, "utf8")) as WeeklySnapshotV1;
@@ -47,7 +50,6 @@ try {
       ? (JSON.parse(readFileSync(flags.priors, "utf8")) as WeeklySnapshotV1[])
       : [];
     const approvedTopics = flags.topics ? readTopicPoolLedger(flags.topics).topics : [];
-    const recordedAt = flags["recorded-at"] ? new Date(flags["recorded-at"]) : new Date();
     console.log(
       JSON.stringify(
         generateWeeklyHypotheses({
@@ -56,7 +58,6 @@ try {
           priorSnapshots,
           targetWeek,
           approvedTopics,
-          recordedAt,
         }),
         null,
         2
@@ -67,16 +68,15 @@ try {
     const hypothesisId = flags.id;
     const decision = flags.decision;
     const reviewer = flags.reviewer ?? "human-reviewer";
-    const at = flags.at ? new Date(flags.at) : new Date();
     if (!ledgerPath || !hypothesisId || !decision) {
       throw new Error(
-        "Usage: dvl-hypotheses review --ledger FILE --id ID --decision approve|edit|reject [--reviewer ID] [--reason TEXT] [--patch JSON] [--at ISO]"
+        "Usage: dvl-hypotheses review --ledger FILE --id ID --decision approve|edit|reject [--reviewer ID] [--reason TEXT] [--patch JSON]"
       );
     }
     if (decision === "approve") {
       console.log(
         JSON.stringify(
-          approveHypothesis({ ledgerPath, hypothesisId, approvedBy: reviewer, approvedAt: at, reason: flags.reason }),
+          approveHypothesis({ ledgerPath, hypothesisId, approvedBy: reviewer, reason: flags.reason }),
           null,
           2
         )
@@ -84,7 +84,7 @@ try {
     } else if (decision === "reject") {
       console.log(
         JSON.stringify(
-          rejectHypothesis({ ledgerPath, hypothesisId, rejectedBy: reviewer, reason: flags.reason ?? "", rejectedAt: at }),
+          rejectHypothesis({ ledgerPath, hypothesisId, rejectedBy: reviewer, reason: flags.reason ?? "" }),
           null,
           2
         )
@@ -99,7 +99,6 @@ try {
             patch,
             editReason: flags.reason ?? "",
             editedBy: reviewer,
-            editedAt: at,
           }),
           null,
           2
@@ -110,21 +109,19 @@ try {
     }
   } else if (command === "expire") {
     const ledgerPath = flags.ledger;
-    if (!ledgerPath) throw new Error("Usage: dvl-hypotheses expire --ledger FILE [--now ISO]");
-    const now = flags.now ? new Date(flags.now) : new Date();
-    console.log(JSON.stringify(expireOverdueHypotheses({ ledgerPath, now }), null, 2));
+    if (!ledgerPath) throw new Error("Usage: dvl-hypotheses expire --ledger FILE");
+    console.log(JSON.stringify(expireOverdueHypotheses({ ledgerPath }), null, 2));
   } else if (command === "resolve") {
     const ledgerPath = flags.ledger;
     const hypothesisId = flags.id;
     if (!ledgerPath || !hypothesisId) {
       throw new Error(
-        "Usage: dvl-hypotheses resolve --ledger FILE --id ID [--snapshot target.json | --outcome true|false|ambiguous|insufficient_data --evidence-ref REF --reviewer ID] [--at ISO]"
+        "Usage: dvl-hypotheses resolve --ledger FILE --id ID [--snapshot target.json | --outcome true|false|ambiguous|insufficient_data --evidence-ref REF --reviewer ID]"
       );
     }
     const targetSnapshot = flags.snapshot
       ? (JSON.parse(readFileSync(flags.snapshot, "utf8")) as WeeklySnapshotV1)
       : undefined;
-    const resolvedAt = flags.at ? new Date(flags.at) : new Date();
     console.log(
       JSON.stringify(
         resolveHypothesis({
@@ -135,7 +132,6 @@ try {
           evidenceRef: flags["evidence-ref"],
           resolvedBy: flags.reviewer,
           resolutionNote: flags.note,
-          resolvedAt,
         }),
         null,
         2
@@ -147,12 +143,11 @@ try {
     const disputeReason = flags.reason;
     const disputedBy = flags.reviewer ?? "reviewer";
     if (!ledgerPath || !hypothesisId || !disputeReason) {
-      throw new Error("Usage: dvl-hypotheses dispute --ledger FILE --id ID --reason TEXT [--reviewer ID] [--at ISO]");
+      throw new Error("Usage: dvl-hypotheses dispute --ledger FILE --id ID --reason TEXT [--reviewer ID]");
     }
-    const disputedAt = flags.at ? new Date(flags.at) : new Date();
     console.log(
       JSON.stringify(
-        disputeHypothesis({ ledgerPath, hypothesisId, disputedBy, disputeReason, disputedAt }),
+        disputeHypothesis({ ledgerPath, hypothesisId, disputedBy, disputeReason }),
         null,
         2
       )

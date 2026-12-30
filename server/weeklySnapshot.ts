@@ -99,6 +99,27 @@ export function recomputeWeeklySnapshotSha256(snapshot: WeeklySnapshotV1): strin
   return crypto.createHash("sha256").update(canonicalJson(body)).digest("hex");
 }
 
+export function assertSnapshotBinding(
+  snapshot: WeeklySnapshotV1,
+  expectedWeek = snapshot.iso_week,
+): IsoUtcWeekBounds {
+  const bounds = getIsoUtcWeekBounds(expectedWeek);
+  if (snapshot.schema_version !== "dvl-weekly-snapshot-v1" ||
+      snapshot.iso_week !== bounds.iso_week ||
+      snapshot.week_start !== bounds.week_start ||
+      snapshot.week_end !== bounds.week_end ||
+      snapshot.cutoff_at !== bounds.cutoff_at) {
+    throw Error(`Snapshot does not match the ISO week and UTC boundaries for ${bounds.iso_week}`);
+  }
+  if (snapshot.snapshot_sha256 !== recomputeWeeklySnapshotSha256(snapshot)) {
+    throw Error(`Snapshot hash mismatch for ${bounds.iso_week}`);
+  }
+  if (snapshot.completeness !== "complete" && snapshot.completeness !== "incomplete") {
+    throw Error(`Snapshot completeness is invalid for ${bounds.iso_week}`);
+  }
+  return bounds;
+}
+
 export function freezeWeeklySnapshot(input: {
   isoWeek: string;
   signals: SignalRecord[];

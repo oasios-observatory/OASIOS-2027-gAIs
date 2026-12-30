@@ -2,7 +2,7 @@ import { evidenceTime } from "./evidenceTime.ts";
 import crypto from "node:crypto";
 import { canonicalJson } from "../src/utils/packageEncoding.ts";
 import {
-  appendForecastEventV2,
+  appendForecastEventsV2,
   readMixedForecastRegistry,
   type MetricTypeV2,
   type ProjectedForecast,
@@ -28,7 +28,11 @@ import {
   type ForecastBatchScoreSummary,
   type ScorableForecastItem,
 } from "./dvlScoring.ts";
-import { getIsoUtcWeekBounds, type WeeklySnapshotV1 } from "./weeklySnapshot.ts";
+import {
+  getIsoUtcWeekBounds,
+  assertSnapshotBinding,
+  type WeeklySnapshotV1,
+} from "./weeklySnapshot.ts";
 
 export const CALIBRATION_MIN_RESOLVED = 20;
 export const DVL_ONTOLOGY_VERSION = "0.9.0";
@@ -103,8 +107,9 @@ export function registerWeeklyForecasts(input: {
   ledgerPath: string;
   snapshots: WeeklySnapshotV1[];
   targetWeek: string;
-  cutoffAt: string;
-  recordedAt: string;
+  cutoffAt?: string;
+  /** Trusted programmatic clock seam for isolated fixtures. */
+  recordedAt?: string;
   categories?: string[];
   categoryPairs?: Array<[string, string]>;
   models?: DvlModelId[];
@@ -112,27 +117,30 @@ export function registerWeeklyForecasts(input: {
   confidenceLevel?: number;
 }): RegisterWeeklyForecastsResult {
   const targetBounds = getIsoUtcWeekBounds(input.targetWeek);
-  const cutoffMs = evidenceTime(input.cutoffAt);
-  const recordedMs = evidenceTime(input.recordedAt);
+  for (const snapshot of input.snapshots) assertSnapshotBinding(snapshot);
+  const recordedAt = input.recordedAt ?? new Date().toISOString();
+  const cutoffAt = input.cutoffAt ?? recordedAt;
+  const cutoffMs = evidenceTime(cutoffAt);
+  const recordedMs = evidenceTime(recordedAt);
   const targetStartMs = evidenceTime(targetBounds.week_start);
 
   if (!Number.isFinite(cutoffMs)) {
-    throw new Error(`Invalid cutoffAt timestamp: "${input.cutoffAt}"`);
+    throw new Error(`Invalid cutoffAt timestamp: "${cutoffAt}"`);
   }
   if (!Number.isFinite(recordedMs)) {
-    throw new Error(`Invalid recordedAt timestamp: "${input.recordedAt}"`);
+    throw new Error(`Invalid recordedAt timestamp: "${recordedAt}"`);
   }
   if (recordedMs >= targetStartMs) {
     throw Error("Look-ahead violation: registration must precede target week_start");
   }
   if (cutoffMs >= targetStartMs) {
     throw new Error(
-      `Look-ahead violation: cutoffAt (${input.cutoffAt}) must strictly precede target week_start (${targetBounds.week_start}) for ${targetBounds.iso_week}.`
+      `Look-ahead violation: cutoffAt (${cutoffAt}) must strictly precede target week_start (${targetBounds.week_start}) for ${targetBounds.iso_week}.`
     );
   }
   if (cutoffMs > recordedMs) {
     throw new Error(
-      `Invalid registration time: cutoffAt (${input.cutoffAt}) must not follow recordedAt (${input.recordedAt}).`
+      `Invalid registration time: cutoffAt (${cutoffAt}) must not follow recordedAt (${recordedAt}).`
     );
   }
 
@@ -142,31 +150,21 @@ export function registerWeeklyForecasts(input: {
 
   const eligibleSnapshots = filterTrainingSnapshots({
     snapshots: input.snapshots,
-    cutoffAt: input.cutoffAt,
+    cutoffAt,
     targetWeekStart: targetBounds.week_start,
   });
 
-  for (const snap of eligibleSnapshots) {
-    const frozenMs = evidenceTime(snap.frozen_at);
-    if (!Number.isFinite(frozenMs) || frozenMs > recordedMs) {
-      throw new Error(
-        `Look-ahead violation: training snapshot ${snap.iso_week} frozen_at (${snap.frozen_at}) exceeds recordedAt (${input.recordedAt}).`
-      );
-    }
-  }
-
   const targetDate = targetBounds.week_end.slice(0, 10);
-  const recordedDate = new Date(recordedMs);
   const trainingWeeks = eligibleSnapshots.map((s) => s.iso_week);
   const skipped: Array<{ domain: string; model_id: DvlModelId; reason: string }> = [];
-  const entries: RegisteredForecastSummary[] = [];
+  const registrations: Array<{ payload: unknown; summary: Omit<RegisteredForecastSummary, "sha256"> }> = [];
 
   if (eligibleSnapshots.length === 0) {
     return {
       target_week: targetBounds.iso_week,
       target_date: targetDate,
-      cutoff_at: input.cutoffAt,
-      recorded_at: input.recordedAt,
+      cutoff_at: cutoffAt,
+      recorded_at: recordedAt,
       training_weeks: [],
       registered_count: 0,
       skipped: [{ domain: "eligible_event_count", model_id: "last_value", reason: "no_complete_snapshots" }],
@@ -176,7 +174,7 @@ export function registerWeeklyForecasts(input: {
 
   const latestSnap = eligibleSnapshots[eligibleSnapshots.length - 1];
   const evidence = {
-    cutoff_at: input.cutoffAt,
+    cutoff_at: cutoffAt,
     snapshot_sha256: latestSnap.snapshot_sha256,
     iso_week: latestSnap.iso_week,
     panel_version: latestSnap.panel_version,
@@ -208,7 +206,7 @@ export function registerWeeklyForecasts(input: {
         if (modelId === "last_value") {
           return runLastValueModel({
             snapshots: eligibleSnapshots,
-            cutoffAt: input.cutoffAt,
+            cutoffAt,
             targetMetric: "eligible_event_count",
             targetWeekStart: targetBounds.week_start,
           });
@@ -216,7 +214,7 @@ export function registerWeeklyForecasts(input: {
         if (modelId === "historical_mean") {
           return runHistoricalMeanModel({
             snapshots: eligibleSnapshots,
-            cutoffAt: input.cutoffAt,
+            cutoffAt,
             targetMetric: "eligible_event_count",
             targetWeekStart: targetBounds.week_start,
             windowSize,
@@ -224,7 +222,7 @@ export function registerWeeklyForecasts(input: {
         }
         return runCountModel({
           snapshots: eligibleSnapshots,
-          cutoffAt: input.cutoffAt,
+          cutoffAt,
           targetWeekStart: targetBounds.week_start,
           windowSize,
           confidenceLevel,
@@ -247,7 +245,7 @@ export function registerWeeklyForecasts(input: {
         if (modelId === "last_value") {
           return runLastValueModel({
             snapshots: eligibleSnapshots,
-            cutoffAt: input.cutoffAt,
+            cutoffAt,
             targetMetric: "category_share",
             targetWeekStart: targetBounds.week_start,
             category,
@@ -256,7 +254,7 @@ export function registerWeeklyForecasts(input: {
         if (modelId === "historical_mean") {
           return runHistoricalMeanModel({
             snapshots: eligibleSnapshots,
-            cutoffAt: input.cutoffAt,
+            cutoffAt,
             targetMetric: "category_share",
             targetWeekStart: targetBounds.week_start,
             category,
@@ -265,7 +263,7 @@ export function registerWeeklyForecasts(input: {
         }
         return runBetaBinomialModel({
           snapshots: eligibleSnapshots,
-          cutoffAt: input.cutoffAt,
+          cutoffAt,
           targetWeekStart: targetBounds.week_start,
           category,
           windowSize,
@@ -289,7 +287,7 @@ export function registerWeeklyForecasts(input: {
         if (modelId === "last_value") {
           return runLastValueModel({
             snapshots: eligibleSnapshots,
-            cutoffAt: input.cutoffAt,
+            cutoffAt,
             targetMetric: "category_pair_share",
             targetWeekStart: targetBounds.week_start,
             categoryPair: pair,
@@ -298,7 +296,7 @@ export function registerWeeklyForecasts(input: {
         if (modelId === "historical_mean") {
           return runHistoricalMeanModel({
             snapshots: eligibleSnapshots,
-            cutoffAt: input.cutoffAt,
+            cutoffAt,
             targetMetric: "category_pair_share",
             targetWeekStart: targetBounds.week_start,
             categoryPair: pair,
@@ -307,7 +305,7 @@ export function registerWeeklyForecasts(input: {
         }
         return runBetaBinomialModel({
           snapshots: eligibleSnapshots,
-          cutoffAt: input.cutoffAt,
+          cutoffAt,
           targetWeekStart: targetBounds.week_start,
           categoryPair: pair,
           windowSize,
@@ -342,10 +340,8 @@ export function registerWeeklyForecasts(input: {
         ontology_version: DVL_ONTOLOGY_VERSION,
       });
 
-      const entry = appendForecastEventV2(
-        input.ledgerPath,
-        "register",
-        {
+      registrations.push({
+        payload: {
           id,
           question: task.question,
           domain: task.domain,
@@ -364,27 +360,38 @@ export function registerWeeklyForecasts(input: {
             ontology_version: DVL_ONTOLOGY_VERSION,
           },
         },
-        recordedDate
-      );
-
-      entries.push({
-        id,
-        domain: task.domain,
-        metric_type: task.metricType,
-        model_id: modelId,
-        point_estimate: result.point_estimate,
-        lower: result.lower,
-        upper: result.upper,
-        sha256: entry.sha256,
+        summary: {
+          id,
+          domain: task.domain,
+          metric_type: task.metricType,
+          model_id: modelId,
+          point_estimate: result.point_estimate,
+          lower: result.lower,
+          upper: result.upper,
+        },
       });
     }
   }
 
+  const written = appendForecastEventsV2(
+    input.ledgerPath,
+    "register",
+    registrations.map(({ payload }) => payload),
+    () => {
+      const now = input.recordedAt === undefined ? new Date() : new Date(recordedMs);
+      if (now.getTime() >= targetStartMs) {
+        throw Error("Look-ahead violation: registration must precede target week_start");
+      }
+      if (now.getTime() < cutoffMs) throw Error("Write time precedes the evidence cutoff");
+      return now;
+    },
+  );
+  const entries = written.map((entry, index) => ({ ...registrations[index].summary, sha256: entry.sha256 }));
   return {
     target_week: targetBounds.iso_week,
     target_date: targetDate,
-    cutoff_at: input.cutoffAt,
-    recorded_at: input.recordedAt,
+    cutoff_at: cutoffAt,
+    recorded_at: written[0]?.recorded_at ?? recordedAt,
     training_weeks: trainingWeeks,
     registered_count: entries.length,
     skipped,
@@ -411,22 +418,24 @@ export interface ResolveWeeklyForecastsResult {
 export function resolveWeeklyForecasts(input: {
   ledgerPath: string;
   targetSnapshot: WeeklySnapshotV1;
-  resolvedAt: string;
+  targetWeek?: string;
+  /** Trusted programmatic clock seam for isolated fixtures. */
+  resolvedAt?: string;
 }): ResolveWeeklyForecastsResult {
-  const resolvedMs = evidenceTime(input.resolvedAt);
+  const bounds = assertSnapshotBinding(input.targetSnapshot, input.targetWeek);
+  const resolvedAt = input.resolvedAt ?? new Date().toISOString();
+  const resolvedMs = evidenceTime(resolvedAt);
   if (!Number.isFinite(resolvedMs)) {
-    throw new Error(`Invalid resolvedAt timestamp: "${input.resolvedAt}"`);
+    throw new Error(`Invalid resolvedAt timestamp: "${resolvedAt}"`);
   }
   const frozenMs = evidenceTime(input.targetSnapshot.frozen_at);
-  const targetCutoffMs = evidenceTime(input.targetSnapshot.cutoff_at);
-  if (!Number.isFinite(frozenMs) || !Number.isFinite(targetCutoffMs) ||
-      frozenMs < targetCutoffMs || resolvedMs < frozenMs) {
-    throw Error("Resolution requires a target snapshot frozen after cutoff and available at resolution time");
+  const targetCutoffMs = evidenceTime(bounds.cutoff_at);
+  if (!Number.isFinite(frozenMs) || frozenMs < targetCutoffMs || resolvedMs < frozenMs) {
+    throw Error("Resolution requires a target snapshot frozen at or after cutoff and available at resolution time");
   }
-  const resolvedDate = new Date(resolvedMs);
-  const targetDate = input.targetSnapshot.week_end.slice(0, 10);
+  const targetDate = bounds.week_end.slice(0, 10);
   const mixed = readMixedForecastRegistry(input.ledgerPath);
-  const entries: ResolvedForecastSummary[] = [];
+  const resolutions: Array<{ payload: unknown; summary: Omit<ResolvedForecastSummary, "sha256"> }> = [];
 
   for (const forecast of mixed.forecasts) {
     if (forecast.schema_version !== "oasios-forecast-registry-v2") continue;
@@ -443,6 +452,10 @@ export function resolveWeeklyForecasts(input: {
       status = "insufficient_data";
       observedValue = null;
       note = `Target snapshot ${input.targetSnapshot.iso_week} uses different weekly rules from the forecast.`;
+    } else if (input.targetSnapshot.panel_version !== forecast.latest.evidence.panel_version) {
+      status = "insufficient_data";
+      observedValue = null;
+      note = `Target snapshot ${input.targetSnapshot.iso_week} uses a different source panel from the forecast.`;
     } else if (input.targetSnapshot.completeness === "incomplete") {
       status = "insufficient_data";
       observedValue = null;
@@ -465,28 +478,34 @@ export function resolveWeeklyForecasts(input: {
       }
     }
 
-    const entry = appendForecastEventV2(
-      input.ledgerPath,
-      "resolve",
-      {
+    resolutions.push({
+      payload: {
         id: forecast.identity.id,
         status,
         observed_value: observedValue,
         evidence_ref: input.targetSnapshot.snapshot_sha256,
         resolution_note: note,
       },
-      resolvedDate
-    );
-
-    entries.push({
-      id: forecast.identity.id,
-      domain: forecast.identity.domain,
-      status,
-      observed_value: observedValue,
-      sha256: entry.sha256,
+      summary: {
+        id: forecast.identity.id,
+        domain: forecast.identity.domain,
+        status,
+        observed_value: observedValue,
+      },
     });
   }
 
+  const written = appendForecastEventsV2(
+    input.ledgerPath,
+    "resolve",
+    resolutions.map(({ payload }) => payload),
+    () => {
+      const now = input.resolvedAt === undefined ? new Date() : new Date(resolvedMs);
+      if (now.getTime() < frozenMs) throw Error("Target snapshot is unavailable at the write time");
+      return now;
+    },
+  );
+  const entries = written.map((entry, index) => ({ ...resolutions[index].summary, sha256: entry.sha256 }));
   return {
     target_week: input.targetSnapshot.iso_week,
     target_date: targetDate,

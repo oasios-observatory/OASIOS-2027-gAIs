@@ -60,28 +60,30 @@ When available complete history is below the minimum threshold, models return `s
 
 ## Anti-Leakage Guarantees
 
-1. `registerWeeklyForecasts` rejects any `cutoffAt >= targetBounds.week_start` (look-ahead violation).
-2. `registerWeeklyForecasts` rejects any training snapshot whose `frozen_at > recordedAt`.
-3. Incomplete training snapshots are excluded from model fitting; incomplete target weeks resolve as `insufficient_data` with `observed_value: null`.
-4. `appendForecastEventV2` enforces monotonic `recorded_at`, `evidence.cutoff_at <= recorded_at`, `target_date > recorded_at.slice(0, 10)`, and rejects symlinks / hard links.
+1. Registration requires `evidence.cutoff_at <= recorded_at < targetBounds.week_start`. The API and CLI use the process clock and check the deadline again under the ledger lock. Tests can supply a fixed clock to the programmatic runner.
+2. Training uses complete frozen snapshots with intact hashes and canonical ISO week bounds. A snapshot is eligible only if it was frozen between its weekly cutoff and the forecast evidence cutoff, inclusive.
+3. Resolution requires the outcome's ISO week and exact UTC bounds to match its target. The outcome must be frozen at or after the canonical weekly cutoff and available by the ledger write time.
+4. An incomplete outcome, a different weekly rules or panel version, or an unavailable metric yields `insufficient_data` with `observed_value: null`. If the outcome file is absent, the forecast remains open.
+5. The v2 ledger writer checks the full batch before appending it. It enforces monotonic `recorded_at`, `evidence.cutoff_at <= recorded_at`, and `target_date > recorded_at.slice(0, 10)` for registration, and rejects symlinks and hard links.
 
 ## CLI Usage (`scripts/dvl-forecast.ts`)
 
+The CLI uses the process clock and rejects the former `--recorded-at` and `--resolved-at` options. For resolution, use `--target-week YYYY-Www` or `--target-week=YYYY-Www` to require an exact match with the supplied outcome snapshot. Each option may appear once.
+
 ```bash
-# 1. Register weekly forecasts from frozen complete snapshots before target week_start
+# 1. Register before the target week begins, substituting a future week and an available evidence cutoff
 npx tsx scripts/dvl-forecast.ts register \
   --ledger /tmp/dvl-forecasts.jsonl \
   --snapshots /tmp/training-snapshots.json \
   --target-week 2026-W52 \
   --cutoff 2026-12-15T00:00:00.000Z \
-  --recorded-at 2026-12-15T01:00:00.000Z \
   --categories alignment_and_safety
 
 # 2. Resolve open forecasts once the target week snapshot is frozen
 npx tsx scripts/dvl-forecast.ts resolve \
   --ledger /tmp/dvl-forecasts.jsonl \
   --snapshot /tmp/target-2026-W52.json \
-  --resolved-at 2026-12-29T01:00:00.000Z
+  --target-week 2026-W52
 
 # 3. Score resolved forecasts against last_value and historical_mean baselines
 npx tsx scripts/dvl-forecast.ts score \
