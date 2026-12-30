@@ -52,7 +52,7 @@ const KIND_BADGE: Record<SearchResultKind, string> = {
 
 const FILTER_TABS: Array<{ id: SearchResultKind | "all"; label: string }> = [
   { id: "all", label: "All" },
-  { id: "view", label: "Views (20)" },
+  { id: "view", label: `Views (${destinations.length})` },
   { id: "experiment", label: "Experiments" },
   { id: "scenario", label: "Scenarios" },
   { id: "signal", label: "Signals" },
@@ -382,7 +382,7 @@ export function WorkspaceHeader({
                   }
                   aria-current={current ? "true" : undefined}
                   className={
-                    "flex items-center justify-center gap-1.5 border-b-[3px] px-1 py-2.5 text-[13px] font-medium transition-colors lg:py-5 xl:px-3 " +
+                    "flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border-b-[3px] px-2 py-2.5 text-[13px] font-medium transition-colors lg:py-4 xl:px-3 " +
                     (current
                       ? "border-teal-300 bg-white/10 text-white"
                       : "border-transparent text-slate-200 hover:bg-white/10")
@@ -394,7 +394,7 @@ export function WorkspaceHeader({
               );
             })}
           </nav>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             <ResearchSearchDialog
               experiments={experiments}
               scenarios={scenarios}
@@ -404,7 +404,7 @@ export function WorkspaceHeader({
               href={routeHref("storage")}
               aria-label="Storage & Cloud"
               title="Database, sync and backups"
-              className="flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-sm hover:bg-white/20"
+              className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-white/10 px-3 py-2 text-sm hover:bg-white/20"
             >
               {cloud ? <Cloud size={16} /> : <HardDrive size={16} />}
               <span className="hidden sm:inline">
@@ -414,12 +414,12 @@ export function WorkspaceHeader({
           </div>
         </div>
       </div>
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
         <nav
           aria-label="Workflow views"
-          className="flex flex-wrap items-center gap-1"
+          className="flex min-w-0 items-center gap-1 overflow-x-auto"
         >
-          <span className="mr-1 hidden items-center gap-1 text-xs text-slate-500 xl:flex">
+          <span className="mr-1 hidden shrink-0 items-center gap-1 whitespace-nowrap text-xs text-slate-500 xl:flex">
             {workspace}
             <ChevronRight size={13} />
           </span>
@@ -429,10 +429,10 @@ export function WorkspaceHeader({
               href={routeHref(key)}
               aria-current={view === key ? "page" : undefined}
               className={
-                "rounded-md px-2.5 py-2 text-[13px] font-medium " +
+                "shrink-0 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors " +
                 (view === key
                   ? "bg-teal-50 text-teal-900"
-                  : "text-slate-600 hover:bg-slate-100")
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900")
               }
             >
               {label}

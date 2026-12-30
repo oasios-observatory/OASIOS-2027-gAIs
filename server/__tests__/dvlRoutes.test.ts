@@ -1,0 +1,276 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import express from "express";
+import { createDvlRouter } from "../routes/dvlRoutes.ts";
+import type { FeedSourceRecord } from "../feedConnectors.ts";
+import type { SourcePanelV1 } from "../sourcePanel.ts";
+import type { SignalRecord } from "../types.ts";
+
+function makeTestPanel(): { panel: SourcePanelV1; panel_sha256: string } {
+  return {
+    panel: {
+      schema_version: "dvl-source-panel-v1",
+      panel_version: "test-panel-v1",
+      description: "Isolated test panel",
+      sources: [
+        {
+          feed_id: "core_a",
+          tier: "core",
+          root_domain: "example.org",
+          is_digest_or_aggregator: false,
+        },
+      ],
+    },
+    panel_sha256: "0".repeat(64),
+  };
+}
+
+function makeTestFeed(): FeedSourceRecord {
+  return {
+    id: "core_a",
+    name: "Core A",
+    category: "labs",
+    url: "https://example.org/feed.xml",
+    enabled: true,
+    feed_type: "rss",
+    last_synced_at: "2026-01-05T12:00:00.000Z",
+    last_status: "ok",
+    last_error: null,
+    created_at: "2026-01-01T00:00:00.000Z",
+  } as unknown as FeedSourceRecord;
+}
+
+function makeTestSignal(id: string, pubDate: string, colDate: string): SignalRecord {
+  return {
+    id,
+    title: `Signal ${id}`,
+    description: `Verified observation for ${id}`,
+    source_name: "example.org",
+    source_feed_id: "core_a",
+    source_url: `https://example.org/${id}`,
+    canonical_url: `https://example.org/${id}`,
+    publication_date: pubDate,
+    collection_date: colDate,
+    created_at: colDate,
+    classification: "agents",
+    content_hash: `hash-${id}`,
+    data_origin: "verified_external",
+    relevance_score: 0.8,
+    confidence_score: 0.8,
+    metadata: {},
+  } as unknown as SignalRecord;
+}
+
+async function startServer(router: express.Router): Promise<{
+  baseUrl: string;
+  close: () => Promise<void>;
+}> {
+  const app = express();
+  app.use(express.json());
+  app.use("/api/dvl", router);
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const addr = server.address() as { port: number };
+  return {
+    baseUrl: `http://127.0.0.1:${addr.port}/api/dvl`,
+    close: () => new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
+  };
+}
+
+async function jsonReq<T = Record<string, unknown>>(
+  url: string,
+  init?: RequestInit,
+): Promise<{ status: number; body: T }> {
+  const res = await fetch(url, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+  });
+  const body = (await res.json()) as T;
+  return { status: res.status, body };
+}
+
+test("DVL API routes enforce validation, freeze D0 snapshots, register/resolve/score D1, run D3/D4, and gate D5", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "oasios-dvl-routes-"));
+  const router = createDvlRouter({
+    dvlDir: tmpDir,
+    v1RegistryPath: path.join(tmpDir, "missing_v1.jsonl"),
+    getSignals: () => [
+      {
+        ...makeTestSignal("sig-1", "2026-01-05T08:00:00.000Z", "2026-01-05T10:00:00.000Z"),
+        title: "Autonomous agent sandboxing evaluation published",
+        description: "Auditors released benchmark results for multi-step container isolation.",
+      },
+      {
+        ...makeTestSignal("sig-2", "2026-01-06T09:00:00.000Z", "2026-01-06T10:00:00.000Z"),
+        title: "Grid operators approve geothermal compute campus",
+        description: "Regional utility signed a long-term clean power purchase agreement.",
+      },
+    ],
+    getFeeds: () => [makeTestFeed()],
+    getPanel: () => makeTestPanel(),
+  });
+  const srv = await startServer(router);
+
+  try {
+    // 1. Status works on empty isolated directory
+    const st = await jsonReq<{ d0: { snapshots_total: number }; open_gates: unknown[] }>(
+      `${srv.baseUrl}/status`,
+    );
+    assert.equal(st.status, 200);
+    assert.equal(st.body.d0.snapshots_total, 0);
+    assert.ok(st.body.open_gates.length >= 4);
+
+    // 2. Path / week validation rejects traversal or bad ISO week format
+    const bad = await jsonReq(`${srv.baseUrl}/d0/freeze-week`, {
+      method: "POST",
+      body: JSON.stringify({ iso_week: "../../etc/passwd" }),
+    });
+    assert.equal(bad.status, 400);
+
+    // 3. D0 freeze week writes complete snapshot inside tmpDir
+    const fr = await jsonReq<{
+      snapshot: { iso_week: string; completeness: string; eligible_event_count: number; hash_valid: boolean };
+    }>(`${srv.baseUrl}/d0/freeze-week`, {
+      method: "POST",
+      body: JSON.stringify({ iso_week: "2026-W02" }),
+    });
+    assert.equal(fr.status, 200);
+    assert.equal(fr.body.snapshot.iso_week, "2026-W02");
+    assert.equal(fr.body.snapshot.completeness, "complete");
+    assert.equal(fr.body.snapshot.eligible_event_count, 2);
+    assert.equal(fr.body.snapshot.hash_valid, true);
+
+    // 4. D1 rejects past target weeks and registers future week 2099-W04 from 2026-W02 snapshot
+    const regPast = await jsonReq(`${srv.baseUrl}/d1/register`, {
+      method: "POST",
+      body: JSON.stringify({
+        target_week: "2026-W04",
+        cutoff_at: "2026-01-18T23:00:00.000Z",
+        categories: ["agents"],
+      }),
+    });
+    assert.equal(regPast.status, 400);
+
+    const reg = await jsonReq<{ registered_count: number }>(`${srv.baseUrl}/d1/register`, {
+      method: "POST",
+      body: JSON.stringify({
+        target_week: "2099-W04",
+        categories: ["agents"],
+      }),
+    });
+    assert.equal(reg.status, 200);
+    assert.ok(reg.body.registered_count >= 1);
+
+    // Freeze 2099-W04 and verify premature resolve is blocked by target_date guard
+    await jsonReq(`${srv.baseUrl}/d0/freeze-week`, {
+      method: "POST",
+      body: JSON.stringify({ iso_week: "2099-W04" }),
+    });
+    const resEarly = await jsonReq<{ error: string }>(`${srv.baseUrl}/d1/resolve`, {
+      method: "POST",
+      body: JSON.stringify({ target_week: "2099-W04" }),
+    });
+    assert.equal(resEarly.status, 400);
+    assert.match(resEarly.body.error, /target date/i);
+
+    const listD1 = await jsonReq<{ forecasts: Array<{ id: string; resolution: unknown }> }>(
+      `${srv.baseUrl}/d1/forecasts`,
+    );
+    assert.equal(listD1.status, 200);
+    assert.equal(listD1.body.forecasts.length, reg.body.registered_count);
+    assert.ok(listD1.body.forecasts.every((f) => f.resolution === null));
+
+    const scoreD1 = await jsonReq<{ calibration_status: string }>(`${srv.baseUrl}/d1/score`, {
+      method: "POST",
+    });
+    assert.equal(scoreD1.status, 200);
+    assert.equal(scoreD1.body.calibration_status, "insufficient_resolved_forecasts");
+
+    // 5. D3 generate + immutable edit + expire check
+    const genD3 = await jsonReq<{ candidates: Array<{ hypothesis_id: string }> }>(
+      `${srv.baseUrl}/d3/generate`,
+      {
+        method: "POST",
+        body: JSON.stringify({ trigger_week: "2026-W02", target_week: "2099-W01" }),
+      },
+    );
+    assert.equal(genD3.status, 200);
+    assert.ok(genD3.body.candidates.length >= 1);
+    const firstId = genD3.body.candidates[0].hypothesis_id;
+
+    const editD3 = await jsonReq<{ hypothesis_id: string; parent_hypothesis_id: string }>(
+      `${srv.baseUrl}/d3/edit`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          parent_hypothesis_id: firstId,
+          edited_by: "test-reviewer",
+          edit_reason: "Clarify phrasing",
+          patch: { statement: "In 2099-W01, eligible_event_count will be >= 2 across complete core sources." },
+        }),
+      },
+    );
+    assert.equal(editD3.status, 200);
+    assert.equal(editD3.body.parent_hypothesis_id, firstId);
+
+    const appD3 = await jsonReq<{ status: string }>(`${srv.baseUrl}/d3/approve`, {
+      method: "POST",
+      body: JSON.stringify({ hypothesis_id: editD3.body.hypothesis_id, approved_by: "test-reviewer" }),
+    });
+    assert.equal(appD3.status, 200);
+    assert.equal(appD3.body.status, "approved");
+
+    // 6. D4 analyze returns insufficient_data honestly with 2 weeks & verifies SHA
+    const d4 = await jsonReq<{ report: { status: string; comparable_weeks: number } }>(
+      `${srv.baseUrl}/d4/analyze`,
+      { method: "POST", body: JSON.stringify({ metric: "eligible_event_count" }) },
+    );
+    assert.equal(d4.status, 200);
+    assert.equal(d4.body.report.status, "insufficient_data");
+    assert.equal(d4.body.report.comparable_weeks, 2);
+
+    const d4v = await jsonReq<{ valid: boolean }>(`${srv.baseUrl}/d4/verify`, { method: "POST" });
+    assert.equal(d4v.status, 200);
+    assert.equal(d4v.body.valid, true);
+
+    // 7. D5 gate blocks cleanly when benchmark missing & D4 insufficient
+    const gate = await jsonReq<{ allowed: boolean; blockers: string[] }>(
+      `${srv.baseUrl}/d5/evaluate-gate`,
+      { method: "POST", body: JSON.stringify({ allow_unvalidated_what_if: false }) },
+    );
+    assert.equal(gate.status, 200);
+    assert.equal(gate.body.allowed, false);
+    assert.ok(gate.body.blockers.includes("TREND_REPORT_INSUFFICIENT_DATA"));
+    assert.ok(gate.body.blockers.includes("DIRECTION_BENCHMARK_UNVALIDATED"));
+
+    // 8. Direction benchmark gate accepts valid reviewer entry & clears cleanly
+    const bm = await jsonReq<{ validation: { valid: boolean } }>(
+      `${srv.baseUrl}/gates/direction-benchmark`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          paired_reviewers: 2,
+          inter_annotator_kappa: 0.81,
+          overall_accuracy: 0.86,
+          split_leakage: false,
+          recorded_by: "test-reviewer",
+        }),
+      },
+    );
+    assert.equal(bm.status, 200);
+    assert.equal(bm.body.validation.valid, true);
+
+    const delBm = await jsonReq<{ cleared: boolean }>(`${srv.baseUrl}/gates/direction-benchmark`, {
+      method: "DELETE",
+    });
+    assert.equal(delBm.status, 200);
+    assert.equal(delBm.body.cleared, true);
+  } finally {
+    await srv.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

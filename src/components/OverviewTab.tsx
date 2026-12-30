@@ -23,7 +23,7 @@ import { AnalystGuidedWorkbench } from "./AnalystGuidedWorkbench";
 import { ObservatoryFeatureAtlas } from "./ObservatoryFeatureAtlas";
 import { DvlStatusPanel } from "./DvlStatusPanel";
 import { methods } from "../utils/trajectoryComparison";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ScenarioLandscape } from "./ScenarioLandscape";
 
 const PossibilityMapPreview = lazy(() =>
@@ -98,6 +98,23 @@ export function OverviewTab({
   foresightScorecards?: ForesightScorecard[];
   onStartGuidedPath?: (pathId: GuidedPathId) => void;
 }) {
+  const [liveDvl, setLiveDvl] = useState<{
+    d1: { v1_manual_total: number; v1_manual_due: number; v2_total: number; v2_open: number };
+  } | null>(null);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/dvl/status")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { d1?: { v1_manual_total: number; v1_manual_due: number; v2_total: number; v2_open: number } } | null) => {
+        if (active && json?.d1) setLiveDvl({ d1: json.d1 });
+      })
+      .catch(() => {
+        // Keep workspace-only fallback when offline.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   if (!data) {
     return (
       <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
@@ -371,22 +388,30 @@ export function OverviewTab({
             </div>
           </div>
 
-          <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 space-y-1.5">
-            <div className="flex items-center gap-1.5 font-semibold text-amber-950">
-              <AlertCircle size={13} className="text-amber-700 shrink-0" />
+          <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 space-y-1.5">
+            <div className="flex items-center gap-1.5 font-semibold text-slate-800">
+              <AlertCircle size={13} className="text-teal-700 shrink-0" />
               Due forecast resolutions
             </div>
-            <p className="text-amber-900">
-              Unavailable in browser — the append-only{" "}
-              <span className="font-mono text-[11px]">oasios-forecast-registry-v1</span> ledger is
-              CLI-only. Workspace scorecards loaded: {foresightScorecardCount}.
+            <p className="text-slate-600 tabular-nums">
+              {liveDvl
+                ? `${liveDvl.d1.v1_manual_due} manual v1 due (${liveDvl.d1.v1_manual_total} total) · ${liveDvl.d1.v2_open} automated v2 open (${liveDvl.d1.v2_total} total) · ${foresightScorecardCount} scorecard(s).`
+                : `Workspace scorecards loaded: ${foresightScorecardCount}. Open DVL Pipeline or Research Tools to inspect live ledgers.`}
             </p>
-            <a
-              href={routeHref("docs", "section=research-cli")}
-              className="inline-block font-medium text-amber-950 underline"
-            >
-              Open CLI registry guide →
-            </a>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <a
+                href={routeHref("dvl-lab", "milestone=D1")}
+                className="font-medium text-teal-800 underline"
+              >
+                DVL Forecasts (D1)
+              </a>
+              <a
+                href={routeHref("research-tools")}
+                className="font-medium text-teal-800 underline"
+              >
+                Research Tools
+              </a>
+            </div>
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 space-y-1.5">
@@ -589,11 +614,6 @@ export function OverviewTab({
         scenarios={scenarios}
         foresightScorecards={foresightScorecards}
       />
-
-      <a href={routeHref("storage")} className="obs-secondary">
-        <Database size={15} />
-        Database &amp; Storage
-      </a>
     </div>
   );
 }

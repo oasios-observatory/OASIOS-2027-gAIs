@@ -14,6 +14,12 @@ function parseFlag(args: string[], flag: string): string | undefined {
 
 function main() {
   const args = process.argv.slice(2);
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(
+      "Usage: dvl-trend-scenarios --trend-report <d4.json> --baseline <params.json> --out <family.json> [--benchmark <summary.json>] [--rules <rules.json>] [--seed 42] [--allow-unvalidated-what-if]"
+    );
+    return;
+  }
   const trendReportPath = parseFlag(args, "--trend-report");
   const baselinePath = parseFlag(args, "--baseline");
   const outPath = parseFlag(args, "--out");

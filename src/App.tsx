@@ -53,6 +53,11 @@ const ResearchToolsPanel = lazy(() =>
     default: m.ResearchToolsPanel,
   })),
 );
+const DvlWorkbenchPanel = lazy(() =>
+  import("./components/DvlWorkbenchPanel").then((m) => ({
+    default: m.DvlWorkbenchPanel,
+  })),
+);
 const PossibilityMapPanel = lazy(() =>
   import("./components/PossibilityMapPanel").then((m) => ({
     default: m.PossibilityMapPanel,
@@ -926,6 +931,9 @@ export function App() {
           </Panel>
           <Panel active={view === "time-series"}>
             <TimeSeriesResearchPanel />
+          </Panel>
+          <Panel active={view === "dvl-lab"}>
+            <DvlWorkbenchPanel initialMilestone={query.get("milestone")} />
           </Panel>
           <Panel active={view === "research-tools"}>
             <ResearchToolsPanel

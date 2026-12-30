@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 export const workflows = {
-  Home: { overview: "Dashboard", storage: "Database & Storage" },
+  Home: { overview: "Dashboard", storage: "Storage" },
   Generate: {
     experiments: "Experiments",
     evolution: "Evolution",
@@ -9,32 +9,33 @@ export const workflows = {
     "ontology-lab": "Ontology Lab",
   },
   Inspect: {
-    discovery:"Global Signal Intelligence",
-    scenarios: "Scenarios & Validation",
-    compare: "Compare trajectories",
-    "gate-collisions": "Gate & Collisions",
+    discovery: "Global Signals",
+    scenarios: "Scenarios",
+    compare: "Compare",
+    "gate-collisions": "Publication Gate",
     signals: "Signal Feeds",
-    governance: "Source Governance",
-    "time-series": "Time-Series Research",
+    governance: "Governance",
+    "time-series": "Time Series",
+    "dvl-lab": "DVL Pipeline",
     "research-tools": "Research Tools",
   },
   Analyze: {
-    analysis: "Calibration & Synthesis",
+    analysis: "Calibration",
     "phase-space": "Phase Space",
     "possibility-map": "Possibility Map",
-    correlations: "Correlations & Provenance",
+    correlations: "Correlations",
     "simulation-lab": "Simulation Lab",
   },
   Output: { "pdf-reports": "Reports", docs: "Documentation" },
 };
 // Presentation groups are independent of stable URL prefixes and legacy deep links.
 export const workspaceViews = {
-  Overview: ["overview","storage"],
-  Discover: ["discovery","signals"],
-  Evidence: ["governance","time-series","gate-collisions","research-tools"],
-  Design: ["experiments","controlled","ontology-lab","evolution","multi-asi"],
-  Explore: ["scenarios","compare","analysis","phase-space","possibility-map","correlations","simulation-lab"],
-  Publish: ["pdf-reports","docs"],
+  Overview: ["overview", "storage"],
+  Discover: ["discovery", "signals", "time-series"],
+  Evidence: ["governance", "dvl-lab", "research-tools"],
+  Design: ["experiments", "controlled", "ontology-lab", "evolution", "multi-asi", "gate-collisions"],
+  Explore: ["scenarios", "compare", "analysis", "phase-space", "possibility-map", "correlations", "simulation-lab"],
+  Publish: ["pdf-reports", "docs"],
 } as const;
 export const destinations = Object.entries(workspaceViews).flatMap(([workspace,views]) =>
   views.map(key => ({
@@ -46,7 +47,7 @@ export const workspaceMenus = Object.fromEntries(Object.keys(workspaceViews).map
 ]));
 export const guides: Record<string, string> = {
   discovery:"Follow the 5-step pipeline from multilingual collection to Radar trends, the interactive Global Atlas, hypothesis review, and Controlled Lab stress tests or digest snapshots. Scores are discovery heuristics.",
-  overview: "Review workspace counts, inspect the scenario landscape and open recent experiments. Select a point to inspect its scenario or compare trajectories.",
+  overview: "Review workspace counts, live DVL milestone progress, and recent experiments. Open any milestone directly to manage snapshots, forecasts, hypotheses, or trend gates.",
   compare: "Choose two saved trajectories and a metric. Phases align by development stage. The table shows each scenario’s calendar years and the difference B minus A. Use the band toggle to see model uncertainty.",
   docs: "Browse current workspace workflows, validation gates, the 12-chapter Signal Intelligence manual, CLI reproducibility tools, or technical schemas.",
   storage: "Manage Google sign-in, Local-First or Cloud Sync mode, manual Firestore push/pull, and JSON backup export/import. Export a backup before importing and review conflicts before committing.",
@@ -67,6 +68,8 @@ export const guides: Record<string, string> = {
   governance: "Review verification status and source independence before accepting evidence, and use Export JSON / Import JSON (Merge or Replace) to back up or restore source verification overrides.",
   "time-series":
     "Choose a time window and series. Review bursts, changepoints and lag correlations. Sparse windows may be insufficient and lag is not causation.",
+  "dvl-lab":
+    "Operate the full DVL research pipeline (D0 weekly snapshots, D1 numerical forecasts, D2 topic pool, D3 hypotheses, D4 constrained trends, D5 trend-based scenarios) and manage open validation gates.",
   "research-tools":
     "Manage dated forecasts and due resolutions, verify experiment manifests, robustness reports and research packages, audit snapshots, and run parameter or discovery benchmarks in-process.",
   analysis: "Compare cohorts and check effective sample sizes before interpreting differences.",

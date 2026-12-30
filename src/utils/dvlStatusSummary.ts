@@ -56,18 +56,18 @@ export function buildDvlMilestoneSummaries(input: {
       id: "D0",
       title: "Stable Weekly Data",
       state: "implemented",
-      badgeLabel: "Implemented · Panel + CLI",
+      badgeLabel: "Interactive · API",
       liveMetric: `${panel.primaryCount} primary · ${panel.digestCount} digest/agg`,
       detail:
-        "Frozen weekly snapshots (dvl-week-rules-v1) with Tuesday 00:00Z 24h grace window and strict 100% core-source completeness.",
-      openGate: "Configure scheduler host for weekly sync + freeze runs.",
+        "Freeze UTC weekly snapshots (dvl-week-rules-v1) with Tuesday 00:00Z 24h grace window and strict 100% core-source completeness.",
+      openGate: "Run weekly sync + freeze or configure scheduler host.",
       cliCommand: "npx tsx scripts/freeze-weekly-snapshot.ts",
     },
     {
       id: "D1",
       title: "Numerical Forecasts",
-      state: "cli_only",
-      badgeLabel: "Implemented · CLI",
+      state: "implemented",
+      badgeLabel: "Interactive · API",
       liveMetric:
         fc.total > 0
           ? `${fc.total} scorecard(s) · ${fc.needsReAdjudication} re-adj.`
@@ -89,28 +89,28 @@ export function buildDvlMilestoneSummaries(input: {
       detail:
         "Deterministic clustering with noise filtering, >=3 events / >=2 independent non-digest domains, and frozen approved membership rules.",
       openGate:
-        "Run verify-embeddings.ts locally with Ollama bge-m3 (pass: true) before live proposals.",
+        "Verify local Ollama bge-m3 embeddings before proposing candidate topics.",
       cliCommand: "npx tsx scripts/verify-embeddings.ts --model bge-m3",
     },
     {
       id: "D3",
       title: "Weekly Hypotheses",
-      state: "cli_only",
-      badgeLabel: "Implemented · CLI",
+      state: "implemented",
+      badgeLabel: "Interactive · API",
       liveMetric: "Pre-window approval ledger",
       detail:
         "3-5 candidates across categories, approved D2 topics, and unusual changes; immutable child edits, expiry sweep, and 8-week trial report.",
-      openGate: "No dedicated approval UI yet; managed via CLI ledger.",
+      openGate: null,
       cliCommand: "npx tsx scripts/dvl-hypotheses.ts",
     },
     {
       id: "D4",
       title: "Constrained Trends",
-      state: "cli_only",
-      badgeLabel: "Implemented · CLI",
+      state: "implemented",
+      badgeLabel: "Interactive · 12w Gate",
       liveMetric: "12-week gate (16+ advanced)",
       detail:
-        "dvl-trend-report-v1 restricts fits to complete, version-matched snapshots with leave-one-source-out sensitivity (threshold 0.5) and signal-activity warning.",
+        "dvl-trend-report-v1 restricts fits to complete, version-matched snapshots with leave-one-source-out sensitivity (threshold 0.5).",
       openGate: "Accumulate >=12 comparable complete weekly snapshots for status: ok.",
       cliCommand:
         "npx tsx scripts/dvl-trends.ts analyze --snapshots <dir> --out <report.json>",
@@ -119,12 +119,12 @@ export function buildDvlMilestoneSummaries(input: {
       id: "D5",
       title: "trend_based Scenarios",
       state: "gated",
-      badgeLabel: "Gated · Human Benchmark",
+      badgeLabel: "Gated · Benchmark",
       liveMetric: `${ont.v1Count} v1 · ${ont.v2Count} v2 in store`,
       detail:
         "Versioned mapping rules (dvl-trend-map-v1) with continuation/acceleration/saturation/reversal variants and 6 protected capability parameters.",
       openGate:
-        "Requires >=2 paired reviewers (kappa >= 0.7, accuracy >= 0.8, zero leakage) before live runs and global GenerationMethod wiring.",
+        "Requires >=2 paired reviewers (kappa >= 0.7, accuracy >= 0.8, zero leakage) or explicit what-if mode.",
       cliCommand:
         "npx tsx scripts/dvl-trend-scenarios.ts --trend-report <d4.json> --baseline <params.json> --out <family.json> --allow-unvalidated-what-if",
     },

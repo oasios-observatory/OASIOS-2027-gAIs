@@ -143,9 +143,12 @@ const sampleSignals: SignalItem[] = [
   } as unknown as SignalItem,
 ];
 
-test("0.9.5 navigation covers all 22 destinations, deep-link precedence, and account-scoped storage", () => {
-  assert.equal(destinations.length, 22);
+test("0.9.5 navigation covers all 23 destinations, deep-link precedence, and account-scoped storage", () => {
+  assert.equal(destinations.length, 23);
   assert.ok(workspaceViews.Design.includes("ontology-lab"));
+  assert.ok(workspaceViews.Design.includes("gate-collisions"));
+  assert.ok(workspaceViews.Discover.includes("time-series"));
+  assert.ok(workspaceViews.Evidence.includes("dvl-lab"));
   assert.ok(workspaceViews.Evidence.includes("research-tools"));
   assert.ok(workspaceViews.Explore.includes("possibility-map"));
 
@@ -178,7 +181,7 @@ test("0.9.5 unified research search returns typed matches by title or ID and han
   const corpus = { experiments: sampleExperiments, scenarios, signals: sampleSignals };
 
   const initial = runResearchSearch("", corpus);
-  assert.equal(initial.length, 22);
+  assert.equal(initial.length, 23);
   assert.ok(initial.some((r) => r.href.includes("possibility-map")));
   assert.ok(initial.every((r) => r.kind === "view"));
 

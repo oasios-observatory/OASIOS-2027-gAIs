@@ -124,6 +124,16 @@ describe("DVL Milestone D4 — Trend Measurements", () => {
     assert.equal(report.velocity, null);
     assert.equal(report.measurement_kind, "signal_activity");
     assert.equal(report.interpretation_warning, SIGNAL_ACTIVITY_WARNING);
+
+    assert.throws(
+      () =>
+        analyzeDvlTrends({
+          snapshots: weeks.map((w) => w.snapshot),
+          signals: weeks.flatMap((w) => w.signals),
+          metric: "unsupported_metric",
+        }),
+      /Unsupported D4 metric/
+    );
   });
 
   it("excludes incomparable panel_version snapshots and drops below 12-week gate", () => {

@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import Ajv from "ajv";
 import { loadSourcePanel, validateSourcePanel } from "../server/sourcePanel.ts";
+import { loadTrendMappingRules } from "../server/trendScenarioRules.ts";
 
 interface JsonSchemaNode {
   $schema?: string;
@@ -379,7 +381,57 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
   }
 
+  // Validate DVL trend report v1 schema (D4)
+  const trendReportSchemaPath = path.resolve(ROOT, "config", "schemas", "dvl_trend_report_v1.schema.json");
+  const trendReportSchema = JSON.parse(fs.readFileSync(trendReportSchemaPath, "utf-8")) as JsonSchemaNode;
+  if (trendReportSchema.$schema !== "http://json-schema.org/draft-07/schema#") {
+    console.error("dvl_trend_report_v1.schema.json must declare Draft-07 $schema");
+    process.exit(1);
+  }
+  const trendStatuses = trendReportSchema.properties?.status?.enum ?? [];
+  if (!trendStatuses.includes("ok") || !trendStatuses.includes("insufficient_data")) {
+    console.error("dvl_trend_report_v1.schema.json status enum must include [ok, insufficient_data]");
+    process.exit(1);
+  }
+
+  // Validate DVL trend mapping rules v1 schema & active config (D5)
+  const trendRulesSchemaPath = path.resolve(ROOT, "config", "schemas", "dvl_trend_mapping_rules_v1.schema.json");
+  const trendRulesSchema = JSON.parse(fs.readFileSync(trendRulesSchemaPath, "utf-8")) as JsonSchemaNode;
+  if (trendRulesSchema.$schema !== "http://json-schema.org/draft-07/schema#") {
+    console.error("dvl_trend_mapping_rules_v1.schema.json must declare Draft-07 $schema");
+    process.exit(1);
+  }
+  const loadedTrendRules = loadTrendMappingRules();
+  const ajv = new Ajv({ allErrors: true });
+  const validateTrendRules = ajv.compile(trendRulesSchema);
+  if (!validateTrendRules(loadedTrendRules.rules)) {
+    console.error("DVL trend_mapping_rules_v1 validation FAILED:");
+    for (const err of validateTrendRules.errors ?? []) {
+      console.error(`  - ${err.instancePath || "/"} ${err.message ?? "invalid"}`);
+    }
+    process.exit(1);
+  }
+  const protectedSet = new Set(loadedTrendRules.rules.protected_capability_parameters);
+  const seenRuleIds = new Set<string>();
+  for (const rule of loadedTrendRules.rules.rules) {
+    if (seenRuleIds.has(rule.rule_id)) {
+      console.error(`DVL trend_mapping_rules_v1 duplicate rule_id: "${rule.rule_id}"`);
+      process.exit(1);
+    }
+    seenRuleIds.add(rule.rule_id);
+    if (protectedSet.has(rule.target_parameter)) {
+      console.error(
+        `DVL trend_mapping_rules_v1 rule "${rule.rule_id}" targets protected parameter "${rule.target_parameter}"`
+      );
+      process.exit(1);
+    }
+    if (rule.min > rule.max) {
+      console.error(`DVL trend_mapping_rules_v1 rule "${rule.rule_id}" has min > max`);
+      process.exit(1);
+    }
+  }
+
   console.log(
-    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified; DVL panel ${loadedPanel.panel.panel_version} ${loadedPanel.panel.sources.length} feeds verified; forecast_registry_v2, dvl_topic_pool_v1 & dvl_hypothesis_v1 schemas verified).`
+    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified; DVL panel ${loadedPanel.panel.panel_version} ${loadedPanel.panel.sources.length} feeds verified; forecast_registry_v2, dvl_topic_pool_v1, dvl_hypothesis_v1, dvl_trend_report_v1 & dvl_trend_mapping_rules_v1 schemas verified).`
   );
 }

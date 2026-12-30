@@ -103,16 +103,20 @@ function mean(values: number[]): number {
   return values.reduce((acc, v) => acc + v, 0) / values.length;
 }
 
-function extractMetricValue(snapshot: WeeklySnapshotV1, metric: string): number {
-  if (metric === "eligible_event_count") return snapshot.eligible_event_count;
-  if (metric.startsWith("category:")) {
-    const cat = metric.slice("category:".length);
-    const count = snapshot.by_category[cat];
-    return Number.isFinite(count) ? count : 0;
-  }
+function assertValidMetric(metric: string): void {
+  if (metric === "eligible_event_count") return;
+  if (metric.startsWith("category:") && metric.slice("category:".length).trim().length > 0) return;
   throw new Error(
     `Unsupported D4 metric "${metric}" (expected "eligible_event_count" or "category:<name>").`
   );
+}
+
+function extractMetricValue(snapshot: WeeklySnapshotV1, metric: string): number {
+  assertValidMetric(metric);
+  if (metric === "eligible_event_count") return snapshot.eligible_event_count;
+  const cat = metric.slice("category:".length);
+  const count = snapshot.by_category[cat];
+  return Number.isFinite(count) ? count : 0;
 }
 
 function simpleOlsSlope(values: number[]): number {
@@ -256,6 +260,7 @@ export function analyzeDvlTrends(input: {
   includeAdvanced?: boolean;
 }): DvlTrendReportV1 {
   const metric = input.metric?.trim() || "eligible_event_count";
+  assertValidMetric(metric);
   const selected = selectComparableSnapshots({
     snapshots: input.snapshots,
     panelVersion: input.panelVersion,

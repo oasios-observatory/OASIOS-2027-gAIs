@@ -76,4 +76,4 @@ npx tsx scripts/dvl-trend-scenarios.ts \
 ```
 
 ## Verification Status
-Script `apply_sprint7_d5_trend_scenarios_20261229.py` was reported applied (`"Done"`), adding 1 backend test file (`server/__tests__/dvlD5TrendScenarios.test.ts`, 5 test cases). No post-Sprint-7 terminal test log has been attached yet; last verified full suite count remains **426/426** from Sprint 6.
+Verified post-sync on Node `v22.24.0`: `config/schemas/dvl_trend_mapping_rules_v1.schema.json` and `config/dvl/trend_mapping_rules_v1.json` are validated in `scripts/check-schemas.ts` (including duplicate `rule_id`, `min <= max`, and protected-parameter checks), `dvlD5TrendScenarios.test.ts` (`5/5`) passes within the full **`435/435`** test suite (`20` suites, `89` test files, `0` fail, `0` skipped), and `npm run lint` + `npm run build` pass. `empirical_coverage_ratio: 0` remains intentionally fixed until human direction-benchmark validation and empirical capability coverage semantics are approved.

@@ -437,7 +437,7 @@ export function DocumentationTab({
               Documentation &amp; Pipeline Guides
             </h1>
             <p className="mt-2 text-xs leading-relaxed text-slate-200 sm:text-sm">
-              Updated instructions for all six workspaces (22 views, 7 PDF modes), the visual
+              Updated instructions for all six workspaces (23 views, 7 PDF modes), the visual
               system &amp; density controls, guided paths &amp; unified search, culprit-first
               Gate &amp; Collisions, the offline Global Atlas, Source Governance JSON backup,
               Study Plan matched cohorts, and reproducibility tools.

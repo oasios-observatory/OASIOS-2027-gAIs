@@ -1,6 +1,7 @@
 import {discovery} from "./discovery.ts";
 import { latestCanonical } from "./canonicalSnapshot.ts";
 import express from "express";
+import { registerDvlRoutes } from "./routes/dvlRoutes.ts";
 import { registerExperimentsAndScenariosRoutes } from "./routes/experimentsRoutes.ts";
 import { registerPipelineAndTransferRoutes } from "./routes/pipelineRoutes.ts";
 import { registerResearchToolsRoutes } from "./routes/researchToolsRoutes.ts";
@@ -46,6 +47,7 @@ export function createApiRouter(): express.Router {
   registerSignalsAndAnalysisRoutes(router);
   registerPipelineAndTransferRoutes(router);
   registerResearchToolsRoutes(router);
+  registerDvlRoutes(router);
 
   return router;
 }

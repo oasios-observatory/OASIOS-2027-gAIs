@@ -1,0 +1,117 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://oasios.local/schemas/dvl_trend_report_v1.schema.json",
+  "title": "OASIOS DVL Trend Report v1",
+  "description": "Draft-07 schema for DVL Milestone D4 signal-activity trend reports generated from comparable complete UTC weekly snapshots.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "status",
+    "reason",
+    "measurement_kind",
+    "interpretation_warning",
+    "metric",
+    "required_weeks",
+    "comparable_weeks",
+    "reference_versions",
+    "comparable_iso_weeks",
+    "excluded_incomplete_weeks",
+    "excluded_incomparable_weeks",
+    "level",
+    "change",
+    "velocity",
+    "acceleration",
+    "changepoints",
+    "cross_correlations",
+    "sensitivity",
+    "bias_flags",
+    "source_snapshot_sha256s",
+    "observation_signal_ids",
+    "trend_sha256"
+  ],
+  "properties": {
+    "schema_version": { "const": "dvl-trend-report-v1" },
+    "status": { "type": "string", "enum": ["ok", "insufficient_data"] },
+    "reason": { "type": ["string", "null"] },
+    "measurement_kind": { "const": "signal_activity" },
+    "interpretation_warning": { "type": "string", "minLength": 1 },
+    "metric": { "type": "string", "minLength": 1 },
+    "required_weeks": { "type": "integer", "minimum": 12 },
+    "comparable_weeks": { "type": "integer", "minimum": 0 },
+    "reference_versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["panel_version", "classifier_version", "dedup_version"],
+      "properties": {
+        "panel_version": { "type": ["string", "null"] },
+        "classifier_version": { "type": ["string", "null"] },
+        "dedup_version": { "type": ["string", "null"] }
+      }
+    },
+    "comparable_iso_weeks": { "type": "array", "items": { "type": "string" } },
+    "excluded_incomplete_weeks": { "type": "array", "items": { "type": "string" } },
+    "excluded_incomparable_weeks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["iso_week", "reason"],
+        "properties": {
+          "iso_week": { "type": "string" },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "incomplete",
+              "panel_version_mismatch",
+              "classifier_version_mismatch",
+              "dedup_version_mismatch"
+            ]
+          }
+        }
+      }
+    },
+    "level": { "type": ["object", "null"] },
+    "change": { "type": ["object", "null"] },
+    "velocity": { "type": ["object", "null"] },
+    "acceleration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "early_half_slope", "late_half_slope", "acceleration_delta"],
+      "properties": {
+        "status": { "type": "string", "enum": ["ok", "insufficient_data"] },
+        "reason": { "type": "string" },
+        "early_half_slope": { "type": ["number", "null"] },
+        "late_half_slope": { "type": ["number", "null"] },
+        "acceleration_delta": { "type": ["number", "null"] }
+      }
+    },
+    "changepoints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "changepoints"],
+      "properties": {
+        "status": { "type": "string", "enum": ["ok", "insufficient_data"] },
+        "reason": { "type": "string" },
+        "changepoints": { "type": "array" }
+      }
+    },
+    "cross_correlations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "note"],
+      "properties": {
+        "status": { "const": "disabled_by_default" },
+        "note": { "type": "string" }
+      }
+    },
+    "sensitivity": { "type": ["object", "null"] },
+    "bias_flags": { "type": "array", "items": { "type": "string" } },
+    "source_snapshot_sha256s": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+    },
+    "observation_signal_ids": { "type": "array", "items": { "type": "string" } },
+    "trend_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

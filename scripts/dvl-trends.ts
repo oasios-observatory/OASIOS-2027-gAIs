@@ -30,8 +30,23 @@ function loadSignalsFromStore(storePath?: string): SignalRecord[] {
   return Array.isArray(raw.signals) ? raw.signals : [];
 }
 
+function printUsage(): void {
+  console.log(
+    [
+      "Usage:",
+      "  dvl-trends analyze --snapshots <dir> --out <report.json> [--store <oasios_store.json>] [--panel <source_panel.json>] [--metric eligible_event_count|category:<name>] [--include-advanced]",
+      "  dvl-trends verify --report <report.json> --snapshots <dir> [--store <oasios_store.json>] [--panel <source_panel.json>] [--include-advanced]",
+    ].join("\n")
+  );
+}
+
 function main() {
-  const [command, ...args] = process.argv.slice(2);
+  const rawArgs = process.argv.slice(2);
+  if (rawArgs.includes("--help") || rawArgs.includes("-h")) {
+    printUsage();
+    return;
+  }
+  const [command, ...args] = rawArgs;
   if (command === "analyze") {
     const snapshotsDir = parseFlag(args, "--snapshots");
     const outPath = parseFlag(args, "--out");

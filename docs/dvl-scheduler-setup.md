@@ -24,7 +24,7 @@ mkdir -p ~/.local/state/oasios-dvl/logs
 
 Test each command manually **once** before enabling timers:
 ```bash
-cd /home/mike/PycharmProjects/OASIOS-2027-gAIs
+cd /path/to/oasios
 npx tsx scripts/run-scheduled-sync.ts --help
 npx tsx scripts/freeze-weekly-snapshot.ts --help
 npx tsx scripts/dvl-trends.ts --help
@@ -37,8 +37,8 @@ Edit your crontab with `crontab -e` and adjust `OASIOS_DIR` / `PATH` if needed:
 
 ```cron
 CRON_TZ=UTC
-OASIOS_DIR=/home/mike/PycharmProjects/OASIOS-2027-gAIs
-LOG_DIR=/home/mike/.local/state/oasios-dvl/logs
+OASIOS_DIR=/path/to/oasios
+LOG_DIR=$HOME/.local/state/oasios-dvl/logs
 PATH=/usr/local/bin:/usr/bin:/bin
 
 # Daily feed sync at 06:00 UTC (dry-run by default; add --write-store when ready)
@@ -75,7 +75,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=/home/mike/PycharmProjects/OASIOS-2027-gAIs
+WorkingDirectory=/path/to/oasios
 ExecStart=/usr/bin/env npx tsx scripts/run-scheduled-sync.ts
 StandardOutput=append:%h/.local/state/oasios-dvl/logs/sync.log
 StandardError=append:%h/.local/state/oasios-dvl/logs/sync.log
@@ -103,7 +103,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=/home/mike/PycharmProjects/OASIOS-2027-gAIs
+WorkingDirectory=/path/to/oasios
 ExecStart=/usr/bin/env npx tsx scripts/freeze-weekly-snapshot.ts
 StandardOutput=append:%h/.local/state/oasios-dvl/logs/freeze.log
 StandardError=append:%h/.local/state/oasios-dvl/logs/freeze.log
