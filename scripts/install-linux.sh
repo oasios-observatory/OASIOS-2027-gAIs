@@ -522,7 +522,7 @@ echo ""
 log_ok "${APP_NAME} installation complete!"
 echo "  Install dir : ${INSTALL_DIR}"
 echo "  Launcher    : ${LAUNCHER_PATH}"
-echo "  Data store  : ${INSTALL_DIR}/data/processed/oasios_store.json"
+echo "  Data store  : ${INSTALL_DIR}/data/processed/oasios_store.sqlite"
 echo "  URL         : http://localhost:${PORT}"
 echo ""
 if [[ ":${PATH}:" != *":${BIN_DIR}:"* ]]; then

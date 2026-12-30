@@ -1,5 +1,4 @@
 import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
-import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
 import {portablePackage} from "../utils/packageEncoding";
 import { experimentManifest } from "../utils/researchIntegrity";
 import {
@@ -288,8 +287,6 @@ export function ExperimentsTab({
   >({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const creatingElapsedSec = useElapsedTimer(creating);
-  const rowBusyElapsedSec = useElapsedTimer(Boolean(busyId), busyId);
   const creatingElapsedSec = useElapsedTimer(creating);
   const rowBusyElapsedSec = useElapsedTimer(Boolean(busyId), busyId);
   const [feedback, setFeedback] = useState<string | null>(null);

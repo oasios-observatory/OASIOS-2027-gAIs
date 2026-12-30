@@ -2,9 +2,13 @@
 
 This guide configures offline/local scheduling for the OASIOS DVL pipeline on Linux (Ubuntu/Debian) as a fallback to GitHub Actions scheduled workflows.
 
+## Coverage prerequisites
+
+The daily examples below default to a dry run. They can fetch sources and write a diagnostic digest, but cannot establish weekly coverage. Use stateful server collection or, with the server stopped, add `--write-store data/processed/oasios_store.sqlite` to the daily command. Verify the persistence result and `attempts_added`. See [weekly source rules](dvl-d0-rules.md) and [writer ownership](storage-authority.md). Without committed history a freeze creates an immutable incomplete snapshot. The optional `--digest` flag verifies a referenced digest for that week and never supplies missing observations.
+
 ## Timing Rules (UTC)
 - **Daily feed sync:** run once daily (e.g., `06:00 UTC`).
-- **Weekly snapshot freeze (`dvl-week-rules-v1`):** `FREEZE_GRACE_HOURS = 24` closes **Tuesday `00:00:00.000Z`**. Schedule the freeze job for **Tuesday `00:15 UTC`**.
+- **Weekly snapshot freeze (`dvl-week-rules-v3`):** `FREEZE_GRACE_HOURS = 24` closes **Tuesday `00:00:00.000Z`**. Schedule the freeze job for **Tuesday `00:15 UTC`**.
 - **Weekly D1/D3/D4 scripts:** run after the Tuesday freeze completes (e.g., **Tuesday `00:30 UTC`**).
 - **D2 topic proposals (`dvl-topics.ts`):** only enable after `npx tsx scripts/verify-embeddings.ts --model bge-m3` returns `pass: true` locally.
 - **D5 `trend_based` generation (`dvl-trend-scenarios.ts`):** keep manual/gated until human direction-benchmark validation passes (`kappa >= 0.7`, `accuracy >= 0.8`, zero leakage).
@@ -41,11 +45,11 @@ OASIOS_DIR=/path/to/oasios
 LOG_DIR=$HOME/.local/state/oasios-dvl/logs
 PATH=/usr/local/bin:/usr/bin:/bin
 
-# Daily feed sync at 06:00 UTC (dry-run by default; add --write-store when ready)
+# Daily feed sync at 06:00 UTC (dry-run by default; use --write-store data/processed/oasios_store.sqlite only with server stopped)
 0 6 * * * cd "$OASIOS_DIR" && /usr/bin/env npx tsx scripts/run-scheduled-sync.ts >> "$LOG_DIR/sync.log" 2>&1
 
 # Weekly snapshot freeze every Tuesday at 00:15 UTC
-15 0 * * 2 cd "$OASIOS_DIR" && /usr/bin/env npx tsx scripts/freeze-weekly-snapshot.ts >> "$LOG_DIR/freeze.log" 2>&1
+15 0 * * 2 cd "$OASIOS_DIR" && /usr/bin/env npx tsx scripts/freeze-weekly-snapshot.ts --week "$(date -u -d '7 days ago' +\%G-W\%V)" >> "$LOG_DIR/freeze.log" 2>&1
 
 # Weekly D4 constrained trend analysis every Tuesday at 00:35 UTC
 35 0 * * 2 cd "$OASIOS_DIR" && /usr/bin/env npx tsx scripts/dvl-trends.ts analyze --snapshots data/dvl/snapshots --out data/dvl/trends-latest.json >> "$LOG_DIR/trends.log" 2>&1
@@ -104,7 +108,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory=/path/to/oasios
-ExecStart=/usr/bin/env npx tsx scripts/freeze-weekly-snapshot.ts
+ExecStart=/bin/sh -c 'npx tsx scripts/freeze-weekly-snapshot.ts --week "$(date -u -d "7 days ago" +%%G-W%%V)"'
 StandardOutput=append:%h/.local/state/oasios-dvl/logs/freeze.log
 StandardError=append:%h/.local/state/oasios-dvl/logs/freeze.log
 ```
@@ -132,6 +136,6 @@ systemctl --user list-timers 'oasios-dvl-*'
 *(For user timers to run while logged out, run `loginctl enable-linger $USER` once.)*
 
 ## Safety Notes
-- Always keep non-overwriting backups enabled when using `--write-store` (handled automatically in `server/scheduledCollector.ts`).
+- Always keep non-overwriting backups enabled when using `--write-store` (see [research data authority](storage-authority.md)).
 - Do **not** point automated sync jobs at `data/seed/oasios_store.json`.
 - Review `sync.log` and `freeze.log` after the first two weekly cycles to confirm `completeness: "complete"` before relying on D4's 12-week window.

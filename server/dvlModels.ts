@@ -1,3 +1,4 @@
+import { evidenceTime } from "./evidenceTime.ts";
 import type { WeeklySnapshotV1 } from "./weeklySnapshot.ts";
 
 export const DVL_MODELS_VERSION = "dvl-models-v1";
@@ -47,12 +48,12 @@ export interface SnapshotFilterInput {
  * deduplicated by iso_week and sorted ascending.
  */
 export function filterTrainingSnapshots(input: SnapshotFilterInput): WeeklySnapshotV1[] {
-  const cutoffMs = Date.parse(input.cutoffAt);
+  const cutoffMs = evidenceTime(input.cutoffAt);
   if (!Number.isFinite(cutoffMs)) {
     throw new Error(`Invalid cutoffAt timestamp: "${input.cutoffAt}"`);
   }
   const targetStartMs =
-    input.targetWeekStart !== undefined ? Date.parse(input.targetWeekStart) : null;
+    input.targetWeekStart !== undefined ? evidenceTime(input.targetWeekStart) : null;
   if (targetStartMs !== null && !Number.isFinite(targetStartMs)) {
     throw new Error(`Invalid targetWeekStart timestamp: "${input.targetWeekStart}"`);
   }
@@ -72,19 +73,24 @@ export function filterTrainingSnapshots(input: SnapshotFilterInput): WeeklySnaps
     if (input.matchVersions?.dedup_version && snap.dedup_version !== input.matchVersions.dedup_version) {
       continue;
     }
-    const snapCutoffMs = Date.parse(snap.cutoff_at);
-    const snapEndMs = Date.parse(snap.week_end);
+    const snapCutoffMs = evidenceTime(snap.cutoff_at);
+    const frozenMs = evidenceTime(snap.frozen_at);
+    if (!Number.isFinite(frozenMs) || frozenMs < snapCutoffMs || frozenMs > cutoffMs) continue;
+    const snapEndMs = evidenceTime(snap.week_end);
     if (!Number.isFinite(snapCutoffMs) || !Number.isFinite(snapEndMs)) continue;
     if (snapCutoffMs > cutoffMs) continue;
     if (targetStartMs !== null && snapEndMs >= targetStartMs) continue;
 
     const existing = byWeek.get(snap.iso_week);
-    if (!existing || Date.parse(snap.frozen_at) >= Date.parse(existing.frozen_at)) {
+    if (!existing || evidenceTime(snap.frozen_at) >= evidenceTime(existing.frozen_at)) {
       byWeek.set(snap.iso_week, snap);
     }
   }
 
-  return [...byWeek.values()].sort((a, b) => a.iso_week.localeCompare(b.iso_week));
+  const eligible = [...byWeek.values()].sort((a, b) => a.iso_week.localeCompare(b.iso_week));
+  const referenceRules = eligible.at(-1)?.rules_version;
+  if (typeof referenceRules !== "string" || !referenceRules.trim()) return [];
+  return eligible.filter((snapshot) => snapshot.rules_version === referenceRules);
 }
 
 function insufficient(

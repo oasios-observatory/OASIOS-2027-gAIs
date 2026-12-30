@@ -1,3 +1,8 @@
+import { pathToFileURL } from "node:url";
+import { parseMigrationSource, verifyMigrationSnapshot } from "./migrationValidation.ts";
+import { publishCopy } from "./writeSnapshot.mjs";
+import { canonicalJson } from "../src/utils/packageEncoding.ts";
+import { validateSourceAttempt, type SourceAttempt } from "./sourceAttempts.ts";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -27,7 +32,7 @@ export interface SqlitePersistedSnapshot {
     source_name?: string;
     classification?: string;
     data_origin?: string;
-    publication_date?: string;
+    publication_date?: string | null;
     created_at?: string;
     relevance_score?: number;
     content_hash?: string;
@@ -108,6 +113,7 @@ export interface SqliteMigrationResult {
   target_sqlite_bytes: number;
   counts: Record<string, number>;
   backup_preserved: boolean;
+  backup_path?: string;
 }
 
 const SCHEMA_VERSION = "1";
@@ -222,13 +228,19 @@ export class OasiosSqliteDb {
   private ftsDeleteStmt?: StatementSync;
   private ftsInsertStmt?: StatementSync;
 
-  constructor(filePath: string) {
+  constructor(filePath: string, offlineInspection: boolean | "live" = false) {
     this.filePath = path.resolve(filePath);
-    fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+    if (!offlineInspection) {
+      fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+      if (fs.existsSync(this.filePath + ".migration.lock")) throw Error("SQLite migration in progress");
+    }
 
-    this.db = new DatabaseSync(this.filePath);
+    // Only inspect quiescent files. Immutable mode avoids creating SQLite sidecars.
+    this.db = offlineInspection
+      ? new DatabaseSync(offlineInspection === "live" ? this.filePath : pathToFileURL(this.filePath).href + "?immutable=1", { readOnly: true })
+      : new DatabaseSync(this.filePath);
     try {
-      this.db.exec(`
+      if (!offlineInspection) this.db.exec(`
         PRAGMA journal_mode = WAL;
         PRAGMA synchronous = NORMAL;
         PRAGMA foreign_keys = ON;
@@ -236,9 +248,14 @@ export class OasiosSqliteDb {
         PRAGMA temp_store = MEMORY;
       `);
 
+      if (offlineInspection) this.db.exec("BEGIN");
       this.verifyExistingIntegrity();
-      this.initSchema();
-      this.initFts();
+      if (offlineInspection) {
+        this.ftsEnabled = !!this.db.prepare("SELECT 1 FROM sqlite_master WHERE name='signals_fts'").get();
+      } else {
+        this.initSchema();
+        this.initFts();
+      }
 
       this.stmtSetMeta = this.db.prepare(
         "INSERT INTO store_meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value"
@@ -420,7 +437,7 @@ export class OasiosSqliteDb {
         );
       }
 
-      this.stmtSetMeta.run("schema_version", SCHEMA_VERSION);
+      if (!offlineInspection) this.stmtSetMeta.run("schema_version", SCHEMA_VERSION);
     } catch (err) {
       try {
         this.db.close();
@@ -446,6 +463,27 @@ export class OasiosSqliteDb {
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS source_attempts (
+        run_id TEXT NOT NULL,
+        feed_id TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        PRIMARY KEY (run_id, feed_id)
+      );
+      CREATE TRIGGER IF NOT EXISTS source_attempts_no_replace
+        BEFORE INSERT ON source_attempts
+        WHEN EXISTS (SELECT 1 FROM source_attempts WHERE run_id = NEW.run_id AND feed_id = NEW.feed_id)
+        BEGIN
+          SELECT RAISE(ABORT, 'Source attempts are append-only');
+        END;
+      CREATE TRIGGER IF NOT EXISTS source_attempts_no_update
+        BEFORE UPDATE ON source_attempts BEGIN
+        SELECT RAISE(ABORT, 'Source attempts are append-only');
+      END;
+      CREATE TRIGGER IF NOT EXISTS source_attempts_no_delete
+        BEFORE DELETE ON source_attempts BEGIN
+        SELECT RAISE(ABORT, 'Source attempts are append-only');
+      END;
 
       CREATE TABLE IF NOT EXISTS experiments (
         id TEXT PRIMARY KEY,
@@ -597,6 +635,23 @@ export class OasiosSqliteDb {
 
   setMeta(key: string, value: string): void {
     this.stmtSetMeta.run(key, value);
+  }
+
+  readSourceAttempts(): SourceAttempt[] {
+    const table = this.db.prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'source_attempts'"
+    ).get();
+    if (!table) return [];
+    const rows = this.db.prepare(
+      "SELECT run_id, feed_id, payload FROM source_attempts ORDER BY run_id, feed_id"
+    ).all() as Array<{ run_id: string; feed_id: string; payload: string }>;
+    return rows.map((row) => {
+      const attempt = validateSourceAttempt(JSON.parse(row.payload));
+      if (attempt.run_id !== row.run_id || attempt.feed_id !== row.feed_id) {
+        throw Error("Source attempt key mismatch");
+      }
+      return attempt;
+    });
   }
 
   readSnapshot(): SqlitePersistedSnapshot {
@@ -792,7 +847,11 @@ export class OasiosSqliteDb {
    */
   persistSnapshot(
     snapshot: SqlitePersistedSnapshot,
-    options?: { forceFullSync?: boolean; meta?: Record<string, string> }
+    options?: {
+      forceFullSync?: boolean;
+      meta?: Record<string, string>;
+      sourceAttempts?: SourceAttempt[] | ((recordedAt: string) => SourceAttempt[]);
+    }
   ): void {
     const force = Boolean(options?.forceFullSync) || !this.baselineLoaded;
     this.db.exec("BEGIN IMMEDIATE");
@@ -1191,6 +1250,28 @@ export class OasiosSqliteDb {
         }
       }
 
+      // Stamp operational rows after acquiring the write transaction and persisting the batch.
+      const attempts = typeof options?.sourceAttempts === "function"
+        ? options.sourceAttempts(new Date().toISOString())
+        : options?.sourceAttempts;
+      if (attempts?.length) {
+        const get = this.db.prepare("SELECT payload FROM source_attempts WHERE run_id = ? AND feed_id = ?");
+        const insert = this.db.prepare("INSERT INTO source_attempts (run_id, feed_id, payload) VALUES (?, ?, ?)");
+        for (const input of attempts) {
+          const attempt = validateSourceAttempt(input);
+          const payload = canonicalJson(attempt);
+          const existing = get.get(attempt.run_id, attempt.feed_id) as { payload: string } | undefined;
+          if (existing) {
+            const stored = validateSourceAttempt(JSON.parse(existing.payload));
+            if (stored.run_id !== attempt.run_id || stored.feed_id !== attempt.feed_id || canonicalJson(stored) !== payload) {
+              throw Error("Source attempt identity collision");
+            }
+          } else {
+            insert.run(attempt.run_id, attempt.feed_id, payload);
+          }
+        }
+      }
+
       this.db.exec("COMMIT");
       this.baselineLoaded = true;
     } catch (err) {
@@ -1434,19 +1515,10 @@ export class OasiosSqliteDb {
 
   checkpointAndClose(): void {
     if (this.closed) return;
-    try {
-      this.db.exec("PRAGMA wal_checkpoint(TRUNCATE);");
-    } catch {
-      // Best-effort checkpoint prior to rename/close
-    }
-    this.close();
-    for (const suffix of ["-wal", "-shm"]) {
-      try {
-        fs.rmSync(this.filePath + suffix, { force: true });
-      } catch {
-        // Ignore cleanup errors
-      }
-    }
+    const result = this.db.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get();
+    if (result?.busy !== 0) throw Error("SQLite checkpoint failed or busy");
+    this.db.close();
+    this.closed = true;
   }
 
   close(): void {
@@ -1460,103 +1532,173 @@ export class OasiosSqliteDb {
   }
 }
 
-/**
- * Safely migrate an existing JSON store file into a SQLite database.
- * - Writes to a temporary sibling file and atomically renames on success.
- * - Verifies per-collection row counts match before committing.
- * - Preserves the original JSON file completely untouched as a backup.
- */
-export function migrateJsonFileToSqlite(
-  sourceJsonPath: string,
-  targetSqlitePath: string
-): SqliteMigrationResult {
-  const resolvedJson = path.resolve(sourceJsonPath);
-  const resolvedSqlite = path.resolve(targetSqlitePath);
-  if (!fs.existsSync(resolvedJson)) {
-    throw new Error(`Legacy JSON store not found: ${resolvedJson}`);
+function requireOffline(file: string): void {
+  for (const suffix of ["-wal", "-shm", "-journal"]) {
+    if (fs.lstatSync(file + suffix, { throwIfNoEntry: false })) {
+      throw Error("SQLite sidecar present. Stop the writer and verify a clean checkpoint first.");
+    }
   }
-  const rawBuffer = fs.readFileSync(resolvedJson);
-  const sha = sha256Hex(rawBuffer);
-  const parsed = JSON.parse(rawBuffer.toString("utf-8")) as Partial<SqlitePersistedSnapshot>;
-  if (!Array.isArray(parsed.experiments)) {
-    throw new Error(`Invalid experiments collection in ${resolvedJson}`);
-  }
+}
 
-  const snapshot: SqlitePersistedSnapshot = {
-    version: typeof parsed.version === "number" ? parsed.version : 1,
-    saved_at: typeof parsed.saved_at === "string" ? parsed.saved_at : new Date().toISOString(),
-    experiments: parsed.experiments,
-    parameterSets: Array.isArray(parsed.parameterSets) ? parsed.parameterSets : [],
-    signals: Array.isArray(parsed.signals) ? parsed.signals : [],
-    feeds: Array.isArray(parsed.feeds) ? parsed.feeds : [],
-    parameterSetSignals: Array.isArray(parsed.parameterSetSignals)
-      ? parsed.parameterSetSignals
-      : [],
-    scenarios: Array.isArray(parsed.scenarios) ? parsed.scenarios : [],
-    scenarioSignals: Array.isArray(parsed.scenarioSignals) ? parsed.scenarioSignals : [],
-    validationResults: Array.isArray(parsed.validationResults)
-      ? parsed.validationResults
-      : [],
-    quantitativeObservations: Array.isArray(parsed.quantitativeObservations)
-      ? parsed.quantitativeObservations
-      : [],
-    foresightScorecards: Array.isArray(parsed.foresightScorecards)
-      ? parsed.foresightScorecards
-      : [],
-    deletedBuiltinFeedIds: Array.isArray(parsed.deletedBuiltinFeedIds)
-      ? [...new Set(parsed.deletedBuiltinFeedIds.map((id) => String(id).trim()).filter(Boolean))]
-      : [],
-    sourceGovernanceOverrides: Array.isArray(parsed.sourceGovernanceOverrides)
-      ? parsed.sourceGovernanceOverrides
-      : [],
-    simulationSweeps: Array.isArray(parsed.simulationSweeps)
-      ? parsed.simulationSweeps
-      : [],
+export function inspectOfflineStore(file: string, expected?: SqlitePersistedSnapshot) {
+  const stat = fs.lstatSync(file);
+  if (!stat.isFile()) throw Error("Offline inspection requires a regular file");
+  requireOffline(file);
+  const db = new OasiosSqliteDb(file, true);
+  try {
+    if (db.getMeta("schema_version") !== SCHEMA_VERSION) throw Error("Unsupported SQLite schema");
+    const stats = db.getStats();
+    // Immutable SQLite connections report journal_mode=delete even for WAL files.
+    const fd = fs.openSync(file, "r");
+    try {
+      const format = Buffer.alloc(2);
+      fs.readSync(fd, format, 0, 2, 18);
+      stats.wal_mode = format[0] === 2 && format[1] === 2;
+    } finally {
+      fs.closeSync(fd);
+    }
+    const actual = db.readSnapshot();
+    if (expected) verifyMigrationSnapshot(expected, actual);
+    return stats;
+  } finally {
+    db.close();
+  }
+}
+
+function fileIdentity(file: string) {
+  const stat = fs.lstatSync(file, { bigint: true, throwIfNoEntry: false });
+  if (!stat) return null;
+  if (!stat.isFile()) throw Error("Migration requires regular files, without file symlinks");
+  return [stat.dev, stat.ino, stat.size, stat.ctimeNs].join(":");
+}
+
+function migrationPlan(source: string, target: string) {
+  const from = path.resolve(source);
+  const to = path.resolve(target);
+  const sourceId = fileIdentity(from);
+  if (!sourceId) throw Error("Legacy JSON store not found");
+  const destinationId = fileIdentity(to);
+  if (destinationId && fs.statSync(to).nlink !== 1) throw Error("Hard-linked destination is unsafe");
+  if (sourceId === destinationId) throw Error("Migration source and destination must differ");
+  requireOffline(to);
+  const bytes = fs.readFileSync(from);
+  const snapshot = parseMigrationSource(bytes);
+  const summary = {
+    source_json_path: from,
+    target_sqlite_path: to,
+    source_json_bytes: bytes.length,
+    source_json_sha256: sha256Hex(bytes),
+    counts: countSnapshotCollections(snapshot),
+    destination_exists: destinationId !== null,
+  };
+  return { from, to, sourceId, destinationId, snapshot, summary };
+}
+
+export function previewJsonMigration(source: string, target: string) {
+  const plan = migrationPlan(source, target);
+  if (plan.destinationId) inspectOfflineStore(plan.to);
+  return plan.summary;
+}
+
+/** Offline v1 import. Never write through a source or replace an unverified target. */
+export function migrateJsonFileToSqlite(
+  source: string,
+  target: string,
+  options: { force?: boolean } = {}
+): SqliteMigrationResult {
+  const { from, to, sourceId, destinationId, snapshot, summary } = migrationPlan(source, target);
+  if (destinationId && !options.force) throw Error("Target SQLite store already exists");
+  const checkInputs = () => {
+    requireOffline(to);
+    if (fileIdentity(to) !== destinationId) throw Error("SQLite destination changed during migration");
+    if (fileIdentity(from) !== sourceId || sha256Hex(fs.readFileSync(from)) !== summary.source_json_sha256) {
+      throw Error("JSON source changed during migration");
+    }
+  };
+  const verify = (file: string) => {
+    const stats = inspectOfflineStore(file, snapshot);
+    if (stats.source_json_sha256 !== summary.source_json_sha256) throw Error("Migration source hash mismatch");
+    return stats;
   };
 
-  const expectedCounts = countSnapshotCollections(snapshot);
-  fs.mkdirSync(path.dirname(resolvedSqlite), { recursive: true });
-
-  const tmpSqlite = `${resolvedSqlite}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
-  const tmpDb = new OasiosSqliteDb(tmpSqlite);
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  const lock = to + ".migration.lock";
+  const token = crypto.randomUUID();
+  const tmp = to + "." + token + ".tmp";
+  const fd = fs.openSync(lock, "wx", 0o600);
   try {
-    tmpDb.persistSnapshot(snapshot, {
-      forceFullSync: true,
-      meta: {
-        migrated_from_json_at: new Date().toISOString(),
-        source_json_sha256: sha,
-        source_json_name: path.basename(resolvedJson),
-      },
-    });
-    const actualCounts = tmpDb.getCounts();
-    for (const [key, expected] of Object.entries(expectedCounts)) {
-      if (actualCounts[key] !== expected) {
-        throw new Error(
-          `Migration count mismatch for ${key}: expected ${expected}, got ${actualCounts[key]}`
-        );
-      }
+    if (fs.existsSync(to + ".writer.lock")) throw Error("SQLite writer active");
+    checkInputs();
+    if (destinationId) inspectOfflineStore(to);
+    fs.closeSync(fs.openSync(tmp, "wx", 0o600));
+    const db = new OasiosSqliteDb(tmp);
+    try {
+      db.persistSnapshot(snapshot, {
+        forceFullSync: true,
+        meta: {
+          migrated_from_json_at: new Date().toISOString(),
+          source_json_sha256: summary.source_json_sha256,
+          source_json_name: path.basename(from),
+        },
+      });
+      db.checkpointAndClose();
+    } finally {
+      db.close();
     }
-    tmpDb.checkpointAndClose();
-    fs.renameSync(tmpSqlite, resolvedSqlite);
-    const stat = fs.statSync(resolvedSqlite);
-    return {
-      source_json_path: resolvedJson,
-      target_sqlite_path: resolvedSqlite,
-      source_json_sha256: sha,
-      source_json_bytes: rawBuffer.length,
-      target_sqlite_bytes: stat.size,
-      counts: actualCounts,
-      backup_preserved: true,
+    verify(tmp);
+    const staged = fs.statSync(tmp, { bigint: true });
+    const stagedHash = sha256Hex(fs.readFileSync(tmp));
+    const assertPublished = () => {
+      requireOffline(to);
+      const current = fs.lstatSync(to, { bigint: true });
+      if (current.dev !== staged.dev || current.ino !== staged.ino ||
+          sha256Hex(fs.readFileSync(to)) !== stagedHash) {
+        throw Error("Published database changed");
+      }
     };
-  } catch (err) {
-    tmpDb.close();
-    for (const suffix of ["", "-wal", "-shm"]) {
-      try {
-        fs.rmSync(tmpSqlite + suffix, { force: true });
-      } catch {
-        // Ignore cleanup errors
-      }
+    checkInputs();
+    let backup: string | undefined;
+    if (destinationId) {
+      backup = to + "." + token + ".bak";
+      const previous = fs.readFileSync(to);
+      publishCopy(backup, previous);
+      if (!fs.readFileSync(backup).equals(previous)) throw Error("SQLite recovery copy differs");
+      inspectOfflineStore(backup);
+      checkInputs();
+      fs.renameSync(tmp, to);
+    } else {
+      fs.linkSync(tmp, to); // Atomic no-clobber even against a non-cooperating creator.
     }
-    throw err;
+
+    try {
+      const stats = verify(to);
+      assertPublished();
+      return {
+        ...summary,
+        target_sqlite_bytes: stats.size_bytes,
+        backup_preserved: true,
+        backup_path: backup,
+      };
+    } catch (error) {
+      try {
+        assertPublished();
+        if (backup) {
+          const rollback = backup + ".restore";
+          publishCopy(rollback, fs.readFileSync(backup));
+          assertPublished();
+          fs.renameSync(rollback, to);
+        } else {
+          fs.unlinkSync(to);
+        }
+      } catch (cause) {
+        throw Error("Automatic rollback unsafe. Inspect destination and " + (backup ?? from), { cause });
+      }
+      throw error;
+    }
+  } finally {
+    fs.closeSync(fd);
+    for (const file of [tmp, tmp + "-wal", tmp + "-shm", tmp + "-journal", lock]) {
+      fs.rmSync(file, { force: true });
+    }
   }
 }

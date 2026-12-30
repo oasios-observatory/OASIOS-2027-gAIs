@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import express from "express";
 import { registerResearchToolsRoutes } from "../routes/researchToolsRoutes.ts";
@@ -97,8 +96,7 @@ test("POST /api/research-tools/verify-manifest validates workspace experiment an
   });
 });
 
-test("POST /api/research-tools/audit-snapshot audits active store when present and rejects missing input", async () => {
-  const storePath = path.resolve(process.cwd(), "data/processed/oasios_store.json");
+test("POST /api/research-tools/audit-snapshot audits the active store export and rejects missing input", async (t) => {
   await withServer(async (baseUrl) => {
     const badRes = await fetch(`${baseUrl}/api/research-tools/audit-snapshot`, {
       method: "POST",
@@ -107,19 +105,21 @@ test("POST /api/research-tools/audit-snapshot audits active store when present a
     });
     assert.equal(badRes.status, 400);
 
+    // Each export stamps saved_at, so verify the exact bytes used by the route.
+    const exported = t.mock.method(store, "exportSnapshotBytes");
     const res = await fetch(`${baseUrl}/api/research-tools/audit-snapshot`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ source: "active_store" }),
     });
-    if (fs.existsSync(storePath)) {
-      assert.equal(res.status, 200);
-      const body = (await res.json()) as { ok: boolean; issues: unknown[] };
-      assert.equal(typeof body.ok, "boolean");
-      assert.ok(Array.isArray(body.issues));
-    } else {
-      assert.equal(res.status, 404);
-    }
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { ok: boolean; issues: unknown[]; sha256: string };
+    assert.equal(exported.mock.callCount(), 1);
+    const bytes = exported.mock.calls[0].result;
+    assert.ok(bytes);
+    assert.equal(body.sha256, createHash("sha256").update(bytes).digest("hex"));
+    assert.ok(Array.isArray(body.issues));
+    assert.equal(body.ok, body.issues.length === 0);
   });
 });
 

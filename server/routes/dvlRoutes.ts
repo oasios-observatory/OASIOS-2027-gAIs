@@ -1,3 +1,6 @@
+import type { SourceAttempt } from "../sourceAttempts.ts";
+import { publishCopy } from "../writeSnapshot.mjs";
+import { withSourceGovernanceOverrides } from "../feedConnectors.ts";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -77,7 +80,6 @@ import {
   freezeWeeklySnapshot,
   getIsoUtcWeekBounds,
   recomputeWeeklySnapshotSha256,
-  type SourceAttemptSummary,
   type WeeklySnapshotV1,
 } from "../weeklySnapshot.ts";
 
@@ -109,9 +111,11 @@ class ServiceUnavailableError extends Error {
 
 export interface DvlRoutesOptions {
   dvlDir?: string;
+  researchStore?: Pick<typeof store, "researchInput">;
   v1RegistryPath?: string;
   getSignals?: () => SignalRecord[];
   getFeeds?: () => FeedSourceRecord[];
+  getSourceAttempts?: () => SourceAttempt[];
   getPanel?: () => { panel: SourcePanelV1; panel_sha256: string };
 }
 
@@ -300,6 +304,8 @@ function summarizeSnapshot(snap: WeeklySnapshotV1) {
     classifier_version: snap.classifier_version,
     dedup_version: snap.dedup_version,
     rules_version: snap.rules_version,
+    source_attempt_hashes: snap.source_attempt_hashes,
+    eligibility: snap.eligibility,
     completeness: snap.completeness,
     core_sources_total: snap.core_sources_total,
     core_sources_succeeded: snap.core_sources_succeeded,
@@ -316,46 +322,7 @@ function summarizeSnapshot(snap: WeeklySnapshotV1) {
   };
 }
 
-function buildSourceAttemptsFromFeeds(
-  feeds: FeedSourceRecord[],
-  cutoffAt: string,
-): SourceAttemptSummary[] {
-  const cutoffMs = Date.parse(cutoffAt);
-  const recordedAt = new Date(Math.min(Date.now(), Number.isFinite(cutoffMs) ? cutoffMs : Date.now())).toISOString();
-  return feeds.map((feed) => {
-    const syncMs = feed.last_synced_at ? Date.parse(feed.last_synced_at) : NaN;
-    if (
-      feed.enabled &&
-      feed.last_status === "ok" &&
-      Number.isFinite(syncMs) &&
-      (!Number.isFinite(cutoffMs) || syncMs <= cutoffMs)
-    ) {
-      return {
-        feed_id: feed.id,
-        status: "ok" as const,
-        attempts: 1,
-        error: null,
-        recorded_at: new Date(syncMs).toISOString(),
-      };
-    }
-    if (!feed.enabled) {
-      return {
-        feed_id: feed.id,
-        status: "skipped" as const,
-        attempts: 0,
-        error: "Feed disabled",
-        recorded_at: recordedAt,
-      };
-    }
-    return {
-      feed_id: feed.id,
-      status: "error" as const,
-      attempts: feed.last_status === "error" ? 1 : 0,
-      error: feed.last_error ?? "No successful sync recorded before cutoff_at",
-      recorded_at: recordedAt,
-    };
-  });
-}
+
 
 function snapshotEventsToTopicInputs(
   snapshot: WeeklySnapshotV1,
@@ -482,8 +449,10 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
   const router = express.Router();
   const dvlDir = path.resolve(options.dvlDir ?? DEFAULT_DVL_DIR);
   const v1RegistryPath = path.resolve(options.v1RegistryPath ?? DEFAULT_V1_REGISTRY_PATH);
-  const getSignals = options.getSignals ?? (() => [...store.signals.values()]);
-  const getFeeds = options.getFeeds ?? (() => [...store.feeds.values()]);
+  const getInput = () => options.getSignals || options.getFeeds
+    ? { signals: options.getSignals?.() ?? [], feeds: options.getFeeds?.() ?? [], sourceAttempts: options.getSourceAttempts?.() ?? [], governance: [], descriptor: undefined }
+    : (options.researchStore ?? store).researchInput();
+  const getSignals = () => getInput().signals;
   const getPanel = options.getPanel ?? (() => {
     const loaded = loadSourcePanel();
     return { panel: loaded.panel, panel_sha256: loaded.panel_sha256 };
@@ -692,25 +661,24 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const isoWeek = assertIsoWeek(body.iso_week);
-      const bounds = getIsoUtcWeekBounds(isoWeek);
       const { panel, panel_sha256 } = getPanel();
-      const signals = getSignals();
-      const feeds = getFeeds();
-
-      const sourceAttempts = buildSourceAttemptsFromFeeds(feeds, bounds.cutoff_at);
-      const snapshot = freezeWeeklySnapshot({
+      const { signals, sourceAttempts, descriptor, governance } = getInput();
+      const snapshot = withSourceGovernanceOverrides(governance, () => freezeWeeklySnapshot({
+        governanceSha256: descriptor?.governance_sha256,
         isoWeek,
         signals,
         sourceAttempts,
         panel,
         panelSha256: panel_sha256,
         frozenAt: new Date().toISOString(),
-      });
+      }));
 
       const filePath = resolveConfinedPath(snapshotsDir(), `${snapshot.iso_week}.json`);
-      writeJsonAtomic(filePath, snapshot);
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      publishCopy(filePath, Buffer.from(JSON.stringify(snapshot, null, 2) + "\n"));
 
       res.json({
+        research_input: descriptor,
         snapshot: summarizeSnapshot(snapshot),
         saved_to: `data/dvl/snapshots/${snapshot.iso_week}.json`,
       });
@@ -726,11 +694,11 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         1,
         Math.min(10, Math.round(assertFiniteNumber(body.limit_per_feed ?? 3, "limit_per_feed", 1, 10))),
       );
-      const feeds = getFeeds();
-      const signals = getSignals();
+      const { signals, feeds, governance, descriptor } = getInput();
       const { panel, panel_sha256 } = getPanel();
       const existingHashes = new Set(signals.map((s) => s.content_hash));
-      const result = await runScheduledCollection({
+      const result = await withSourceGovernanceOverrides(governance, () => runScheduledCollection({
+        researchInput: descriptor,
         feeds,
         existingContentHashes: existingHashes,
         limitPerFeed,
@@ -738,7 +706,7 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         panelSha256: panel_sha256,
         // Dry-run never writes digest files or mutates the store.
         outputDir: undefined,
-      });
+      }));
       res.json({
         dry_run: true,
         digest: result.digest,
@@ -800,7 +768,7 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
       const targetStartMs = Date.parse(bounds.week_start);
       const cutoffMs = Math.min(nowMs, targetStartMs - 1000);
       const cutoffAt = assertOptionalString(body.cutoff_at, "cutoff_at", 40) ?? new Date(cutoffMs).toISOString();
-      const recordedAt = new Date(Math.max(Date.parse(cutoffAt), nowMs)).toISOString();
+      const recordedAt = new Date(nowMs).toISOString();
 
       const categories = Array.isArray(body.categories)
         ? body.categories.map((c) => assertNonEmptyString(c, "category", 60)).slice(0, 6)
@@ -824,6 +792,9 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const targetWeek = assertIsoWeek(body.target_week, "target_week");
+      if (Date.now() < Date.parse(getIsoUtcWeekBounds(targetWeek).cutoff_at)) {
+        throw new ClientInputError("Target date and freeze cutoff must pass before resolution.");
+      }
       const targetSnapshot = loadSnapshot(snapshotsDir(), targetWeek);
       const result = resolveWeeklyForecasts({
         ledgerPath: d1LedgerPath(),

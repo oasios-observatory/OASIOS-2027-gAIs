@@ -1,3 +1,4 @@
+import { createSourceAttempt } from "../sourceAttempts.ts";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -306,10 +307,11 @@ describe("Sprint 2 — DVL Milestone D0 (Stable Weekly Data)", () => {
       assert.equal(bounds.cutoff_at, "2026-12-22T00:00:00.000Z");
 
       const coreSources = loaded.panel.sources.filter((s) => s.tier === "core");
-      const allCoreOk = coreSources.map((s) => ({
+      const allCoreOk = coreSources.map((s) => createSourceAttempt({
         feed_id: s.feed_id,
         status: "ok" as const,
-        attempts: 1,
+        run_id: "test-run", fetched: 0, panel_sha256: loaded.panel_sha256,
+        started_at: "2026-12-20T11:55:00Z", completed_at: "2026-12-20T12:00:00Z",
         recorded_at: "2026-12-20T12:00:00.000Z",
       }));
 
@@ -374,7 +376,7 @@ describe("Sprint 2 — DVL Milestone D0 (Stable Weekly Data)", () => {
 
       // Inject a single core-source failure on every attempt -> flips completeness to "incomplete"
       const oneCoreFailed = allCoreOk.map((a, idx) =>
-        idx === 0 ? { ...a, status: "error" as const, error: "HTTP 500" } : a
+        idx === 0 ? createSourceAttempt({ ...a, status: "error" }) : a
       );
       const incompleteSnap = freezeWeeklySnapshot({
         isoWeek: "2026-W51",
@@ -425,10 +427,11 @@ describe("Sprint 2 — DVL Milestone D0 (Stable Weekly Data)", () => {
 
     // 2. Late sourceAttempts (recorded_at > cutoff_at) do not rescue an incomplete week or inflate counts
     const coreSources = loaded.panel.sources.filter((s) => s.tier === "core");
-    const attemptsWithLateOk = coreSources.map((s, idx) => ({
+    const attemptsWithLateOk = coreSources.map((s, idx) => createSourceAttempt({
       feed_id: s.feed_id,
       status: "ok" as const,
-      attempts: 1,
+      run_id: "test-run", fetched: 0, panel_sha256: loaded.panel_sha256,
+        started_at: "2026-12-20T11:55:00Z", completed_at: "2026-12-20T12:00:00Z",
       recorded_at: idx === 0 ? "2026-12-22T00:00:01.000Z" : "2026-12-20T12:00:00.000Z",
     }));
     const lateAttemptSnap = freezeWeeklySnapshot({
@@ -466,4 +469,47 @@ describe("Sprint 2 — DVL Milestone D0 (Stable Weekly Data)", () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+});
+
+it("v2 gates panel evidence by origin, governance and observable UTC dates before clustering", () => {
+  const { panel, panel_sha256 } = loadSourcePanel();
+  const input = {
+    isoWeek: "2026-W51", panel, panelSha256: panel_sha256, sourceAttempts: [],
+    frozenAt: "2026-12-22T00:00:00.000Z",
+    signals: [
+      makeSignal({ id: "exact", collection_date: "2026-12-22T01:00:00+01:00" }),
+      makeSignal({ id: "connector", data_origin: undefined, publication_date: "2026-12-14",
+        metadata: { feed_id: "openai_news", collection_method: "feed_connector" } }),
+      makeSignal({ data_origin: undefined }),
+      makeSignal({ metadata: { origin: "oasios_generated" } }),
+      makeSignal({ metadata: { feed_id: "unlisted" } }),
+      makeSignal({ source_url: null }),
+      makeSignal({ metadata: { review_status: "rejected" } }),
+      makeSignal({ ontology_status: "quarantined" }),
+      makeSignal({ publication_date: "2026-02-30" }),
+      makeSignal({ publication_date: null }),
+      makeSignal({ publication_date: "2026-12-13T23:59:59.999Z" }),
+      makeSignal({ collection_date: "" }),
+      makeSignal({ collection_date: "2026-12-16T11:00:00" }),
+      makeSignal({ collection_date: "2026-12-16T09:00:00Z" }),
+      makeSignal({ collection_date: "2026-12-22T00:00:00.001Z" }),
+    ],
+  };
+  const snapshot = freezeWeeklySnapshot(input);
+  assert.equal(snapshot.rules_version, "dvl-week-rules-v3");
+  assert.deepEqual(snapshot.included_signal_ids, ["connector", "exact"]);
+  assert.deepEqual(snapshot.eligibility?.counts, {
+    eligible: 2, unverified_origin: 1, generated: 1, outside_panel: 1, invalid_source: 1,
+    blocked_source: 1, quarantined: 1, invalid_publication: 2, outside_week: 1, invalid_collection: 2,
+    collected_before_publication: 1, collected_after_cutoff: 1,
+  });
+  assert.equal(snapshot.late_arrivals_count, 1);
+  assert.equal(recomputeWeeklySnapshotSha256(snapshot), snapshot.snapshot_sha256);
+  snapshot.eligibility!.counts.eligible = 9;
+  assert.notEqual(recomputeWeeklySnapshotSha256(snapshot), snapshot.snapshot_sha256);
+  for (const frozenAt of ["invalid", "2026-12-21T23:59:59.999Z"]) {
+    assert.throws(() => freezeWeeklySnapshot({ ...input, frozenAt }), /cutoff/);
+  }
+  assert.throws(() => getIsoUtcWeekBounds("2025-W53"), /does not exist/);
+  assert.equal(getIsoUtcWeekBounds("2026-W53").week_start, "2026-12-28T00:00:00.000Z");
 });

@@ -1,3 +1,5 @@
+import { createSourceAttempt } from "../sourceAttempts.ts";
+import { computeSourcePanelSha256 } from "../sourcePanel.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -11,8 +13,7 @@ import type { SourcePanelV1 } from "../sourcePanel.ts";
 import type { SignalRecord } from "../types.ts";
 
 function makeTestPanel(): { panel: SourcePanelV1; panel_sha256: string } {
-  return {
-    panel: {
+  const panel: SourcePanelV1 = {
       schema_version: "dvl-source-panel-v1",
       panel_version: "test-panel-v1",
       description: "Isolated test panel",
@@ -24,9 +25,8 @@ function makeTestPanel(): { panel: SourcePanelV1; panel_sha256: string } {
           is_digest_or_aggregator: false,
         },
       ],
-    },
-    panel_sha256: "0".repeat(64),
   };
+  return { panel, panel_sha256: computeSourcePanelSha256(panel) };
 }
 
 function makeTestFeed(): FeedSourceRecord {
@@ -111,6 +111,11 @@ test("DVL API routes enforce validation, freeze D0 snapshots, register/resolve/s
       },
     ],
     getFeeds: () => [makeTestFeed()],
+    getSourceAttempts: () => [createSourceAttempt({
+      run_id: "route-test", feed_id: "core_a", status: "ok", fetched: 2,
+      panel_sha256: makeTestPanel().panel_sha256, started_at: "2026-01-06T10:00:00Z",
+      completed_at: "2026-01-06T10:01:00Z", recorded_at: "2026-01-06T10:02:00Z",
+    })],
     getPanel: () => makeTestPanel(),
   });
   const srv = await startServer(router);
@@ -165,11 +170,12 @@ test("DVL API routes enforce validation, freeze D0 snapshots, register/resolve/s
     assert.equal(reg.status, 200);
     assert.ok(reg.body.registered_count >= 1);
 
-    // Freeze 2099-W04 and verify premature resolve is blocked by target_date guard
-    await jsonReq(`${srv.baseUrl}/d0/freeze-week`, {
+    // Future weeks cannot be frozen or resolved.
+    const premature = await jsonReq(`${srv.baseUrl}/d0/freeze-week`, {
       method: "POST",
       body: JSON.stringify({ iso_week: "2099-W04" }),
     });
+    assert.equal(premature.status, 400);
     const resEarly = await jsonReq<{ error: string }>(`${srv.baseUrl}/d1/resolve`, {
       method: "POST",
       body: JSON.stringify({ target_week: "2099-W04" }),
@@ -224,14 +230,14 @@ test("DVL API routes enforce validation, freeze D0 snapshots, register/resolve/s
     assert.equal(appD3.status, 200);
     assert.equal(appD3.body.status, "approved");
 
-    // 6. D4 analyze returns insufficient_data honestly with 2 weeks & verifies SHA
+    // 6. D4 analyze returns insufficient_data honestly with only the past week & verifies SHA
     const d4 = await jsonReq<{ report: { status: string; comparable_weeks: number } }>(
       `${srv.baseUrl}/d4/analyze`,
       { method: "POST", body: JSON.stringify({ metric: "eligible_event_count" }) },
     );
     assert.equal(d4.status, 200);
     assert.equal(d4.body.report.status, "insufficient_data");
-    assert.equal(d4.body.report.comparable_weeks, 2);
+    assert.equal(d4.body.report.comparable_weeks, 1);
 
     const d4v = await jsonReq<{ valid: boolean }>(`${srv.baseUrl}/d4/verify`, { method: "POST" });
     assert.equal(d4v.status, 200);
@@ -273,4 +279,60 @@ test("DVL API routes enforce validation, freeze D0 snapshots, register/resolve/s
     await srv.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test("weekly API and CLI identify the same committed SQLite research input", async (t) => {
+  const { execFileSync } = await import("node:child_process");
+  const { OasiosStore } = await import("../store.ts");
+  const { migrateJsonFileToSqlite, OasiosSqliteDb } = await import("../sqliteStore.ts");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "oasios-dvl-parity-"));
+  const file = path.join(dir, "research.sqlite");
+  migrateJsonFileToSqlite(path.resolve("data/seed/oasios_store.json"), file);
+  const { loadSourcePanel } = await import("../sourcePanel.ts");
+  const loaded = loadSourcePanel();
+  const db = new OasiosSqliteDb(file);
+  try {
+    const snapshot = db.readSnapshot();
+    for (const feed of snapshot.feeds) {
+      feed.last_status = "error";
+      feed.last_synced_at = null;
+    }
+    db.persistSnapshot(snapshot, {
+      sourceAttempts: loaded.panel.sources.filter(s => s.tier === "core").map(s => createSourceAttempt({
+        feed_id: s.feed_id, run_id: "historical", panel_sha256: loaded.panel_sha256, status: "ok",
+        started_at: "2026-01-01T00:00:00Z", completed_at: "2026-01-01T00:00:01Z",
+        recorded_at: "2026-01-01T00:00:02Z", fetched: 0,
+      })),
+    });
+  } finally {
+    db.close();
+  }
+  const researchStore = new OasiosStore(file, null);
+  const server = await startServer(createDvlRouter({ dvlDir: dir, researchStore }));
+  t.after(async () => {
+    await server.close();
+    researchStore.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const api = await jsonReq(server.baseUrl + "/d0/freeze-week", {
+    method: "POST", body: JSON.stringify({ iso_week: "2026-W01" }),
+  });
+  assert.equal(api.status, 200);
+  const cli = JSON.parse(execFileSync(process.execPath, [
+    "--import", "tsx", "scripts/freeze-weekly-snapshot.ts", "--week", "2026-W01",
+    "--store", file, "--out", dir, "--frozen-at", (api.body.snapshot as { frozen_at: string }).frozen_at,
+  ], { encoding: "utf8" }));
+  assert.ok(cli.research_input.revision);
+  assert.equal(cli.completeness, "complete");
+  assert.equal(cli.snapshot_sha256, (api.body.snapshot as Record<string, unknown>).snapshot_sha256);
+  assert.deepEqual(api.body.research_input, cli.research_input);
+  assert.deepEqual((api.body.snapshot as Record<string, unknown>).eligibility, cli.eligibility);
+  const frozen = path.join(dir, "snapshots", "2026-W01.json");
+  const original = fs.readFileSync(frozen);
+  const repeat = await jsonReq(server.baseUrl + "/d0/freeze-week", {
+    method: "POST", body: JSON.stringify({ iso_week: "2026-W01" }),
+  });
+  assert.notEqual(repeat.status, 200);
+  assert.deepEqual(fs.readFileSync(frozen), original);
+  assert.equal((api.body.snapshot as Record<string, unknown>).eligible_event_count, cli.eligible_event_count);
 });

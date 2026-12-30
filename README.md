@@ -283,7 +283,7 @@ OASIOS runs as a full-stack TypeScript web platform optimized for deterministic 
 | Frontend & Bundler | React 19, Vite 8, Tailwind CSS v4, Lucide icons |
 | PDF & Visual Analytics | jsPDF (`src/utils/generateOasiosPdf.ts`), SVG phase-space & chart components |
 | Local LLM Runtime (Optional) | Ollama (`config/ollama.json`, `/api/generate`) with deterministic template fallback |
-| Primary Persistence | **Local-First** browser IndexedDB (`src/services/localWorkspaceStore.ts`, `localStorage` fallback) when signed in; atomic JSON store (`data/processed/oasios_store.json`) for signed-out / local server mode |
+| Primary Persistence | **Local-First** browser IndexedDB (`src/services/localWorkspaceStore.ts`, `localStorage` fallback) when signed in; SQLite store (`data/processed/oasios_store.sqlite`) for signed-out / local server mode |
 | Cloud Sync (Optional) | Opt-in Firebase Auth + Cloud Firestore (`src/services/firestoreOasios.ts`, `firestore.rules`) with manual idempotent Push/Pull and automatic Local-First quota fallback |
 | Schema & Rule Validation | Ajv Draft-07 (`config/schemas/*.json`) + cross-field & semantic validators |
 | Evolution & Simulation | Custom seeded NSGA-II genetic engine (`server/evolutionEngine.ts`) & Multi-ASI topology engine (`server/multiAsiEngine.ts`) |
@@ -347,7 +347,7 @@ oasios-observatory/
 │   ├── scenarioEngine.ts            # Narrative synthesis, Ollama integration & deterministic templates
 │   ├── signalEngine.ts              # Signal scoring, directionality, cross-feed event clustering & trends
 │   ├── simulationSweepEngine.ts     # Multi-seed Simulation Lab sweeps, Morris sensitivity, 2D heatmaps & manifests
-│   ├── store.ts                     # Stateful store & atomic JSON persistence (oasios_store.json)
+│   ├── store.ts                     # Stateful store & SQLite persistence (oasios_store.sqlite)
 │   ├── timeSeriesEngine.ts          # Deduplicated time-series, diversity volume, CUSUM bursts & lag correlation
 │   ├── trajectoryEngine.ts          # Temporal scenario trajectories, causal links & uncertainty quantification
 │   ├── transferEngine.ts            # Export/import bundle validation & duplicate-checked merge planner
@@ -375,7 +375,7 @@ oasios-observatory/
 │   └── uninstall-linux.sh
 │
 ├── data/
-│   └── processed/                   # Runtime JSON store (oasios_store.json)
+│   └── processed/                   # Runtime SQLite store (oasios_store.sqlite)
 ├── reports/                         # Calibration reports & exported artifacts
 ├── firestore.rules                  # Firestore security rules & schema guards
 ├── firestore.rules.test.ts          # Adversarial security rule test cases
@@ -386,7 +386,7 @@ oasios-observatory/
 
 # 9. Data Management, Transfer & Reproducibility
 
-OASIOS uses a **Local-First** storage policy by default: signed-in workspaces persist in browser IndexedDB (`src/services/localWorkspaceStore.ts`, `localStorage` fallback) with zero automatic Firestore calls, while signed-out preview state persists in `data/processed/oasios_store.json`. Users can explicitly opt into write-through **Cloud Sync** or run idempotent manual **Push / Pull** backups to Firebase Firestore (`src/services/firestoreOasios.ts`) with automatic Local-First fallback if daily quota limits are reached.
+OASIOS uses a **Local-First** storage policy by default: signed-in workspaces persist in browser IndexedDB (`src/services/localWorkspaceStore.ts`, `localStorage` fallback) with zero automatic Firestore calls, while signed-out preview state persists in `data/processed/oasios_store.sqlite`. Users can explicitly opt into write-through **Cloud Sync** or run idempotent manual **Push / Pull** backups to Firebase Firestore (`src/services/firestoreOasios.ts`) with automatic Local-First fallback if daily quota limits are reached.
 
 The store records:
 
@@ -423,7 +423,7 @@ This enables full traceability, reproducibility, and cross-experiment comparison
 
 # 10. Running Locally & Cross-Platform Installer
 
-OASIOS runs as a full-stack **Node.js + Express 5 + React/Vite** application (`http://localhost:3000`). It works immediately offline/locally using deterministic scenario templates and local JSON persistence (`data/processed/oasios_store.json`), with optional **Ollama** local LLM synthesis and optional Firebase cloud persistence.
+OASIOS runs as a full-stack **Node.js + Express 5 + React/Vite** application (`http://localhost:3000`). It works immediately offline/locally using deterministic scenario templates and local SQLite persistence (`data/processed/oasios_store.sqlite`), with optional **Ollama** local LLM synthesis and optional Firebase cloud persistence.
 
 ## Option A: Cross-Platform Interactive Setup (Linux, macOS, Windows)
 
@@ -452,7 +452,7 @@ Then start the application locally (`HOST` defaults to `127.0.0.1`; external bin
 npm run start:local             # Cross-platform production server (http://localhost:3000)
 npm run dev                     # Development server (Vite middleware + Express API)
 npm test                        # Run backend and frontend unit/integration tests
-npm run test:rules              # Run Firestore security rules tests against the local emulator (requires Java & firebase-tools)
+npm run test:rules              # Run Firestore security rules tests against the local emulator (CI uses Java 21 and firebase-tools@15.40.0)
 ```
 
 ## Option B: Linux One-Command Installer (with CLI & systemd support)
@@ -588,9 +588,7 @@ All five pipelines (`speculative`, `evidence_based` via heuristic log-odds / leg
 **OASIOS — Exploring the possibility space of Artificial Superintelligence.**
 ## Storage recovery
 
-Use one server process per data directory. The API waits for the background writer before confirming JSON responses. The worker writes a full JSON snapshot and atomically replaces the previous file. Large databases still require memory for a copy and disk space for a temporary snapshot.
-
-If startup rejects the database or the API returns a storage error, stop the server and copy data/processed/oasios_store.json to a safe location. Check disk space and permissions. Restore a verified backup if the file is damaged, then restart. A missing file initializes from seed data. An empty experiments array is valid. Keep independent backups before upgrades.
+The server defaults to SQLite. Stop all writers before recovery and keep the original database, sidecars and any legacy JSON together. First startup can initialize from seed. Existing legacy JSON requires explicit migration. See [research data authority](docs/storage-authority.md) for read-only access and scheduler constraints. See [offline migration and recovery](docs/sqlite-migration-recovery.md) for preview, verified import, replacement and rollback. The commands below apply to JSON snapshots only.
 
 ### Inspect or copy a server snapshot
 

@@ -1,3 +1,4 @@
+import { evidenceTime } from "./evidenceTime.ts";
 import crypto from "node:crypto";
 import { canonicalJson } from "../src/utils/packageEncoding.ts";
 import {
@@ -111,15 +112,18 @@ export function registerWeeklyForecasts(input: {
   confidenceLevel?: number;
 }): RegisterWeeklyForecastsResult {
   const targetBounds = getIsoUtcWeekBounds(input.targetWeek);
-  const cutoffMs = Date.parse(input.cutoffAt);
-  const recordedMs = Date.parse(input.recordedAt);
-  const targetStartMs = Date.parse(targetBounds.week_start);
+  const cutoffMs = evidenceTime(input.cutoffAt);
+  const recordedMs = evidenceTime(input.recordedAt);
+  const targetStartMs = evidenceTime(targetBounds.week_start);
 
   if (!Number.isFinite(cutoffMs)) {
     throw new Error(`Invalid cutoffAt timestamp: "${input.cutoffAt}"`);
   }
   if (!Number.isFinite(recordedMs)) {
     throw new Error(`Invalid recordedAt timestamp: "${input.recordedAt}"`);
+  }
+  if (recordedMs >= targetStartMs) {
+    throw Error("Look-ahead violation: registration must precede target week_start");
   }
   if (cutoffMs >= targetStartMs) {
     throw new Error(
@@ -143,7 +147,7 @@ export function registerWeeklyForecasts(input: {
   });
 
   for (const snap of eligibleSnapshots) {
-    const frozenMs = Date.parse(snap.frozen_at);
+    const frozenMs = evidenceTime(snap.frozen_at);
     if (!Number.isFinite(frozenMs) || frozenMs > recordedMs) {
       throw new Error(
         `Look-ahead violation: training snapshot ${snap.iso_week} frozen_at (${snap.frozen_at}) exceeds recordedAt (${input.recordedAt}).`
@@ -409,9 +413,15 @@ export function resolveWeeklyForecasts(input: {
   targetSnapshot: WeeklySnapshotV1;
   resolvedAt: string;
 }): ResolveWeeklyForecastsResult {
-  const resolvedMs = Date.parse(input.resolvedAt);
+  const resolvedMs = evidenceTime(input.resolvedAt);
   if (!Number.isFinite(resolvedMs)) {
     throw new Error(`Invalid resolvedAt timestamp: "${input.resolvedAt}"`);
+  }
+  const frozenMs = evidenceTime(input.targetSnapshot.frozen_at);
+  const targetCutoffMs = evidenceTime(input.targetSnapshot.cutoff_at);
+  if (!Number.isFinite(frozenMs) || !Number.isFinite(targetCutoffMs) ||
+      frozenMs < targetCutoffMs || resolvedMs < frozenMs) {
+    throw Error("Resolution requires a target snapshot frozen after cutoff and available at resolution time");
   }
   const resolvedDate = new Date(resolvedMs);
   const targetDate = input.targetSnapshot.week_end.slice(0, 10);
@@ -429,7 +439,11 @@ export function resolveWeeklyForecasts(input: {
     let observedValue: number | null;
     let note: string;
 
-    if (input.targetSnapshot.completeness === "incomplete") {
+    if (input.targetSnapshot.rules_version !== forecast.latest.evidence.rules_version) {
+      status = "insufficient_data";
+      observedValue = null;
+      note = `Target snapshot ${input.targetSnapshot.iso_week} uses different weekly rules from the forecast.`;
+    } else if (input.targetSnapshot.completeness === "incomplete") {
       status = "insufficient_data";
       observedValue = null;
       note = `Target snapshot ${input.targetSnapshot.iso_week} is incomplete (${input.targetSnapshot.missing_sources.join(", ") || "missing core sources"}).`;

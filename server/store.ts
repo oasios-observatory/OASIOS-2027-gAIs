@@ -1,3 +1,6 @@
+import { acquireStoreWriter, readResearchInput, checkLegacy } from "./researchDataAccess.ts";
+import { createSourceAttempt, isPanelFeed, type SourceAttempt } from "./sourceAttempts.ts";
+import { loadSourcePanel } from "./sourcePanel.ts";
 import os from "node:os";
 import { Worker } from "node:worker_threads";
 import { writeSnapshot } from "./writeSnapshot.mjs";
@@ -58,6 +61,7 @@ import {
   type SourceGovernanceOverride,
   type SourceReviewStatus,
 } from "./feedConnectors.ts";
+import { processFeedSignal } from "./feedProvenance.ts";
 import { isIllustrativeSeedSignal } from "./illustrativeSeedSignals.ts";
 import {
   MULTI_ASI_PRESETS,
@@ -199,10 +203,15 @@ export class OasiosStore {
   private readonly legacyJsonFilePath: string | null;
   private readonly useSqlite: boolean;
   private sqliteDb: OasiosSqliteDb | null = null;
+  private pendingSourceAttempts: Omit<Parameters<typeof createSourceAttempt>[0], "recorded_at">[] = [];
   private seeded = false;
   private multiAsiBaselineDone = false;
 
-  constructor(storeFilePath = STORE_FILE_PATH, seedFilePath?: string | null) {
+  constructor(
+    storeFilePath = STORE_FILE_PATH,
+    seedFilePath?: string | null,
+    private readonly fetchItems: typeof fetchFeedItems = fetchFeedItems,
+  ) {
     this.storeFilePath = storeFilePath;
     this.useSqlite = isSqliteStorePath(storeFilePath);
     this.legacyJsonFilePath =
@@ -215,10 +224,27 @@ export class OasiosStore {
         : null;
   }
 
+  private sqliteClosed = false;
+  private releaseWriter?: () => void;
+
+  researchInput() {
+    return readResearchInput(this.storeFilePath);
+  }
+
   private ensureSqliteDb(): OasiosSqliteDb {
+    if (this.sqliteClosed) throw Error("SQLite writer closed");
     if (!this.sqliteDb) {
-      this.sqliteDb = new OasiosSqliteDb(this.storeFilePath);
+      const release = acquireStoreWriter(this.storeFilePath);
+      try {
+        if (fs.existsSync(this.storeFilePath)) this.researchInput();
+        this.sqliteDb = new OasiosSqliteDb(this.storeFilePath);
+        this.releaseWriter = release;
+      } catch (error) {
+        release();
+        throw error;
+      }
     }
+    checkLegacy(this.storeFilePath, this.sqliteDb.getMeta("source_json_sha256"));
     return this.sqliteDb;
   }
 
@@ -228,7 +254,7 @@ export class OasiosStore {
     if (!exists) {
       if (this.useSqlite) {
         if (this.legacyJsonFilePath && fs.existsSync(this.legacyJsonFilePath)) {
-          migrateJsonFileToSqlite(this.legacyJsonFilePath, this.storeFilePath);
+          throw Error("Legacy JSON found. Run the explicit SQLite migration before startup.");
         } else if (this.seedFilePath && fs.existsSync(this.seedFilePath)) {
           migrateJsonFileToSqlite(this.seedFilePath, this.storeFilePath);
         }
@@ -587,14 +613,21 @@ export class OasiosStore {
       return snapshot;
   }
 
+  private persistSqliteSnapshot(): void {
+    const snapshot = this.snapshot() as unknown as SqlitePersistedSnapshot;
+    this.ensureSqliteDb().persistSnapshot(snapshot, {
+      sourceAttempts: recorded_at => this.pendingSourceAttempts.map(attempt =>
+        createSourceAttempt({ ...attempt, recorded_at })),
+    });
+    this.pendingSourceAttempts = [];
+  }
+
   saveToDisk(): void {
     if (this.storageError) throw this.storageError;
     if (!this.background) {
       if (this.useSqlite) {
         try {
-          this.ensureSqliteDb().persistSnapshot(
-            this.snapshot() as unknown as SqlitePersistedSnapshot
-          );
+          this.persistSqliteSnapshot();
         } catch (cause) {
           this.storageError = new Error("Store write failed", { cause });
           throw this.storageError;
@@ -612,9 +645,7 @@ export class OasiosStore {
         while (this.dirty) {
           this.dirty = false;
           if (this.useSqlite) {
-            this.ensureSqliteDb().persistSnapshot(
-              this.snapshot() as unknown as SqlitePersistedSnapshot
-            );
+            this.persistSqliteSnapshot();
           } else {
             await this.writeInWorker();
           }
@@ -687,6 +718,8 @@ export class OasiosStore {
     if (this.sqliteDb) {
       this.sqliteDb.close();
       this.sqliteDb = null;
+      this.sqliteClosed = true;
+      this.releaseWriter?.();
     }
     if (this.writer) {
       void this.writer.terminate();
@@ -2173,7 +2206,13 @@ export class OasiosStore {
         },
     persist = true
   ): { signal: SignalRecord; duplicate: boolean } {
-    const processed = processRawSignal(raw);
+    return this.storeProcessedSignal(processRawSignal(raw), persist);
+  }
+
+  private storeProcessedSignal(
+    processed: SignalRecord,
+    persist: boolean
+  ): { signal: SignalRecord; duplicate: boolean } {
     const duplicate = [...this.signals.values()].find(
       (s) => s.content_hash === processed.content_hash
     );
@@ -2358,6 +2397,24 @@ export class OasiosStore {
   async syncFeed(
     feedId: string,
     options?: { limit?: number; arxivQuery?: string; skipClusterRecompute?: boolean }
+  ) {
+    return this.syncFeedInRun(feedId, options, this.beginSourceAttemptRun());
+  }
+
+  private beginSourceAttemptRun() {
+    if (!this.useSqlite) return undefined;
+    const { panel, panel_sha256 } = loadSourcePanel();
+    return {
+      id: crypto.randomUUID(),
+      panelSha256: panel_sha256,
+      panel,
+    };
+  }
+
+  private async syncFeedInRun(
+    feedId: string,
+    options: { limit?: number; arxivQuery?: string; skipClusterRecompute?: boolean } | undefined,
+    run: ReturnType<OasiosStore["beginSourceAttemptRun"]>
   ): Promise<{
     feed: FeedSourceRecord;
     fetched: number;
@@ -2370,14 +2427,20 @@ export class OasiosStore {
       throw new Error(`Feed '${feedId}' not found.`);
     }
 
+    const recordAttempt = run && feed.enabled && isPanelFeed(feed, run.panel) &&
+      !(feed.kind === "arxiv" && options?.arxivQuery?.trim());
+    const startedAt = new Date().toISOString();
+    let status: SourceAttempt["status"] = "error";
+    let fetched = 0;
     try {
-      const items = await fetchFeedItems(feed, options);
+      const items = await this.fetchItems(feed, options);
+      fetched = items.length;
       let ingested = 0;
       let duplicates = 0;
       const added: SignalRecord[] = [];
 
       for (const item of items) {
-        const res = this.ingestSignal(item, false);
+        const res = this.storeProcessedSignal(processFeedSignal(item, feed.id), false);
         if (res.duplicate) {
           duplicates += 1;
         } else {
@@ -2399,10 +2462,7 @@ export class OasiosStore {
       feed.last_fetched_count = items.length;
       feed.last_ingested_count = ingested;
       feed.last_duplicate_count = duplicates;
-      if (!options?.skipClusterRecompute) {
-        this.saveToDisk();
-      }
-
+      status = "ok";
       return {
         feed,
         fetched: items.length,
@@ -2413,10 +2473,22 @@ export class OasiosStore {
     } catch (err) {
       feed.last_status = "error";
       feed.last_error = err instanceof Error ? err.message : "Sync failed.";
+      throw err;
+    } finally {
+      if (recordAttempt && run) {
+        this.pendingSourceAttempts.push({
+          run_id: run.id,
+          feed_id: feedId,
+          status,
+          started_at: startedAt,
+          completed_at: new Date().toISOString(),
+          fetched,
+          panel_sha256: run.panelSha256,
+        });
+      }
       if (!options?.skipClusterRecompute) {
         this.saveToDisk();
       }
-      throw err;
     }
   }
 
@@ -2462,15 +2534,16 @@ export class OasiosStore {
       }
       return true;
     });
+    const run = enabled.length ? this.beginSourceAttemptRun() : undefined;
     const settled = await mapWithConcurrency(
       enabled,
       DEFAULT_FEED_SYNC_CONCURRENCY,
       async (feed) => {
         try {
-          const out = await this.syncFeed(feed.id, {
+          const out = await this.syncFeedInRun(feed.id, {
             ...options,
             skipClusterRecompute: true,
-          });
+          }, run);
           return {
             feed_id: feed.id,
             name: feed.name,

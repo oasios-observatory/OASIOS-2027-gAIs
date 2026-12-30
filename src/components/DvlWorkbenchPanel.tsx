@@ -13,7 +13,6 @@ import {
   Waypoints,
 } from "lucide-react";
 import { useElapsedTimer, formatElapsedSeconds } from "../hooks/useElapsedTimer";
-import { useElapsedTimer, formatElapsedSeconds } from "../hooks/useElapsedTimer";
 import { go, routeHref } from "../utils/workflow";
 import {
   EmbeddingMarginChart,

@@ -1,78 +1,43 @@
-import fs from "node:fs";
 import path from "node:path";
 import {
-  OasiosSqliteDb,
+  inspectOfflineStore,
   migrateJsonFileToSqlite,
+  previewJsonMigration,
 } from "../server/sqliteStore.ts";
 
-function parseArgs(argv: string[]): { from: string; to: string; force: boolean; verifyOnly: boolean } {
-  let from = path.resolve(process.cwd(), "data/processed/oasios_store.json");
-  let to = path.resolve(process.cwd(), "data/processed/oasios_store.sqlite");
-  let force = false;
-  let verifyOnly = false;
-
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (arg === "--from" && argv[i + 1]) {
-      from = path.resolve(argv[++i]);
-    } else if (arg === "--to" && argv[i + 1]) {
-      to = path.resolve(argv[++i]);
-    } else if (arg === "--force") {
-      force = true;
-    } else if (arg === "--verify") {
-      verifyOnly = true;
+function main(args: string[]) {
+  let from = path.resolve("data/processed/oasios_store.json");
+  let to = path.resolve("data/processed/oasios_store.sqlite");
+  const flags = new Set<string>();
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (flags.has(arg)) throw Error("Duplicate migration argument");
+    flags.add(arg);
+    if (arg === "--from" || arg === "--to") {
+      const value = args[++i];
+      if (!value || value.startsWith("--")) throw Error(`Missing path for ${arg}`);
+      if (arg === "--from") from = path.resolve(value);
+      else to = path.resolve(value);
+    } else if (!["--verify", "--dry-run", "--force"].includes(arg)) {
+      throw Error("Expected --from PATH --to PATH [--dry-run | --verify | --force]");
     }
   }
-  return { from, to, force, verifyOnly };
+  const force = flags.has("--force");
+  const preview = flags.has("--dry-run");
+  const verify = flags.has("--verify");
+  if (Number(force) + Number(preview) + Number(verify) > 1) {
+    throw Error("Use only one of --force, --dry-run and --verify");
+  }
+  if (verify) return { stats: inspectOfflineStore(to) };
+  if (preview) return { dry_run: true, ...previewJsonMigration(from, to) };
+  const started = Date.now();
+  const result = migrateJsonFileToSqlite(from, to, { force });
+  return { elapsed_ms: Date.now() - started, ...result };
 }
 
-function main(): void {
-  const { from, to, force, verifyOnly } = parseArgs(process.argv.slice(2));
-
-  if (verifyOnly) {
-    if (!fs.existsSync(to)) {
-      console.error(`SQLite store not found: ${to}`);
-      process.exitCode = 1;
-      return;
-    }
-    const db = new OasiosSqliteDb(to);
-    try {
-      const stats = db.getStats();
-      console.log(JSON.stringify({ ok: true, stats }, null, 2));
-    } finally {
-      db.close();
-    }
-    return;
-  }
-
-  if (!fs.existsSync(from)) {
-    console.error(`Source JSON store not found: ${from}`);
-    process.exitCode = 1;
-    return;
-  }
-  if (fs.existsSync(to) && !force) {
-    console.error(
-      `Target SQLite store already exists: ${to}\nPass --force to rebuild it (original JSON is always preserved).`
-    );
-    process.exitCode = 1;
-    return;
-  }
-
-  const startedAt = Date.now();
-  const result = migrateJsonFileToSqlite(from, to);
-  const elapsedMs = Date.now() - startedAt;
-
-  console.log(
-    JSON.stringify(
-      {
-        ok: true,
-        elapsed_ms: elapsedMs,
-        ...result,
-      },
-      null,
-      2
-    )
-  );
+try {
+  console.log(JSON.stringify({ ok: true, ...main(process.argv.slice(2)) }, null, 2));
+} catch (error) {
+  console.error(JSON.stringify({ ok: false, error: error instanceof Error ? error.message : "Migration failed" }));
+  process.exitCode = 1;
 }
-
-main();

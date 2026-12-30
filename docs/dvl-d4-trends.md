@@ -21,15 +21,16 @@ Sprint 6 implemented DVL Milestone D4 to constrain time-series trend analysis ov
 ## Comparability Filtering
 Before fitting or running LOSO sensitivity, snapshots are filtered strictly to:
 1. `completeness === "complete"` (incomplete weeks are excluded, never imputed as `0`).
-2. Matching `panel_version`, `classifier_version`, and `dedup_version` (defaulting to the latest complete snapshot's version tuple).
+2. Matching `panel_version`, `classifier_version`, `dedup_version` and weekly `rules_version` (defaulting to the latest complete snapshot's version tuple).
 
 ## CLI Usage
+The default input is the committed operational SQLite store. Use `--snapshots-only` to reproduce historical runs without signal enrichment. See [research data authority](storage-authority.md).
 Analyze snapshots and write a hashed D4 report:
 ```bash
 npx tsx scripts/dvl-trends.ts analyze \
   --snapshots <dir> \
   --out <report.json> \
-  [--store <oasios_store.json>] \
+  [--store <store-path> | --snapshots-only] \
   [--panel <source_panel.json>] \
   [--metric eligible_event_count|category:<name>] \
   [--include-advanced]
@@ -40,7 +41,7 @@ Verify an existing D4 report against its source snapshots:
 npx tsx scripts/dvl-trends.ts verify \
   --report <report.json> \
   --snapshots <dir> \
-  [--store <oasios_store.json>] \
+  [--store <store-path> | --snapshots-only] \
   [--panel <source_panel.json>]
 ```
 

@@ -1,5 +1,4 @@
 import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
-import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
 import {saveArtifact,readArtifact} from "../utils/artifacts";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { User } from "firebase/auth";
@@ -391,7 +390,6 @@ export function MultiAsiTab({
   const [sourceSearch, setSourceSearch] = useState("");
 
   const [running, setRunning] = useState(false);
-  const elapsedSec = useElapsedTimer(running);
   const elapsedSec = useElapsedTimer(running);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
