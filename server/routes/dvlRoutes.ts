@@ -451,6 +451,9 @@ function formatOllamaEmbedError(err: unknown, model: string, installedModels: st
     const list = installedModels.length > 0 ? installedModels.join(", ") : "none detected";
     return `Ollama returned HTTP 404 on /api/embed for "${model}". Installed models: ${list}. Run "ollama pull ${model}" (or update Ollama to >=0.3.0 if /api/embed is unsupported).`;
   }
+  if (/timed out|aborted due to timeout|TimeoutError/i.test(base)) {
+    return `${base} Try running "npx tsx scripts/verify-embeddings.ts --model ${model}" once to warm "${model}" in Ollama memory, then retry.`;
+  }
   return base;
 }
 
@@ -912,7 +915,7 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
       for (const pair of fixture.pairs) {
         texts.push(pair.text_a, pair.text_b);
       }
-      const embedder = createOllamaEmbedder(model, probe.host, 30_000);
+      const embedder = createOllamaEmbedder(model, probe.host, 120_000, { batchSize: 8 });
       let vecs: number[][];
       try {
         vecs = await embedder.embed(texts);
@@ -977,7 +980,7 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
       const snapshot = loadSnapshot(snapshotsDir(), isoWeek);
       const { panel } = getPanel();
       const events = snapshotEventsToTopicInputs(snapshot, getSignals());
-      const embedder = createOllamaEmbedder(model, probe.host, 60_000);
+      const embedder = createOllamaEmbedder(model, probe.host, 180_000, { batchSize: 16 });
       try {
         const result = await proposeWeeklyTopics({
           poolPath: topicPoolPath(),
@@ -992,7 +995,10 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         });
         res.json(result);
       } catch (embedErr) {
-        if (embedErr instanceof Error && /Ollama \/api\/embed failed with HTTP 404/i.test(embedErr.message)) {
+        if (
+          embedErr instanceof Error &&
+          /Ollama \/api\/embed (failed with HTTP 404|timed out)/i.test(embedErr.message)
+        ) {
           throw new ServiceUnavailableError(
             "embedding_unavailable",
             formatOllamaEmbedError(embedErr, model, probe.models),

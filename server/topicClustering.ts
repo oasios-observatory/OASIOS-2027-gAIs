@@ -107,30 +107,94 @@ export function meanCentroid(vectors: number[][]): number[] {
   return l2Normalize(sums.map((s) => s / vectors.length));
 }
 
+export const DEFAULT_EMBED_BATCH_SIZE = 16;
+export const DEFAULT_EMBED_TIMEOUT_MS = 180_000;
+export const DEFAULT_EMBED_KEEP_ALIVE = "10m";
+export const DEFAULT_EMBED_MAX_CHARS = 2_000;
+
+export interface OllamaEmbedderOptions {
+  batchSize?: number;
+  keepAlive?: string;
+  truncate?: boolean;
+}
+
+function isTimeoutError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const name = (err as { name?: string }).name ?? "";
+  const message = (err as { message?: string }).message ?? "";
+  return name === "TimeoutError" || name === "AbortError" || /aborted due to timeout|timed out/i.test(message);
+}
+
 export function createOllamaEmbedder(
   modelId = "bge-m3",
   hostOverride?: string,
-  timeoutMs = 120_000
+  timeoutMs = DEFAULT_EMBED_TIMEOUT_MS,
+  options: OllamaEmbedderOptions = {}
 ): Embedder {
   const baseUrl = resolveDiscoveryOllamaBaseUrl(hostOverride);
+  const batchSize = Math.max(1, Math.min(64, Math.round(options.batchSize ?? DEFAULT_EMBED_BATCH_SIZE)));
+  const keepAlive = options.keepAlive ?? DEFAULT_EMBED_KEEP_ALIVE;
+  const truncate = options.truncate ?? true;
+
   return {
     model_id: modelId,
     async embed(texts: string[]): Promise<number[][]> {
       if (texts.length === 0) return [];
-      const res = await fetch(`${baseUrl}/api/embed`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(timeoutMs),
-        body: JSON.stringify({ model: modelId, input: texts }),
+
+      // Deduplicate identical strings to avoid redundant Ollama inference (e.g. smoke pairs).
+      const uniqueTexts: string[] = [];
+      const indexByText = new Map<string, number>();
+      const mapping: number[] = texts.map((text) => {
+        const existing = indexByText.get(text);
+        if (existing !== undefined) return existing;
+        const idx = uniqueTexts.length;
+        indexByText.set(text, idx);
+        uniqueTexts.push(text);
+        return idx;
       });
-      if (!res.ok) {
-        throw new Error(`Ollama /api/embed failed with HTTP ${res.status} for model "${modelId}".`);
+
+      const uniqueVectors: number[][] = [];
+      const totalBatches = Math.ceil(uniqueTexts.length / batchSize);
+
+      for (let b = 0; b < totalBatches; b += 1) {
+        const start = b * batchSize;
+        const batch = uniqueTexts.slice(start, start + batchSize);
+        let res: Response;
+        try {
+          res = await fetch(`${baseUrl}/api/embed`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(timeoutMs),
+            body: JSON.stringify({
+              model: modelId,
+              input: batch,
+              keep_alive: keepAlive,
+              truncate,
+            }),
+          });
+        } catch (err) {
+          if (isTimeoutError(err)) {
+            const secs = Math.round(timeoutMs / 1000);
+            throw new Error(
+              `Ollama /api/embed timed out after ${secs}s on batch ${b + 1}/${totalBatches} (${batch.length} texts) for model "${modelId}". First runs cold-load the model into memory — wait for it to finish loading or check CPU/GPU load.`,
+              { cause: err }
+            );
+          }
+          throw err;
+        }
+        if (!res.ok) {
+          throw new Error(`Ollama /api/embed failed with HTTP ${res.status} for model "${modelId}".`);
+        }
+        const json = (await res.json()) as { embeddings?: unknown };
+        if (!Array.isArray(json.embeddings) || json.embeddings.length !== batch.length) {
+          throw new Error("Ollama /api/embed returned empty or mismatched embedding count.");
+        }
+        for (const vec of json.embeddings) {
+          uniqueVectors.push(l2Normalize(vec as number[]));
+        }
       }
-      const json = (await res.json()) as { embeddings?: unknown };
-      if (!Array.isArray(json.embeddings) || json.embeddings.length !== texts.length) {
-        throw new Error("Ollama /api/embed returned empty or mismatched embedding count.");
-      }
-      return json.embeddings.map((vec) => l2Normalize(vec as number[]));
+
+      return mapping.map((idx) => uniqueVectors[idx]);
     },
   };
 }
@@ -142,7 +206,8 @@ function isUnclassifiedEvent(event: TopicCandidateInput): boolean {
 }
 
 function formatEmbeddingText(event: TopicCandidateInput): string {
-  return `${event.title}\n${event.description}`.trim();
+  const raw = `${event.title}\n${event.description}`.trim();
+  return raw.length > DEFAULT_EMBED_MAX_CHARS ? raw.slice(0, DEFAULT_EMBED_MAX_CHARS) : raw;
 }
 
 export async function clusterEventsForTopics(input: {

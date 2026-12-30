@@ -128,19 +128,41 @@ export async function runEmbeddingSmokeCheck(input: {
     allTexts.push(p.text_a, p.text_b);
   }
 
-  let rawEmbeddings: unknown;
+  const uniqueTexts: string[] = [];
+  const indexByText = new Map<string, number>();
+  const mapping = allTexts.map((text) => {
+    const existing = indexByText.get(text);
+    if (existing !== undefined) return existing;
+    const idx = uniqueTexts.length;
+    indexByText.set(text, idx);
+    uniqueTexts.push(text);
+    return idx;
+  });
+
+  const batchSize = 8;
+  const timeoutMs = input.timeoutMs ?? 120_000;
+  let rawEmbeddings: unknown[];
   try {
-    const res = await fetch(`${baseUrl}/api/embed`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(input.timeoutMs ?? 60_000),
-      body: JSON.stringify({ model: modelId, input: allTexts }),
-    });
-    if (!res.ok) {
-      throw new Error(`Ollama /api/embed returned HTTP ${res.status} for model "${modelId}".`);
+    const uniqueVecs: unknown[] = [];
+    const totalBatches = Math.ceil(uniqueTexts.length / batchSize);
+    for (let b = 0; b < totalBatches; b += 1) {
+      const batch = uniqueTexts.slice(b * batchSize, (b + 1) * batchSize);
+      const res = await fetch(`${baseUrl}/api/embed`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(timeoutMs),
+        body: JSON.stringify({ model: modelId, input: batch, keep_alive: "10m", truncate: true }),
+      });
+      if (!res.ok) {
+        throw new Error(`Ollama /api/embed returned HTTP ${res.status} for model "${modelId}".`);
+      }
+      const json = (await res.json()) as { embeddings?: unknown };
+      if (!Array.isArray(json.embeddings) || json.embeddings.length !== batch.length) {
+        throw new Error("Ollama /api/embed returned empty or mismatched embedding count.");
+      }
+      uniqueVecs.push(...json.embeddings);
     }
-    const json = (await res.json()) as { embeddings?: unknown };
-    rawEmbeddings = json.embeddings;
+    rawEmbeddings = mapping.map((idx) => uniqueVecs[idx]);
   } catch (err) {
     return {
       schema_version: "dvl-embedding-smoke-report-v1",
