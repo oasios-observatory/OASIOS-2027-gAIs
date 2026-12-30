@@ -170,6 +170,34 @@ test("DVL API routes enforce validation, freeze D0 snapshots, register/resolve/s
     assert.equal(reg.status, 200);
     assert.ok(reg.body.registered_count >= 1);
 
+    const forecastLedger = path.join(tmpDir, "dvl_forecast_registry.jsonl");
+    const forecastBytes = fs.readFileSync(forecastLedger);
+    const backdated = await jsonReq<{ error: string }>(`${srv.baseUrl}/d1/register`, {
+      method: "POST",
+      body: JSON.stringify({
+        target_week: "2026-W04",
+        cutoff_at: "2026-01-18T23:00:00.000Z",
+        recorded_at: "2026-01-18T23:00:00.000Z",
+        categories: ["agents"],
+      }),
+    });
+    assert.equal(backdated.status, 400);
+    assert.match(backdated.body.error, /write clock|recorded_at/i);
+    assert.deepEqual(fs.readFileSync(forecastLedger), forecastBytes);
+
+    // A snapshot stored under another week's filename cannot supply its outcome.
+    const snapshotsDir = path.join(tmpDir, "snapshots");
+    const mislabeled = path.join(snapshotsDir, "2026-W03.json");
+    fs.copyFileSync(path.join(snapshotsDir, "2026-W02.json"), mislabeled);
+    const wrongD1Snapshot = await jsonReq<{ error: string }>(`${srv.baseUrl}/d1/resolve`, {
+      method: "POST",
+      body: JSON.stringify({ target_week: "2026-W03" }),
+    });
+    assert.equal(wrongD1Snapshot.status, 400);
+    assert.match(wrongD1Snapshot.body.error, /different ISO week/i);
+    assert.deepEqual(fs.readFileSync(forecastLedger), forecastBytes);
+    fs.unlinkSync(mislabeled);
+
     // Future weeks cannot be frozen or resolved.
     const premature = await jsonReq(`${srv.baseUrl}/d0/freeze-week`, {
       method: "POST",
@@ -229,6 +257,28 @@ test("DVL API routes enforce validation, freeze D0 snapshots, register/resolve/s
     });
     assert.equal(appD3.status, 200);
     assert.equal(appD3.body.status, "approved");
+
+    const hypothesisLedger = path.join(tmpDir, "hypotheses.jsonl");
+    const hypothesisBytes = fs.readFileSync(hypothesisLedger);
+    const wrongD3Week = await jsonReq<{ error: string }>(`${srv.baseUrl}/d3/resolve`, {
+      method: "POST",
+      body: JSON.stringify({ hypothesis_id: editD3.body.hypothesis_id, target_week: "2026-W02" }),
+    });
+    assert.equal(wrongD3Week.status, 400);
+    assert.match(wrongD3Week.body.error, /target|week/i);
+    assert.deepEqual(fs.readFileSync(hypothesisLedger), hypothesisBytes);
+
+    const callerClock = await jsonReq<{ error: string }>(`${srv.baseUrl}/d3/resolve`, {
+      method: "POST",
+      body: JSON.stringify({
+        hypothesis_id: editD3.body.hypothesis_id,
+        target_week: "2026-W02",
+        resolved_at: "2100-01-01T00:00:00.000Z",
+      }),
+    });
+    assert.equal(callerClock.status, 400);
+    assert.match(callerClock.body.error, /write clock|resolved_at/i);
+    assert.deepEqual(fs.readFileSync(hypothesisLedger), hypothesisBytes);
 
     // 6. D4 analyze returns insufficient_data honestly with only the past week & verifies SHA
     const d4 = await jsonReq<{ report: { status: string; comparable_weeks: number } }>(

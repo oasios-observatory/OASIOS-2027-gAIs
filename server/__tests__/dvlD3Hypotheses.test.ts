@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { canonicalJson } from "../../src/utils/packageEncoding.ts";
 import {
   readHypothesisLedger,
   verifyHypothesisLedger,
@@ -20,7 +21,7 @@ import {
 } from "../hypothesisWorkflow.ts";
 import { generateEightWeekTrialReport } from "../hypothesisTrialReport.ts";
 import type { ProjectedTopicRecord } from "../topicPoolStore.ts";
-import { getIsoUtcWeekBounds, type WeeklySnapshotV1 } from "../weeklySnapshot.ts";
+import { getIsoUtcWeekBounds, recomputeWeeklySnapshotSha256, type WeeklySnapshotV1 } from "../weeklySnapshot.ts";
 
 function sha256(seed: string): string {
   return crypto.createHash("sha256").update(seed).digest("hex");
@@ -42,7 +43,7 @@ function makeSnapshot(input: {
   const sigIds =
     input.signalIds ??
     Array.from({ length: Math.max(1, input.eligibleEventCount) }, (_, i) => `sig-${input.isoWeek}-${i}`);
-  return {
+  const snapshot: WeeklySnapshotV1 = {
     schema_version: "dvl-weekly-snapshot-v1",
     iso_week: bounds.iso_week,
     week_start: bounds.week_start,
@@ -77,8 +78,10 @@ function makeSnapshot(input: {
       excluded_digest_member_ids: [],
       earliest_publication_date: bounds.week_start,
     })),
-    snapshot_sha256: sha256(`snap-${input.isoWeek}-${input.eligibleEventCount}`),
+    snapshot_sha256: "",
   };
+  snapshot.snapshot_sha256 = recomputeWeeklySnapshotSha256(snapshot);
+  return snapshot;
 }
 
 function makeTopic(topicId: string, status: ProjectedTopicRecord["status"]): ProjectedTopicRecord {
@@ -108,7 +111,7 @@ function makeTopic(topicId: string, status: ProjectedTopicRecord["status"]): Pro
     proposed_at: "2026-12-15T01:00:00.000Z",
     decision_reason: status === "proposed" ? null : "Reviewed.",
     reviewed_by: status === "proposed" ? null : "analyst-1",
-    reviewed_at: status === "proposed" ? null : "2026-12-15T02:00:00.000Z",
+    reviewed_at: status === "proposed" ? null : "2026-12-15T01:00:00.000Z",
     merged_into_topic_id: null,
     membership_rule: null,
     match_records: [],
@@ -349,12 +352,13 @@ describe("Sprint 5 — DVL Milestone D3 (Weekly Hypotheses with Approval)", () =
         ledgerPath,
         hypothesisId: h1.hypothesis_id,
         approvedBy: "analyst-1",
-        approvedAt: new Date("2026-12-18T12:00:00.000Z"),
+        approvedAt: new Date("2026-12-20T23:59:59.999Z"),
         reason: "Testable before window open.",
       });
       assert.equal(approved.status, "approved");
 
-      // Approving h2 at window_start throws and records it as expired
+      const before = fs.readFileSync(ledgerPath);
+      // Approval failure leaves the candidate pending for the expiry sweep.
       assert.throws(() =>
         approveHypothesis({
           ledgerPath,
@@ -364,7 +368,37 @@ describe("Sprint 5 — DVL Milestone D3 (Weekly Hypotheses with Approval)", () =
         })
       );
 
-      // Sweeping overdue untouched candidate h3 transitions it to expired
+      assert.throws(() =>
+        approveHypothesis({
+          ledgerPath,
+          hypothesisId: h3.hypothesis_id,
+          approvedBy: "analyst-1",
+          approvedAt: new Date("2026-12-21T00:00:00.001Z"),
+        }),
+        /window_start/
+      );
+      const edit = {
+        ledgerPath,
+        parentHypothesisId: h2.hypothesis_id,
+        editedBy: "analyst-1",
+        editReason: "Move observation cutoff",
+      };
+      assert.throws(() => editHypothesis({
+        ...edit,
+        patch: {
+          evidence_source: "external_primary_source",
+          target_window: { ...h2.target_window, deadline: h2.target_window.window_end },
+        },
+        editedAt: new Date("2026-12-20T23:59:59.999Z"),
+      }), /UTC boundaries/);
+      assert.throws(() => editHypothesis({
+        ...edit,
+        patch: { threshold: 200 },
+        editedAt: new Date("2026-12-21T00:00:00.000Z"),
+      }), /window_start/);
+      assert.deepEqual(fs.readFileSync(ledgerPath), before);
+
+      // The expiry sweep handles both overdue candidates.
       const swept = expireOverdueHypotheses({
         ledgerPath,
         now: new Date("2026-12-21T00:01:00.000Z"),
@@ -380,7 +414,7 @@ describe("Sprint 5 — DVL Milestone D3 (Weekly Hypotheses with Approval)", () =
     }
   });
 
-  it("D3-06.6: supports auto-resolution of internal snapshots, insufficient_data on incomplete weeks, manual external citation guard, and non-destructive dispute flags", () => {
+  it("D3-06.6: supports auto-resolution of internal snapshots, insufficient_data on incomplete weeks, manual external citation guard, and non-destructive dispute flags", (t) => {
     const { dir, ledgerPath } = makeTempLedger();
     try {
       const current = makeSnapshot({ isoWeek: "2026-W50", eligibleEventCount: 15, byCategory: { agents: 6, safety: 5 } });
@@ -412,13 +446,69 @@ describe("Sprint 5 — DVL Milestone D3 (Weekly Hypotheses with Approval)", () =
       });
       approveHypothesis({ ledgerPath, hypothesisId: extChild.hypothesis_id, approvedBy: "a1", approvedAt: new Date("2026-12-16T02:00:00.000Z") });
 
-      // Incomplete target week -> insufficient_data, never 0
+      const before = fs.readFileSync(ledgerPath);
+      const target = makeSnapshot({ isoWeek: "2026-W52", eligibleEventCount: 10, byCategory: {} });
+      const internal = { ledgerPath, hypothesisId: hAgents.hypothesis_id };
+      const atCutoff = new Date(target.cutoff_at);
+      const beforeCutoff = new Date(atCutoff.getTime() - 1);
+      assert.throws(() => resolveHypothesis({ ...internal, targetSnapshot: target, resolvedAt: beforeCutoff }), /unavailable/);
+      assert.throws(() => resolveHypothesis({ ...internal, resolvedAt: atCutoff }), /requires targetSnapshot/);
+      assert.throws(() => resolveHypothesis({ ...internal, targetSnapshot: current, resolvedAt: atCutoff }), /registered target window/);
+      const shiftedBounds = { ...target, week_end: new Date(Date.parse(target.week_end) - 1).toISOString() };
+      shiftedBounds.snapshot_sha256 = recomputeWeeklySnapshotSha256(shiftedBounds);
+      assert.throws(() => resolveHypothesis({ ...internal, targetSnapshot: shiftedBounds, resolvedAt: atCutoff }), /registered target window/);
+      const badHash = { ...target, eligible_event_count: 99 };
+      assert.throws(() => resolveHypothesis({ ...internal, targetSnapshot: badHash, resolvedAt: atCutoff }), /hash mismatch/);
+      const frozenLater = { ...target, frozen_at: new Date(atCutoff.getTime() + 1).toISOString() };
+      frozenLater.snapshot_sha256 = recomputeWeeklySnapshotSha256(frozenLater);
+      assert.throws(() => resolveHypothesis({ ...internal, targetSnapshot: frozenLater, resolvedAt: atCutoff }), /unavailable/);
+
+      // Move the clock between the workflow decision and the locked write.
+      t.mock.timers.enable({ apis: ["Date"], now: Date.parse(frozenLater.frozen_at) });
+      try {
+        assert.throws(() => resolveHypothesis({
+          ...internal,
+          get targetSnapshot() {
+            t.mock.timers.setTime(atCutoff.getTime());
+            return frozenLater;
+          },
+        }), /precedes the evidence freeze/);
+        assert.deepEqual(fs.readFileSync(ledgerPath), before);
+      } finally {
+        t.mock.timers.reset();
+      }
+
+      const external = {
+        ledgerPath,
+        hypothesisId: extChild.hypothesis_id,
+        observedExternal: "true" as const,
+        evidenceRef: "https://example.gov/safety-guidance-2026.pdf",
+        resolvedBy: "a1",
+      };
+      const atWindowEnd = new Date(target.week_end);
+      assert.throws(() => resolveHypothesis({
+        ...external,
+        resolvedAt: new Date(atWindowEnd.getTime() - 1),
+      }), /before/);
+      assert.throws(() => resolveHypothesis({
+        ...external,
+        observedExternal: undefined,
+        resolvedAt: atWindowEnd,
+      }), /Invalid external resolution outcome/);
+      assert.deepEqual(fs.readFileSync(ledgerPath), before);
+      const externalAtEnd = resolveHypothesis({
+        ...external,
+        resolvedAt: atWindowEnd,
+      });
+      assert.equal(externalAtEnd.resolution?.outcome, "true");
+
+      // Incomplete target week resolves at the cutoff with a missing observation.
       const incTarget = makeSnapshot({ isoWeek: "2026-W52", eligibleEventCount: 0, byCategory: {}, completeness: "incomplete" });
       const resInc = resolveHypothesis({
         ledgerPath,
         hypothesisId: hAgents.hypothesis_id,
         targetSnapshot: incTarget,
-        resolvedAt: new Date("2026-12-29T01:00:00.000Z"),
+        resolvedAt: atCutoff,
       });
       assert.equal(resInc.resolution?.outcome, "insufficient_data");
       assert.equal(resInc.resolution?.observed_value, null);
@@ -457,16 +547,170 @@ describe("Sprint 5 — DVL Milestone D3 (Weekly Hypotheses with Approval)", () =
           resolvedAt: new Date("2026-12-29T03:00:00.000Z"),
         })
       );
-      const extResolved = resolveHypothesis({
-        ledgerPath,
-        hypothesisId: extChild.hypothesis_id,
-        observedExternal: "true",
-        resolvedBy: "a1",
-        evidenceRef: "https://example.gov/safety-guidance-2026.pdf",
-        resolutionNote: "Verified primary PDF publication.",
-        resolvedAt: new Date("2026-12-29T03:05:00.000Z"),
+      assert.equal(verifyHypothesisLedger(ledgerPath).valid, true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects generation before evidence is available or once the target opens", () => {
+    const { dir, ledgerPath } = makeTempLedger();
+    try {
+      const snapshot = makeSnapshot({ isoWeek: "2026-W50", eligibleEventCount: 10, byCategory: { agents: 8 } });
+      const config = { ledgerPath, snapshot, targetWeek: "2026-W52", priorSnapshots: [] };
+      assert.throws(() => generateWeeklyHypotheses({
+        ...config, recordedAt: new Date(Date.parse(snapshot.frozen_at) - 1),
+      }), /unavailable/);
+      assert.throws(() => generateWeeklyHypotheses({
+        ...config, recordedAt: new Date("2026-12-21T00:00:00.000Z"),
+      }), /window_start/);
+      const prior = makeSnapshot({ isoWeek: "2026-W49", eligibleEventCount: 10, byCategory: { agents: 8 } });
+      prior.frozen_at = "2026-12-15T01:00:00.001Z";
+      prior.snapshot_sha256 = recomputeWeeklySnapshotSha256(prior);
+      assert.throws(() => generateWeeklyHypotheses({
+        ...config, priorSnapshots: [prior], recordedAt: new Date("2026-12-15T01:00:00.000Z"),
+      }), /unavailable/);
+      assert.equal(fs.existsSync(ledgerPath), false);
+
+      const futureTopic = makeTopic("future-topic", "approved");
+      futureTopic.reviewed_at = new Date(Date.parse(snapshot.frozen_at) + 1).toISOString();
+      const result = generateWeeklyHypotheses({
+        ...config, recordedAt: new Date(snapshot.frozen_at), approvedTopics: [futureTopic],
       });
-      assert.equal(extResolved.resolution?.outcome, "true");
+      assert.ok(result.candidates.length > 0);
+      assert.ok(result.candidates.every((candidate) => candidate.source_kind !== "approved_topic"));
+      assert.equal(verifyHypothesisLedger(ledgerPath).valid, true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the whole generation batch off the ledger if the write clock crosses the cutoff or retreats", (t) => {
+    const { dir, ledgerPath } = makeTempLedger();
+    const snapshot = makeSnapshot({ isoWeek: "2026-W50", eligibleEventCount: 10, byCategory: { agents: 8 } });
+    const targetWeek = "2026-W52";
+    const windowStart = Date.parse(getIsoUtcWeekBounds(targetWeek).week_start);
+    const plannedAt = windowStart - 1;
+    t.mock.timers.enable({ apis: ["Date"], now: plannedAt });
+    try {
+      const metadata = { data_origin: "verified_external" };
+      const knownSignalMeta = new Map(snapshot.included_signal_ids.map((id) => [id, metadata]));
+      for (const [writeTime, error] of [
+        [windowStart, /window_start/],
+        [plannedAt - 1, /clock moved backwards/],
+      ] as const) {
+        t.mock.timers.setTime(plannedAt);
+        const lookup = t.mock.method(knownSignalMeta, "get", () => {
+          t.mock.timers.setTime(writeTime);
+          return metadata;
+        });
+        assert.throws(() => generateWeeklyHypotheses({
+          ledgerPath, snapshot, targetWeek, priorSnapshots: [], knownSignalMeta,
+        }), error);
+        lookup.mock.restore();
+        assert.equal(fs.existsSync(ledgerPath), false);
+      }
+    } finally {
+      t.mock.timers.reset();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects caller timestamps at the CLI without appending an event", async (t) => {
+    const { dir, ledgerPath } = makeTempLedger();
+    try {
+      const snapshot = makeSnapshot({ isoWeek: "2026-W50", eligibleEventCount: 10, byCategory: {} });
+      const seed = generateWeeklyHypotheses({
+        ledgerPath, snapshot, targetWeek: "2026-W52", priorSnapshots: [],
+        recordedAt: new Date(snapshot.frozen_at),
+      });
+      const id = seed.candidates[0].hypothesis_id;
+      const before = fs.readFileSync(ledgerPath);
+      const originalArgv = process.argv;
+      const originalExitCode = process.exitCode;
+      const errorLog = t.mock.method(console, "error", () => {});
+      const attempts = [
+        ["generate", [], "--recorded-at"],
+        ["review", ["--id", id, "--decision", "approve"], "--at"],
+        ["expire", [], "--now"],
+        ["resolve", ["--id", id], "--at"],
+      ] as const;
+      try {
+        for (const [index, [command, flags, clock]] of attempts.entries()) {
+          process.argv = [
+            process.execPath, "scripts/dvl-hypotheses.ts",
+            command, "--ledger", ledgerPath, ...flags,
+            ...(index % 2 === 0
+              ? [clock, "2026-12-15T01:00:00.000Z"]
+              : [`${clock}=2026-12-15T01:00:00.000Z`]),
+          ];
+          const firstNewCall = errorLog.mock.callCount();
+          await import(`../../scripts/dvl-hypotheses.ts?timestamp-test=${index}`);
+          assert.equal(process.exitCode, 1);
+          assert.ok(errorLog.mock.calls.slice(firstNewCall).some(
+            (call) => String(call.arguments[0]).includes("writes use the process clock")
+          ));
+          assert.deepEqual(fs.readFileSync(ledgerPath), before);
+          process.exitCode = originalExitCode;
+        }
+      } finally {
+        process.argv = originalArgv;
+        process.exitCode = originalExitCode;
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("reads historical approvals and early external resolutions without applying new write rules during replay", () => {
+    const { dir, ledgerPath } = makeTempLedger();
+    try {
+      const snapshot = makeSnapshot({ isoWeek: "2026-W50", eligibleEventCount: 10, byCategory: {} });
+      generateWeeklyHypotheses({
+        ledgerPath, snapshot, targetWeek: "2026-W52", priorSnapshots: [],
+        recordedAt: new Date(snapshot.frozen_at),
+      });
+      const { sha256: originalHash, ...legacyProposal } = JSON.parse(fs.readFileSync(ledgerPath, "utf8"));
+      assert.ok(originalHash);
+      const payload = legacyProposal.payload;
+      payload.evidence_source = "external_primary_source";
+      payload.target_window.deadline = payload.target_window.window_end;
+      const proposal = { ...legacyProposal, sha256: sha256(canonicalJson(legacyProposal)) };
+      const approvalBody = {
+        ...legacyProposal,
+        previous_sha256: proposal.sha256,
+        action: "approve",
+        payload: { hypothesis_id: payload.hypothesis_id, reviewed_by: "historical-reviewer" },
+      };
+      const approval = { ...approvalBody, sha256: sha256(canonicalJson(approvalBody)) };
+      const historical = [proposal, approval].map(canonicalJson).join("\n") + "\n";
+      fs.writeFileSync(ledgerPath, historical);
+      assert.equal(readHypothesisLedger(ledgerPath).hypotheses[0].status, "approved");
+      assert.throws(() => resolveHypothesis({
+        ledgerPath,
+        hypothesisId: payload.hypothesis_id,
+        observedExternal: "true",
+        evidenceRef: "historical-record",
+        resolvedBy: "historical-reviewer",
+        resolvedAt: new Date("2026-12-29T00:00:00.000Z"),
+      }), /UTC boundaries/);
+      assert.equal(fs.readFileSync(ledgerPath, "utf8"), historical);
+
+      const resolutionBody = {
+        ...legacyProposal,
+        previous_sha256: approval.sha256,
+        action: "resolve",
+        payload: {
+          hypothesis_id: payload.hypothesis_id,
+          outcome: "true",
+          evidence_ref: "historical-record",
+          resolved_by: "historical-reviewer",
+        },
+      };
+      const resolution = { ...resolutionBody, sha256: sha256(canonicalJson(resolutionBody)) };
+      fs.appendFileSync(ledgerPath, canonicalJson(resolution) + "\n");
+      assert.equal(verifyHypothesisLedger(ledgerPath).valid, true);
+      assert.equal(readHypothesisLedger(ledgerPath).hypotheses[0].resolution?.outcome, "true");
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

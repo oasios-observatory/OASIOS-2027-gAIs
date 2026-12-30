@@ -1,4 +1,5 @@
 import { jaccardSimilarity, tokenizeTitle } from "./eventDeduplicator.ts";
+import { matchesHypothesisTargetWeek } from "./hypothesisTiming.ts";
 import type {
   HypothesisComparator,
   HypothesisEvidenceSource,
@@ -138,18 +139,9 @@ export function validateHypothesisCandidate(
 
   const tw = candidate.target_window;
   const startMs = tw ? Date.parse(tw.window_start) : NaN;
-  const endMs = tw ? Date.parse(tw.window_end) : NaN;
-  const deadlineMs = tw ? Date.parse(tw.deadline) : NaN;
-  if (
-    !tw ||
-    !tw.iso_week ||
-    !Number.isFinite(startMs) ||
-    !Number.isFinite(endMs) ||
-    !Number.isFinite(deadlineMs) ||
-    !(startMs < endMs && endMs <= deadlineMs)
-  ) {
+  if (!tw || !matchesHypothesisTargetWeek(tw)) {
     reasons.add("structural");
-    errors.push("Invalid target_window (require window_start < window_end <= deadline).");
+    errors.push("Target window must match the ISO week and UTC boundaries.");
   }
 
   // 2. Look-ahead check

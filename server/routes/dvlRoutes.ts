@@ -290,6 +290,9 @@ function loadSnapshot(snapshotsDir: string, isoWeek: string): WeeklySnapshotV1 {
   if (!snap) {
     throw new ClientInputError(`Snapshot ${validWeek} not found. Freeze it in D0 first.`);
   }
+  if (snap.iso_week !== validWeek) {
+    throw new ClientInputError(`Snapshot file for ${validWeek} contains a different ISO week.`);
+  }
   return snap;
 }
 
@@ -422,6 +425,18 @@ function formatOllamaEmbedError(err: unknown, model: string, installedModels: st
     return `${base} Try running "npx tsx scripts/verify-embeddings.ts --model ${model}" once to warm "${model}" in Ollama memory, then retry.`;
   }
   return base;
+}
+
+function d3WriteBody(input: unknown): Record<string, unknown> {
+  const body = (input ?? {}) as Record<string, unknown>;
+  const clockFields = [
+    "at", "now", "recorded_at", "approved_at", "reviewed_at", "rejected_at",
+    "edited_at", "resolved_at", "disputed_at",
+  ];
+  if (clockFields.some((field) => Object.hasOwn(body, field))) {
+    throw new ClientInputError("Hypothesis writes use the write clock. Remove the supplied timestamp.");
+  }
+  return body;
 }
 
 function sendError(res: express.Response, err: unknown) {
@@ -763,12 +778,10 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const targetWeek = assertIsoWeek(body.target_week, "target_week");
-      const bounds = getIsoUtcWeekBounds(targetWeek);
-      const nowMs = Date.now();
-      const targetStartMs = Date.parse(bounds.week_start);
-      const cutoffMs = Math.min(nowMs, targetStartMs - 1000);
-      const cutoffAt = assertOptionalString(body.cutoff_at, "cutoff_at", 40) ?? new Date(cutoffMs).toISOString();
-      const recordedAt = new Date(nowMs).toISOString();
+      if (Object.hasOwn(body, "recorded_at")) {
+        throw new ClientInputError("Registration uses the write clock. Remove recorded_at.");
+      }
+      const cutoffAt = assertOptionalString(body.cutoff_at, "cutoff_at", 40);
 
       const categories = Array.isArray(body.categories)
         ? body.categories.map((c) => assertNonEmptyString(c, "category", 60)).slice(0, 6)
@@ -779,7 +792,6 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         snapshots: snaps,
         targetWeek,
         cutoffAt,
-        recordedAt,
         categories,
       });
       res.json(result);
@@ -792,6 +804,9 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const targetWeek = assertIsoWeek(body.target_week, "target_week");
+      if (Object.hasOwn(body, "resolved_at")) {
+        throw new ClientInputError("Resolution uses the write clock. Remove resolved_at.");
+      }
       if (Date.now() < Date.parse(getIsoUtcWeekBounds(targetWeek).cutoff_at)) {
         throw new ClientInputError("Target date and freeze cutoff must pass before resolution.");
       }
@@ -799,7 +814,7 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
       const result = resolveWeeklyForecasts({
         ledgerPath: d1LedgerPath(),
         targetSnapshot,
-        resolvedAt: new Date().toISOString(),
+        targetWeek,
       });
       res.json(result);
     } catch (err) {
@@ -1043,7 +1058,7 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
 
   router.post("/d3/generate", (req, res) => {
     try {
-      const body = (req.body ?? {}) as Record<string, unknown>;
+      const body = d3WriteBody(req.body);
       const triggerWeek = assertIsoWeek(body.trigger_week, "trigger_week");
       const targetWeek = assertIsoWeek(body.target_week, "target_week");
       const snapshot = loadSnapshot(snapshotsDir(), triggerWeek);
@@ -1080,7 +1095,7 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
 
   router.post("/d3/edit", (req, res) => {
     try {
-      const body = (req.body ?? {}) as Record<string, unknown>;
+      const body = d3WriteBody(req.body);
       const parentId = assertId(body.parent_hypothesis_id, "parent_hypothesis_id");
       const editReason = assertNonEmptyString(body.edit_reason, "edit_reason", 500);
       const editedBy = assertNonEmptyString(body.edited_by, "edited_by", 120);
@@ -1146,7 +1161,7 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
 
   router.post("/d3/approve", (req, res) => {
     try {
-      const body = (req.body ?? {}) as Record<string, unknown>;
+      const body = d3WriteBody(req.body);
       const hypothesisId = assertId(body.hypothesis_id, "hypothesis_id");
       const approvedBy = assertNonEmptyString(body.approved_by, "approved_by", 120);
       const reason = assertOptionalString(body.reason, "reason", 500);
@@ -1165,7 +1180,7 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
 
   router.post("/d3/reject", (req, res) => {
     try {
-      const body = (req.body ?? {}) as Record<string, unknown>;
+      const body = d3WriteBody(req.body);
       const hypothesisId = assertId(body.hypothesis_id, "hypothesis_id");
       const rejectedBy = assertNonEmptyString(body.rejected_by, "rejected_by", 120);
       const reason = assertNonEmptyString(body.reason, "reason", 500);
@@ -1182,8 +1197,9 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
     }
   });
 
-  router.post("/d3/expire", (_req, res) => {
+  router.post("/d3/expire", (req, res) => {
     try {
+      d3WriteBody(req.body);
       res.json(expireOverdueHypotheses({ ledgerPath: hypothesisLedgerPath() }));
     } catch (err) {
       sendError(res, err);
@@ -1192,17 +1208,17 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
 
   router.post("/d3/resolve", (req, res) => {
     try {
-      const body = (req.body ?? {}) as Record<string, unknown>;
+      const body = d3WriteBody(req.body);
       const hypothesisId = assertId(body.hypothesis_id, "hypothesis_id");
       const ledger = readHypothesisLedger(hypothesisLedgerPath());
       const rec = ledger.hypotheses.find((h) => h.hypothesis_id === hypothesisId);
       if (!rec) throw new ClientInputError(`Hypothesis "${hypothesisId}" not found.`);
 
+      if (body.target_week !== undefined && assertIsoWeek(body.target_week, "target_week") !== rec.target_window.iso_week) {
+        throw new ClientInputError("Outcome week must match the registered hypothesis target week.");
+      }
       if (rec.evidence_source === "internal_snapshot") {
-        const week = body.target_week
-          ? assertIsoWeek(body.target_week, "target_week")
-          : rec.target_window.iso_week;
-        const targetSnapshot = loadSnapshot(snapshotsDir(), week);
+        const targetSnapshot = loadSnapshot(snapshotsDir(), rec.target_window.iso_week);
         res.json(
           resolveHypothesis({
             ledgerPath: hypothesisLedgerPath(),
@@ -1239,7 +1255,7 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
 
   router.post("/d3/dispute", (req, res) => {
     try {
-      const body = (req.body ?? {}) as Record<string, unknown>;
+      const body = d3WriteBody(req.body);
       const hypothesisId = assertId(body.hypothesis_id, "hypothesis_id");
       const disputedBy = assertNonEmptyString(body.disputed_by, "disputed_by", 120);
       const disputeReason = assertNonEmptyString(body.dispute_reason, "dispute_reason", 500);

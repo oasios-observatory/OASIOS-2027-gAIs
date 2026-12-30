@@ -12,7 +12,13 @@ function parseFlags(args: string[]): Record<string, string> {
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (!arg.startsWith("--")) continue;
-    const key = arg.slice(2);
+    const separator = arg.indexOf("=");
+    const key = arg.slice(2, separator === -1 ? undefined : separator);
+    if (Object.hasOwn(flags, key)) throw Error(`Duplicate option --${key}.`);
+    if (separator !== -1) {
+      flags[key] = arg.slice(separator + 1);
+      continue;
+    }
     const val = args[i + 1];
     if (val === undefined || val.startsWith("--")) {
       flags[key] = "true";
@@ -42,10 +48,12 @@ try {
     const snapshotsPath = flags.snapshots;
     const targetWeek = flags["target-week"];
     const cutoffAt = flags.cutoff;
-    const recordedAt = flags["recorded-at"] ?? new Date().toISOString();
+    if (Object.hasOwn(flags, "recorded-at")) {
+      throw Error("Registration uses the write clock. Remove --recorded-at.");
+    }
     if (!ledgerPath || !snapshotsPath || !targetWeek || !cutoffAt) {
       throw new Error(
-        "Usage: dvl-forecast register --ledger FILE --snapshots FILE --target-week YYYY-Www --cutoff ISO [--recorded-at ISO] [--categories a,b] [--models m1,m2]"
+        "Usage: dvl-forecast register --ledger FILE --snapshots FILE --target-week YYYY-Www --cutoff ISO [--categories a,b] [--models m1,m2]"
       );
     }
     const categories = flags.categories
@@ -59,7 +67,6 @@ try {
       snapshots: loadSnapshots(snapshotsPath),
       targetWeek,
       cutoffAt,
-      recordedAt,
       categories,
       models,
     });
@@ -67,10 +74,12 @@ try {
   } else if (command === "resolve") {
     const ledgerPath = flags.ledger;
     const snapshotPath = flags.snapshot;
-    const resolvedAt = flags["resolved-at"] ?? new Date().toISOString();
+    if (Object.hasOwn(flags, "resolved-at")) {
+      throw Error("Resolution uses the write clock. Remove --resolved-at.");
+    }
     if (!ledgerPath || !snapshotPath) {
       throw new Error(
-        "Usage: dvl-forecast resolve --ledger FILE --snapshot FILE [--resolved-at ISO]"
+        "Usage: dvl-forecast resolve --ledger FILE --snapshot FILE [--target-week YYYY-Www]"
       );
     }
     const snapshots = loadSnapshots(snapshotPath);
@@ -80,7 +89,7 @@ try {
     const result = resolveWeeklyForecasts({
       ledgerPath,
       targetSnapshot: snapshots[0],
-      resolvedAt,
+      targetWeek: flags["target-week"],
     });
     console.log(JSON.stringify(result, null, 2));
   } else if (command === "score") {

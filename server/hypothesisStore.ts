@@ -1,3 +1,4 @@
+import { matchesHypothesisTargetWeek } from "./hypothesisTiming.ts";
 import {
   closeSync,
   fsyncSync,
@@ -373,40 +374,107 @@ function withLedgerLock<T>(
   }
 }
 
-export function appendHypothesisEvent(
+type HypothesisWrite = Pick<HypothesisLedgerEntry, "action" | "payload">;
+type PrepareHypothesisWrite = (state: ReadonlyMap<string, HypothesisRecord>, recordedAt: string) => HypothesisWrite;
+
+function writeHypothesisEvents(
   ledgerPath: string,
-  action: HypothesisAction,
-  payload: Record<string, unknown> & { hypothesis_id: string },
-  now = new Date()
-): HypothesisLedgerEntry {
+  prepareWrites: PrepareHypothesisWrite[],
+  now?: Date
+): HypothesisLedgerEntry[] {
   return withLedgerLock(ledgerPath, ({ target, exists, text }) => {
-    const state = replayLedger(text);
-    const recordedAt = assertIsoInstant(now.toISOString(), "recorded_at");
+    let state = replayLedger(text);
+    const recordedAt = assertIsoInstant((now ?? new Date()).toISOString(), "recorded_at");
     if (state.latest && recordedAt < state.latest) {
       throw new Error("Hypothesis ledger timestamp moved backwards.");
     }
-    const body = {
-      schema_version: HYPOTHESIS_SCHEMA_VERSION,
-      action,
-      recorded_at: recordedAt,
-      previous_sha256: state.head,
-      payload,
-    };
-    const entry: HypothesisLedgerEntry = {
-      ...body,
-      sha256: fingerprint(body),
-    };
-    // Validate state transition prior to writing
-    replayLedger(text + canonicalJson(entry) + "\n");
+    const entries: HypothesisLedgerEntry[] = [];
+    let appended = "";
+    for (const prepareWrite of prepareWrites) {
+      const { action, payload } = prepareWrite(state.hypotheses, recordedAt);
+      // Replay uses the original record semantics. Apply current requirements to new writes.
+      const rec = state.hypotheses.get(payload.hypothesis_id);
+      if (action === "propose" || action === "auto_reject" || action === "edit") {
+        const candidate = buildRecordFromPayload(payload, "candidate", recordedAt);
+        if (!matchesHypothesisTargetWeek(candidate.target_window)) {
+          throw new Error("Target window must match the ISO week and UTC boundaries.");
+        }
+        if (recordedAt >= candidate.target_window.window_start) {
+          throw new Error("Hypothesis write must precede the target window_start.");
+        }
+      }
+      if (rec && action === "approve") {
+        if (!matchesHypothesisTargetWeek(rec.target_window)) {
+          throw new Error("Target window must match the ISO week and UTC boundaries.");
+        }
+        if (recordedAt >= rec.target_window.window_start) {
+          throw new Error(`Cannot approve hypothesis "${rec.hypothesis_id}" at or after window_start (${rec.target_window.window_start}).`);
+        }
+        payload.reviewed_at = recordedAt;
+      }
+      if (rec && action === "resolve") {
+        if (!matchesHypothesisTargetWeek(rec.target_window)) {
+          throw new Error("Target window must match the ISO week and UTC boundaries.");
+        }
+        if (rec.reviewed_at === null || rec.reviewed_at >= rec.target_window.window_start) {
+          throw new Error(`Hypothesis "${rec.hypothesis_id}" lacks pre-window approval.`);
+        }
+        const earliest = rec.evidence_source === "internal_snapshot"
+          ? rec.target_window.deadline
+          : rec.target_window.window_end;
+        if (recordedAt < earliest) {
+          throw new Error(`Cannot resolve hypothesis "${rec.hypothesis_id}" before ${earliest}.`);
+        }
+        payload.resolved_at = recordedAt;
+      }
+      const body = {
+        schema_version: HYPOTHESIS_SCHEMA_VERSION,
+        action,
+        recorded_at: recordedAt,
+        previous_sha256: state.head,
+        payload,
+      };
+      const entry: HypothesisLedgerEntry = { ...body, sha256: fingerprint(body) };
+      entries.push(entry);
+      appended += canonicalJson(entry) + "\n";
+      state = replayLedger(text + appended);
+    }
     const fd = openSync(target, exists ? "a" : "ax", 0o600);
     try {
-      writeFileSync(fd, canonicalJson(entry) + "\n");
+      writeFileSync(fd, appended);
       fsyncSync(fd);
     } finally {
       closeSync(fd);
     }
-    return entry;
+    return entries;
   });
+}
+
+export function appendHypothesisEvent(
+  ledgerPath: string,
+  action: HypothesisAction,
+  payload: HypothesisLedgerEntry["payload"],
+  now?: Date,
+  evidenceAvailableAt?: string
+): HypothesisLedgerEntry {
+  return writeHypothesisEvents(ledgerPath, [(_state, recordedAt) => {
+    if (evidenceAvailableAt !== undefined && recordedAt < assertIsoInstant(evidenceAvailableAt, "frozen_at")) {
+      throw new Error("Hypothesis write clock precedes the evidence freeze.");
+    }
+    return { action, payload: { ...payload } };
+  }], now)[0];
+}
+
+export function appendHypothesisProposals(
+  ledgerPath: string,
+  proposals: Array<(hypotheses: HypothesisRecord[], recordedAt: string) => HypothesisWrite>,
+  now?: Date
+): HypothesisLedgerEntry[] {
+  return writeHypothesisEvents(
+    ledgerPath,
+    proposals.map((prepare) => (state, recordedAt) => prepare([...state.values()], recordedAt)),
+    now
+  );
 }
 
 export function readHypothesisLedger(ledgerPath: string): {

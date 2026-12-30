@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import {
   appendForecastEvent,
   appendForecastEventV2,
+  appendForecastEventsV2,
   listDueForecasts,
   readMixedForecastRegistry,
   verifyForecastRegistry,
@@ -30,7 +31,7 @@ import {
   resolveWeeklyForecasts,
   scoreWeeklyForecasts,
 } from "../dvlForecastRunner.ts";
-import { getIsoUtcWeekBounds, type WeeklySnapshotV1 } from "../weeklySnapshot.ts";
+import { getIsoUtcWeekBounds, recomputeWeeklySnapshotSha256, type WeeklySnapshotV1 } from "../weeklySnapshot.ts";
 
 function sha256(seed: string): string {
   return crypto.createHash("sha256").update(seed).digest("hex");
@@ -65,7 +66,7 @@ function makeSnapshot(input: {
     });
   }
 
-  return {
+  const snapshot: WeeklySnapshotV1 = {
     schema_version: "dvl-weekly-snapshot-v1",
     iso_week: bounds.iso_week,
     week_start: bounds.week_start,
@@ -91,8 +92,10 @@ function makeSnapshot(input: {
     by_source_status: { ok: input.completeness === "incomplete" ? 11 : 12, error: input.completeness === "incomplete" ? 1 : 0, skipped: 0 },
     included_signal_ids: clusters.map((c) => c.representative_signal_id),
     clusters,
-    snapshot_sha256: sha256(`snap-${input.isoWeek}-${input.eligibleEventCount}`),
+    snapshot_sha256: "",
   };
+  snapshot.snapshot_sha256 = recomputeWeeklySnapshotSha256(snapshot);
+  return snapshot;
 }
 
 function makeTempLedger(): { dir: string; ledgerPath: string } {
@@ -125,11 +128,135 @@ describe("Sprint 3 — DVL Milestone D1 (Numerical Forecasts)", () => {
       assert.ok(registered.registered_count > 0);
       const target = makeSnapshot({ isoWeek: "2026-W52", eligibleEventCount: 10, byCategory: {} });
       target.rules_version = "dvl-week-rules-v2";
+      target.snapshot_sha256 = recomputeWeeklySnapshotSha256(target);
       assert.throws(() => resolveWeeklyForecasts({ ledgerPath, targetSnapshot: target,
         resolvedAt: "2026-12-28T23:59:59.999Z" }), /available at resolution/);
       const result = resolveWeeklyForecasts({ ledgerPath, targetSnapshot: target, resolvedAt: "2026-12-29T01:00:00.000Z" });
       assert.ok(result.entries.length > 0);
       assert.ok(result.entries.every((entry) => entry.status === "insufficient_data" && entry.observed_value === null));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("binds weekly registration and resolution to exact UTC cutoff boundaries", () => {
+    const { dir, ledgerPath } = makeTempLedger();
+    try {
+      const training = makeSnapshot({ isoWeek: "2026-W50", eligibleEventCount: 9, byCategory: {} });
+      const lateTraining = makeSnapshot({
+        isoWeek: "2026-W49", eligibleEventCount: 99, byCategory: {},
+        frozenAt: "2026-12-20T23:59:59.999Z",
+      });
+      const target = makeSnapshot({ isoWeek: "2026-W52", eligibleEventCount: 10, byCategory: {} });
+      const registration = {
+        ledgerPath,
+        snapshots: [training, lateTraining],
+        targetWeek: target.iso_week,
+        cutoffAt: "2026-12-20T23:59:59.998Z",
+        models: ["last_value" as const],
+      };
+      for (const recordedAt of [target.week_start, "2026-12-21T00:00:00.001Z"]) {
+        assert.throws(() => registerWeeklyForecasts({ ...registration, recordedAt }),
+          /must precede target week_start/);
+        assert.equal(fs.existsSync(ledgerPath), false);
+      }
+      const registered = registerWeeklyForecasts({
+        ...registration, recordedAt: "2026-12-20T23:59:59.999Z",
+      });
+      assert.deepEqual(registered.training_weeks, [training.iso_week]);
+      const original = fs.readFileSync(ledgerPath);
+      const previous = readMixedForecastRegistry(ledgerPath).forecasts[0];
+      const replayedPayload = { ...previous.identity, ...previous.latest };
+      assert.throws(() => appendForecastEventsV2(ledgerPath, "register",
+        [{ ...replayedPayload, id: "new-forecast" }, replayedPayload],
+        () => new Date("2026-12-20T23:59:59.999Z")), /already registered/);
+      const resolution = { ledgerPath, targetWeek: target.iso_week, targetSnapshot: target };
+      assert.throws(() => resolveWeeklyForecasts({ ...resolution, resolvedAt: "2026-12-28T23:59:59.999Z" }),
+        /available at resolution/);
+      assert.throws(() => resolveWeeklyForecasts({ ...resolution, targetSnapshot: training, resolvedAt: target.cutoff_at }),
+        /ISO week and UTC boundaries/);
+      const wrongBounds = { ...target, week_end: "2026-12-27T23:59:59.998Z" };
+      wrongBounds.snapshot_sha256 = recomputeWeeklySnapshotSha256(wrongBounds);
+      assert.throws(() => resolveWeeklyForecasts({ ...resolution, targetSnapshot: wrongBounds, resolvedAt: target.cutoff_at }),
+        /ISO week and UTC boundaries/);
+      assert.throws(() => resolveWeeklyForecasts({
+        ...resolution, targetSnapshot: { ...target, eligible_event_count: 99 }, resolvedAt: target.cutoff_at,
+      }), /hash mismatch/);
+      const { completeness: _omitted, ...missingCompleteness } = target;
+      void _omitted;
+      const malformed = missingCompleteness as WeeklySnapshotV1;
+      malformed.snapshot_sha256 = recomputeWeeklySnapshotSha256(malformed);
+      assert.throws(() => resolveWeeklyForecasts({
+        ...resolution, targetSnapshot: malformed, resolvedAt: target.cutoff_at,
+      }), /completeness is invalid/);
+      assert.deepEqual(fs.readFileSync(ledgerPath), original);
+      const resolved = resolveWeeklyForecasts({ ...resolution, resolvedAt: target.cutoff_at });
+      assert.equal(resolved.entries[0].observed_value, 10);
+      assert.equal(resolveWeeklyForecasts({ ...resolution, resolvedAt: "2026-12-29T00:00:00.001Z" }).resolved_count, 0);
+      assert.equal(verifyForecastRegistry(ledgerPath).entries, 2);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects CLI clock overrides and enforces the explicit target week", async (t) => {
+    const { dir, ledgerPath } = makeTempLedger();
+    const originalArgv = process.argv;
+    const originalExitCode = process.exitCode;
+    const log = t.mock.method(console, "error", (..._args: unknown[]) => {});
+    try {
+      for (const [command, flag, at] of [
+        ["register", "--recorded-at", "2026-12-20T23:59:59.999Z"],
+        ["resolve", "--resolved-at", "2099-12-29T00:00:00.000Z"],
+      ]) {
+        for (const args of [[flag, at], [`${flag}=${at}`]]) {
+          process.exitCode = originalExitCode;
+          process.argv = [process.execPath, "dvl-forecast.ts", command, "--ledger", ledgerPath, ...args];
+          await import(new URL(`../../scripts/dvl-forecast.ts?case=${command}-${args.length}`, import.meta.url).href);
+          assert.equal(process.exitCode, 1);
+          assert.match(String(log.mock.calls.at(-1)?.arguments[0]), /uses the write clock/);
+          assert.equal(fs.existsSync(ledgerPath), false);
+        }
+      }
+      const snapshotPath = path.join(dir, "outcome.json");
+      const target = makeSnapshot({ isoWeek: "2026-W01", eligibleEventCount: 10, byCategory: {} });
+      fs.writeFileSync(snapshotPath, JSON.stringify(target));
+      for (const [name, args, message] of [
+        ["wrong-week", ["--target-week=2026-W02"], /ISO week and UTC boundaries/],
+        ["duplicate-week", ["--target-week=2026-W01", "--target-week", "2026-W02"], /Duplicate option --target-week/],
+      ] as const) {
+        process.exitCode = originalExitCode;
+        process.argv = [
+          process.execPath, "dvl-forecast.ts", "resolve", "--ledger", ledgerPath, "--snapshot", snapshotPath, ...args,
+        ];
+        await import(new URL(`../../scripts/dvl-forecast.ts?case=${name}`, import.meta.url).href);
+        assert.equal(process.exitCode, 1);
+        assert.match(String(log.mock.calls.at(-1)?.arguments[0]), message);
+        assert.equal(fs.existsSync(ledgerPath), false);
+      }
+    } finally {
+      process.argv = originalArgv;
+      process.exitCode = originalExitCode;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rechecks the live registration deadline after planning and before any append", (t) => {
+    const { dir, ledgerPath } = makeTempLedger();
+    const training = makeSnapshot({ isoWeek: "2026-W50", eligibleEventCount: 9, byCategory: {} });
+    t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-20T23:59:59.999Z") });
+    try {
+      assert.throws(() => registerWeeklyForecasts({
+        ledgerPath,
+        snapshots: [training],
+        targetWeek: "2026-W52",
+        get categories() {
+          t.mock.timers.setTime(Date.parse("2026-12-21T00:00:00.000Z"));
+          return [];
+        },
+        models: ["last_value"],
+      }), /must precede target week_start/);
+      assert.equal(fs.existsSync(ledgerPath), false);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
