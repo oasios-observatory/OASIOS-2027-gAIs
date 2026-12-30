@@ -1,3 +1,5 @@
+import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
+import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -86,6 +88,7 @@ export function StudySynthesisPanel({
   const [countPerMethod, setCountPerMethod] = useState("5");
   const [baseSeed, setBaseSeed] = useState("1000");
   const [running, setRunning] = useState(false);
+  const elapsedSec = useElapsedTimer(running);
   const [progressMsg, setProgressMsg] = useState<string | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
   const [runSummary, setRunSummary] = useState<string | null>(null);
@@ -495,7 +498,7 @@ export function StudySynthesisPanel({
             >
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
               {running
-                ? "Running Matched Study…"
+                ? `Running Matched Study (${formatElapsedSeconds(elapsedSec)})…`
                 : `Run ${seedPlan.length} Matched Batch${seedPlan.length === 1 ? "" : "es"}`}
             </button>
           </div>

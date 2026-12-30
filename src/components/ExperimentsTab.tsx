@@ -1,3 +1,5 @@
+import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
+import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
 import {portablePackage} from "../utils/packageEncoding";
 import { experimentManifest } from "../utils/researchIntegrity";
 import {
@@ -286,6 +288,10 @@ export function ExperimentsTab({
   >({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const creatingElapsedSec = useElapsedTimer(creating);
+  const rowBusyElapsedSec = useElapsedTimer(Boolean(busyId), busyId);
+  const creatingElapsedSec = useElapsedTimer(creating);
+  const rowBusyElapsedSec = useElapsedTimer(Boolean(busyId), busyId);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [feedbackLinks, setFeedbackLinks] = useState<
     Array<{ label: string; experimentId: string }>
@@ -1447,7 +1453,7 @@ export function ExperimentsTab({
             className="inline-flex items-center gap-2 rounded-md bg-teal-700 px-4 py-2 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" />
-            {creating ? "Running Pipeline..." : "Create & Run Experiment"}
+            {creating ? `Running Pipeline (${formatElapsedSeconds(creatingElapsedSec)})…` : "Create & Run Experiment"}
           </button>
         </div>
 
@@ -1910,7 +1916,11 @@ export function ExperimentsTab({
                               }
                             >
                               <RotateCcw className="h-3 w-3" />
-                              {lowSampleOnly ? "Run larger batch" : "Re-sample"}
+                              {busyId === exp.id
+                                ? `${lowSampleOnly ? "Running" : "Re-sampling"} (${formatElapsedSeconds(rowBusyElapsedSec)})…`
+                                : lowSampleOnly
+                                  ? "Run larger batch"
+                                  : "Re-sample"}
                             </button>
                           );
                         })()}
@@ -1937,7 +1947,7 @@ export function ExperimentsTab({
                           className="rounded border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 whitespace-nowrap"
                           title="Generate 2 more scenarios in this experiment"
                         >
-                          +2 Runs
+                          {busyId === exp.id ? `Running (${formatElapsedSeconds(rowBusyElapsedSec)})…` : "+2 Runs"}
                         </button>
                         <button
                           type="button"
@@ -2127,7 +2137,11 @@ export function ExperimentsTab({
                           }
                         >
                           <RotateCcw className="h-3 w-3" />
-                          {lowSampleOnly ? "Run larger batch" : "Re-sample"}
+                          {busyId === exp.id
+                            ? `${lowSampleOnly ? "Running" : "Re-sampling"} (${formatElapsedSeconds(rowBusyElapsedSec)})…`
+                            : lowSampleOnly
+                              ? "Run larger batch"
+                              : "Re-sample"}
                         </button>
                       );
                     })()}
@@ -2137,7 +2151,7 @@ export function ExperimentsTab({
                       onClick={() => handleRunMore(exp)}
                       className="rounded border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                     >
-                      +2 Runs
+                      {busyId === exp.id ? `Running (${formatElapsedSeconds(rowBusyElapsedSec)})…` : "+2 Runs"}
                     </button>
                     <button
                       type="button"

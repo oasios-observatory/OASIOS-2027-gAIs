@@ -1,3 +1,5 @@
+import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
+import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -206,6 +208,7 @@ export function DailySignalBriefPanel({
     return items[0]?.id ?? null;
   });
   const [generating, setGenerating] = useState(false);
+  const elapsedSec = useElapsedTimer(generating);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [showSources, setShowSources] = useState(false);
@@ -371,7 +374,7 @@ export function DailySignalBriefPanel({
             className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50"
           >
             <Sparkles className={`h-3.5 w-3.5 ${generating ? "animate-pulse" : ""}`} />
-            {generating ? "Generating..." : "Generate Daily Brief"}
+            {generating ? `Generating (${formatElapsedSeconds(elapsedSec)})…` : "Generate Daily Brief"}
           </button>
 
           {activeBrief && (

@@ -1,3 +1,5 @@
+import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
+import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
 import {saveArtifact,readArtifact} from "../utils/artifacts";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { User } from "firebase/auth";
@@ -389,6 +391,8 @@ export function MultiAsiTab({
   const [sourceSearch, setSourceSearch] = useState("");
 
   const [running, setRunning] = useState(false);
+  const elapsedSec = useElapsedTimer(running);
+  const elapsedSec = useElapsedTimer(running);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [latestComposition, setLatestComposition] = useState<MultiAsiComposition | null>(()=>readArtifact<MultiAsiComposition>("topology")?.data??null);
@@ -1192,7 +1196,7 @@ export function MultiAsiTab({
             className="inline-flex items-center gap-2 rounded-md bg-violet-600 px-4 py-2 text-xs font-medium text-white hover:bg-violet-700 disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" />
-            {running ? "Synthesizing Ecosystem..." : "Synthesize & Validate Multi-ASI Scenario"}
+            {running ? `Synthesizing Ecosystem (${formatElapsedSeconds(elapsedSec)})…` : "Synthesize & Validate Multi-ASI Scenario"}
           </button>
         </div>
 

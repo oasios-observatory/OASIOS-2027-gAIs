@@ -1,3 +1,5 @@
+import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
+import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
 import {Panel} from "./Panel";
 import {saveArtifact,readArtifact} from "../utils/artifacts";
 import {getParameterLabel} from "../utils/parameterLabels";
@@ -333,6 +335,8 @@ export function ControlledScenarioTab({
 
   // Execution / results state
   const [running, setRunning] = useState(false);
+  const elapsedSec = useElapsedTimer(running);
+  const elapsedSec = useElapsedTimer(running);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [lastSingle, setLastSingle] = useState<ControlledGenerateResponse | null>(()=>readArtifact<ControlledGenerateResponse>("controlled")?.data??null);
@@ -976,7 +980,7 @@ export function ControlledScenarioTab({
                         className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50 whitespace-nowrap shrink-0"
                       >
                         <Play className="h-3 w-3" />
-                        Generate Locked
+                        {running ? `Generating (${formatElapsedSeconds(elapsedSec)})…` : "Generate Locked"}
                       </button>
                       <button
                         type="button"
@@ -1101,7 +1105,7 @@ export function ControlledScenarioTab({
                 ) : (
                   <Play className="h-3.5 w-3.5" />
                 )}
-                {running ? "Generating..." : "Generate Controlled Scenario"}
+                {running ? `Generating (${formatElapsedSeconds(elapsedSec)})…` : "Generate Controlled Scenario"}
               </button>
             </div>
 
@@ -1502,7 +1506,7 @@ export function ControlledScenarioTab({
               ) : (
                 <ArrowRight className="h-3.5 w-3.5" />
               )}
-              {running ? "Running Sweep..." : `Run ${sweepSteps}-Step Sweep`}
+              {running ? `Running Sweep (${formatElapsedSeconds(elapsedSec)})…` : `Run ${sweepSteps}-Step Sweep`}
             </button>
           </div>
         </section>

@@ -12,6 +12,8 @@ import {
   TrendingUp,
   Waypoints,
 } from "lucide-react";
+import { useElapsedTimer, formatElapsedSeconds } from "../hooks/useElapsedTimer";
+import { useElapsedTimer, formatElapsedSeconds } from "../hooks/useElapsedTimer";
 import { go, routeHref } from "../utils/workflow";
 import {
   EmbeddingMarginChart,
@@ -127,18 +129,11 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
   const [status, setStatus] = useState<DvlStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const [busyElapsedSec, setBusyElapsedSec] = useState(0);
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
-
-  useEffect(() => {
-    if (busy !== "d2-smoke" && busy !== "d2-propose") {
-      setBusyElapsedSec(0);
-      return;
-    }
-    setBusyElapsedSec(0);
-    const id = window.setInterval(() => setBusyElapsedSec((s) => s + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [busy]);
+  const busyElapsedSec = useElapsedTimer(
+    busy === "d2-smoke" || busy === "d2-propose" || busy === "d3-gen" || busy === "d5-gen",
+    busy
+  );
 
   // Per-tab data
   const [snapshots, setSnapshots] = useState<SnapshotSummary[]>([]);
@@ -711,7 +706,7 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
                   }
                   className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
-                  {busy === "d2-smoke" ? `Checking (${busyElapsedSec}s)…` : "Check Embeddings"}
+                  {busy === "d2-smoke" ? `Checking (${formatElapsedSeconds(busyElapsedSec)})…` : "Check Embeddings"}
                 </button>
                 <input
                   aria-label="Topic proposal ISO week"
@@ -733,7 +728,7 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
                   }
                   className="rounded-md bg-[#102a43] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1a3c5e] disabled:opacity-50"
                 >
-                  {busy === "d2-propose" ? `Proposing (${busyElapsedSec}s)…` : "Propose Topics"}
+                  {busy === "d2-propose" ? `Proposing (${formatElapsedSeconds(busyElapsedSec)})…` : "Propose Topics"}
                 </button>
               </div>
             </div>
@@ -759,7 +754,7 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
               <div className="text-[11px] text-slate-500 font-mono tabular-nums">
                 Batched embedding requests (deduplicated, keep_alive 10m, 120s/batch smoke · 180s/batch propose)
                 {(busy === "d2-smoke" || busy === "d2-propose") &&
-                  ` · running ${busyElapsedSec}s (first run may spend 15–40s loading ${d2Model})`}
+                  ` · running ${formatElapsedSeconds(busyElapsedSec)} (first run may spend 15–40s loading ${d2Model})`}
               </div>
             </div>
 
@@ -886,7 +881,7 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
                   }
                   className="rounded-md bg-[#102a43] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1a3c5e] disabled:opacity-50"
                 >
-                  Generate
+                  {busy === "d3-gen" ? `Generating (${formatElapsedSeconds(busyElapsedSec)})…` : "Generate"}
                 </button>
                 <button
                   type="button"
@@ -1265,7 +1260,7 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
                 }
                 className="rounded-md bg-[#102a43] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1a3c5e] disabled:opacity-50"
               >
-                Generate 4 Variants
+                {busy === "d5-gen" ? `Generating (${formatElapsedSeconds(busyElapsedSec)})…` : "Generate 4 Variants"}
               </button>
             </div>
 

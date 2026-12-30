@@ -1,3 +1,5 @@
+import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
+import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
 import { methods } from "../utils/trajectoryComparison";
 import { routeHref } from "../utils/workflow";
 import { TracePanel } from "./EvidenceReview";
@@ -102,6 +104,8 @@ export function ScenariosTab({
   const [entityRepairBusy, setEntityRepairBusy] = useState(false);
   const [entityRepairMessage, setEntityRepairMessage] = useState<string | null>(null);
   const [branchingKey, setBranchingKey] = useState<string | null>(null);
+  const branchElapsedSec = useElapsedTimer(Boolean(branchingKey), branchingKey);
+  const branchElapsedSec = useElapsedTimer(Boolean(branchingKey), branchingKey);
   const [branchError, setBranchError] = useState<string | null>(null);
   const [trajectoryFallback, setTrajectoryFallback] = useState<{
     scenarioId: string;
@@ -1134,7 +1138,7 @@ export function ScenariosTab({
                                       title="Clone parameters, apply shock deltas, and generate a linked counterfactual scenario"
                                     >
                                       <GitBranch className="h-3 w-3" />
-                                      {isBusy ? "Branching..." : "Branch Counterfactual"}
+                                      {isBusy ? `Branching (${formatElapsedSeconds(branchElapsedSec)})…` : "Branch Counterfactual"}
                                     </button>
                                   </div>
                                 </div>
@@ -1163,7 +1167,7 @@ export function ScenariosTab({
                                     className="inline-flex items-center gap-1 rounded border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-100 disabled:opacity-50 whitespace-nowrap shrink-0"
                                   >
                                     <GitBranch className="h-3 w-3" />
-                                    {isBusy ? "Branching..." : "Branch"}
+                                    {isBusy ? `Branching (${formatElapsedSeconds(branchElapsedSec)})…` : "Branch"}
                                   </button>
                                 </li>
                               );

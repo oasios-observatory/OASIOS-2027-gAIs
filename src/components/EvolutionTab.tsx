@@ -1,3 +1,5 @@
+import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
+import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
 import {getParameterLabel} from "../utils/parameterLabels";
 import { useMemo, useState, type FormEvent } from "react";
 import type { User } from "firebase/auth";
@@ -270,6 +272,7 @@ export function EvolutionTab({
   const [ollamaTemperature, setOllamaTemperature] = useState(0.85);
 
   const [running, setRunning] = useState(false);
+  const elapsedSec = useElapsedTimer(running);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [latestRun, setLatestRun] = useState<EvolutionRunResult | null>(null);
@@ -797,7 +800,7 @@ export function EvolutionTab({
                 className="inline-flex items-center gap-2 rounded-md bg-amber-600 px-4 py-2 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-50 whitespace-nowrap shrink-0"
               >
                 <Play className="h-3.5 w-3.5" />
-                {running ? "Evolving Scenarios..." : "Run Evolution Pipeline"}
+                {running ? `Evolving Scenarios (${formatElapsedSeconds(elapsedSec)})…` : "Run Evolution Pipeline"}
               </button>
             </div>
 
