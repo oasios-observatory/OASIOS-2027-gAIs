@@ -6,18 +6,18 @@ The existing 30-input Morris screening, independent baselines and saved sweeps r
 
 ## Reproduce the reference study
 
-Use the matching runtime for exact verification. On Linux x64, Node 22.22.2 reproduces the original reference. Node 24.12.0 reproduces the separate test fixture below. The input and design manifests match. Across these runtimes, 118 numerical fields differ by at most 4.45 × 10⁻¹⁶. The report hashes differ. Keep the runtime version with exported studies. The verifier requires an exact match.
+Use the matching Linux x64 runtime and RC.1 reference for exact verification. CI runs the main suite on the pinned Node 24.12.0 and replays the original RC.1 report on Node 22.22.2. The historical v0.9.0 files retain their earlier source fingerprints. The input and design manifests match. Across these runtimes, 118 numerical fields differ by at most 4.45 × 10⁻¹⁶. The report hashes differ. Keep the runtime version with exported studies. The verifier requires an exact match.
 
 ```bash
 # Node 22.22.2
-npm run robustness -- --verify reports/robustness-v0.9.0.json
+npm run robustness -- --verify reports/robustness-v1.0.0-rc.1.json
 # Node 24.12.0
-npm run robustness -- --verify server/__tests__/fixtures/robustness-v0.9.0-node24.12.0.json
+npm run robustness -- --verify server/__tests__/fixtures/robustness-v1.0.0-rc.1-node24.12.0.json
 ```
 
 To interrupt a study, select **Cancel study**. The last completed result remains available.
 
-The positional arguments are seed, base rows, coefficient range in percent and threshold. The interactive default is 512 rows. The [current reference study](../reports/robustness-v0.9.0.json) uses 2,048.
+The positional arguments are seed, base rows, coefficient range in percent and threshold. The interactive default is 512 rows. The [current reference study](../reports/robustness-v1.0.0-rc.1.json) uses 2,048.
 
 ```bash
 npm run --silent robustness -- 606 2048 25 0.65 > study.json

@@ -46,7 +46,8 @@
       "properties": {
         "panel_version": { "type": ["string", "null"] },
         "classifier_version": { "type": ["string", "null"] },
-        "dedup_version": { "type": ["string", "null"] }
+        "dedup_version": { "type": ["string", "null"] },
+        "rules_version": { "type": "string", "minLength": 1 }
       }
     },
     "comparable_iso_weeks": { "type": "array", "items": { "type": "string" } },
@@ -65,7 +66,8 @@
               "incomplete",
               "panel_version_mismatch",
               "classifier_version_mismatch",
-              "dedup_version_mismatch"
+              "dedup_version_mismatch",
+              "rules_version_mismatch"
             ]
           }
         }

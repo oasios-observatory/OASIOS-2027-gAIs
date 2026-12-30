@@ -1,3 +1,4 @@
+import { publishCopy } from "./writeSnapshot.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,6 +10,7 @@ import type { FeedSourceRecord } from "./feedConnectors.ts";
 import type { SignalRecord } from "./types.ts";
 
 export interface SourceStatusEntry {
+  started_at?: string;
   feed_id: string;
   feed_name: string;
   status: "ok" | "error" | "skipped";
@@ -33,6 +35,7 @@ export interface StaleFeedAlert {
 }
 
 export interface ScheduledDigest {
+  research_input?: ScheduledCollectionOptions["researchInput"];
   schema_version: "oasios-scheduled-digest-v1";
   run_id: string;
   started_at: string;
@@ -71,6 +74,7 @@ export interface ScheduledCollectionOptions {
   now?: Date;
   outputDir?: string;
   panel?: SourcePanelV1;
+  researchInput?: ReturnType<typeof import("./researchDataAccess.ts").readResearchInput>["descriptor"];
   panelSha256?: string;
   reviewOptions?: ReviewQueueOptions;
   syncFn?: typeof syncFeedsStateless;
@@ -165,7 +169,7 @@ export async function runScheduledCollection(
       feed_id: r.feed_id,
       feed_name: r.name,
       error: r.error ?? "Unknown sync error",
-      recorded_at: completedAt,
+      recorded_at: r.completed_at ?? completedAt,
     }));
 
   const staleFeeds = detectStaleFeeds(syncRes.updated_feeds, staleAfterHours, new Date(completedAt));
@@ -178,6 +182,7 @@ export async function runScheduledCollection(
         feed_id: feed.id,
         feed_name: feed.name,
         status: "skipped",
+        started_at: completedAt,
         fetched: 0,
         error: "Feed disabled",
         recorded_at: completedAt,
@@ -189,6 +194,7 @@ export async function runScheduledCollection(
         feed_id: feed.id,
         feed_name: feed.name,
         status: "skipped",
+        started_at: completedAt,
         fetched: 0,
         error: "No sync result recorded",
         recorded_at: completedAt,
@@ -200,7 +206,8 @@ export async function runScheduledCollection(
       status: r.status === "ok" ? "ok" : "error",
       fetched: r.fetched ?? 0,
       error: r.error ?? null,
-      recorded_at: completedAt,
+      started_at: r.started_at ?? startedAt,
+      recorded_at: r.completed_at ?? completedAt,
     };
   });
 
@@ -230,6 +237,7 @@ export async function runScheduledCollection(
     },
     new_signal_ids: newSignals.map((s) => s.id),
     ...(options.panel ? { panel_version: options.panel.panel_version } : {}),
+    ...(options.researchInput ? { research_input: options.researchInput } : {}),
     ...(options.panelSha256 ? { panel_sha256: options.panelSha256 } : {}),
     source_statuses: sourceStatuses,
   };
@@ -247,9 +255,9 @@ export async function runScheduledCollection(
   let digestPath: string | null = null;
   if (options.outputDir) {
     fs.mkdirSync(options.outputDir, { recursive: true });
-    const filename = `digest-${startedAt.replace(/[:.]/g, "-")}.json`;
+    const filename = `digest-${runId}.json`;
     digestPath = path.join(options.outputDir, filename);
-    fs.writeFileSync(digestPath, JSON.stringify(digest, null, 2) + "\n", "utf8");
+    publishCopy(digestPath, Buffer.from(JSON.stringify(digest, null, 2) + "\n"));
   }
 
   return {

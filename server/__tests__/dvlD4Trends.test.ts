@@ -109,6 +109,17 @@ function makeWeekSnapshot(options: {
 }
 
 describe("DVL Milestone D4 — Trend Measurements", () => {
+  it("excludes a prior weekly rules era from trend estimates", () => {
+    const weeks = Array.from({ length: 12 }, (_, i) => makeWeekSnapshot({ weekNumber: i + 2, count: 5 }));
+    weeks[11].snapshot.rules_version = "dvl-week-rules-v2";
+    const report = analyzeDvlTrends({ snapshots: weeks.map((week) => week.snapshot), signals: weeks.flatMap((week) => week.signals) });
+    assert.equal(report.status, "insufficient_data");
+    assert.equal(report.comparable_weeks, 1);
+    assert.equal(report.excluded_incomparable_weeks.length, 11);
+    assert.ok(report.excluded_incomparable_weeks.every((week) => week.reason === "rules_version_mismatch"));
+    assert.equal(report.reference_versions.rules_version, "dvl-week-rules-v2");
+    assert.equal(report.trend_sha256, recomputeTrendReportSha256(report));
+  });
   it("returns insufficient_data when fewer than 12 comparable weeks exist", () => {
     const weeks = Array.from({ length: 11 }, (_, i) =>
       makeWeekSnapshot({ weekNumber: i + 2, count: 5 + i })

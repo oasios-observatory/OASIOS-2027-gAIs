@@ -1,5 +1,4 @@
 import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
-import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
 import {getParameterLabel} from "../utils/parameterLabels";
 import { useMemo, useState, type FormEvent } from "react";
 import type { User } from "firebase/auth";

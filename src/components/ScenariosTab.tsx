@@ -1,5 +1,4 @@
 import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
-import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
 import { methods } from "../utils/trajectoryComparison";
 import { routeHref } from "../utils/workflow";
 import { TracePanel } from "./EvidenceReview";
@@ -104,7 +103,6 @@ export function ScenariosTab({
   const [entityRepairBusy, setEntityRepairBusy] = useState(false);
   const [entityRepairMessage, setEntityRepairMessage] = useState<string | null>(null);
   const [branchingKey, setBranchingKey] = useState<string | null>(null);
-  const branchElapsedSec = useElapsedTimer(Boolean(branchingKey), branchingKey);
   const branchElapsedSec = useElapsedTimer(Boolean(branchingKey), branchingKey);
   const [branchError, setBranchError] = useState<string | null>(null);
   const [trajectoryFallback, setTrajectoryFallback] = useState<{

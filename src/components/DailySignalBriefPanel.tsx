@@ -1,5 +1,4 @@
 import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
-import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,

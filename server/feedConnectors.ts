@@ -1,3 +1,4 @@
+import { evidenceTime } from "./evidenceTime.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import dns from "node:dns/promises";
 import http from "node:http";
@@ -1189,9 +1190,17 @@ function extractAtomLink(block: string): string | null {
 function normalizeDate(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  const dt = new Date(trimmed);
-  if (Number.isNaN(dt.getTime())) return null;
-  return dt.toISOString().slice(0, 10);
+  const iso = evidenceTime(trimmed, true);
+  if (Number.isFinite(iso)) return trimmed.length === 10 ? trimmed : new Date(iso).toISOString();
+
+  // RSS also uses RFC 822 dates. Validate the calendar before JS can roll it forward.
+  const rss = /^(?:[a-z]{3},\s+)?(\d{1,2}) ([a-z]{3}) (\d{4}) ([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)? (?:GMT|UTC|UT|[+-](?:[01]\d|2[0-3])[0-5]\d)$/i.exec(trimmed);
+  if (!rss) return null;
+  const month = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ").indexOf(rss[2].toLowerCase());
+  const day = new Date(Date.UTC(Number(rss[3]), month, Number(rss[1])));
+  if (month < 0 || day.getUTCMonth() !== month) return null;
+  const instant = Date.parse(trimmed);
+  return Number.isFinite(instant) ? new Date(instant).toISOString() : null;
 }
 
 export function parseXmlFeed(

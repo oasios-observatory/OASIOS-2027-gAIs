@@ -102,7 +102,7 @@ ${c.bold}====================================================================${c
   Detected OS   : ${osLabel} (${os.arch()})
   Workspace     : ${ROOT_DIR}
   Configured URL: http://localhost:${port}
-  Data Store    : ${path.join(ROOT_DIR, "data", "processed", "oasios_store.json")}
+  Data Store    : ${path.join(ROOT_DIR, "data", "processed", "oasios_store.sqlite")}
   Ollama Config : ${path.join(ROOT_DIR, "config", "ollama.json")} (default: ${model})
 
 ${c.cyan}1. Start the Application Locally${c.reset}

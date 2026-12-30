@@ -111,10 +111,14 @@ function parseTimestampMs(raw: string | null | undefined): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
-function resolveFeedId(signal: SignalRecord): string | null {
+export function resolveFeedId(signal: SignalRecord): string | null {
   const meta = signal.metadata as Record<string, unknown> | undefined;
-  if (meta && typeof meta.feed_id === "string" && meta.feed_id.trim()) {
-    return meta.feed_id.trim();
+  const direct = (signal as SignalRecord & { source_feed_id?: string }).source_feed_id;
+  const ids = [meta?.feed_id, direct].filter(id => id !== undefined);
+  if (ids.length) {
+    if (ids.some(id => typeof id !== "string" || !id.trim())) return null;
+    const unique = new Set(ids.map(id => String(id).trim()));
+    return unique.size === 1 ? [...unique][0] : null;
   }
   if (typeof signal.source_name === "string" && signal.source_name.trim()) {
     return signal.source_name.trim();

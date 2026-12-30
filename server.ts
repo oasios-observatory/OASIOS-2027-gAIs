@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { createApiRouter } from "./server/routes.ts";
+import { store } from "./server/store.ts";
 import { APP_REVISION, ENGINE_COMPAT_VERSION } from "./src/constants/version.ts";
 
 export function loadDotEnvFile(envPath = path.resolve(process.cwd(), ".env")): void {
@@ -493,8 +494,20 @@ export function startServer(): void {
     process.exit(1);
   });
 
+  let shuttingDown = false;
   const shutdown = () => {
-    server.close(() => process.exit(0));
+    if (shuttingDown) return;
+    shuttingDown = true;
+    server.close(async () => {
+      try {
+        await store.flush();
+        store.close();
+        process.exit(0);
+      } catch {
+        console.error("Store flush failed during shutdown. Preserve SQLite and sidecars.");
+        process.exit(1);
+      }
+    });
   };
   process.on("SIGTERM", shutdown);
   process.on("SIGINT", shutdown);

@@ -59,7 +59,7 @@ export function buildDvlMilestoneSummaries(input: {
       badgeLabel: "Interactive · API",
       liveMetric: `${panel.primaryCount} primary · ${panel.digestCount} digest/agg`,
       detail:
-        "Freeze UTC weekly snapshots (dvl-week-rules-v1) with Tuesday 00:00Z 24h grace window and strict 100% core-source completeness.",
+        "Freeze UTC weekly snapshots (dvl-week-rules-v3) with Tuesday 00:00Z 24h grace window and strict 100% core-source completeness.",
       openGate: "Run weekly sync + freeze or configure scheduler host.",
       cliCommand: "npx tsx scripts/freeze-weekly-snapshot.ts",
     },

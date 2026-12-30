@@ -27,7 +27,8 @@ export interface ExcludedWeekEntry {
     | "incomplete"
     | "panel_version_mismatch"
     | "classifier_version_mismatch"
-    | "dedup_version_mismatch";
+    | "dedup_version_mismatch"
+    | "rules_version_mismatch";
 }
 
 export interface TrendLevelSummary {
@@ -73,6 +74,7 @@ export interface DvlTrendReportV1 {
     panel_version: string | null;
     classifier_version: string | null;
     dedup_version: string | null;
+    rules_version?: string;
   };
   comparable_iso_weeks: string[];
   excluded_incomplete_weeks: string[];
@@ -172,6 +174,7 @@ export function selectComparableSnapshots(input: {
     panel_version: string | null;
     classifier_version: string | null;
     dedup_version: string | null;
+    rules_version?: string;
   };
 } {
   const sorted = [...input.snapshots].sort((a, b) => a.iso_week.localeCompare(b.iso_week));
@@ -198,6 +201,7 @@ export function selectComparableSnapshots(input: {
   const refPanel = input.panelVersion ?? latest.panel_version;
   const refClassifier = input.classifierVersion ?? latest.classifier_version;
   const refDedup = input.dedupVersion ?? latest.dedup_version;
+  const refRules = latest.rules_version;
 
   const comparable: WeeklySnapshotV1[] = [];
   const excludedIncomparable: ExcludedWeekEntry[] = [];
@@ -215,6 +219,10 @@ export function selectComparableSnapshots(input: {
       excludedIncomparable.push({ iso_week: snap.iso_week, reason: "dedup_version_mismatch" });
       continue;
     }
+    if (!refRules || snap.rules_version !== refRules) {
+      excludedIncomparable.push({ iso_week: snap.iso_week, reason: "rules_version_mismatch" });
+      continue;
+    }
     comparable.push(snap);
   }
 
@@ -226,6 +234,7 @@ export function selectComparableSnapshots(input: {
       panel_version: refPanel,
       classifier_version: refClassifier,
       dedup_version: refDedup,
+      ...(refRules && refRules !== "dvl-week-rules-v1" ? { rules_version: refRules } : {}),
     },
   };
 }

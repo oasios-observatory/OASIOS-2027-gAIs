@@ -1,30 +1,24 @@
-import fs from "node:fs";
-import path from "node:path";
+import { withSourceGovernanceOverrides } from "../server/feedConnectors.ts";
 import { runOntologySwitchoverComparison } from "../server/ontologySwitchover.ts";
-import type { SignalRecord } from "../server/types.ts";
+import { readResearchInput } from "../server/researchDataAccess.ts";
 
-function loadLocalSignals(): SignalRecord[] {
-  const candidates = [
-    path.resolve(process.cwd(), "data", "processed", "oasios_store.json"),
-    path.resolve(process.cwd(), "data", "seed", "oasios_store.json"),
-  ];
-  for (const p of candidates) {
-    if (fs.existsSync(p)) {
-      const parsed = JSON.parse(fs.readFileSync(p, "utf8")) as {
-        signals?: SignalRecord[];
-      };
-      if (Array.isArray(parsed.signals) && parsed.signals.length > 0) {
-        return parsed.signals;
-      }
-    }
+const args = process.argv.slice(2);
+const storeFlagIndex = args.indexOf("--store");
+let storePath: string | undefined;
+if (storeFlagIndex !== -1) {
+  storePath = args[storeFlagIndex + 1];
+  if (!storePath || storePath.startsWith("--")) {
+    throw new Error("--store requires a SQLite or JSON file path.");
   }
-  return [];
+  args.splice(storeFlagIndex, 2);
 }
-
-const minPassArg = process.argv[2] ? Number(process.argv[2]) : 1.0;
-const report = await runOntologySwitchoverComparison({
-  signals: loadLocalSignals(),
-  agreedMinGatePassRate: Number.isFinite(minPassArg) ? minPassArg : 1.0,
-  countPerMethod: 2,
-});
-console.log(JSON.stringify(report, null, 2));
+const minPassArg = args[0] ? Number(args[0]) : 1.0;
+const input = readResearchInput(storePath);
+const report = await withSourceGovernanceOverrides(input.governance, () =>
+  runOntologySwitchoverComparison({
+    signals: input.signals,
+    agreedMinGatePassRate: Number.isFinite(minPassArg) ? minPassArg : 1.0,
+    countPerMethod: 2,
+  })
+);
+console.log(JSON.stringify({ ...report, research_input: input.descriptor }, null, 2));

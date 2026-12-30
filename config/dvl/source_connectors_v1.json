@@ -1,0 +1,70 @@
+{
+  "openai_news": {
+    "kind": "rss_atom",
+    "url_sha256": "bea4293d5eddcb343872252dab501a1fe4ada764a587b1a658125cfe2fb143dc"
+  },
+  "deepmind_blog": {
+    "kind": "rss_atom",
+    "url_sha256": "9c92f29eb29326b99ea4da7c4b4bc957a7fe574ec861bfa64cd03db529f99c7f"
+  },
+  "nvidia_blog": {
+    "kind": "rss_atom",
+    "url_sha256": "219951b2c406ee4b71aae747a60feb70283d37d1683f22d55489407b6c63c1c6"
+  },
+  "meta_engineering": {
+    "kind": "rss_atom",
+    "url_sha256": "6a89e91ee8f889bc6c04645d38fed75bb10f9feab99d25947246a821f4e80e21"
+  },
+  "aws_ml_blog": {
+    "kind": "rss_atom",
+    "url_sha256": "50914fe5c60ced884554b26831a60f7e2c321ebae0f90fe5781f935266b02c59"
+  },
+  "huggingface_blog": {
+    "kind": "rss_atom",
+    "url_sha256": "61d3148bc0572cab03be2891aea9f44f55d5a61b12bc771c10b86c89ad4e385b"
+  },
+  "google_research": {
+    "kind": "rss_atom",
+    "url_sha256": "4e5aee58ba579e52b1c04ddec330029d97184adfbed338ff41ab7cdffb5d9f1d"
+  },
+  "microsoft_research": {
+    "kind": "rss_atom",
+    "url_sha256": "689dc3f1b092fd61f00fb0d3a02ee9f696d1dc37b3cc25a8eaf3fc267cf5bcbc"
+  },
+  "bair_blog": {
+    "kind": "rss_atom",
+    "url_sha256": "51f8274975973f60426b72f201c65cdf8a0c46cd55dd80a74f36e6cb7aa685fc"
+  },
+  "alignment_forum": {
+    "kind": "alignment_forum",
+    "url_sha256": "9f0d873e19f2c9b3acdb7260746d7133cf10c27e0f11d3fa625a1cc72f65641b"
+  },
+  "mit_tech_review": {
+    "kind": "rss_atom",
+    "url_sha256": "14307d09071fb74774a62e39ede16bc8773cac5c485813cc93d97e34236af1e7"
+  },
+  "ars_technica": {
+    "kind": "rss_atom",
+    "url_sha256": "948ab33c249431a3b67f5be3858e12a2d3a82099526bfecc7047672e6aa4f38d"
+  },
+  "import_ai": {
+    "kind": "rss_atom",
+    "url_sha256": "0f90c142536df2544cafca35ed8358370364b653bac2e8821bc840423d5adc2e"
+  },
+  "hn_ai_signals": {
+    "kind": "hackernews",
+    "url_sha256": "14d40dc9889bfc5a1779aa991866fa7aafb9dca95598150200a78de7bde2d263"
+  },
+  "arxiv_cs_ai": {
+    "kind": "arxiv",
+    "url_sha256": "5225193d22be750238e32bcba069b0218bd0df66add05bc8e8064c23b2af7df9"
+  },
+  "huggingface_papers": {
+    "kind": "huggingface",
+    "url_sha256": "df3bec820fc8d19e85b715338e63a0aae79a430c246ad49973b9dc035966b54e"
+  },
+  "github_frontier": {
+    "kind": "github",
+    "url_sha256": "8642a041c76f00bc1b050ce8a98506f68354ec881a3a41e5bafacbd35422efc2"
+  }
+}

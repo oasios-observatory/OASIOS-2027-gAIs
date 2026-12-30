@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { analyzeDvlTrends, recomputeTrendReportSha256, type DvlTrendReportV1 } from "../server/dvlTrends.ts";
 import { loadSourcePanel } from "../server/sourcePanel.ts";
-import type { SignalRecord } from "../server/types.ts";
+import { readResearchInput } from "../server/researchDataAccess.ts";
 import type { WeeklySnapshotV1 } from "../server/weeklySnapshot.ts";
 
 function parseFlag(args: string[], flag: string): string | undefined {
@@ -22,20 +22,24 @@ function loadSnapshotsFromDir(dirPath: string): WeeklySnapshotV1[] {
   );
 }
 
-function loadSignalsFromStore(storePath?: string): SignalRecord[] {
-  if (!storePath) return [];
-  const raw = JSON.parse(fs.readFileSync(path.resolve(storePath), "utf8")) as {
-    signals?: SignalRecord[];
-  };
-  return Array.isArray(raw.signals) ? raw.signals : [];
+function loadOptionalResearchInput(args: string[]) {
+  const storePath = parseFlag(args, "--store");
+  if (args.includes("--store") && (!storePath || storePath.startsWith("--"))) {
+    throw new Error("--store requires a SQLite or JSON file path.");
+  }
+  if (args.includes("--snapshots-only")) {
+    if (storePath) throw Error("Choose either --store or --snapshots-only");
+    return undefined;
+  }
+  return readResearchInput(storePath);
 }
 
 function printUsage(): void {
   console.log(
     [
       "Usage:",
-      "  dvl-trends analyze --snapshots <dir> --out <report.json> [--store <oasios_store.json>] [--panel <source_panel.json>] [--metric eligible_event_count|category:<name>] [--include-advanced]",
-      "  dvl-trends verify --report <report.json> --snapshots <dir> [--store <oasios_store.json>] [--panel <source_panel.json>] [--include-advanced]",
+      "  dvl-trends analyze --snapshots <dir> --out <report.json> [--store <store-path> | --snapshots-only] [--panel <source_panel.json>] [--metric eligible_event_count|category:<name>] [--include-advanced]",
+      "  dvl-trends verify --report <report.json> --snapshots <dir> [--store <store-path> | --snapshots-only] [--panel <source_panel.json>] [--include-advanced]",
     ].join("\n")
   );
 }
@@ -52,21 +56,20 @@ function main() {
     const outPath = parseFlag(args, "--out");
     if (!snapshotsDir || !outPath) {
       throw new Error(
-        "Usage: dvl-trends analyze --snapshots <dir> --out <report.json> [--store <oasios_store.json>] [--panel <source_panel.json>] [--metric eligible_event_count|category:<name>] [--include-advanced]"
+        "Usage: dvl-trends analyze --snapshots <dir> --out <report.json> [--store <store-path> | --snapshots-only] [--panel <source_panel.json>] [--metric eligible_event_count|category:<name>] [--include-advanced]"
       );
     }
     const metric = parseFlag(args, "--metric") ?? "eligible_event_count";
-    const storePath = parseFlag(args, "--store");
     const panelPath = parseFlag(args, "--panel");
     const includeAdvanced = args.includes("--include-advanced");
 
     const snapshots = loadSnapshotsFromDir(snapshotsDir);
-    const signals = loadSignalsFromStore(storePath);
+    const input = loadOptionalResearchInput(args);
     const panel = panelPath ? loadSourcePanel(panelPath).panel : undefined;
 
     const report = analyzeDvlTrends({
       snapshots,
-      signals,
+      signals: input?.signals ?? [],
       panel,
       metric,
       includeAdvanced,
@@ -79,6 +82,7 @@ function main() {
       JSON.stringify(
         {
           out: resolvedOut,
+          research_input: input?.descriptor ?? null,
           status: report.status,
           comparable_weeks: report.comparable_weeks,
           trend_sha256: report.trend_sha256,
@@ -95,7 +99,7 @@ function main() {
     const snapshotsDir = parseFlag(args, "--snapshots");
     if (!reportPath || !snapshotsDir) {
       throw new Error(
-        "Usage: dvl-trends verify --report <report.json> --snapshots <dir> [--store <oasios_store.json>] [--panel <source_panel.json>] [--include-advanced]"
+        "Usage: dvl-trends verify --report <report.json> --snapshots <dir> [--store <store-path> | --snapshots-only] [--panel <source_panel.json>] [--include-advanced]"
       );
     }
     const saved = JSON.parse(fs.readFileSync(path.resolve(reportPath), "utf8")) as DvlTrendReportV1;
@@ -107,13 +111,13 @@ function main() {
     }
 
     const snapshots = loadSnapshotsFromDir(snapshotsDir);
-    const signals = loadSignalsFromStore(parseFlag(args, "--store"));
+    const input = loadOptionalResearchInput(args);
     const panelPath = parseFlag(args, "--panel");
     const panel = panelPath ? loadSourcePanel(panelPath).panel : undefined;
 
     const rebuilt = analyzeDvlTrends({
       snapshots,
-      signals,
+      signals: input?.signals ?? [],
       panel,
       metric: saved.metric,
       panelVersion: saved.reference_versions.panel_version ?? undefined,
@@ -128,7 +132,11 @@ function main() {
       );
     }
 
-    console.log(JSON.stringify({ verified: true, trend_sha256: rebuilt.trend_sha256 }, null, 2));
+    console.log(JSON.stringify({
+      verified: true,
+      trend_sha256: rebuilt.trend_sha256,
+      research_input: input?.descriptor ?? null,
+    }, null, 2));
     return;
   }
 

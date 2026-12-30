@@ -23,6 +23,7 @@ import {
   runCountModel,
   runHistoricalMeanModel,
   runLastValueModel,
+  filterTrainingSnapshots,
 } from "../dvlModels.ts";
 import {
   registerWeeklyForecasts,
@@ -100,6 +101,39 @@ function makeTempLedger(): { dir: string; ledgerPath: string } {
 }
 
 describe("Sprint 3 — DVL Milestone D1 (Numerical Forecasts)", () => {
+  it("keeps one eligible rules era and refuses to score against a different one", () => {
+    const old = makeSnapshot({ isoWeek: "2026-W48", eligibleEventCount: 10, byCategory: {} });
+    const latest = makeSnapshot({ isoWeek: "2026-W49", eligibleEventCount: 11, byCategory: {} });
+    const future = makeSnapshot({ isoWeek: "2026-W51", eligibleEventCount: 12, byCategory: {} });
+    latest.rules_version = "dvl-week-rules-v2";
+    future.rules_version = "dvl-week-rules-v3";
+    assert.throws(() => filterTrainingSnapshots({ snapshots: [old], cutoffAt: "2026-02-30T00:00:00Z" }), /Invalid cutoffAt/);
+    const backfilled = makeSnapshot({ isoWeek: "2026-W50", eligibleEventCount: 10, byCategory: {},
+      frozenAt: "2026-12-15T00:00:00.001Z" });
+    const selected = filterTrainingSnapshots({
+      snapshots: [future, old, latest, backfilled], cutoffAt: "2026-12-15T00:00:00.000Z",
+    });
+    assert.deepEqual(selected.map((snapshot) => snapshot.iso_week), ["2026-W49"]);
+
+    const { dir, ledgerPath } = makeTempLedger();
+    try {
+      const registered = registerWeeklyForecasts({
+        ledgerPath, snapshots: [old], targetWeek: "2026-W52",
+        cutoffAt: "2026-12-15T00:00:00.000Z", recordedAt: "2026-12-15T01:00:00.000Z",
+        models: ["last_value"],
+      });
+      assert.ok(registered.registered_count > 0);
+      const target = makeSnapshot({ isoWeek: "2026-W52", eligibleEventCount: 10, byCategory: {} });
+      target.rules_version = "dvl-week-rules-v2";
+      assert.throws(() => resolveWeeklyForecasts({ ledgerPath, targetSnapshot: target,
+        resolvedAt: "2026-12-28T23:59:59.999Z" }), /available at resolution/);
+      const result = resolveWeeklyForecasts({ ledgerPath, targetSnapshot: target, resolvedAt: "2026-12-29T01:00:00.000Z" });
+      assert.ok(result.entries.length > 0);
+      assert.ok(result.entries.every((entry) => entry.status === "insufficient_data" && entry.observed_value === null));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
   it("D1-05.1: verifies mixed v1+v2 hash chains without altering historical v1 bytes", () => {
     const { dir, ledgerPath } = makeTempLedger();
     try {

@@ -339,6 +339,8 @@ test("GitHub Actions CI workflow covers install, lint, test, build, replay, benc
     "npm run lint",
     "npm test",
     "npm run build",
+    "npm run robustness -- --verify server/__tests__/fixtures/robustness-v1.0.0-rc.1-node24.12.0.json",
+    "npm install -g firebase-tools@15.40.0",
     "npm run robustness -- --verify reports/robustness-v1.0.0-rc.1.json",
     "npm run evaluate -- verify config/benchmarks/discovery-challenge-v1.json reports/synthetic-development-v0.9.0.json",
     "npm run test:rules",

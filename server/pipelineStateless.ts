@@ -21,6 +21,7 @@ import {
   mapWithConcurrency,
   type FeedSourceRecord,
 } from "./feedConnectors.ts";
+import { processFeedSignal } from "./feedProvenance.ts";
 import {
   MULTI_ASI_PRESETS,
   runMultiAsiPipeline,
@@ -40,7 +41,6 @@ import {
 import { generateNarrativeWithOptionalOllama } from "./scenarioEngine.ts";
 import {
   computeSignalCorpusHash,
-  processRawSignal,
   reprocessSignalRecord,
 } from "./signalEngine.ts";
 import {
@@ -641,6 +641,8 @@ export async function syncFeedsStateless(input: {
 }): Promise<{
   results: Array<{
     feed_id: string;
+    started_at?: string;
+    completed_at?: string;
     name: string;
     status: "ok" | "error";
     fetched: number;
@@ -658,11 +660,12 @@ export async function syncFeedsStateless(input: {
     input.feeds,
     DEFAULT_FEED_SYNC_CONCURRENCY,
     async (feed) => {
+      const started_at = new Date().toISOString();
       try {
         const items = await fetchFeedItems(feed, { limit, arxivQuery });
         const uniqueItemsForFeed: SignalRecord[] = [];
         for (const raw of items) {
-          const sig = processRawSignal(raw);
+          const sig = processFeedSignal(raw, feed.id);
           if (!seenHashes.has(sig.content_hash)) {
             seenHashes.add(sig.content_hash);
             fetchedSignals.push(sig);
@@ -681,6 +684,8 @@ export async function syncFeedsStateless(input: {
         return {
           result: {
             feed_id: feed.id,
+            started_at,
+            completed_at: new Date().toISOString(),
             name: feed.name,
             status: "ok" as const,
             fetched: items.length,
@@ -698,6 +703,8 @@ export async function syncFeedsStateless(input: {
         return {
           result: {
             feed_id: feed.id,
+            started_at,
+            completed_at: new Date().toISOString(),
             name: feed.name,
             status: "error" as const,
             fetched: 0,

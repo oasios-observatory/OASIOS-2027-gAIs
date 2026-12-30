@@ -1,5 +1,4 @@
 import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
-import { formatElapsedSeconds, useElapsedTimer } from "../hooks/useElapsedTimer";
 import {Panel} from "./Panel";
 import {saveArtifact,readArtifact} from "../utils/artifacts";
 import {getParameterLabel} from "../utils/parameterLabels";
@@ -335,7 +334,6 @@ export function ControlledScenarioTab({
 
   // Execution / results state
   const [running, setRunning] = useState(false);
-  const elapsedSec = useElapsedTimer(running);
   const elapsedSec = useElapsedTimer(running);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);

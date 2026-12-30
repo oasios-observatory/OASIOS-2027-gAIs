@@ -1,3 +1,7 @@
+import { selectSourceAttempts, type SourceAttempt } from "./sourceAttempts.ts";
+import { computeSourcePanelSha256, validateSourcePanel } from "./sourcePanel.ts";
+import { evidenceTime } from "./evidenceTime.ts";
+import { classifyWeeklyEvidence, ELIGIBILITY_VERSION, type EvidenceCounts } from "./dvlEvidenceEligibility.ts";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -6,18 +10,10 @@ import { clusterEvents, DEDUP_VERSION, type EventCluster } from "./eventDeduplic
 import type { SourcePanelV1 } from "./sourcePanel.ts";
 import type { SignalRecord } from "./types.ts";
 
-export const RULES_VERSION = "dvl-week-rules-v1";
+export const RULES_VERSION = "dvl-week-rules-v3";
 export const CLASSIFIER_VERSION = "rule-multilabel-v2.1";
 /** Grace window after Sunday 23:59:59.999Z close (24h = Tuesday 00:00:00.000Z). */
 export const FREEZE_GRACE_HOURS = 24;
-
-export interface SourceAttemptSummary {
-  feed_id: string;
-  status: "ok" | "error" | "skipped";
-  attempts: number;
-  error?: string | null;
-  recorded_at: string;
-}
 
 export interface IsoUtcWeekBounds {
   iso_week: string;
@@ -38,6 +34,8 @@ export interface WeeklySnapshotV1 {
   classifier_version: string;
   dedup_version: string;
   rules_version: string;
+  source_attempt_hashes?: string[];
+  eligibility?: { version: string; counts: EvidenceCounts; governance_sha256?: string };
   completeness: "complete" | "incomplete";
   core_sources_total: number;
   core_sources_succeeded: number;
@@ -80,6 +78,9 @@ export function getIsoUtcWeekBounds(isoWeek: string): IsoUtcWeekBounds {
   const jan4Day = jan4.getUTCDay() || 7; // 1=Mon .. 7=Sun
   const week1MondayMs = jan4.getTime() - (jan4Day - 1) * 86_400_000;
   const startMs = week1MondayMs + (week - 1) * 7 * 86_400_000;
+  if (new Date(startMs + 3 * 86_400_000).getUTCFullYear() !== year) {
+    throw Error("ISO week does not exist in the requested year");
+  }
   const endMs = startMs + 7 * 86_400_000 - 1;
   // Freeze runs Tuesday 00:00:00.000Z (FREEZE_GRACE_HOURS = 24h after week close Sun 23:59:59.999Z).
   const cutoffMs = startMs + 7 * 86_400_000 + FREEZE_GRACE_HOURS * 3_600_000;
@@ -92,14 +93,6 @@ export function getIsoUtcWeekBounds(isoWeek: string): IsoUtcWeekBounds {
   };
 }
 
-function isExcludedSeedOrGenerated(signal: SignalRecord): boolean {
-  if (signal.data_origin === "illustrative_seed") return true;
-  const meta = signal.metadata as Record<string, unknown> | undefined;
-  if (meta?.oasios_generated === true) return true;
-  if (meta?.origin === "oasios_generated") return true;
-  return false;
-}
-
 export function recomputeWeeklySnapshotSha256(snapshot: WeeklySnapshotV1): string {
   const { snapshot_sha256: _ignored, ...body } = snapshot;
   void _ignored;
@@ -109,40 +102,29 @@ export function recomputeWeeklySnapshotSha256(snapshot: WeeklySnapshotV1): strin
 export function freezeWeeklySnapshot(input: {
   isoWeek: string;
   signals: SignalRecord[];
-  sourceAttempts: SourceAttemptSummary[];
+  sourceAttempts: SourceAttempt[];
   panel: SourcePanelV1;
   panelSha256: string;
   frozenAt: string;
   classifierVersion?: string;
+  governanceSha256?: string;
 }): WeeklySnapshotV1 {
   const bounds = getIsoUtcWeekBounds(input.isoWeek);
   const startMs = Date.parse(bounds.week_start);
   const endMs = Date.parse(bounds.week_end);
   const cutoffMs = Date.parse(bounds.cutoff_at);
 
-  const eligibleSignals: SignalRecord[] = [];
-  let excludedSeedOrGenerated = 0;
-  let lateArrivals = 0;
-
-  for (const sig of input.signals) {
-    if (isExcludedSeedOrGenerated(sig)) {
-      excludedSeedOrGenerated += 1;
-      continue;
-    }
-    if (!sig.publication_date) {
-      continue;
-    }
-    const pubMs = Date.parse(sig.publication_date);
-    if (!Number.isFinite(pubMs) || pubMs < startMs || pubMs > endMs) {
-      continue;
-    }
-    const colMs = Date.parse(sig.collection_date || sig.created_at);
-    if (!Number.isFinite(colMs) || colMs > cutoffMs) {
-      lateArrivals += 1;
-      continue;
-    }
-    eligibleSignals.push(sig);
-  }
+  const frozenMs = evidenceTime(input.frozenAt);
+  if (!Number.isFinite(frozenMs) || frozenMs < cutoffMs) throw Error("Freeze requires a valid timestamp at or after cutoff");
+  const window = { startMs, endMs, cutoffMs, panelIds: new Set(input.panel.sources.map(s => s.feed_id)) };
+  const counts: EvidenceCounts = {};
+  const eligibleSignals = input.signals.filter(signal => {
+    const decision = classifyWeeklyEvidence(signal, window);
+    counts[decision] = (counts[decision] ?? 0) + 1;
+    return decision === "eligible";
+  });
+  const excludedSeedOrGenerated = (counts.illustrative_seed ?? 0) + (counts.generated ?? 0);
+  const lateArrivals = counts.collected_after_cutoff ?? 0;
 
   const dedup = clusterEvents(eligibleSignals, input.panel);
 
@@ -151,13 +133,14 @@ export function freezeWeeklySnapshot(input: {
     .map((s) => s.feed_id)
     .sort();
 
-  // Filter health records by cutoff_at so late-recorded attempts cannot mutate a frozen week.
-  const eligibleAttempts = input.sourceAttempts.filter((att) => {
-    const recMs = Date.parse(att.recorded_at);
-    return Number.isFinite(recMs) && recMs <= cutoffMs;
-  });
+  if (!coreIds.length || !validateSourcePanel(input.panel).ok ||
+      computeSourcePanelSha256(input.panel) !== input.panelSha256) {
+    throw Error("Invalid or mismatched source panel");
+  }
+  const eligibleAttempts = selectSourceAttempts(input.sourceAttempts, input.panel,
+    input.panelSha256, startMs, cutoffMs);
 
-  const attemptsByFeed = new Map<string, SourceAttemptSummary[]>();
+  const attemptsByFeed = new Map<string, SourceAttempt[]>();
   for (const att of eligibleAttempts) {
     const arr = attemptsByFeed.get(att.feed_id) ?? [];
     arr.push(att);
@@ -207,6 +190,9 @@ export function freezeWeeklySnapshot(input: {
     classifier_version: input.classifierVersion ?? CLASSIFIER_VERSION,
     dedup_version: DEDUP_VERSION,
     rules_version: RULES_VERSION,
+    source_attempt_hashes: eligibleAttempts.map(a => a.attempt_sha256),
+    eligibility: { version: ELIGIBILITY_VERSION, counts,
+      ...(input.governanceSha256 ? { governance_sha256: input.governanceSha256 } : {}) },
     completeness,
     core_sources_total: coreIds.length,
     core_sources_succeeded: coreSucceeded,
