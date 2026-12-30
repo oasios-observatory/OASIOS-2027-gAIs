@@ -96,6 +96,8 @@ export function registerSignalsAndAnalysisRoutes(
     });
   });
 
+  const cachedClassifierBenchmark = evaluateClassifierBenchmark();
+
   router.get("/signals", (req, res) => {
     const classification =
       typeof req.query.classification === "string" ? req.query.classification.trim() : undefined;
@@ -104,7 +106,8 @@ export function registerSignalsAndAnalysisRoutes(
     const dataOrigin =
       typeof req.query.data_origin === "string" ? req.query.data_origin.trim() : undefined;
     const searchQuery =
-      typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
+      typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const searchQueryLower = searchQuery.toLowerCase();
     const sortMode =
       typeof req.query.sort === "string" && req.query.sort === "date" ? "date" : "relevance";
 
@@ -120,34 +123,40 @@ export function registerSignalsAndAnalysisRoutes(
     const offset =
       Number.isFinite(rawOffset) && rawOffset >= 0 ? Math.trunc(rawOffset) : 0;
 
-    // Only enrich legacy signals lacking direction_profile; reuse cached cluster summary.
-    let items = [...store.signals.values()].map((s) =>
-      s.direction_profile ? s : reprocessSignalRecord(s, "direction_profile_enrichment")
-    );
-    const clusteringSummary = store.getEventClusteringSummary();
+    // Fast indexed FTS5 lookup when backed by SQLite
+    const ftsMatchIds = searchQuery ? store.searchSignalIds(searchQuery) : null;
 
-    if (classification && classification !== "all") {
-      items = items.filter((s) => s.classification === classification);
-    }
-    if (sourceName && sourceName !== "all") {
-      items = items.filter((s) => s.source_name === sourceName);
-    }
-    if (dataOrigin === "verified_external" || dataOrigin === "illustrative_seed") {
-      items = items.filter((s) => s.data_origin === dataOrigin);
-    }
-    if (days !== null) {
-      const cutoffMs = Date.now() - days * 86_400_000;
-      items = items.filter((s) => {
+    const cutoffMs = days !== null ? Date.now() - days * 86_400_000 : null;
+    const filterClassification = Boolean(classification && classification !== "all");
+    const filterSource = Boolean(sourceName && sourceName !== "all");
+    const filterOrigin =
+      dataOrigin === "verified_external" || dataOrigin === "illustrative_seed";
+
+    // Filter in a single pass and enrich only legacy signals lacking direction_profile.
+    const items: SignalRecord[] = [];
+    for (const s of store.signals.values()) {
+      if (filterClassification && s.classification !== classification) continue;
+      if (filterSource && s.source_name !== sourceName) continue;
+      if (filterOrigin && s.data_origin !== dataOrigin) continue;
+      if (cutoffMs !== null) {
         const raw = s.publication_date || s.collection_date || s.created_at;
         const ms = raw ? Date.parse(raw) : NaN;
-        return Number.isFinite(ms) && ms >= cutoffMs;
-      });
-    }
-    if (searchQuery) {
-      items = items.filter((s) =>
-        `${s.title} ${s.content} ${s.source_name}`.toLowerCase().includes(searchQuery)
+        if (!Number.isFinite(ms) || ms < cutoffMs) continue;
+      }
+      if (searchQuery) {
+        if (ftsMatchIds !== null) {
+          if (!ftsMatchIds.has(s.id)) continue;
+        } else if (
+          !`${s.title} ${s.content} ${s.source_name}`.toLowerCase().includes(searchQueryLower)
+        ) {
+          continue;
+        }
+      }
+      items.push(
+        s.direction_profile ? s : reprocessSignalRecord(s, "direction_profile_enrichment")
       );
     }
+    const clusteringSummary = store.getEventClusteringSummary();
 
     if (sortMode === "date") {
       items.sort((a, b) => {
@@ -187,7 +196,7 @@ export function registerSignalsAndAnalysisRoutes(
         total_mention_share_pct: totalTrendMentionSharePct,
         overlap_note: `Multi-label thematic matching: individual signals can match multiple ontology themes (or none), so the share column sums to ${totalTrendMentionSharePct}%${totalTrendMentionSharePct > 100 ? " (>100%)" : ""}.`,
       },
-      classifier_benchmark: evaluateClassifierBenchmark(),
+      classifier_benchmark: cachedClassifierBenchmark,
     });
   });
 

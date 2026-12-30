@@ -27,7 +27,6 @@ import { evaluateBenchmark } from "../../src/utils/discoveryBenchmark.ts";
 import { evaluateForecasts } from "../../src/utils/forecastEvaluation.ts";
 
 const REGISTRY_PATH = path.resolve(process.cwd(), "data/processed/forecast_registry.jsonl");
-const STORE_PATH = path.resolve(process.cwd(), "data/processed/oasios_store.json");
 const DISCOVERY_BENCHMARK_PATH = path.resolve(
   process.cwd(),
   "config/benchmarks/discovery-challenge-v1.json"
@@ -158,10 +157,7 @@ function readRegistryForecasts(todayUtc: string): {
 }
 
 function getRegistryDefaults() {
-  let snapshotSha256 = sha256Hex("empty-snapshot");
-  if (fs.existsSync(STORE_PATH)) {
-    snapshotSha256 = sha256Hex(fs.readFileSync(STORE_PATH));
-  }
+  const snapshotSha256 = sha256Hex(store.exportSnapshotBytes());
   const version = readPackageVersion();
   const configSha256 = sha256Hex(
     JSON.stringify({ engine_version: version, ontology_version: "0.9.0" })
@@ -503,11 +499,7 @@ export function registerResearchToolsRoutes(router: express.Router): void {
     try {
       let bytes: Buffer;
       if (req.body?.source === "active_store") {
-        if (!fs.existsSync(STORE_PATH)) {
-          res.status(404).json({ error: "Active server store file not found." });
-          return;
-        }
-        bytes = fs.readFileSync(STORE_PATH);
+        bytes = store.exportSnapshotBytes();
       } else if (req.body?.snapshot && typeof req.body.snapshot === "object") {
         bytes = Buffer.from(JSON.stringify(req.body.snapshot), "utf8");
       } else {

@@ -5,6 +5,13 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  OasiosSqliteDb,
+  isSqliteStorePath,
+  migrateJsonFileToSqlite,
+  type SqlitePersistedSnapshot,
+  type SqliteStoreStats,
+} from "./sqliteStore.ts";
+import {
   appendGateVerdictHistory,
   evaluateDiagnosticGate,
   resolveDiagnosticGateConfig,
@@ -138,6 +145,13 @@ const STORE_FILE_PATH = path.resolve(
   testDir ?? process.cwd(),
   "data",
   "processed",
+  "oasios_store.sqlite"
+);
+
+export const LEGACY_JSON_STORE_FILE_PATH = path.resolve(
+  testDir ?? process.cwd(),
+  "data",
+  "processed",
   "oasios_store.json"
 );
 
@@ -182,11 +196,17 @@ export class OasiosStore {
   readonly simulationSweeps: SavedSimulationSweepSummary[] = [];
   private readonly storeFilePath: string;
   private readonly seedFilePath: string | null;
+  private readonly legacyJsonFilePath: string | null;
+  private readonly useSqlite: boolean;
+  private sqliteDb: OasiosSqliteDb | null = null;
   private seeded = false;
   private multiAsiBaselineDone = false;
 
   constructor(storeFilePath = STORE_FILE_PATH, seedFilePath?: string | null) {
     this.storeFilePath = storeFilePath;
+    this.useSqlite = isSqliteStorePath(storeFilePath);
+    this.legacyJsonFilePath =
+      storeFilePath === STORE_FILE_PATH ? LEGACY_JSON_STORE_FILE_PATH : null;
     this.seedFilePath =
       seedFilePath !== undefined
         ? seedFilePath
@@ -195,12 +215,27 @@ export class OasiosStore {
         : null;
   }
 
+  private ensureSqliteDb(): OasiosSqliteDb {
+    if (!this.sqliteDb) {
+      this.sqliteDb = new OasiosSqliteDb(this.storeFilePath);
+    }
+    return this.sqliteDb;
+  }
+
   ensureSeeded(): void {
     if (this.seeded) return;
     const exists = fs.statSync(this.storeFilePath, { throwIfNoEntry: false });
-    if (!exists && this.seedFilePath && fs.existsSync(this.seedFilePath)) {
-      fs.mkdirSync(path.dirname(this.storeFilePath), { recursive: true });
-      fs.copyFileSync(this.seedFilePath, this.storeFilePath, fs.constants.COPYFILE_EXCL);
+    if (!exists) {
+      if (this.useSqlite) {
+        if (this.legacyJsonFilePath && fs.existsSync(this.legacyJsonFilePath)) {
+          migrateJsonFileToSqlite(this.legacyJsonFilePath, this.storeFilePath);
+        } else if (this.seedFilePath && fs.existsSync(this.seedFilePath)) {
+          migrateJsonFileToSqlite(this.seedFilePath, this.storeFilePath);
+        }
+      } else if (this.seedFilePath && fs.existsSync(this.seedFilePath)) {
+        fs.mkdirSync(path.dirname(this.storeFilePath), { recursive: true });
+        fs.copyFileSync(this.seedFilePath, this.storeFilePath, fs.constants.COPYFILE_EXCL);
+      }
     }
     const loaded = this.loadFromDisk();
     if (!loaded) {
@@ -285,9 +320,20 @@ export class OasiosStore {
 
   loadFromDisk(): boolean {
     try {
-      if (!fs.statSync(this.storeFilePath, { throwIfNoEntry: false })) return false;
-      const raw = fs.readFileSync(this.storeFilePath, "utf-8");
-      const parsed = JSON.parse(raw) as Partial<PersistedStoreSnapshot>;
+      const stat = fs.statSync(this.storeFilePath, { throwIfNoEntry: false });
+      if (!stat) return false;
+      let parsed: Partial<PersistedStoreSnapshot>;
+      if (this.useSqlite) {
+        if (!stat.isFile()) {
+          throw new Error("SQLite store path is not a regular file");
+        }
+        const db = this.ensureSqliteDb();
+        if (!db.hasData()) return false;
+        parsed = db.readSnapshot() as unknown as Partial<PersistedStoreSnapshot>;
+      } else {
+        const raw = fs.readFileSync(this.storeFilePath, "utf-8");
+        parsed = JSON.parse(raw) as Partial<PersistedStoreSnapshot>;
+      }
       if (!Array.isArray(parsed.experiments)) {
         throw new Error("Invalid experiments collection");
       }
@@ -544,6 +590,17 @@ export class OasiosStore {
   saveToDisk(): void {
     if (this.storageError) throw this.storageError;
     if (!this.background) {
+      if (this.useSqlite) {
+        try {
+          this.ensureSqliteDb().persistSnapshot(
+            this.snapshot() as unknown as SqlitePersistedSnapshot
+          );
+        } catch (cause) {
+          this.storageError = new Error("Store write failed", { cause });
+          throw this.storageError;
+        }
+        return;
+      }
       fs.mkdirSync(path.dirname(this.storeFilePath), { recursive: true });
       writeSnapshot(this.storeFilePath, this.snapshot());
       return;
@@ -554,7 +611,13 @@ export class OasiosStore {
       try {
         while (this.dirty) {
           this.dirty = false;
-          await this.writeInWorker();
+          if (this.useSqlite) {
+            this.ensureSqliteDb().persistSnapshot(
+              this.snapshot() as unknown as SqlitePersistedSnapshot
+            );
+          } else {
+            await this.writeInWorker();
+          }
         }
       } catch (cause) {
         this.storageError = new Error("Store write failed", { cause });
@@ -563,6 +626,72 @@ export class OasiosStore {
         this.pending = undefined;
       }
     });
+  }
+
+  searchSignalIds(query: string): Set<string> | null {
+    if (!this.useSqlite || !this.sqliteDb) return null;
+    return this.sqliteDb.searchSignalIds(query);
+  }
+
+  exportSnapshotBytes(): Buffer {
+    return Buffer.from(JSON.stringify(this.snapshot()), "utf-8");
+  }
+
+  getStorageInfo():
+    | SqliteStoreStats
+    | {
+        backend: "json";
+        file_name: string;
+        wal_mode: false;
+        fts_enabled: false;
+        schema_version: string;
+        size_bytes: number;
+        migrated_from_json_at: null;
+        source_json_sha256: null;
+        saved_at: string | null;
+        counts: Record<string, number>;
+      } {
+    if (this.useSqlite && this.sqliteDb) {
+      return this.sqliteDb.getStats();
+    }
+    const stat = fs.statSync(this.storeFilePath, { throwIfNoEntry: false });
+    return {
+      backend: "json",
+      file_name: path.basename(this.storeFilePath),
+      wal_mode: false,
+      fts_enabled: false,
+      schema_version: "1",
+      size_bytes: stat?.size ?? 0,
+      migrated_from_json_at: null,
+      source_json_sha256: null,
+      saved_at: null,
+      counts: {
+        experiments: this.experiments.size,
+        parameterSets: this.parameterSets.size,
+        signals: this.signals.size,
+        feeds: this.feeds.size,
+        parameterSetSignals: this.parameterSetSignals.length,
+        scenarios: this.scenarios.size,
+        scenarioSignals: this.scenarioSignals.length,
+        validationResults: this.validationResults.length,
+        quantitativeObservations: this.quantitativeObservations.length,
+        foresightScorecards: this.foresightScorecards.size,
+        deletedBuiltinFeedIds: this.deletedBuiltinFeedIds.size,
+        sourceGovernanceOverrides: this.sourceGovernanceOverrides.size,
+        simulationSweeps: this.simulationSweeps.length,
+      },
+    };
+  }
+
+  close(): void {
+    if (this.sqliteDb) {
+      this.sqliteDb.close();
+      this.sqliteDb = null;
+    }
+    if (this.writer) {
+      void this.writer.terminate();
+      this.writer = undefined;
+    }
   }
 
   private writeInWorker(): Promise<void> {

@@ -340,12 +340,24 @@ export function registerExperimentsAndScenariosRoutes(
     return res.json({ deleted: true, id: req.params.id });
   });
 
+  router.get("/storage/info", (_req, res) => {
+    res.json(store.getStorageInfo());
+  });
+
   // Scenarios & Validation
   router.get("/scenarios", (req, res) => {
     const experimentId = req.query.experiment_id as string | undefined;
     const method = (req.query.method ??
       req.query.generation_method) as string | undefined;
     const status = req.query.status as string | undefined;
+    const summaryOnly = req.query.summary === "true" || req.query.summary === "1";
+
+    const rawLimit = req.query.limit !== undefined ? Number(req.query.limit) : NaN;
+    const limit =
+      Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(1000, Math.trunc(rawLimit)) : null;
+    const rawOffset = req.query.offset !== undefined ? Number(req.query.offset) : 0;
+    const offset =
+      Number.isFinite(rawOffset) && rawOffset >= 0 ? Math.trunc(rawOffset) : 0;
 
     let items = [...store.scenarios.values()];
     if (experimentId) items = items.filter((s) => s.experiment_id === experimentId);
@@ -353,7 +365,45 @@ export function registerExperimentsAndScenariosRoutes(
     if (status) items = items.filter((s) => s.status === status);
 
     items.sort((a, b) => b.created_at.localeCompare(a.created_at));
-    res.json({ scenarios: items });
+    const total = items.length;
+    const paged =
+      limit !== null ? items.slice(offset, offset + limit) : offset > 0 ? items.slice(offset) : items;
+
+    if (summaryOnly) {
+      res.json({
+        scenarios: paged.map((s) => ({
+          id: s.id,
+          experiment_id: s.experiment_id,
+          parameter_set_id: s.parameter_set_id,
+          title: s.title,
+          generation_method: s.generation_method,
+          status: s.status,
+          random_seed: s.random_seed,
+          created_at: s.created_at,
+          updated_at: s.updated_at,
+          regime_tags: s.assembled_data?.scenario?.regime_tags ?? [],
+        })),
+        pagination: {
+          total,
+          returned: paged.length,
+          limit,
+          offset,
+          has_more: offset + paged.length < total,
+        },
+      });
+      return;
+    }
+
+    res.json({
+      scenarios: paged,
+      pagination: {
+        total,
+        returned: paged.length,
+        limit,
+        offset,
+        has_more: offset + paged.length < total,
+      },
+    });
   });
 
   router.get("/scenarios/:id", (req, res) => {
