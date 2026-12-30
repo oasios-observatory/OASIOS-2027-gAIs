@@ -436,6 +436,24 @@ async function probeOllamaTags(timeoutMs = 2500): Promise<{
   }
 }
 
+function isOllamaModelInstalled(models: string[], requested: string): boolean {
+  const norm = requested.trim().toLowerCase();
+  if (!norm) return false;
+  return models.some((raw) => {
+    const candidate = raw.trim().toLowerCase();
+    return candidate === norm || candidate === `${norm}:latest` || candidate.split(":")[0] === norm && !norm.includes(":");
+  });
+}
+
+function formatOllamaEmbedError(err: unknown, model: string, installedModels: string[]): string {
+  const base = err instanceof Error ? err.message : String(err);
+  if (/HTTP 404/i.test(base)) {
+    const list = installedModels.length > 0 ? installedModels.join(", ") : "none detected";
+    return `Ollama returned HTTP 404 on /api/embed for "${model}". Installed models: ${list}. Run "ollama pull ${model}" (or update Ollama to >=0.3.0 if /api/embed is unsupported).`;
+  }
+  return base;
+}
+
 function sendError(res: express.Response, err: unknown) {
   if (err instanceof ClientInputError) {
     res.status(err.status).json({ error: err.message });
@@ -880,6 +898,12 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
           `Local Ollama server unavailable (${probe.error ?? "no response"}). Run Ollama with "${model}" locally to pass the D2 embedding gate.`,
         );
       }
+      if (probe.models.length > 0 && !isOllamaModelInstalled(probe.models, model)) {
+        throw new ServiceUnavailableError(
+          "embedding_model_missing",
+          `Model "${model}" is not installed in Ollama. Installed models: ${probe.models.join(", ")}. Run: ollama pull ${model}`,
+        );
+      }
       const fixture = JSON.parse(fs.readFileSync(EMBEDDING_SMOKE_FIXTURE_PATH, "utf8")) as {
         min_margin: number;
         pairs: Array<{ id: string; label: "positive" | "negative"; text_a: string; text_b: string }>;
@@ -889,7 +913,15 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         texts.push(pair.text_a, pair.text_b);
       }
       const embedder = createOllamaEmbedder(model, probe.host, 30_000);
-      const vecs = await embedder.embed(texts);
+      let vecs: number[][];
+      try {
+        vecs = await embedder.embed(texts);
+      } catch (embedErr) {
+        throw new ServiceUnavailableError(
+          "embedding_unavailable",
+          formatOllamaEmbedError(embedErr, model, probe.models),
+        );
+      }
       let vectorDim: number | null = null;
       const posSims: number[] = [];
       const negSims: number[] = [];
@@ -936,22 +968,38 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
           `Cannot propose topics without local Ollama embeddings (${probe.error ?? "unreachable"}). Run Ollama with "${model}" locally; no placeholder vectors are generated.`,
         );
       }
+      if (probe.models.length > 0 && !isOllamaModelInstalled(probe.models, model)) {
+        throw new ServiceUnavailableError(
+          "embedding_model_missing",
+          `Model "${model}" is not installed in Ollama. Installed models: ${probe.models.join(", ")}. Run: ollama pull ${model}`,
+        );
+      }
       const snapshot = loadSnapshot(snapshotsDir(), isoWeek);
       const { panel } = getPanel();
       const events = snapshotEventsToTopicInputs(snapshot, getSignals());
       const embedder = createOllamaEmbedder(model, probe.host, 60_000);
-      const result = await proposeWeeklyTopics({
-        poolPath: topicPoolPath(),
-        snapshot,
-        events,
-        panel,
-        embedder,
-        cosineThreshold:
-          body.cosine_threshold !== undefined
-            ? assertFiniteNumber(body.cosine_threshold, "cosine_threshold", 0.1, 0.99)
-            : PROVISIONAL_CLUSTER_COSINE_THRESHOLD,
-      });
-      res.json(result);
+      try {
+        const result = await proposeWeeklyTopics({
+          poolPath: topicPoolPath(),
+          snapshot,
+          events,
+          panel,
+          embedder,
+          cosineThreshold:
+            body.cosine_threshold !== undefined
+              ? assertFiniteNumber(body.cosine_threshold, "cosine_threshold", 0.1, 0.99)
+              : PROVISIONAL_CLUSTER_COSINE_THRESHOLD,
+        });
+        res.json(result);
+      } catch (embedErr) {
+        if (embedErr instanceof Error && /Ollama \/api\/embed failed with HTTP 404/i.test(embedErr.message)) {
+          throw new ServiceUnavailableError(
+            "embedding_unavailable",
+            formatOllamaEmbedError(embedErr, model, probe.models),
+          );
+        }
+        throw embedErr;
+      }
     } catch (err) {
       sendError(res, err);
     }
@@ -1251,6 +1299,18 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         complete_snapshots: snaps.filter((s) => s.completeness === "complete").length,
         min_comparable_weeks: MIN_COMPARABLE_WEEKS,
         min_advanced_weeks: MIN_ADVANCED_WEEKS,
+        series: snaps.map((s) => ({
+          iso_week: s.iso_week,
+          completeness: s.completeness,
+          eligible_event_count: s.eligible_event_count,
+          raw_eligible_signal_count: s.raw_eligible_signal_count,
+          core_sources_succeeded: s.core_sources_succeeded,
+          core_sources_total: s.core_sources_total,
+          by_category: s.by_category,
+          panel_version: s.panel_version,
+          classifier_version: s.classifier_version,
+          dedup_version: s.dedup_version,
+        })),
       });
     } catch (err) {
       sendError(res, err);
@@ -1315,6 +1375,8 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         rules_sha256,
         protected_parameters: rules.protected_capability_parameters,
         rule_count: rules.rules.length,
+        variant_multipliers: rules.variant_multipliers,
+        rules: rules.rules,
         gate: trendReport
           ? evaluateD5Gate({ trendReport, benchmarkSummary, allowUnvalidatedWhatIf: false })
           : {
