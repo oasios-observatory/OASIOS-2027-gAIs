@@ -25,6 +25,31 @@ function isPidDead(pid: number): boolean {
   }
 }
 
+export function retireStaleWriterLock(file: string): boolean {
+  const lock = file + ".writer.lock";
+  try {
+    const existingRaw = fs.readFileSync(lock, "utf8");
+    const existing = JSON.parse(existingRaw) as { pid?: unknown; token?: unknown };
+    if (
+      typeof existing?.pid === "number" &&
+      Number.isInteger(existing.pid) &&
+      existing.pid > 0 &&
+      existing.pid !== process.pid &&
+      typeof existing.token === "string" &&
+      existing.token.length > 0 &&
+      isPidDead(existing.pid) &&
+      fs.readFileSync(lock, "utf8") === existingRaw
+    ) {
+      fs.unlinkSync(lock);
+      console.warn(`[OASIOS] Retired stale SQLite writer lock from dead PID ${existing.pid}.`);
+      return true;
+    }
+  } catch {
+    // Missing, unparseable, or legacy lock: fail closed.
+  }
+  return false;
+}
+
 export function acquireStoreWriter(file: string) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const stat = fs.lstatSync(file, { throwIfNoEntry: false });
@@ -40,28 +65,7 @@ export function acquireStoreWriter(file: string) {
     fs.writeFileSync(lock, payload, { flag: "wx", mode: 0o600 });
   } catch (err) {
     if ((err as NodeJS.ErrnoException)?.code !== "EEXIST") throw err;
-    let recovered = false;
-    try {
-      const existingRaw = fs.readFileSync(lock, "utf8");
-      const existing = JSON.parse(existingRaw) as { pid?: unknown; token?: unknown };
-      if (
-        typeof existing?.pid === "number" &&
-        Number.isInteger(existing.pid) &&
-        existing.pid > 0 &&
-        existing.pid !== process.pid &&
-        typeof existing.token === "string" &&
-        existing.token.length > 0 &&
-        isPidDead(existing.pid) &&
-        fs.readFileSync(lock, "utf8") === existingRaw
-      ) {
-        fs.unlinkSync(lock);
-        console.warn(`[OASIOS] Retired stale SQLite writer lock from dead PID ${existing.pid}.`);
-        recovered = true;
-      }
-    } catch {
-      // Unparseable or legacy lock: fail closed below.
-    }
-    if (!recovered) throw err;
+    if (!retireStaleWriterLock(file)) throw err;
     fs.writeFileSync(lock, payload, { flag: "wx", mode: 0o600 });
   }
   function release() {

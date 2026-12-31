@@ -1,4 +1,4 @@
-import { acquireStoreWriter, readResearchInput, checkLegacy } from "./researchDataAccess.ts";
+import { acquireStoreWriter, retireStaleWriterLock, readResearchInput, checkLegacy } from "./researchDataAccess.ts";
 import { createSourceAttempt, isPanelFeed, type SourceAttempt } from "./sourceAttempts.ts";
 import { loadSourcePanel } from "./sourcePanel.ts";
 import os from "node:os";
@@ -256,6 +256,7 @@ export class OasiosStore {
         if (this.legacyJsonFilePath && fs.existsSync(this.legacyJsonFilePath)) {
           throw Error("Legacy JSON found. Run the explicit SQLite migration before startup.");
         } else if (this.seedFilePath && fs.existsSync(this.seedFilePath)) {
+          retireStaleWriterLock(this.storeFilePath);
           migrateJsonFileToSqlite(this.seedFilePath, this.storeFilePath);
         }
       } else if (this.seedFilePath && fs.existsSync(this.seedFilePath)) {
