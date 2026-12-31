@@ -113,7 +113,7 @@ Parameter values are generated using predefined distributions and enforced cross
 
 Evidence-based generation conditions baseline priors using external weak signals processed by Signal Intelligence via the bounded **heuristic log-odds** pathway (legacy ID `bounded_bayesian_log_odds_v1`; see [`docs/EVIDENCE_PATHWAY_DESIGN.md`](docs/EVIDENCE_PATHWAY_DESIGN.md)):
 
-1. Live feed collection (SSRF-safe RSS/Atom, arXiv, Hacker News) or manual signal ingestion
+1. Live feed collection (SSRF-safe RSS/Atom) or manual signal ingestion
 2. Signal normalization & SHA-256 duplicate detection
 3. Cross-feed syndicated event clustering & source-independence grouping
 4. Domain classification & bounded relevance/confidence scoring
