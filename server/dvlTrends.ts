@@ -7,6 +7,7 @@ import {
   type ChangepointCandidate,
   type TrendVelocity,
 } from "./timeSeriesEngine.ts";
+import { classifyEvidenceRecordEligibility } from "./dvlEvidenceEligibility.ts";
 import {
   computeLeaveOneSourceOutSensitivity,
   type LeaveOneSourceOutResult,
@@ -354,9 +355,13 @@ export function analyzeDvlTrends(input: {
   const domain = metric.startsWith("category:") ? metric.slice("category:".length) : null;
   const repSignals: SignalRecord[] = [];
   for (const snap of comparable) {
+    const includedIds = new Set(snap.included_signal_ids);
     for (const cluster of snap.clusters) {
+      if (!includedIds.has(cluster.representative_signal_id)) continue;
       const sig = signalsById.get(cluster.representative_signal_id);
-      if (sig) repSignals.push(sig);
+      if (!sig) continue;
+      if (classifyEvidenceRecordEligibility(sig, { requireSourceUrl: false }) !== "eligible") continue;
+      repSignals.push(sig);
     }
   }
 

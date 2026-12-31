@@ -87,10 +87,26 @@ export interface DvlStatusResponse {
       inter_annotator_kappa: number | null;
       overall_accuracy: number | null;
       split_leakage?: boolean;
+      dataset_status?: string;
+      benchmark_name?: string;
+      dataset_sha256?: string;
+      report_sha256?: string;
+      predictor_version?: string;
+      total_items?: number;
+      paired_items?: number;
+      by_challenge_tag?: Record<string, { total: number; correct: number; accuracy: number | null }>;
       recorded_by?: string;
       recorded_at?: string;
       notes?: string | null;
     } | null;
+    benchmark_verification?: {
+      valid: boolean;
+      code: string | null;
+      reason: string | null;
+      dataset_sha256: string | null;
+      report_sha256: string | null;
+      predictor_version: string;
+    };
     latest_family_generated_at: string | null;
     latest_family_gate_status: "validated" | "unvalidated_what_if" | null;
     latest_family_count: number;
@@ -394,11 +410,74 @@ export interface D5Response {
     inter_annotator_kappa: number | null;
     overall_accuracy: number | null;
     split_leakage?: boolean;
+    dataset_status?: string;
+    benchmark_name?: string;
+    dataset_sha256?: string;
+    report_sha256?: string;
+    predictor_version?: string;
+    total_items?: number;
+    paired_items?: number;
+    by_challenge_tag?: Record<string, { total: number; correct: number; accuracy: number | null }>;
     recorded_by?: string;
     recorded_at?: string;
     notes?: string | null;
   } | null;
+  benchmark_verification?: {
+    valid: boolean;
+    code: string | null;
+    reason: string | null;
+    dataset_sha256: string | null;
+    report_sha256: string | null;
+    predictor_version: string;
+  };
   baseline_presets: Array<{ id: string; label: string; tagline: string; coverage_group: string }>;
+}
+
+export interface ExecutionMetricsResponse {
+  schema_version: string;
+  generated_at: string;
+  interpretation_note: string;
+  measurement_ready_for_baseline: boolean;
+  recorded_events: {
+    total: number;
+    ledger_head: string | null;
+    by_stage: Record<string, number>;
+    by_outcome: Record<string, number>;
+    by_actor_kind: Record<string, number>;
+    by_intervention_kind: Record<string, number>;
+    automated_attempt_count: number;
+    unattended_completed_count: number;
+    unattended_completion_rate: number | null;
+    human_intervention_count: number;
+    human_intervention_rate: number | null;
+    gate_block_count: number;
+    failure_count: number;
+    skipped_count: number;
+    median_duration_ms: number | null;
+  };
+  derived_ledger_activity: {
+    snapshots: { total: number; complete: number; incomplete: number };
+    source_attempts: { total: number; ok: number; error: number; skipped: number } | null;
+    forecasts_v2: { total: number; open: number; resolved: number };
+    topics: {
+      total: number;
+      proposed: number;
+      approved: number;
+      merged: number;
+      rejected: number;
+      review_decisions: number;
+    };
+    hypotheses: {
+      total: number;
+      candidate: number;
+      edited: number;
+      approved: number;
+      rejected: number;
+      expired: number;
+      resolved: number;
+      review_interventions: number;
+    };
+  };
 }
 
 export function fmtNum(val: number | null | undefined, digits = 3): string {

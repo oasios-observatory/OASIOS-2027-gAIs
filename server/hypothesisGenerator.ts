@@ -10,6 +10,7 @@ import {
   type HypothesisSourceKind,
 } from "./hypothesisStore.ts";
 import {
+  checkSignalCitationEligibility,
   validateHypothesisCandidate,
   type HypothesisCandidateDraft,
   type SignalCitationMeta,
@@ -95,8 +96,7 @@ export function generateWeeklyHypotheses(input: {
 
   const validCitations = input.snapshot.included_signal_ids.filter((id) => {
     if (!input.knownSignalMeta) return true;
-    const meta = input.knownSignalMeta.get(id);
-    return meta !== undefined && meta.data_origin !== "illustrative_seed" && meta.oasios_generated !== true;
+    return checkSignalCitationEligibility(id, input.knownSignalMeta.get(id)) === null;
   });
   const defaultCite = validCitations.slice(0, Math.min(2, validCitations.length));
 

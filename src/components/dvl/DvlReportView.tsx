@@ -438,7 +438,7 @@ export function DvlReportView({
               <dt className="text-slate-500">Benchmark</dt>
               <dd className="text-slate-800">
                 {d5.benchmark_summary
-                  ? `${d5.benchmark_summary.paired_reviewers} reviewers · κ=${fmtNum(d5.benchmark_summary.inter_annotator_kappa, 2)} · acc=${fmtNum(d5.benchmark_summary.overall_accuracy, 2)}`
+                  ? `${d5.benchmark_verification?.valid ? "verified" : "gated"} · ${d5.benchmark_summary.paired_reviewers} reviewers · κ=${fmtNum(d5.benchmark_summary.inter_annotator_kappa, 2)} · acc=${fmtNum(d5.benchmark_summary.overall_accuracy, 2)}${d5.benchmark_summary.dataset_sha256 ? ` · ${d5.benchmark_summary.dataset_sha256.slice(0, 10)}…` : ""}`
                   : "Not recorded"}
               </dd>
               <dt className="text-slate-500">Latest family</dt>

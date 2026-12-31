@@ -1,3 +1,4 @@
+import { classifyEvidenceRecordEligibility } from "./dvlEvidenceEligibility.ts";
 import { getPanelEntryByFeedId, type SourcePanelV1 } from "./sourcePanel.ts";
 
 export const DEFAULT_MIN_NON_WHITESPACE_CHARS = 80;
@@ -14,6 +15,9 @@ export const DEFAULT_BOILERPLATE_PATTERNS: RegExp[] = [
 export type NoiseDropReason =
   | "illustrative_seed"
   | "oasios_generated"
+  | "unverified_origin"
+  | "quarantined"
+  | "blocked_source"
   | "digest_only"
   | "too_short"
   | "boilerplate_stub";
@@ -29,6 +33,12 @@ export interface TopicCandidateInput {
   categories?: string[];
   data_origin?: string;
   oasios_generated?: boolean;
+  origin?: string;
+  source_name?: string;
+  ontology_status?: string;
+  review_status?: string;
+  source_review_status?: string;
+  collection_method?: string;
 }
 
 export interface DroppedEventRecord {
@@ -117,28 +127,69 @@ export function filterEventsForTopicDiscovery(
   const byReason: Record<NoiseDropReason, number> = {
     illustrative_seed: 0,
     oasios_generated: 0,
+    unverified_origin: 0,
+    quarantined: 0,
+    blocked_source: 0,
     digest_only: 0,
     too_short: 0,
     boilerplate_stub: 0,
   };
 
   for (const event of events) {
-    if (event.data_origin === "illustrative_seed") {
-      byReason.illustrative_seed += 1;
-      dropped.push({
-        event_cluster_id: event.event_cluster_id,
-        reason: "illustrative_seed",
-        detail: "Excluded illustrative seed record before topic clustering.",
-      });
-      continue;
-    }
+    const primaryFeedId = event.member_feed_ids?.[0];
+    const eligibility = classifyEvidenceRecordEligibility(
+      {
+        data_origin: event.data_origin,
+        source_url: event.canonical_url,
+        source_name: event.source_name,
+        ontology_status: event.ontology_status,
+        metadata: {
+          oasios_generated: event.oasios_generated,
+          origin: event.origin,
+          review_status: event.review_status,
+          source_review_status: event.source_review_status,
+          collection_method: event.collection_method,
+          feed_id: primaryFeedId,
+        },
+      },
+      {
+        requireSourceUrl: false,
+        extraFeedIds: event.member_feed_ids,
+      },
+    );
 
-    if (event.oasios_generated === true) {
-      byReason.oasios_generated += 1;
+    if (eligibility !== "eligible") {
+      const reasonMap: Record<string, { reason: NoiseDropReason; detail: string }> = {
+        illustrative_seed: {
+          reason: "illustrative_seed",
+          detail: "Excluded illustrative seed record before topic clustering.",
+        },
+        generated: {
+          reason: "oasios_generated",
+          detail: "Excluded OASIOS-generated artifact before topic clustering.",
+        },
+        unverified_origin: {
+          reason: "unverified_origin",
+          detail: `Excluded record with non-verified data_origin (${event.data_origin ?? "missing"}).`,
+        },
+        quarantined: {
+          reason: "quarantined",
+          detail: "Excluded quarantined record before topic clustering.",
+        },
+        blocked_source: {
+          reason: "blocked_source",
+          detail: "Excluded record from quarantined or rejected source before topic clustering.",
+        },
+      };
+      const mapped = reasonMap[eligibility] ?? {
+        reason: "unverified_origin" as NoiseDropReason,
+        detail: `Excluded record failing evidence eligibility (${eligibility}).`,
+      };
+      byReason[mapped.reason] += 1;
       dropped.push({
         event_cluster_id: event.event_cluster_id,
-        reason: "oasios_generated",
-        detail: "Excluded OASIOS-generated artifact before topic clustering.",
+        reason: mapped.reason,
+        detail: mapped.detail,
       });
       continue;
     }

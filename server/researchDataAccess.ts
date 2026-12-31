@@ -16,16 +16,57 @@ const hash = (bytes: Buffer | string) => createHash("sha256").update(bytes).dige
 const digest = (value: unknown) => hash(canonicalJson(value));
 const sibling = (file: string) => file.slice(0, -path.extname(file).length) + ".json";
 
+function isPidDead(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException)?.code === "ESRCH";
+  }
+}
+
 export function acquireStoreWriter(file: string) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const stat = fs.lstatSync(file, { throwIfNoEntry: false });
   if (stat && (!stat.isFile() || stat.nlink !== 1)) throw Error("Unsafe SQLite writer path");
   const lock = file + ".writer.lock";
   const token = randomUUID();
-  fs.writeFileSync(lock, token, { flag: "wx", mode: 0o600 });
+  const payload = JSON.stringify({
+    token,
+    pid: process.pid,
+    started_at: new Date().toISOString(),
+  });
+  try {
+    fs.writeFileSync(lock, payload, { flag: "wx", mode: 0o600 });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code !== "EEXIST") throw err;
+    let recovered = false;
+    try {
+      const existingRaw = fs.readFileSync(lock, "utf8");
+      const existing = JSON.parse(existingRaw) as { pid?: unknown; token?: unknown };
+      if (
+        typeof existing?.pid === "number" &&
+        Number.isInteger(existing.pid) &&
+        existing.pid > 0 &&
+        existing.pid !== process.pid &&
+        typeof existing.token === "string" &&
+        existing.token.length > 0 &&
+        isPidDead(existing.pid) &&
+        fs.readFileSync(lock, "utf8") === existingRaw
+      ) {
+        fs.unlinkSync(lock);
+        console.warn(`[OASIOS] Retired stale SQLite writer lock from dead PID ${existing.pid}.`);
+        recovered = true;
+      }
+    } catch {
+      // Unparseable or legacy lock: fail closed below.
+    }
+    if (!recovered) throw err;
+    fs.writeFileSync(lock, payload, { flag: "wx", mode: 0o600 });
+  }
   function release() {
     process.off("exit", release);
-    if (fs.existsSync(lock) && fs.readFileSync(lock, "utf8") === token) fs.unlinkSync(lock);
+    if (fs.existsSync(lock) && fs.readFileSync(lock, "utf8") === payload) fs.unlinkSync(lock);
   }
   process.once("exit", release);
   if (fs.existsSync(file + ".migration.lock")) {

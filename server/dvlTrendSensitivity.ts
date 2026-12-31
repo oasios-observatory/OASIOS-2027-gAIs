@@ -1,3 +1,4 @@
+import { classifyEvidenceRecordEligibility } from "./dvlEvidenceEligibility.ts";
 import {
   buildSignalTimeSeries,
   type BiasFlagCode,
@@ -77,9 +78,13 @@ function buildWeeklyRepresentativeSignals(
 ): SignalRecord[] {
   const reps: SignalRecord[] = [];
   for (const snap of snapshots) {
+    const includedIds = new Set(snap.included_signal_ids);
     for (const cluster of snap.clusters) {
+      if (!includedIds.has(cluster.representative_signal_id)) continue;
       const sig = signalsById.get(cluster.representative_signal_id);
-      if (sig) reps.push(sig);
+      if (!sig) continue;
+      if (classifyEvidenceRecordEligibility(sig, { requireSourceUrl: false }) !== "eligible") continue;
+      reps.push(sig);
     }
   }
   return reps;

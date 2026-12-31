@@ -1,3 +1,4 @@
+import { classifyEvidenceRecordEligibility } from "./dvlEvidenceEligibility.ts";
 import { jaccardSimilarity, tokenizeTitle } from "./eventDeduplicator.ts";
 import { matchesHypothesisTargetWeek } from "./hypothesisTiming.ts";
 import type {
@@ -21,6 +22,50 @@ export type HypothesisRejectReason =
 export interface SignalCitationMeta {
   data_origin?: string;
   oasios_generated?: boolean;
+  origin?: string;
+  source_url?: string | null;
+  source_name?: string;
+  ontology_status?: string;
+  review_status?: string;
+  source_review_status?: string;
+  collection_method?: string;
+  feed_id?: string;
+  in_snapshot?: boolean;
+}
+
+export function checkSignalCitationEligibility(
+  id: string,
+  meta: SignalCitationMeta | undefined,
+): string | null {
+  if (!meta) return `Cited signal "${id}" does not exist in snapshot.`;
+  if (meta.in_snapshot === false) {
+    return `Cited signal "${id}" is not included in the frozen trigger snapshot.`;
+  }
+  const decision = classifyEvidenceRecordEligibility(
+    {
+      data_origin: meta.data_origin,
+      source_url: meta.source_url,
+      source_name: meta.source_name,
+      ontology_status: meta.ontology_status,
+      metadata: {
+        oasios_generated: meta.oasios_generated,
+        origin: meta.origin,
+        review_status: meta.review_status,
+        source_review_status: meta.source_review_status,
+        collection_method: meta.collection_method,
+        feed_id: meta.feed_id,
+      },
+    },
+    { requireSourceUrl: false },
+  );
+  if (decision === "eligible") return null;
+  if (decision === "illustrative_seed") {
+    return `Cited signal "${id}" is an illustrative_seed record.`;
+  }
+  if (decision === "generated") {
+    return `Cited signal "${id}" is an OASIOS-generated artifact.`;
+  }
+  return `Cited signal "${id}" is ineligible (${decision}).`;
 }
 
 export interface HypothesisCandidateDraft {
@@ -177,16 +222,10 @@ export function validateHypothesisCandidate(
     errors.push("At least 1 verified cited_signal_id is required.");
   } else if (context.knownSignalMeta) {
     for (const id of cited) {
-      const meta = context.knownSignalMeta.get(id);
-      if (!meta) {
+      const error = checkSignalCitationEligibility(id, context.knownSignalMeta.get(id));
+      if (error) {
         reasons.add("invalid_citation");
-        errors.push(`Cited signal "${id}" does not exist in snapshot.`);
-      } else if (meta.data_origin === "illustrative_seed") {
-        reasons.add("invalid_citation");
-        errors.push(`Cited signal "${id}" is an illustrative_seed record.`);
-      } else if (meta.oasios_generated === true) {
-        reasons.add("invalid_citation");
-        errors.push(`Cited signal "${id}" is an OASIOS-generated artifact.`);
+        errors.push(error);
       }
     }
   }

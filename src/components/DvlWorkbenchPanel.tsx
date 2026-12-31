@@ -37,6 +37,7 @@ import {
   type D5Response,
   type DvlMilestoneTab,
   type DvlStatusResponse,
+  type ExecutionMetricsResponse,
   type SnapshotSummary,
 } from "./dvl/dvlTypes";
 
@@ -168,12 +169,11 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
   const [d5Ontology, setD5Ontology] = useState<"1.0" | "2.0">("1.0");
   const [d5WhatIf, setD5WhatIf] = useState(false);
 
-  const [bmReviewers, setBmReviewers] = useState("2");
-  const [bmKappa, setBmKappa] = useState("");
-  const [bmAccuracy, setBmAccuracy] = useState("");
-  const [bmLeakage, setBmLeakage] = useState(false);
+  const [bmDatasetJson, setBmDatasetJson] = useState<string>("");
+  const [bmFileName, setBmFileName] = useState<string>("");
   const [bmBy, setBmBy] = useState("");
   const [bmNotes, setBmNotes] = useState("");
+  const [execMetrics, setExecMetrics] = useState<ExecutionMetricsResponse | null>(null);
 
   useEffect(() => {
     if (initialMilestone) setTab(normalizeTab(initialMilestone));
@@ -189,18 +189,6 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
     setD3TargetWeek((cur) => cur || data.current_iso_week);
     setD5Preset((cur) => cur || data.d5.baseline_presets[0]?.id || "");
     if (data.d5.benchmark_summary) {
-      setBmReviewers(String(data.d5.benchmark_summary.paired_reviewers));
-      setBmKappa(
-        data.d5.benchmark_summary.inter_annotator_kappa !== null
-          ? String(data.d5.benchmark_summary.inter_annotator_kappa)
-          : "",
-      );
-      setBmAccuracy(
-        data.d5.benchmark_summary.overall_accuracy !== null
-          ? String(data.d5.benchmark_summary.overall_accuracy)
-          : "",
-      );
-      setBmLeakage(Boolean(data.d5.benchmark_summary.split_leakage));
       setBmBy(data.d5.benchmark_summary.recorded_by ?? "");
       setBmNotes(data.d5.benchmark_summary.notes ?? "");
     }
@@ -235,8 +223,15 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
       setD3(await apiJson<D3Response>("/api/dvl/d3/hypotheses"));
     } else if (activeTab === "D4") {
       setD4(await apiJson<D4Response>("/api/dvl/d4/latest"));
-    } else if (activeTab === "D5" || activeTab === "gates") {
+    } else if (activeTab === "D5") {
       setD5(await apiJson<D5Response>("/api/dvl/d5/latest"));
+    } else if (activeTab === "gates") {
+      const [d5Res, metricsRes] = await Promise.all([
+        apiJson<D5Response>("/api/dvl/d5/latest"),
+        apiJson<ExecutionMetricsResponse>("/api/dvl/execution-metrics"),
+      ]);
+      setD5(d5Res);
+      setExecMetrics(metricsRes);
     }
   }, []);
 
@@ -1373,30 +1368,48 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
               ))}
             </div>
 
-            {/* Record Direction Benchmark Gate Summary */}
+            {/* Verify Direction Benchmark Dataset Artifact */}
             <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-xs">
               <div>
-                <h4 className="font-semibold text-slate-900">Record D5 Human Direction Benchmark Result</h4>
+                <h4 className="font-semibold text-slate-900">Verify D5 Human Direction Benchmark Artifact</h4>
                 <p className="mt-0.5 text-slate-600">
-                  Enter verified results from an independent paired review (requires &ge;2 reviewers, Cohen&apos;s kappa &ge;0.70, accuracy &ge;0.80, zero split leakage). Never enter placeholder numbers.
+                  Upload a frozen, dual-annotated <span className="font-mono">oasios-direction-benchmark-v1</span> JSON dataset. The server recomputes SHA-256 digests, Cohen&apos;s kappa (&ge;0.70), overall accuracy (&ge;0.80), challenge-tag accuracy (negation &ge;0.75, hedging &ge;0.70, failed policy &ge;0.75), and split leakage. Self-declared summary numbers are rejected.
                 </p>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="bm-rev" className="block text-[11px] font-medium text-slate-700">Paired Reviewers</label>
-                  <input id="bm-rev" type="number" min={0} value={bmReviewers} onChange={(e) => setBmReviewers(e.target.value)} className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs" />
-                </div>
-                <div>
-                  <label htmlFor="bm-kappa" className="block text-[11px] font-medium text-slate-700">Kappa (−1 to 1)</label>
-                  <input id="bm-kappa" type="number" step="0.01" min={-1} max={1} value={bmKappa} onChange={(e) => setBmKappa(e.target.value)} placeholder="e.g. 0.78" className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs" />
-                </div>
-                <div>
-                  <label htmlFor="bm-acc" className="block text-[11px] font-medium text-slate-700">Accuracy (0 to 1)</label>
-                  <input id="bm-acc" type="number" step="0.01" min={0} max={1} value={bmAccuracy} onChange={(e) => setBmAccuracy(e.target.value)} placeholder="e.g. 0.85" className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs" />
+                  <label htmlFor="bm-dataset-file" className="block text-[11px] font-medium text-slate-700">
+                    Dataset Artifact (.json)
+                  </label>
+                  <input
+                    id="bm-dataset-file"
+                    type="file"
+                    accept="application/json,.json"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) {
+                        setBmDatasetJson("");
+                        setBmFileName("");
+                        return;
+                      }
+                      setBmFileName(file.name);
+                      void file.text().then((text) => setBmDatasetJson(text));
+                    }}
+                    className="mt-0.5 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 file:mr-2 file:rounded file:border-0 file:bg-slate-100 file:px-2 file:py-0.5 file:text-xs file:font-medium file:text-slate-800"
+                  />
+                  {bmFileName && (
+                    <p className="mt-1 text-[11px] font-mono text-slate-500 truncate">Loaded: {bmFileName}</p>
+                  )}
                 </div>
                 <div>
                   <label htmlFor="bm-by" className="block text-[11px] font-medium text-slate-700">Recorded By</label>
-                  <input id="bm-by" value={bmBy} onChange={(e) => setBmBy(e.target.value)} placeholder="Reviewer name / ID" className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs" />
+                  <input
+                    id="bm-by"
+                    value={bmBy}
+                    onChange={(e) => setBmBy(e.target.value)}
+                    placeholder="Reviewer name / ID"
+                    className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  />
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -1404,40 +1417,38 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
                   aria-label="Benchmark notes"
                   value={bmNotes}
                   onChange={(e) => setBmNotes(e.target.value)}
-                  placeholder="Reference artifact or protocol note (optional)"
+                  placeholder="Reference protocol or adjudication note (optional)"
                   className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                 />
-                <label className="inline-flex items-center gap-1.5 text-xs text-slate-700">
-                  <input type="checkbox" checked={bmLeakage} onChange={(e) => setBmLeakage(e.target.checked)} />
-                  Split leakage detected
-                </label>
                 <button
                   type="button"
-                  disabled={busy !== null}
+                  disabled={busy !== null || !bmDatasetJson}
                   onClick={() =>
                     void runAction("bm-save", async () => {
-                      const res = await apiJson<{ validation: { valid: boolean; reason: string | null } }>(
-                        "/api/dvl/gates/direction-benchmark",
-                        {
-                          method: "POST",
-                          body: JSON.stringify({
-                            paired_reviewers: Number(bmReviewers) || 0,
-                            inter_annotator_kappa: bmKappa === "" ? null : Number(bmKappa),
-                            overall_accuracy: bmAccuracy === "" ? null : Number(bmAccuracy),
-                            split_leakage: bmLeakage,
-                            recorded_by: bmBy,
-                            notes: bmNotes || null,
-                          }),
-                        },
-                      );
+                      let parsed: unknown;
+                      try {
+                        parsed = JSON.parse(bmDatasetJson);
+                      } catch {
+                        throw new Error("Selected file is not valid JSON.");
+                      }
+                      const res = await apiJson<{
+                        validation: { valid: boolean; reason: string | null };
+                      }>("/api/dvl/gates/direction-benchmark", {
+                        method: "POST",
+                        body: JSON.stringify({
+                          dataset: parsed,
+                          recorded_by: bmBy,
+                          notes: bmNotes || null,
+                        }),
+                      });
                       return res.validation.valid
-                        ? "Direction benchmark saved — D5 gate is now validated."
-                        : `Direction benchmark saved (still gated: ${res.validation.reason}).`;
+                        ? "Direction benchmark artifact verified — D5 gate is now ready."
+                        : `Artifact scored and saved (still gated: ${res.validation.reason}).`;
                     })
                   }
                   className="rounded-md bg-[#102a43] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1a3c5e] disabled:opacity-50"
                 >
-                  Save Benchmark Summary
+                  Verify &amp; Save Artifact
                 </button>
                 {status?.d5.benchmark_summary && (
                   <button
@@ -1446,12 +1457,11 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
                     onClick={() =>
                       void runAction("bm-clear", async () => {
                         await apiJson("/api/dvl/gates/direction-benchmark", { method: "DELETE" });
-                        setBmKappa("");
-                        setBmAccuracy("");
-                        setBmLeakage(false);
+                        setBmDatasetJson("");
+                        setBmFileName("");
                         setBmBy("");
                         setBmNotes("");
-                        return "Cleared direction benchmark summary (D5 gate re-locked).";
+                        return "Cleared direction benchmark artifact and summary (D5 gate re-locked).";
                       })
                     }
                     className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
@@ -1461,9 +1471,95 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
                 )}
               </div>
               {status?.d5.benchmark_summary && (
-                <p className="text-[11px] font-mono text-slate-600 tabular-nums">
-                  Current record: {status.d5.benchmark_summary.paired_reviewers} reviewers · κ={fmtNum(status.d5.benchmark_summary.inter_annotator_kappa, 2)} · acc={fmtPct(status.d5.benchmark_summary.overall_accuracy)}
-                </p>
+                <div className="space-y-1 text-[11px] font-mono text-slate-600 tabular-nums">
+                  <p>
+                    Status:{" "}
+                    <span className={status.d5.benchmark_valid ? "font-semibold text-teal-800" : "font-semibold text-amber-800"}>
+                      {status.d5.benchmark_valid ? "verified" : "gated"}
+                    </span>
+                    {" · "}
+                    {status.d5.benchmark_summary.paired_reviewers} reviewers · κ={fmtNum(status.d5.benchmark_summary.inter_annotator_kappa, 2)} · acc={fmtPct(status.d5.benchmark_summary.overall_accuracy)}
+                    {status.d5.benchmark_summary.dataset_sha256 && (
+                      <> · sha={status.d5.benchmark_summary.dataset_sha256.slice(0, 12)}…</>
+                    )}
+                  </p>
+                  {status.d5.benchmark_reason && !status.d5.benchmark_valid && (
+                    <p className="font-sans text-amber-800">{status.d5.benchmark_reason}</p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Execution & Human Intervention Measurement (P0-10, read-only) */}
+            <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-xs">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h4 className="font-semibold text-slate-900">Research Execution &amp; Human Intervention</h4>
+                  <p className="mt-0.5 text-slate-600">
+                    Read-only summary from <span className="font-mono">execution_events.jsonl</span> and committed D0–D3 ledgers. Rates display <span className="font-mono">—</span> when denominators are zero.
+                  </p>
+                </div>
+                <span className={`font-mono text-[11px] font-semibold ${execMetrics?.measurement_ready_for_baseline ? "text-teal-800" : "text-slate-600"}`}>
+                  {execMetrics?.measurement_ready_for_baseline ? "baseline active" : "no events yet"}
+                </span>
+              </div>
+
+              {execMetrics ? (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="rounded-md border border-slate-200 bg-white p-2.5">
+                      <p className="text-[11px] text-slate-500">Recorded Events</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums">
+                        {execMetrics.recorded_events.total}
+                      </p>
+                    </div>
+                    <div className="rounded-md border border-slate-200 bg-white p-2.5">
+                      <p className="text-[11px] text-slate-500">Unattended Completion</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums">
+                        {fmtPct(execMetrics.recorded_events.unattended_completion_rate)}
+                      </p>
+                      <p className="text-[11px] text-slate-500 tabular-nums">
+                        {execMetrics.recorded_events.unattended_completed_count}/{execMetrics.recorded_events.automated_attempt_count} automated
+                      </p>
+                    </div>
+                    <div className="rounded-md border border-slate-200 bg-white p-2.5">
+                      <p className="text-[11px] text-slate-500">Human Intervention</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums">
+                        {fmtPct(execMetrics.recorded_events.human_intervention_rate)}
+                      </p>
+                      <p className="text-[11px] text-slate-500 tabular-nums">
+                        {execMetrics.recorded_events.human_intervention_count} intervention(s)
+                      </p>
+                    </div>
+                    <div className="rounded-md border border-slate-200 bg-white p-2.5">
+                      <p className="text-[11px] text-slate-500">Gate Blocks / Failures</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums">
+                        {execMetrics.recorded_events.gate_block_count} / {execMetrics.recorded_events.failure_count}
+                      </p>
+                      <p className="text-[11px] text-slate-500 tabular-nums">
+                        Median {execMetrics.recorded_events.median_duration_ms !== null ? `${fmtNum(execMetrics.recorded_events.median_duration_ms, 0)} ms` : "—"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-x-6 gap-y-1 border-t border-slate-200 pt-2.5 font-mono text-[11px] text-slate-600 tabular-nums sm:grid-cols-2 lg:grid-cols-3">
+                    <p>D0 Snapshots: {execMetrics.derived_ledger_activity.snapshots.complete}/{execMetrics.derived_ledger_activity.snapshots.total} complete</p>
+                    <p>
+                      Source Attempts:{" "}
+                      {execMetrics.derived_ledger_activity.source_attempts
+                        ? `${execMetrics.derived_ledger_activity.source_attempts.ok} ok · ${execMetrics.derived_ledger_activity.source_attempts.error} err · ${execMetrics.derived_ledger_activity.source_attempts.skipped} skip`
+                        : "unavailable"}
+                    </p>
+                    <p>D1 Forecasts (v2): {execMetrics.derived_ledger_activity.forecasts_v2.resolved}/{execMetrics.derived_ledger_activity.forecasts_v2.total} resolved</p>
+                    <p>D2 Topics: {execMetrics.derived_ledger_activity.topics.review_decisions} review(s) · {execMetrics.derived_ledger_activity.topics.proposed} pending</p>
+                    <p>D3 Hypotheses: {execMetrics.derived_ledger_activity.hypotheses.review_interventions} review(s) · {execMetrics.derived_ledger_activity.hypotheses.resolved} resolved</p>
+                    <p className="truncate">
+                      Ledger Head: {execMetrics.recorded_events.ledger_head ? `${execMetrics.recorded_events.ledger_head.slice(0, 12)}…` : "—"}
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <p className="text-slate-500">Loading execution metrics…</p>
               )}
             </div>
           </section>

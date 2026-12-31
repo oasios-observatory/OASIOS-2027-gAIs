@@ -2,7 +2,7 @@
 
 P0-02 applies to the server's version 1 JSON snapshot. Browser IndexedDB, Discovery, Firestore, research packages and DVL ledgers remain separate. The migration does not reconcile divergent stores. A force rebuild replaces the entire destination and can remove newer research from the active view.
 
-P0-05 stores DVL source attempts inside SQLite. A JSON rebuild has no attempt history. Retain and verify the original SQLite backup for historical coverage, including when replacing a database with an otherwise identical JSON snapshot.
+P0-05 stores DVL source attempts inside SQLite. A JSON rebuild has no attempt history. Retain and verify the original SQLite backup for historical coverage, including when replacing a database with an otherwise identical JSON snapshot. For full SQLite + DVL ledger/snapshot backup, tamper verification, and isolated restore drills, see [P0-09 backup and recovery verification](p0-09.md).
 
 ## Before starting
 

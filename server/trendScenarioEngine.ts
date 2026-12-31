@@ -1,5 +1,9 @@
 import crypto from "node:crypto";
 import { canonicalJson } from "../src/utils/packageEncoding.ts";
+import type {
+  DirectionBenchmarkPredictor,
+  DirectionBenchmarkVerificationResult,
+} from "./directionBenchmarkArtifact.ts";
 import {
   assertD5GateAllowed,
   type DirectionBenchmarkGateSummary,
@@ -32,6 +36,8 @@ export interface TrendScenarioOutput {
   mapping_rules_version: string;
   mapping_rules_sha256: string;
   source_trend_sha256: string;
+  source_benchmark_sha256?: string;
+  source_benchmark_report_sha256?: string;
   effective_multiplier: number;
   applied_parameters: ParameterConfig;
   parameter_change_trace: ParameterChangeTrace[];
@@ -109,15 +115,24 @@ export function generateTrendBasedScenario(input: {
   variant: TrendVariant;
   ontologyVersion?: "1.0" | "2.0";
   benchmarkSummary?: DirectionBenchmarkGateSummary | null;
+  benchmarkDataset?: unknown;
+  benchmarkVerification?: DirectionBenchmarkVerificationResult | null;
+  benchmarkPredictor?: DirectionBenchmarkPredictor;
+  benchmarkPredictorVersion?: string;
   allowUnvalidatedWhatIf?: boolean;
   horizonSteps?: number;
   whatIfAssumptions?: WhatIfAssumptionOverride[];
 }): TrendScenarioOutput {
-  const gateStatus = assertD5GateAllowed({
-    trendReport: input.trendReport,
-    benchmarkSummary: input.benchmarkSummary,
-    allowUnvalidatedWhatIf: input.allowUnvalidatedWhatIf,
-  });
+  const { validation_gate_status: gateStatus, benchmark_verification: benchVerification } =
+    assertD5GateAllowed({
+      trendReport: input.trendReport,
+      benchmarkSummary: input.benchmarkSummary,
+      benchmarkDataset: input.benchmarkDataset,
+      benchmarkVerification: input.benchmarkVerification,
+      benchmarkPredictor: input.benchmarkPredictor,
+      benchmarkPredictorVersion: input.benchmarkPredictorVersion,
+      allowUnvalidatedWhatIf: input.allowUnvalidatedWhatIf,
+    });
 
   const baselineSha = sha256Canonical(input.baselineParameters);
   const slopePerWeek = input.trendReport.velocity?.slope_per_bucket ?? 0;
@@ -143,6 +158,16 @@ export function generateTrendBasedScenario(input: {
     gateStatus,
   });
 
+  const benchmarkBindings =
+    gateStatus === "validated" &&
+    benchVerification?.dataset_sha256 &&
+    benchVerification.report_sha256
+      ? {
+          source_benchmark_sha256: benchVerification.dataset_sha256,
+          source_benchmark_report_sha256: benchVerification.report_sha256,
+        }
+      : {};
+
   const body = {
     generation_method: "trend_based" as const,
     variant: input.variant,
@@ -154,6 +179,7 @@ export function generateTrendBasedScenario(input: {
     mapping_rules_version: input.rules.mapping_rules_version,
     mapping_rules_sha256: input.rulesSha256,
     source_trend_sha256: input.trendReport.trend_sha256,
+    ...benchmarkBindings,
     effective_multiplier: effectiveMultiplier,
     applied_parameters: appliedParameters,
     parameter_change_trace: changeTrace,
@@ -179,6 +205,10 @@ export function generateTrendScenarioFamily(input: {
   rulesSha256: string;
   ontologyVersion?: "1.0" | "2.0";
   benchmarkSummary?: DirectionBenchmarkGateSummary | null;
+  benchmarkDataset?: unknown;
+  benchmarkVerification?: DirectionBenchmarkVerificationResult | null;
+  benchmarkPredictor?: DirectionBenchmarkPredictor;
+  benchmarkPredictorVersion?: string;
   allowUnvalidatedWhatIf?: boolean;
   horizonSteps?: number;
   whatIfAssumptions?: WhatIfAssumptionOverride[];

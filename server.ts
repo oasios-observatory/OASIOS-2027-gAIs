@@ -495,18 +495,31 @@ export function startServer(): void {
   });
 
   let shuttingDown = false;
+  let finalizeStarted = false;
+  const finalizeShutdown = async () => {
+    if (finalizeStarted) return;
+    finalizeStarted = true;
+    try {
+      await store.flush();
+      store.close();
+      process.exit(0);
+    } catch {
+      console.error("Store flush failed during shutdown. Preserve SQLite and sidecars.");
+      process.exit(1);
+    }
+  };
   const shutdown = () => {
     if (shuttingDown) return;
     shuttingDown = true;
-    server.close(async () => {
-      try {
-        await store.flush();
-        store.close();
-        process.exit(0);
-      } catch {
-        console.error("Store flush failed during shutdown. Preserve SQLite and sidecars.");
-        process.exit(1);
-      }
+    const forceTimer = setTimeout(() => {
+      server.closeAllConnections?.();
+      void finalizeShutdown();
+    }, 1500);
+    forceTimer.unref();
+    server.closeIdleConnections?.();
+    server.close(() => {
+      clearTimeout(forceTimer);
+      void finalizeShutdown();
     });
   };
   process.on("SIGTERM", shutdown);

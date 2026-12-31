@@ -303,28 +303,68 @@ test("DVL API routes enforce validation, freeze D0 snapshots, register/resolve/s
     assert.ok(gate.body.blockers.includes("TREND_REPORT_INSUFFICIENT_DATA"));
     assert.ok(gate.body.blockers.includes("DIRECTION_BENCHMARK_UNVALIDATED"));
 
-    // 8. Direction benchmark gate accepts valid reviewer entry & clears cleanly
-    const bm = await jsonReq<{ validation: { valid: boolean } }>(
+    // 8. Direction benchmark gate rejects self-declared numbers, scores uploaded dataset server-side,
+    // detects on-disk tampering, and clears both files cleanly
+    const forgedBm = await jsonReq<{ error: string }>(
       `${srv.baseUrl}/gates/direction-benchmark`,
       {
         method: "POST",
         body: JSON.stringify({
           paired_reviewers: 2,
-          inter_annotator_kappa: 0.81,
-          overall_accuracy: 0.86,
+          inter_annotator_kappa: 0.91,
+          overall_accuracy: 0.92,
           split_leakage: false,
           recorded_by: "test-reviewer",
         }),
       },
     );
+    assert.equal(forgedBm.status, 400);
+    assert.match(forgedBm.body.error, /dataset artifact|self-declared/i);
+
+    const protocolDataset = JSON.parse(
+      fs.readFileSync(path.resolve("config/benchmarks/direction_eval_protocol_v1.json"), "utf8"),
+    );
+    const bm = await jsonReq<{
+      summary: { dataset_sha256: string; report_sha256: string; paired_reviewers: number };
+      validation: { valid: boolean; code: string | null };
+    }>(`${srv.baseUrl}/gates/direction-benchmark`, {
+      method: "POST",
+      body: JSON.stringify({
+        dataset: protocolDataset,
+        recorded_by: "test-reviewer",
+        notes: "Protocol template upload check",
+      }),
+    });
     assert.equal(bm.status, 200);
-    assert.equal(bm.body.validation.valid, true);
+    assert.equal(bm.body.validation.valid, false);
+    assert.equal(bm.body.validation.code, "DIRECTION_BENCHMARK_UNVALIDATED");
+    assert.equal(bm.body.summary.paired_reviewers, 0);
+    assert.match(bm.body.summary.dataset_sha256, /^[a-f0-9]{64}$/);
+    assert.match(bm.body.summary.report_sha256, /^[a-f0-9]{64}$/);
+
+    // Tampering with stored summary triggers hash mismatch on subsequent gate evaluation
+    const bmSummaryFile = path.join(tmpDir, "direction_benchmark_summary.json");
+    const bmDatasetFile = path.join(tmpDir, "direction_benchmark_dataset.json");
+    const savedSummary = JSON.parse(fs.readFileSync(bmSummaryFile, "utf8")) as Record<string, unknown>;
+    fs.writeFileSync(
+      bmSummaryFile,
+      JSON.stringify({ ...savedSummary, overall_accuracy: 0.99, paired_reviewers: 2 }),
+    );
+    const tamperedGate = await jsonReq<{ allowed: boolean; blockers: string[] }>(
+      `${srv.baseUrl}/d5/evaluate-gate`,
+      { method: "POST", body: JSON.stringify({ allow_unvalidated_what_if: false }) },
+    );
+    assert.equal(tamperedGate.status, 200);
+    assert.equal(tamperedGate.body.allowed, false);
+    assert.ok(tamperedGate.body.blockers.includes("DIRECTION_BENCHMARK_HASH_MISMATCH"));
 
     const delBm = await jsonReq<{ cleared: boolean }>(`${srv.baseUrl}/gates/direction-benchmark`, {
       method: "DELETE",
     });
     assert.equal(delBm.status, 200);
     assert.equal(delBm.body.cleared, true);
+    assert.equal(fs.existsSync(bmSummaryFile), false);
+    assert.equal(fs.existsSync(bmDatasetFile), false);
   } finally {
     await srv.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });

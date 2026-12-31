@@ -8,13 +8,17 @@ import express from "express";
 import { CONTROLLED_PRESETS } from "../controlledPresets.ts";
 import { resolveDiscoveryOllamaBaseUrl } from "../discovery.ts";
 import {
+  validateDirectionBenchmarkDataset,
+  verifyDirectionBenchmarkArtifact,
+  type DirectionBenchmarkVerificationResult,
+  type VerifiedDirectionBenchmarkSummary,
+} from "../directionBenchmarkArtifact.ts";
+import {
   D5_REQUIRED_MIN_ACCURACY,
   D5_REQUIRED_MIN_KAPPA,
   D5_REQUIRED_MIN_PAIRED_REVIEWERS,
   D5GateError,
   evaluateD5Gate,
-  isDirectionBenchmarkValidated,
-  type DirectionBenchmarkGateSummary,
 } from "../dvlD5Gate.ts";
 import {
   CALIBRATION_MIN_RESOLVED,
@@ -29,11 +33,16 @@ import {
   recomputeTrendReportSha256,
   type DvlTrendReportV1,
 } from "../dvlTrends.ts";
+import { resolveFeedId } from "../eventDeduplicator.ts";
 import type { FeedSourceRecord } from "../feedConnectors.ts";
 import {
   readMixedForecastRegistry,
   type ProjectedForecast,
 } from "../forecastRegistry.ts";
+import {
+  recordExecutionEventSafe,
+  summarizeResearchExecution,
+} from "../executionMetrics.ts";
 import { generateWeeklyHypotheses } from "../hypothesisGenerator.ts";
 import {
   readHypothesisLedger,
@@ -119,8 +128,12 @@ export interface DvlRoutesOptions {
   getPanel?: () => { panel: SourcePanelV1; panel_sha256: string };
 }
 
-interface StoredDirectionBenchmarkSummary extends DirectionBenchmarkGateSummary {
+interface StoredDirectionBenchmarkSummary extends Partial<VerifiedDirectionBenchmarkSummary> {
   schema_version: "dvl-direction-benchmark-summary-v1";
+  paired_reviewers: number;
+  inter_annotator_kappa: number | null;
+  overall_accuracy: number | null;
+  split_leakage?: boolean;
   recorded_at: string;
   recorded_by: string;
   notes: string | null;
@@ -148,6 +161,7 @@ interface StoredTrendScenarioFamily {
   ontology_version: "1.0" | "2.0";
   validation_gate_status: "validated" | "unvalidated_what_if";
   source_trend_sha256: string;
+  source_benchmark_sha256?: string | null;
   scenarios: TrendScenarioOutput[];
 }
 
@@ -332,34 +346,54 @@ function snapshotEventsToTopicInputs(
   allSignals: SignalRecord[],
 ): TopicCandidateInput[] {
   const byId = new Map(allSignals.map((s) => [s.id, s]));
-  return snapshot.clusters.map((cluster) => {
-    const rep = byId.get(cluster.representative_signal_id);
-    const categories = rep?.classification ? [rep.classification] : [];
-    const memberFeedIds = [
-      ...new Set(
-        cluster.member_signal_ids
-          .map((id) => {
-            const sig = byId.get(id);
-            const meta = sig?.metadata as Record<string, unknown> | undefined;
-            return typeof meta?.feed_id === "string" ? meta.feed_id : undefined;
-          })
-          .filter((id): id is string => Boolean(id)),
-      ),
-    ];
-    return {
-      event_cluster_id: cluster.event_cluster_id,
-      title: rep?.title ?? cluster.event_cluster_id,
-      description: rep?.description ?? "",
-      canonical_url: cluster.canonical_url,
-      independent_root_domains: cluster.independent_root_domains,
-      independent_source_count: cluster.independent_source_count,
-      member_feed_ids: memberFeedIds,
-      categories,
-      data_origin: rep?.data_origin,
-      oasios_generated:
-        (rep?.metadata as Record<string, unknown> | undefined)?.oasios_generated === true,
-    };
-  });
+  const includedIds = new Set(snapshot.included_signal_ids);
+  return snapshot.clusters
+    .filter((cluster) => includedIds.has(cluster.representative_signal_id))
+    .map((cluster) => {
+      const rep = byId.get(cluster.representative_signal_id);
+      const repMeta = (rep?.metadata as Record<string, unknown> | undefined) ?? {};
+      const categories = rep?.classification ? [rep.classification] : [];
+      const memberFeedIds = [
+        ...new Set(
+          cluster.member_signal_ids
+            .map((id) => {
+              const sig = byId.get(id);
+              return sig ? resolveFeedId(sig) : null;
+            })
+            .filter((id): id is string => Boolean(id)),
+        ),
+      ];
+      return {
+        event_cluster_id: cluster.event_cluster_id,
+        title: rep?.title ?? cluster.event_cluster_id,
+        description: rep?.description ?? "",
+        canonical_url: cluster.canonical_url,
+        independent_root_domains: cluster.independent_root_domains,
+        independent_source_count: cluster.independent_source_count,
+        member_feed_ids: memberFeedIds,
+        categories,
+        data_origin: rep?.data_origin,
+        oasios_generated: repMeta.oasios_generated === true,
+        origin: typeof repMeta.origin === "string" ? repMeta.origin : undefined,
+        source_name: rep?.source_name,
+        ontology_status:
+          typeof rep?.ontology_status === "string"
+            ? rep.ontology_status
+            : typeof repMeta.ontology_status === "string"
+              ? repMeta.ontology_status
+              : undefined,
+        review_status:
+          typeof repMeta.review_status === "string" ? repMeta.review_status : undefined,
+        source_review_status:
+          typeof repMeta.source_review_status === "string"
+            ? repMeta.source_review_status
+            : undefined,
+        collection_method:
+          typeof repMeta.collection_method === "string"
+            ? repMeta.collection_method
+            : undefined,
+      };
+    });
 }
 
 async function probeOllamaTags(timeoutMs = 2500): Promise<{
@@ -477,10 +511,31 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
   const d1LedgerPath = () => resolveConfinedPath(dvlDir, "dvl_forecast_registry.jsonl");
   const topicPoolPath = () => resolveConfinedPath(dvlDir, "topic_pool.jsonl");
   const hypothesisLedgerPath = () => resolveConfinedPath(dvlDir, "hypotheses.jsonl");
+  const executionLedgerPath = () => resolveConfinedPath(dvlDir, "execution_events.jsonl");
   const trendReportPath = () => resolveConfinedPath(dvlDir, "trends-latest.json");
   const trendScenariosPath = () => resolveConfinedPath(dvlDir, "trend-scenarios-latest.json");
   const benchmarkSummaryPath = () => resolveConfinedPath(dvlDir, "direction_benchmark_summary.json");
+  const benchmarkDatasetPath = () => resolveConfinedPath(dvlDir, "direction_benchmark_dataset.json");
   const embeddingSmokePath = () => resolveConfinedPath(dvlDir, "embedding_smoke_latest.json");
+
+  function loadVerifiedBenchmarkState(): {
+    summary: StoredDirectionBenchmarkSummary | null;
+    verification: DirectionBenchmarkVerificationResult;
+    datasetPresent: boolean;
+  } {
+    const summary = readJsonIfExists<StoredDirectionBenchmarkSummary>(benchmarkSummaryPath());
+    const datasetRaw = readJsonIfExists<unknown>(benchmarkDatasetPath());
+    const verification = verifyDirectionBenchmarkArtifact({
+      dataset: datasetRaw,
+      storedSummary: summary ?? undefined,
+      split: "heldout",
+    });
+    return {
+      summary,
+      verification,
+      datasetPresent: datasetRaw !== null,
+    };
+  }
 
   function buildStatusPayload(ollamaProbe?: {
     reachable: boolean;
@@ -522,8 +577,7 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
 
     const trendReport = readJsonIfExists<DvlTrendReportV1>(trendReportPath());
     const trendScenarios = readJsonIfExists<StoredTrendScenarioFamily>(trendScenariosPath());
-    const benchmarkSummary = readJsonIfExists<StoredDirectionBenchmarkSummary>(benchmarkSummaryPath());
-    const benchCheck = isDirectionBenchmarkValidated(benchmarkSummary);
+    const { summary: benchmarkSummary, verification: benchCheck } = loadVerifiedBenchmarkState();
 
     const openGates = [
       {
@@ -573,10 +627,10 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         milestone: "D5",
         title: "Human direction benchmark",
         status: benchCheck.valid ? "ready" : "gated",
-        detail: benchCheck.valid
-          ? `Validated (${benchmarkSummary!.paired_reviewers} reviewers, kappa ${benchmarkSummary!.inter_annotator_kappa}, accuracy ${benchmarkSummary!.overall_accuracy}).`
+        detail: benchCheck.valid && benchCheck.summary
+          ? `Verified artifact (${benchCheck.summary.paired_reviewers} reviewers, kappa ${benchCheck.summary.inter_annotator_kappa}, accuracy ${benchCheck.summary.overall_accuracy}, sha ${benchCheck.summary.dataset_sha256.slice(0, 12)}).`
           : (benchCheck.reason ??
-            `Requires >=${D5_REQUIRED_MIN_PAIRED_REVIEWERS} paired reviewers, kappa >= ${D5_REQUIRED_MIN_KAPPA}, accuracy >= ${D5_REQUIRED_MIN_ACCURACY}, and zero leakage.`),
+            `Requires a verified frozen dual-annotated dataset (>=${D5_REQUIRED_MIN_PAIRED_REVIEWERS} paired reviewers, kappa >= ${D5_REQUIRED_MIN_KAPPA}, accuracy >= ${D5_REQUIRED_MIN_ACCURACY}, all challenge-tag gates, and zero leakage).`),
       },
     ];
 
@@ -634,6 +688,14 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         benchmark_valid: benchCheck.valid,
         benchmark_reason: benchCheck.reason,
         benchmark_summary: benchmarkSummary,
+        benchmark_verification: {
+          valid: benchCheck.valid,
+          code: benchCheck.code,
+          reason: benchCheck.reason,
+          dataset_sha256: benchCheck.dataset_sha256,
+          report_sha256: benchCheck.report_sha256,
+          predictor_version: benchCheck.predictor_version,
+        },
         latest_family_generated_at: trendScenarios?.generated_at ?? null,
         latest_family_gate_status: trendScenarios?.validation_gate_status ?? null,
         latest_family_count: trendScenarios?.scenarios.length ?? 0,
@@ -672,7 +734,32 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
     }
   });
 
+  router.get("/execution-metrics", (_req, res) => {
+    try {
+      const snaps = listSnapshots(snapshotsDir());
+      let sourceAttempts: SourceAttempt[] | null = null;
+      try {
+        sourceAttempts = getInput().sourceAttempts ?? [];
+      } catch {
+        sourceAttempts = null;
+      }
+      res.json(
+        summarizeResearchExecution({
+          executionLedgerPath: executionLedgerPath(),
+          snapshots: snaps,
+          forecastRegistryPath: d1LedgerPath(),
+          topicPoolPath: topicPoolPath(),
+          hypothesisLedgerPath: hypothesisLedgerPath(),
+          sourceAttempts,
+        }),
+      );
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   router.post("/d0/freeze-week", (req, res) => {
+    const startedAt = Date.now();
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const isoWeek = assertIsoWeek(body.iso_week);
@@ -692,12 +779,32 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
       fs.mkdirSync(path.dirname(filePath), { recursive: true });
       publishCopy(filePath, Buffer.from(JSON.stringify(snapshot, null, 2) + "\n"));
 
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "d0",
+        operation: "freeze_week",
+        actor_kind: "human_operator",
+        outcome: "completed",
+        intervention_kind: "manual_trigger",
+        duration_ms: Date.now() - startedAt,
+        target_id: snapshot.iso_week,
+        artifact_sha256: snapshot.snapshot_sha256,
+      });
+
       res.json({
         research_input: descriptor,
         snapshot: summarizeSnapshot(snapshot),
         saved_to: `data/dvl/snapshots/${snapshot.iso_week}.json`,
       });
     } catch (err) {
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "d0",
+        operation: "freeze_week",
+        actor_kind: "human_operator",
+        outcome: err instanceof ClientInputError ? "blocked" : "failed",
+        intervention_kind: err instanceof ClientInputError ? "gate_blocked" : "manual_trigger",
+        duration_ms: Date.now() - startedAt,
+        reason_code: err instanceof ClientInputError ? "INVALID_INPUT" : "FREEZE_FAILED",
+      });
       sendError(res, err);
     }
   });
@@ -775,6 +882,7 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
   });
 
   router.post("/d1/register", (req, res) => {
+    const startedAt = Date.now();
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const targetWeek = assertIsoWeek(body.target_week, "target_week");
@@ -794,13 +902,32 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         cutoffAt,
         categories,
       });
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "d1",
+        operation: "register_forecasts",
+        actor_kind: "human_operator",
+        outcome: "completed",
+        intervention_kind: "manual_trigger",
+        duration_ms: Date.now() - startedAt,
+        target_id: targetWeek,
+      });
       res.json(result);
     } catch (err) {
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "d1",
+        operation: "register_forecasts",
+        actor_kind: "human_operator",
+        outcome: err instanceof ClientInputError ? "blocked" : "failed",
+        intervention_kind: err instanceof ClientInputError ? "gate_blocked" : "manual_trigger",
+        duration_ms: Date.now() - startedAt,
+        reason_code: err instanceof ClientInputError ? "GATE_REJECTED" : "REGISTER_FAILED",
+      });
       sendError(res, err);
     }
   });
 
   router.post("/d1/resolve", (req, res) => {
+    const startedAt = Date.now();
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const targetWeek = assertIsoWeek(body.target_week, "target_week");
@@ -815,6 +942,16 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         ledgerPath: d1LedgerPath(),
         targetSnapshot,
         targetWeek,
+      });
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "d1",
+        operation: "resolve_forecasts",
+        actor_kind: "human_reviewer",
+        outcome: "completed",
+        intervention_kind: "human_resolution",
+        duration_ms: Date.now() - startedAt,
+        target_id: targetWeek,
+        artifact_sha256: targetSnapshot.snapshot_sha256,
       });
       res.json(result);
     } catch (err) {
@@ -998,6 +1135,7 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
   });
 
   router.post("/d2/review", (req, res) => {
+    const startedAt = Date.now();
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const topicId = assertId(body.topic_id, "topic_id");
@@ -1017,6 +1155,20 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         reason,
         reviewedBy,
         mergedIntoTopicId,
+      });
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "d2",
+        operation: `review_topic_${decision}`,
+        actor_kind: "human_reviewer",
+        outcome: "completed",
+        intervention_kind:
+          decision === "approve"
+            ? "human_approval"
+            : decision === "reject"
+              ? "human_rejection"
+              : "human_edit",
+        duration_ms: Date.now() - startedAt,
+        target_id: updated.topic_id,
       });
       res.json({
         topic_id: updated.topic_id,
@@ -1069,15 +1221,39 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         (t) => t.status === "approved",
       );
       const signals = getSignals();
+      const snapshotIds = new Set(snapshot.included_signal_ids);
       const knownSignalMeta = new Map(
-        signals.map((s) => [
-          s.id,
-          {
-            data_origin: s.data_origin,
-            oasios_generated:
-              (s.metadata as Record<string, unknown> | undefined)?.oasios_generated === true,
-          },
-        ]),
+        signals.map((s) => {
+          const meta = (s.metadata as Record<string, unknown> | undefined) ?? {};
+          return [
+            s.id,
+            {
+              data_origin: s.data_origin,
+              oasios_generated: meta.oasios_generated === true,
+              origin: typeof meta.origin === "string" ? meta.origin : undefined,
+              source_url: s.source_url,
+              source_name: s.source_name,
+              ontology_status:
+                typeof s.ontology_status === "string"
+                  ? s.ontology_status
+                  : typeof meta.ontology_status === "string"
+                    ? meta.ontology_status
+                    : undefined,
+              review_status:
+                typeof meta.review_status === "string" ? meta.review_status : undefined,
+              source_review_status:
+                typeof meta.source_review_status === "string"
+                  ? meta.source_review_status
+                  : undefined,
+              collection_method:
+                typeof meta.collection_method === "string"
+                  ? meta.collection_method
+                  : undefined,
+              feed_id: resolveFeedId(s) ?? undefined,
+              in_snapshot: snapshotIds.has(s.id),
+            },
+          ];
+        }),
       );
       const result = generateWeeklyHypotheses({
         ledgerPath: hypothesisLedgerPath(),
@@ -1153,6 +1329,14 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         editReason,
         editedBy,
       });
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "d3",
+        operation: "edit_hypothesis",
+        actor_kind: "human_reviewer",
+        outcome: "completed",
+        intervention_kind: "human_edit",
+        target_id: child.hypothesis_id,
+      });
       res.json(child);
     } catch (err) {
       sendError(res, err);
@@ -1160,53 +1344,82 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
   });
 
   router.post("/d3/approve", (req, res) => {
+    const startedAt = Date.now();
     try {
       const body = d3WriteBody(req.body);
       const hypothesisId = assertId(body.hypothesis_id, "hypothesis_id");
       const approvedBy = assertNonEmptyString(body.approved_by, "approved_by", 120);
       const reason = assertOptionalString(body.reason, "reason", 500);
-      res.json(
-        approveHypothesis({
-          ledgerPath: hypothesisLedgerPath(),
-          hypothesisId,
-          approvedBy,
-          reason,
-        }),
-      );
+      const approved = approveHypothesis({
+        ledgerPath: hypothesisLedgerPath(),
+        hypothesisId,
+        approvedBy,
+        reason,
+      });
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "d3",
+        operation: "approve_hypothesis",
+        actor_kind: "human_reviewer",
+        outcome: "completed",
+        intervention_kind: "human_approval",
+        duration_ms: Date.now() - startedAt,
+        target_id: hypothesisId,
+      });
+      res.json(approved);
     } catch (err) {
       sendError(res, err);
     }
   });
 
   router.post("/d3/reject", (req, res) => {
+    const startedAt = Date.now();
     try {
       const body = d3WriteBody(req.body);
       const hypothesisId = assertId(body.hypothesis_id, "hypothesis_id");
       const rejectedBy = assertNonEmptyString(body.rejected_by, "rejected_by", 120);
       const reason = assertNonEmptyString(body.reason, "reason", 500);
-      res.json(
-        rejectHypothesis({
-          ledgerPath: hypothesisLedgerPath(),
-          hypothesisId,
-          rejectedBy,
-          reason,
-        }),
-      );
+      const rejected = rejectHypothesis({
+        ledgerPath: hypothesisLedgerPath(),
+        hypothesisId,
+        rejectedBy,
+        reason,
+      });
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "d3",
+        operation: "reject_hypothesis",
+        actor_kind: "human_reviewer",
+        outcome: "completed",
+        intervention_kind: "human_rejection",
+        duration_ms: Date.now() - startedAt,
+        target_id: hypothesisId,
+      });
+      res.json(rejected);
     } catch (err) {
       sendError(res, err);
     }
   });
 
   router.post("/d3/expire", (req, res) => {
+    const startedAt = Date.now();
     try {
       d3WriteBody(req.body);
-      res.json(expireOverdueHypotheses({ ledgerPath: hypothesisLedgerPath() }));
+      const expired = expireOverdueHypotheses({ ledgerPath: hypothesisLedgerPath() });
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "d3",
+        operation: "expire_overdue_hypotheses",
+        actor_kind: "automated",
+        outcome: "completed",
+        intervention_kind: "none_routine",
+        duration_ms: Date.now() - startedAt,
+      });
+      res.json(expired);
     } catch (err) {
       sendError(res, err);
     }
   });
 
   router.post("/d3/resolve", (req, res) => {
+    const startedAt = Date.now();
     try {
       const body = d3WriteBody(req.body);
       const hypothesisId = assertId(body.hypothesis_id, "hypothesis_id");
@@ -1219,13 +1432,22 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
       }
       if (rec.evidence_source === "internal_snapshot") {
         const targetSnapshot = loadSnapshot(snapshotsDir(), rec.target_window.iso_week);
-        res.json(
-          resolveHypothesis({
-            ledgerPath: hypothesisLedgerPath(),
-            hypothesisId,
-            targetSnapshot,
-          }),
-        );
+        const resolved = resolveHypothesis({
+          ledgerPath: hypothesisLedgerPath(),
+          hypothesisId,
+          targetSnapshot,
+        });
+        recordExecutionEventSafe(executionLedgerPath(), {
+          stage: "d3",
+          operation: "resolve_hypothesis_internal",
+          actor_kind: "automated",
+          outcome: "completed",
+          intervention_kind: "none_routine",
+          duration_ms: Date.now() - startedAt,
+          target_id: hypothesisId,
+          artifact_sha256: targetSnapshot.snapshot_sha256,
+        });
+        res.json(resolved);
         return;
       }
 
@@ -1237,36 +1459,53 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         body.observed_value === undefined || body.observed_value === null || body.observed_value === ""
           ? null
           : assertFiniteNumber(body.observed_value, "observed_value");
-      res.json(
-        resolveHypothesis({
-          ledgerPath: hypothesisLedgerPath(),
-          hypothesisId,
-          observedExternal: outcome,
-          observedValue,
-          evidenceRef,
-          resolvedBy,
-          resolutionNote,
-        }),
-      );
+      const resolved = resolveHypothesis({
+        ledgerPath: hypothesisLedgerPath(),
+        hypothesisId,
+        observedExternal: outcome,
+        observedValue,
+        evidenceRef,
+        resolvedBy,
+        resolutionNote,
+      });
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "d3",
+        operation: "resolve_hypothesis_external",
+        actor_kind: "human_reviewer",
+        outcome: "completed",
+        intervention_kind: "human_resolution",
+        duration_ms: Date.now() - startedAt,
+        target_id: hypothesisId,
+      });
+      res.json(resolved);
     } catch (err) {
       sendError(res, err);
     }
   });
 
   router.post("/d3/dispute", (req, res) => {
+    const startedAt = Date.now();
     try {
       const body = d3WriteBody(req.body);
       const hypothesisId = assertId(body.hypothesis_id, "hypothesis_id");
       const disputedBy = assertNonEmptyString(body.disputed_by, "disputed_by", 120);
       const disputeReason = assertNonEmptyString(body.dispute_reason, "dispute_reason", 500);
-      res.json(
-        disputeHypothesis({
-          ledgerPath: hypothesisLedgerPath(),
-          hypothesisId,
-          disputedBy,
-          disputeReason,
-        }),
-      );
+      const disputed = disputeHypothesis({
+        ledgerPath: hypothesisLedgerPath(),
+        hypothesisId,
+        disputedBy,
+        disputeReason,
+      });
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "d3",
+        operation: "dispute_hypothesis",
+        actor_kind: "human_reviewer",
+        outcome: "completed",
+        intervention_kind: "human_dispute",
+        duration_ms: Date.now() - startedAt,
+        target_id: hypothesisId,
+      });
+      res.json(disputed);
     } catch (err) {
       sendError(res, err);
     }
@@ -1311,6 +1550,7 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
   });
 
   router.post("/d4/analyze", (req, res) => {
+    const startedAt = Date.now();
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const metric = assertOptionalString(body.metric, "metric", 80) ?? "eligible_event_count";
@@ -1326,6 +1566,16 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         includeAdvanced,
       });
       writeJsonAtomic(trendReportPath(), report);
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "d4",
+        operation: "analyze_trends",
+        actor_kind: "human_operator",
+        outcome: "completed",
+        intervention_kind: "manual_trigger",
+        duration_ms: Date.now() - startedAt,
+        target_id: metric,
+        artifact_sha256: report.trend_sha256,
+      });
       res.json({
         report,
         hash_valid: true,
@@ -1359,7 +1609,8 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
   router.get("/d5/latest", (_req, res) => {
     try {
       const trendReport = readJsonIfExists<DvlTrendReportV1>(trendReportPath());
-      const benchmarkSummary = readJsonIfExists<StoredDirectionBenchmarkSummary>(benchmarkSummaryPath());
+      const { summary: benchmarkSummary, verification: benchmarkVerification } =
+        loadVerifiedBenchmarkState();
       const family = readJsonIfExists<StoredTrendScenarioFamily>(trendScenariosPath());
       const { rules, rules_sha256 } = loadTrendMappingRules();
       res.json({
@@ -1371,14 +1622,28 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         variant_multipliers: rules.variant_multipliers,
         rules: rules.rules,
         gate: trendReport
-          ? evaluateD5Gate({ trendReport, benchmarkSummary, allowUnvalidatedWhatIf: false })
+          ? evaluateD5Gate({
+              trendReport,
+              benchmarkSummary,
+              benchmarkVerification,
+              allowUnvalidatedWhatIf: false,
+            })
           : {
               allowed: false,
               validation_gate_status: "blocked" as const,
               blockers: ["TREND_REPORT_INSUFFICIENT_DATA"],
               reasons: ["Run D4 Trend Analysis first to produce trends-latest.json."],
+              benchmark_verification: benchmarkVerification,
             },
         benchmark_summary: benchmarkSummary,
+        benchmark_verification: {
+          valid: benchmarkVerification.valid,
+          code: benchmarkVerification.code,
+          reason: benchmarkVerification.reason,
+          dataset_sha256: benchmarkVerification.dataset_sha256,
+          report_sha256: benchmarkVerification.report_sha256,
+          predictor_version: benchmarkVerification.predictor_version,
+        },
         baseline_presets: CONTROLLED_PRESETS.map((p) => ({
           id: p.id,
           label: p.label,
@@ -1392,33 +1657,55 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
   });
 
   router.post("/d5/evaluate-gate", (req, res) => {
+    const startedAt = Date.now();
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const allowWhatIf = body.allow_unvalidated_what_if === true;
       const trendReport = readJsonIfExists<DvlTrendReportV1>(trendReportPath());
+      const { summary: benchmarkSummary, verification: benchmarkVerification } =
+        loadVerifiedBenchmarkState();
       if (!trendReport) {
+        recordExecutionEventSafe(executionLedgerPath(), {
+          stage: "d5",
+          operation: "evaluate_gate",
+          actor_kind: "system_gate",
+          outcome: "blocked",
+          intervention_kind: "gate_blocked",
+          duration_ms: Date.now() - startedAt,
+          reason_code: "TREND_REPORT_INSUFFICIENT_DATA",
+        });
         res.json({
           allowed: false,
           validation_gate_status: "blocked",
           blockers: ["TREND_REPORT_INSUFFICIENT_DATA"],
           reasons: ["Run D4 Trend Analysis first to produce trends-latest.json."],
+          benchmark_verification: benchmarkVerification,
         });
         return;
       }
-      const benchmarkSummary = readJsonIfExists<StoredDirectionBenchmarkSummary>(benchmarkSummaryPath());
-      res.json(
-        evaluateD5Gate({
-          trendReport,
-          benchmarkSummary,
-          allowUnvalidatedWhatIf: allowWhatIf,
-        }),
-      );
+      const result = evaluateD5Gate({
+        trendReport,
+        benchmarkSummary,
+        benchmarkVerification,
+        allowUnvalidatedWhatIf: allowWhatIf,
+      });
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "d5",
+        operation: "evaluate_gate",
+        actor_kind: "system_gate",
+        outcome: result.allowed ? "completed" : "blocked",
+        intervention_kind: result.allowed ? "none_routine" : "gate_blocked",
+        duration_ms: Date.now() - startedAt,
+        reason_code: result.allowed ? null : (result.blockers[0] ?? "D5_GATE_BLOCKED"),
+      });
+      res.json(result);
     } catch (err) {
       sendError(res, err);
     }
   });
 
   router.post("/d5/generate", (req, res) => {
+    const startedAt = Date.now();
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const trendReport = readJsonIfExists<DvlTrendReportV1>(trendReportPath());
@@ -1441,7 +1728,8 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
           : undefined;
 
       const { rules, rules_sha256 } = loadTrendMappingRules();
-      const benchmarkSummary = readJsonIfExists<StoredDirectionBenchmarkSummary>(benchmarkSummaryPath());
+      const { summary: benchmarkSummary, verification: benchmarkVerification } =
+        loadVerifiedBenchmarkState();
       const scenarios = generateTrendScenarioFamily({
         baselineParameters: JSON.parse(JSON.stringify(preset.parameters)) as ParameterConfig,
         randomSeed,
@@ -1450,6 +1738,7 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         rulesSha256: rules_sha256,
         ontologyVersion,
         benchmarkSummary,
+        benchmarkVerification,
         allowUnvalidatedWhatIf,
         horizonSteps,
       });
@@ -1462,60 +1751,124 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         ontology_version: ontologyVersion,
         validation_gate_status: scenarios[0]?.validation_gate_status ?? "unvalidated_what_if",
         source_trend_sha256: trendReport.trend_sha256,
+        source_benchmark_sha256:
+          scenarios[0]?.validation_gate_status === "validated"
+            ? benchmarkVerification.dataset_sha256
+            : null,
         scenarios,
       };
       writeJsonAtomic(trendScenariosPath(), stored);
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "d5",
+        operation: "generate_scenarios",
+        actor_kind: "human_operator",
+        outcome: "completed",
+        intervention_kind: "manual_trigger",
+        duration_ms: Date.now() - startedAt,
+        target_id: preset.id,
+        artifact_sha256: trendReport.trend_sha256,
+      });
       res.json({
         family: stored,
         saved_to: "data/dvl/trend-scenarios-latest.json",
       });
     } catch (err) {
+      if (err instanceof D5GateError) {
+        recordExecutionEventSafe(executionLedgerPath(), {
+          stage: "d5",
+          operation: "generate_scenarios",
+          actor_kind: "system_gate",
+          outcome: "blocked",
+          intervention_kind: "gate_blocked",
+          duration_ms: Date.now() - startedAt,
+          reason_code: err.blockers[0] ?? err.code,
+        });
+      }
       sendError(res, err);
     }
   });
 
   router.post("/gates/direction-benchmark", (req, res) => {
+    const startedAt = Date.now();
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
-      const pairedReviewers = Math.round(
-        assertFiniteNumber(body.paired_reviewers, "paired_reviewers", 0, 100),
-      );
-      const kappa =
-        body.inter_annotator_kappa === null || body.inter_annotator_kappa === undefined || body.inter_annotator_kappa === ""
-          ? null
-          : assertFiniteNumber(body.inter_annotator_kappa, "inter_annotator_kappa", -1, 1);
-      const accuracy =
-        body.overall_accuracy === null || body.overall_accuracy === undefined || body.overall_accuracy === ""
-          ? null
-          : assertFiniteNumber(body.overall_accuracy, "overall_accuracy", 0, 1);
-      const splitLeakage = body.split_leakage === true;
+      if (!("dataset" in body) || body.dataset === null || body.dataset === undefined) {
+        throw new ClientInputError(
+          "Direction benchmark validation requires an oasios-direction-benchmark-v1 dataset artifact in `dataset`. Self-declared summary numbers are rejected.",
+        );
+      }
       const recordedBy = assertNonEmptyString(body.recorded_by, "recorded_by", 120);
       const notes = assertOptionalString(body.notes, "notes", 1000) ?? null;
 
+      // Validate and normalize before scoring so only strict schema fields are written to disk.
+      const parsed = validateDirectionBenchmarkDataset(body.dataset);
+      if (!parsed.valid) {
+        throw new ClientInputError(parsed.reason);
+      }
+      const verification = verifyDirectionBenchmarkArtifact({
+        dataset: parsed.dataset,
+        split: "heldout",
+      });
+      if (!verification.summary) {
+        throw new ClientInputError(
+          verification.reason ?? "Invalid oasios-direction-benchmark-v1 dataset artifact.",
+        );
+      }
+
       const summary: StoredDirectionBenchmarkSummary = {
-        schema_version: "dvl-direction-benchmark-summary-v1",
-        paired_reviewers: pairedReviewers,
-        inter_annotator_kappa: kappa,
-        overall_accuracy: accuracy,
-        split_leakage: splitLeakage,
+        ...verification.summary,
         recorded_at: new Date().toISOString(),
         recorded_by: recordedBy,
         notes,
       };
+      writeJsonAtomic(benchmarkDatasetPath(), parsed.dataset);
       writeJsonAtomic(benchmarkSummaryPath(), summary);
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "gate",
+        operation: "upload_direction_benchmark",
+        actor_kind: "human_reviewer",
+        outcome: verification.valid ? "completed" : "blocked",
+        intervention_kind: verification.valid ? "human_resolution" : "gate_blocked",
+        duration_ms: Date.now() - startedAt,
+        artifact_sha256: verification.dataset_sha256,
+        reason_code: verification.valid ? null : verification.code,
+      });
       res.json({
         summary,
-        validation: isDirectionBenchmarkValidated(summary),
+        validation: {
+          valid: verification.valid,
+          code: verification.code,
+          reason: verification.reason,
+        },
+        verification: {
+          valid: verification.valid,
+          code: verification.code,
+          reason: verification.reason,
+          dataset_sha256: verification.dataset_sha256,
+          report_sha256: verification.report_sha256,
+          predictor_version: verification.predictor_version,
+        },
       });
     } catch (err) {
+      recordExecutionEventSafe(executionLedgerPath(), {
+        stage: "gate",
+        operation: "upload_direction_benchmark",
+        actor_kind: "system_gate",
+        outcome: "blocked",
+        intervention_kind: "gate_blocked",
+        duration_ms: Date.now() - startedAt,
+        reason_code: "DIRECTION_BENCHMARK_REJECTED",
+      });
       sendError(res, err);
     }
   });
 
   router.delete("/gates/direction-benchmark", (_req, res) => {
     try {
-      const filePath = benchmarkSummaryPath();
-      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      const summaryPath = benchmarkSummaryPath();
+      const datasetPath = benchmarkDatasetPath();
+      if (fs.existsSync(summaryPath)) fs.unlinkSync(summaryPath);
+      if (fs.existsSync(datasetPath)) fs.unlinkSync(datasetPath);
       res.json({ cleared: true });
     } catch (err) {
       sendError(res, err);
