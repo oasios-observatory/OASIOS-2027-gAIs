@@ -2,6 +2,16 @@
 
 Recovered 2026-12-30 from section 20 of the owner's non-final architecture proposal against `aac7dd9`. The excerpt below preserves the original phase order. The final step numbering remains unknown. The README milestone table uses separate numbering.
 
+## Current status (2027-01-01)
+
+| Stage / Phase | Status | Notes |
+| --- | --- | --- |
+| **Phase 0 (`P0-01`–`P0-10`)** | Implemented; external sign-off pending | All Phase 0 audit items implemented (`P0-07` benchmark verification, `P0-08` cross-path eligibility, `P0-09` backup/restore, `P0-10` execution metrics). Hosted Node `24.12.0` / Java 21 CI and fresh independent review remain open. |
+| **Ontology `2.0` cutover** | Implemented in workspace | UI, API, and low-level engine defaults switched to `"2.0"` (`DVL_ONTOLOGY_VERSION = "2.0"`). `package.json` / `ENGINE_COMPAT_VERSION` stay at `"0.9.0"` to preserve existing Node 22/24 strict robustness replays. |
+| **Phase 1 — Autonomous observation & forecasting** | Built & rehearsed; awaiting live proof | `server/dvlCycleOrchestrator.ts`, `scripts/dvl-cycle.ts`, idempotent `--if-absent` freeze & duplicate-safe D1 registration complete. Needs live host timers (`docs/dvl-scheduler-setup.md`), 2 real complete weekly cycles, and green hosted CI to close formally. |
+| **Phase 2 — Research mandate & bounded autonomy** | Implemented in workspace | `config/schemas/research_mandate_v1.schema.json`, `config/dvl/research_mandate_v1.json` (bound to `dvl-panel-v1` on Ontology `2.0`), `server/researchMandate.ts`, `previous_sha256`-chained `data/dvl/decisions.jsonl`, resource accounting, read-only CLI/API, and Open Gates card complete. |
+| **Phase 3 — Autonomous research initiation** | Started (schemas & spec) | `config/schemas/research_opportunity_v1.schema.json`, `config/schemas/research_study_v1.schema.json`, and [phase-3-initiation-spec.md](phase-3-initiation-spec.md) added; Increment 1 (stores, detector, `check-schemas.ts` wiring) is next. |
+
 ## Confirmed through P0-05
 
 PR #1 merged at `d16f522`. The [handover](../SESSION_HANDOVER.md) records the baseline and stabilization (01/01A), migration safeguards (02), SQLite authority (03), weekly eligibility and immutable snapshots (04), and committed source attempts (05). Live scheduling and operational recovery remain unverified.

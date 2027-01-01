@@ -1,0 +1,3799 @@
+{
+  "schema_version": "dvl-weekly-snapshot-v1",
+  "iso_week": "2026-W53",
+  "week_start": "2026-12-28T00:00:00.000Z",
+  "week_end": "2027-01-03T23:59:59.999Z",
+  "cutoff_at": "2027-01-05T00:00:00.000Z",
+  "frozen_at": "2026-12-30T10:52:10.556Z",
+  "panel_version": "dvl-panel-v1",
+  "panel_sha256": "3d634e690ab8fb65c2ccbbf82036f32a4c4ca7e169fd0bfc51cb45e5c0e2c75c",
+  "classifier_version": "rule-multilabel-v2.1",
+  "dedup_version": "dvl-dedup-v1",
+  "rules_version": "dvl-week-rules-v1",
+  "completeness": "complete",
+  "core_sources_total": 12,
+  "core_sources_succeeded": 12,
+  "core_success_ratio": 1,
+  "missing_sources": [],
+  "raw_eligible_signal_count": 266,
+  "eligible_event_count": 248,
+  "dedup_ratio": 0.9323,
+  "excluded_seed_or_generated_count": 14,
+  "late_arrivals_count": 0,
+  "by_category": {
+    "general_weak_signal": 171,
+    "ai_capability": 59,
+    "compute_and_hardware": 6,
+    "alignment_and_safety": 6,
+    "geopolitics_and_security": 2,
+    "economic_and_labor": 2,
+    "governance_and_policy": 2
+  },
+  "by_source_status": {
+    "ok": 95,
+    "error": 3,
+    "skipped": 0
+  },
+  "included_signal_ids": [
+    "0086e2aa-aad4-438d-aa7b-873dcf585d56",
+    "010a5244-7dff-4212-8d0b-0c9f510b6cb2",
+    "024bc01a-096f-4bc7-9f7e-d52d5fb60fca",
+    "0254916e-ebd9-4b93-ae3f-fa6a250395a1",
+    "02ca03a3-f376-4edd-af8e-77f698d48630",
+    "02d84e33-ac97-4e68-894b-61c226c776b8",
+    "03b6da27-8265-42dd-8684-9434236a8ef4",
+    "04620156-0899-42df-a37c-44f38d27d7ca",
+    "04c957e1-e836-4f07-9314-97eb80ff2010",
+    "05d83301-213e-4794-ac8f-36da581d0427",
+    "0631cb77-9efb-4b7c-933f-622aa1120e0a",
+    "0794172b-8b55-45a9-a9e6-d5f2481ee252",
+    "0832ed6f-2ee7-4585-9e2d-13cdfbd914c0",
+    "08827af6-abcd-4bfa-adfc-42818a974243",
+    "094da4f0-eecb-4b19-9474-d1567c1dc126",
+    "09648388-14ee-4da1-a5ca-cc544fcfe904",
+    "0a5d324b-b336-4335-8c27-8609bba546b8",
+    "0b06a587-db4e-4d99-9d68-83df317ee8f5",
+    "0c0a5b8e-bae5-4c84-8ca4-d33b9cb4af98",
+    "0c0b1b21-be6e-4722-acaa-c03ec185200f",
+    "0eb21ae6-948b-44ee-8b95-80830cd16b5e",
+    "102f6f19-ad56-43f0-a9e0-b1b8e67e3a0c",
+    "11c18b93-f7a1-4a9f-ab45-285465f74631",
+    "11e6cb48-5c35-4682-8ce6-6910341c3c52",
+    "12dd3fb2-aa97-4b21-b3be-3ac705137827",
+    "135ff85d-3aee-4f5a-822d-9c664be8882f",
+    "14272c2b-5ed1-4669-9781-b432ddd69bb2",
+    "142e517f-8e23-4ee5-b14e-f820152b877e",
+    "14f19beb-45ed-4ef7-af34-f57e6fc3701d",
+    "1532374f-1cc6-4679-97ed-1634dfea76c5",
+    "15b8909e-6171-45d3-b748-1b62f22d35cd",
+    "15dd3868-a2ca-45cc-834a-ba5b85c3d5a3",
+    "1902a9da-7b26-4e7b-954e-b132fb2065fe",
+    "19847285-f34d-4518-abf6-41c64e3e621c",
+    "1d289a2c-30ea-4af6-a31e-67282ae1c86e",
+    "1d3e0c5c-97e3-46cc-aa1f-4d3298bdd363",
+    "1e37ae20-3bb7-41e3-9731-53f8f80d1871",
+    "207f6218-932e-4228-83bc-826d45674da4",
+    "208b77b4-916e-4edd-919e-ca4955402b9b",
+    "20e727ed-fe9d-4f2f-ae2d-05fdc7a1af44",
+    "22850bcf-f07b-4b75-bde9-29956336fca2",
+    "2353a407-cc6e-4f8d-935e-9eecdbb71f74",
+    "23778735-586b-4876-89d3-396e695e3253",
+    "241c41d3-2514-4019-ab22-b1f00364ae62",
+    "29f0205d-bcc3-4f90-ab54-6c2693b4eada",
+    "2b3b9f02-ecad-4fa9-970f-1fe6f35f2f0d",
+    "2b9127fb-e83b-414b-bfd7-ab0a8b97e9e9",
+    "2ce7d9ba-23f3-4dcd-8dd5-05353971c254",
+    "2fe30f28-38fe-4184-af0e-03a5f64e7908",
+    "31770970-5dfe-4316-9571-6bb32656a746",
+    "31bffc47-0c29-4bbb-a569-c1288835d710",
+    "31e1d497-ac3c-48ef-bdf7-3298b94b8f11",
+    "34446f74-e3e1-4d71-ba26-0973d240e3eb",
+    "34461160-a86d-49d8-90a9-3d269d6564fb",
+    "3583a431-2d65-4bde-a06c-e69d693c0b1a",
+    "35e01144-bc34-49a6-8046-d6f99a5f135c",
+    "3644b302-7a5a-46e2-a02a-a80bec31ae24",
+    "373cb802-a754-4789-9016-eadc16e548ef",
+    "38312d8a-b35c-444c-8add-f7f048953e4b",
+    "38b22796-3716-4afc-8cea-371c9ac0c266",
+    "3ae2542c-7a74-4525-81f1-7daabc560687",
+    "3bbb28b4-1555-4ac7-adf1-1a3dbd3a1c7f",
+    "3c3c13bd-cfae-4420-be22-e9b9d28dd65b",
+    "3cea93c1-9f5f-4b00-80a8-9ee8310ff0e9",
+    "3f13dde6-0562-4c9c-8701-51b8960ed13e",
+    "448a707e-cd77-4496-9fcf-4542521f8131",
+    "44f97587-9563-4c70-b2a2-e1636f351ade",
+    "450e75fb-c284-480c-8bb6-e2799ebd21b0",
+    "45a16eb9-cf88-423b-8775-d9ed2c1dc27b",
+    "4634c89b-d4d9-483d-8986-20b41778407c",
+    "46962a82-4af7-47f0-9006-4fd49f8d68a8",
+    "471e2286-d38b-4356-94ee-40381ffb95f6",
+    "476a05b5-b7a8-4894-80cc-087dfa8251bd",
+    "4875f912-0c1c-4d19-8f77-06307c693ce4",
+    "4970c32b-af1e-4b9e-af41-e798e2647600",
+    "49d388de-b083-4984-8a20-2f03ede7225f",
+    "4d738624-9124-4375-92bd-5087a44ee0bd",
+    "4e4b99ba-c0d6-4fc4-9055-34dfcfc8901f",
+    "4f2966af-a021-46ce-bac0-6f8becc69a4b",
+    "4f58ba51-5217-48cb-b4d1-1c769a62d88f",
+    "4fcfae55-2054-42e5-9143-352710889a2a",
+    "506fab23-1b18-47c3-a410-712bea0c155b",
+    "50eb6b64-f129-4e3c-8e17-ba1a3cc66eff",
+    "530ff7de-8f64-4ba2-acf3-fbabffcd8a32",
+    "5357d015-7f56-4367-8070-dd5903466fb1",
+    "538c746e-5c77-4640-a9a2-ea00576ef1d8",
+    "53974f9a-8485-4944-bdb7-e0684b3d82b0",
+    "53e39ea0-df0c-48e5-abdf-4f1fbd018189",
+    "545287a4-a6a6-46c8-8b6d-5c26316fbc41",
+    "55074577-f527-4ec9-8e56-bfde44475759",
+    "551c6906-7f68-470b-8dc1-11cd881dc43c",
+    "553ddaf5-dcc4-4562-a24f-fd335046996c",
+    "5a488f7d-13a7-40d5-a53b-06ae793d723b",
+    "5a5f80de-0a9d-4b9e-8e1f-c6e6a15fbf9b",
+    "5c38307f-90a6-4bec-9212-676e3bdf89e7",
+    "5da342e2-ee9b-4447-8d82-dc071a055a1a",
+    "60dff8ce-f0bb-437d-8690-ddce78158b8d",
+    "619b4280-f1b7-401b-b964-63cf1971036c",
+    "621fb162-e8c5-4bb5-9c44-ff41ac37c7b5",
+    "6226ac97-ea76-4a67-84bc-c0549cd51c49",
+    "63d72383-ba61-4750-b1fc-6ce4f941423d",
+    "64ac58bd-bae1-4692-9976-c8961b88a75e",
+    "64e6a641-8d4e-4b4d-bd73-8bd5fc6d8b46",
+    "651b8e1e-420c-4782-a539-4cebfb9bc256",
+    "6719f97b-f721-477b-a9f5-29121c130ce2",
+    "6797fb1b-9b08-47a4-b9a0-48a3ca907f7a",
+    "680900c6-1e54-41b2-9ea8-79ad1a823665",
+    "689274c5-efa4-4b48-955c-901e7d165196",
+    "69555e95-ebb5-4d69-85d2-0c6d6c7432ff",
+    "6b9e8f28-6c71-4146-9632-fc402ea2c949",
+    "6bd01c84-5377-4034-b7f0-a71df0f1545a",
+    "6bdbef8d-daca-47ca-8348-c3eba2090f9c",
+    "6d56f93b-e1f5-41f3-ad26-615fc975969e",
+    "6d66bdaf-bc28-4c76-83eb-9b5e8cca6a6b",
+    "6ebcf140-9a46-49e1-8bc1-a4ff493196d7",
+    "6f3f0389-6679-4d19-9bd6-ace7f6002f6e",
+    "706e316d-4998-4dba-ab1a-86d7df865ef6",
+    "71fcf2c9-e70f-42f3-9ad4-da0452306435",
+    "726a40fa-cb0c-47ef-9220-f54c7b683e9a",
+    "72f76f69-068e-4e9a-a978-894595e10789",
+    "73744bff-9495-4285-9dad-9d44f49b6db1",
+    "73ae0f59-11fa-4451-87bb-d3a404fa80ae",
+    "74c3f2ce-1e38-4c6e-8e5a-e8ab2bd29e14",
+    "754d1c5b-4d66-499d-981b-1cdff66f0d74",
+    "7776adec-3bf1-4a28-9fdf-9e5cdd258bbc",
+    "78ec4b20-1b85-46dd-8f81-08e06a04863a",
+    "7908f0a1-70d5-4530-ade4-e15a24c816c9",
+    "799f624c-2165-4405-8f70-aedcc91c527c",
+    "7a1b3c0b-5ed0-4b59-ade6-7843b0ac9e4b",
+    "7d6ca7fe-151e-4051-ba6f-a8e448298def",
+    "7f6355a7-0501-462b-9524-7e7a51838d24",
+    "7f993d87-65d7-4e17-9ce7-d4d9a7f6063a",
+    "7f9c8329-18d8-494b-a4a9-9141ca606243",
+    "7fedb6cb-4d64-44e7-ab9e-02acdaffd217",
+    "8072d14e-be9e-4ad5-bd16-0b6f356bdfb1",
+    "815f08fa-a626-420c-a5cb-e3b03ef29a83",
+    "82905d3a-2b31-4c32-a92d-6c7d2e3ed759",
+    "8364b152-0462-4aef-b1ee-3ae39f7b37a8",
+    "838ee65f-f725-4036-89c5-ca189cd9d9a8",
+    "8451882b-42d3-46a4-9ab8-d3261ea38c31",
+    "8472fc6f-2c11-4d45-a68f-7ad505645665",
+    "890748fe-ba18-4b55-956e-c2714ca60c26",
+    "8a33e554-c15e-47d4-bb42-4d59e0d02275",
+    "8db89670-302e-48f0-8c28-8d6edf207ab4",
+    "8f185967-e5ae-475a-b9f5-a71608b2ffae",
+    "8f6060ff-748d-4a44-a02a-7c9b42db1d85",
+    "8f652ff8-1467-415a-a8db-2111f1155dc0",
+    "8f7c0be8-c974-4e24-9341-42a9de8f2821",
+    "8fe5dad9-f47a-4573-a15b-8359e42ea355",
+    "900f3268-8c1c-4afa-b64a-7896f4582eed",
+    "90fca4b4-23ef-471c-ba2c-1b27dc814e0d",
+    "91adefc1-9369-4d1c-b347-d1295a5632a2",
+    "930a08f5-3c34-4750-9c2e-ba618ae75a05",
+    "94e69fa9-742a-4714-8f5e-fbe6b75b6f52",
+    "957d5f9d-619a-4625-9831-4f75ff51662d",
+    "972c95c2-881a-4098-810e-567b3dd044d8",
+    "9796faf6-f6d2-4464-8ec5-28d4dec542d3",
+    "98ed488c-f7a5-4985-bf5d-2f7fddd45030",
+    "9a1f870c-7305-4da6-96b5-f6d97651dcd2",
+    "9c27b684-877a-4c80-ad37-3a7851cc2470",
+    "9c70a23a-e822-4453-a49d-6b85fab6578f",
+    "9dbe86be-7051-464c-911e-2f34727d6742",
+    "9e74a82c-5ebf-4ae2-bc92-308df231c591",
+    "9f607f9b-d99c-49d5-976a-ce5146b43008",
+    "a04a3638-b42d-45f8-aed6-92975404253e",
+    "a0899002-4012-4d0f-ad21-3eceaaf4e6de",
+    "a13ed49c-6323-48f7-aa0f-30747e137f50",
+    "a2db56fc-871e-4071-92cf-4bda191ae1a5",
+    "a3a3b9c1-7d10-4007-b25d-6df656489a7b",
+    "a3a6eff9-d634-41fa-8d04-3a14568ba97a",
+    "a3dabc3e-ebae-4ff7-b3ff-3168bdd3036f",
+    "a4f2f487-ccde-4def-9754-00891105437c",
+    "a58f626b-3058-4209-9aa1-1ec845c16888",
+    "a5e983d4-a1a2-4a2a-a1fd-ec5e45bb01cc",
+    "a78e4738-823e-4ecc-90f7-4cdd7f314d96",
+    "a8c97f4b-3c57-4396-b877-139e780d6799",
+    "aa52488a-d106-42b7-a8c9-fc0cb99a8a7a",
+    "ab4be55f-2dd4-4f64-bf00-97413d438ae8",
+    "ab787803-45ec-4e0a-be8c-73d927d6f457",
+    "abacacfd-b7ac-4fee-b320-7b9b6b63ab1d",
+    "abc44b90-5b06-46f2-98de-e8f36ad96f0b",
+    "ae1c00a0-1c37-4636-9c08-7a9c7b1da3e9",
+    "af97b6d9-eee9-4269-adae-dcd766a52b39",
+    "afe990d2-aaa9-481c-8c5e-f901ba0cd2dc",
+    "b00a7a22-f971-4fa6-9fbb-c2e8b42c350f",
+    "b0b28f25-b4a2-44fa-866b-74223ba41973",
+    "b1820850-249f-4fbb-ab9c-3ed85136bda6",
+    "b19cb581-8725-49b0-94eb-8433e5c431f3",
+    "b36a7b2a-1ab9-4cd5-81ee-d3b77f8aeba8",
+    "b43ed842-5bc8-45a4-ae9f-dc3bc3b928dd",
+    "b529c8db-9824-4467-b804-7e7561ba7c90",
+    "b5dc22d2-2e72-4dad-9e71-2a37fc4cf2c8",
+    "b7ab9210-1ce0-451a-b3e4-b84c8a7e46ae",
+    "b7c18eca-1605-41b3-8450-f382160237f7",
+    "ba100807-19a6-4e10-afe5-ac5cc85d423c",
+    "baa5d952-bb3f-4c8d-9ae8-1176870eab06",
+    "bbe28c0b-3350-4836-9c24-5774528c42d6",
+    "c0c0b7d1-2ebb-4482-85a0-45a5b56a06f8",
+    "c0dac618-f5c6-428c-8643-0c5856cf3656",
+    "c137dec3-58d9-461c-83fc-47a6ac052cb5",
+    "c18b7a39-8251-4ed4-9cf5-cfa5f7789ff9",
+    "c2e791b7-c315-4220-ac79-fa02f385b941",
+    "c338c9cc-f7c8-4095-b444-1fb3e2432d2b",
+    "c3a32fcc-e7bd-49d0-9cf4-2a031987432d",
+    "c597d30f-bd15-4100-b62e-5bddf43e20b2",
+    "c73668ad-6ca1-40a0-aa25-6f17029a22e9",
+    "c7b98eee-3331-448f-b24e-a8f8761cb5af",
+    "c89da59b-dfd1-4148-aba7-fc4356cac695",
+    "ca7a3838-4ff8-43d1-8eb0-cf63398a3e41",
+    "cbf5a3cd-62f5-4c38-9a39-4ab93488b111",
+    "cd45319f-95ad-4ab7-89f9-e5d496ae249b",
+    "cdda5334-a53d-4bbf-ba4b-b60f973e3a9e",
+    "ce0c9d9f-e5e6-4ca3-9d54-46350aa5091c",
+    "ce122c5a-c5ef-406d-b5e3-22e7493ed5f1",
+    "ced24b19-8a1a-4c89-b6b6-b4fdaf059ace",
+    "cf441c31-852c-4d5b-95c3-f1234bbf2ed4",
+    "cfdcb329-1537-407c-9151-0e85b3311797",
+    "d11a6234-7f04-464f-8861-bbad6e2eec94",
+    "d2bc9360-814a-4e45-b88a-9268847d851b",
+    "d3bbbb50-87bb-444f-aa42-64c2c96215bf",
+    "d4d5dea4-e2ac-448b-97cb-4f1cfe2b2cc4",
+    "d75c8648-67e6-4f7a-a4cb-9d43df8f4e63",
+    "d8af4452-961c-4187-9682-84caf0a648ac",
+    "d8fe5412-5ec6-41ea-aea9-794c00d380d5",
+    "da4c6764-2b40-41dc-afec-b193f30a613e",
+    "dbeeac9c-7406-432c-b085-5810a43549bf",
+    "dc7feb63-dc23-40a3-912c-2ac0d063908d",
+    "dde3bdc1-3dda-4e57-8ced-09df899d6597",
+    "dee1e437-5a71-4c25-88e1-3dd4b9636420",
+    "df76ef75-05ab-4a4d-9ef1-cd715b645381",
+    "e015e690-86a0-44c3-b7e6-5e6e4d578bec",
+    "e0cd53b2-137f-46e9-b3d5-262f801daf03",
+    "e0e276d2-c53b-4b51-a83c-342a165926f8",
+    "e16a3f13-9d87-4eb4-8012-5ac41fe65288",
+    "e19331b9-8a6b-43df-b031-cb4e06dd3281",
+    "e1e70efc-cede-40c2-9c74-0b2054224d63",
+    "e2bb30f2-e562-42b9-8c59-191f7714d8bf",
+    "e3ed2048-18de-4070-8eeb-9c137964b843",
+    "e3f9a01a-4d2d-4cb5-a5ea-d4aaa02087e3",
+    "e41e2839-8ac6-449e-a17d-3c57abf70b5d",
+    "e482715b-f980-4f7f-8b85-ce36b8a1954f",
+    "e483a125-3360-4863-8e58-eabbc01ce389",
+    "e6257cdb-5d69-4bdf-a151-5167d17b460b",
+    "e68e104f-a961-4667-89fc-ffa5bd111189",
+    "e70cbd67-dc31-4a1e-bece-9549b10feed4",
+    "e70f998b-b863-48a3-9531-493a1eaabf8c",
+    "e7937d21-3bb1-47c3-a35f-70508904721e",
+    "ea108610-89c0-4e4c-9764-4c6bfef7a8ba",
+    "ea907499-441b-462d-8352-9f71c58f3f2e",
+    "ebd5bf6f-e257-4507-8883-bf589aac1afe",
+    "ebe5e074-6acf-4a7d-b251-3df444003be4",
+    "eeddca0d-8829-4159-9864-2cf02465568f",
+    "eee630db-a438-47bc-b388-3e041f45e5e3",
+    "ef286846-cd62-430a-9459-98b3e87465fa",
+    "f0b65a5b-be27-461a-bd26-29dd86a6b2fd",
+    "f4ad6b81-ebfa-4110-9084-253682e2e4cc",
+    "f5e803a8-d002-471f-bd85-d876d9b4d681",
+    "f622e8c9-5a8a-461e-b821-5e6b4f38e4a9",
+    "f6d73636-b357-41ae-b82d-df20fbb715b8",
+    "f75dc71f-40ae-4cc7-b1e7-171ca4707ace",
+    "f788fcb8-9ee5-40de-a64d-28a26e778c00",
+    "f793018f-d415-4ba3-8112-25cc5dd9387f",
+    "f9c35339-e5d4-42b6-9948-5685134d06cb",
+    "fa599ec5-6e97-4252-85bf-54747a53eb73",
+    "fd1941df-6d06-42d4-acbb-860c7ee526e8",
+    "fde4c763-137e-426e-8e53-13fb90a01e1e"
+  ],
+  "clusters": [
+    {
+      "event_cluster_id": "evt-ee534c39d4e79e91",
+      "representative_signal_id": "0086e2aa-aad4-438d-aa7b-873dcf585d56",
+      "canonical_url": "https://heise.de/news/macOS-ChatGPT-App-verliert-Intel-Unterstuetzung-11572275.html?wt_mc=rss.red.ho.themen.k%C3%BCnstliche+intelligenz.beitrag.beitrag",
+      "member_signal_ids": [
+        "0086e2aa-aad4-438d-aa7b-873dcf585d56"
+      ],
+      "independent_root_domains": [
+        "heise.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-bc756ce2ae4211e1",
+      "representative_signal_id": "010a5244-7dff-4212-8d0b-0c9f510b6cb2",
+      "canonical_url": "https://lesswrong.com/posts/yoJoGd6CpiCKciZJy/a-research-community-under-pressure-the-bletchley-park",
+      "member_signal_ids": [
+        "010a5244-7dff-4212-8d0b-0c9f510b6cb2"
+      ],
+      "independent_root_domains": [
+        "lesswrong.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-a499cb83cd2a0352",
+      "representative_signal_id": "02d84e33-ac97-4e68-894b-61c226c776b8",
+      "canonical_url": "https://ygauthie.github.io/ai-safety-radar-securite-ia",
+      "member_signal_ids": [
+        "024bc01a-096f-4bc7-9f7e-d52d5fb60fca",
+        "02d84e33-ac97-4e68-894b-61c226c776b8",
+        "08827af6-abcd-4bfa-adfc-42818a974243",
+        "38b22796-3716-4afc-8cea-371c9ac0c266",
+        "471e2286-d38b-4356-94ee-40381ffb95f6",
+        "9f607f9b-d99c-49d5-976a-ce5146b43008",
+        "a58f626b-3058-4209-9aa1-1ec845c16888",
+        "ab4be55f-2dd4-4f64-bf00-97413d438ae8",
+        "b1820850-249f-4fbb-ab9c-3ed85136bda6",
+        "ce122c5a-c5ef-406d-b5e3-22e7493ed5f1",
+        "e6257cdb-5d69-4bdf-a151-5167d17b460b",
+        "ea907499-441b-462d-8352-9f71c58f3f2e"
+      ],
+      "independent_root_domains": [
+        "ygauthie.github.io"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-6e16de185852216a",
+      "representative_signal_id": "03b6da27-8265-42dd-8684-9434236a8ef4",
+      "canonical_url": "https://vllm.ai/blog/2026-12-28-vllm-router-agent-aware-scheduling",
+      "member_signal_ids": [
+        "03b6da27-8265-42dd-8684-9434236a8ef4"
+      ],
+      "independent_root_domains": [
+        "vllm.ai"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-a0d38992b2abda98",
+      "representative_signal_id": "04c957e1-e836-4f07-9314-97eb80ff2010",
+      "canonical_url": "https://darkreading.com/cyber-risk/tour-of-hacktivism-united-states",
+      "member_signal_ids": [
+        "04c957e1-e836-4f07-9314-97eb80ff2010"
+      ],
+      "independent_root_domains": [
+        "darkreading.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-ffe16fa413e3872a",
+      "representative_signal_id": "05d83301-213e-4794-ac8f-36da581d0427",
+      "canonical_url": "https://arxiv.org/abs/2612.45391v1",
+      "member_signal_ids": [
+        "05d83301-213e-4794-ac8f-36da581d0427"
+      ],
+      "independent_root_domains": [
+        "arxiv.org"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-de3e28f3dcead0b0",
+      "representative_signal_id": "0631cb77-9efb-4b7c-933f-622aa1120e0a",
+      "canonical_url": "https://ainews.it/claude-salva-le-password-e-fa-il-login-al-posto-dellutente",
+      "member_signal_ids": [
+        "0631cb77-9efb-4b7c-933f-622aa1120e0a"
+      ],
+      "independent_root_domains": [
+        "ainews.it"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-e4711c69ea7b1da5",
+      "representative_signal_id": "0794172b-8b55-45a9-a9e6-d5f2481ee252",
+      "canonical_url": "https://tecnoblog.net/achados/galaxy-tab-s12-ultra-cai-de-preco-e-atinge-menor-preco-ja-encontrado",
+      "member_signal_ids": [
+        "0794172b-8b55-45a9-a9e6-d5f2481ee252"
+      ],
+      "independent_root_domains": [
+        "tecnoblog.net"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-3f32dd674d80f74a",
+      "representative_signal_id": "0eb21ae6-948b-44ee-8b95-80830cd16b5e",
+      "canonical_url": "https://bleepingcomputer.com/news/security/anthropic-removes-claude-app-system-scanner-after-backlash",
+      "member_signal_ids": [
+        "0eb21ae6-948b-44ee-8b95-80830cd16b5e"
+      ],
+      "independent_root_domains": [
+        "bleepingcomputer.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-154ef1c82dc7638f",
+      "representative_signal_id": "11c18b93-f7a1-4a9f-ab45-285465f74631",
+      "canonical_url": "https://numerama.com/cyberguerre/2408713-cinquante-jours-plus-tard-mistral-ai-previent-des-utilisateurs-de-son-assistant-ia-vibe-quun-intrus-a-pu-acceder-a-leurs-fichiers-sans-savoir-dire-lesquels-ont-ete-copies.html",
+      "member_signal_ids": [
+        "11c18b93-f7a1-4a9f-ab45-285465f74631"
+      ],
+      "independent_root_domains": [
+        "numerama.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-58efc5505fc6ff3c",
+      "representative_signal_id": "14272c2b-5ed1-4669-9781-b432ddd69bb2",
+      "canonical_url": "https://olhardigital.com.br/2026/12/28/reviews/smartwatches-em-promocao-veja-uma-selecao-de-relogios-inteligentes-para-nao-perder-2",
+      "member_signal_ids": [
+        "14272c2b-5ed1-4669-9781-b432ddd69bb2",
+        "c7b98eee-3331-448f-b24e-a8f8761cb5af"
+      ],
+      "independent_root_domains": [
+        "olhardigital.com.br"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-be280d625dbe8592",
+      "representative_signal_id": "15b8909e-6171-45d3-b748-1b62f22d35cd",
+      "canonical_url": "https://theverge.com/ai-artificial-intelligence/1062169/gmail-ai-inbox-meta-muse-chatgpt-dots-agents",
+      "member_signal_ids": [
+        "15b8909e-6171-45d3-b748-1b62f22d35cd",
+        "6bdbef8d-daca-47ca-8348-c3eba2090f9c"
+      ],
+      "independent_root_domains": [
+        "theverge.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-13baf02fbbf9ec9e",
+      "representative_signal_id": "19847285-f34d-4518-abf6-41c64e3e621c",
+      "canonical_url": "https://theverge.com/tech/1062023/pangram-ai-writing-2026",
+      "member_signal_ids": [
+        "19847285-f34d-4518-abf6-41c64e3e621c",
+        "c0dac618-f5c6-428c-8643-0c5856cf3656"
+      ],
+      "independent_root_domains": [
+        "theverge.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-e79674c24919e663",
+      "representative_signal_id": "207f6218-932e-4228-83bc-826d45674da4",
+      "canonical_url": "https://heise.de/news/Google-Massnahmen-sollen-Gemini-Modelle-am-Knacken-von-Verschluesselung-hindern-11572674.html?wt_mc=rss.red.ho.themen.k%C3%BCnstliche+intelligenz.beitrag.beitrag",
+      "member_signal_ids": [
+        "207f6218-932e-4228-83bc-826d45674da4"
+      ],
+      "independent_root_domains": [
+        "heise.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-c3161f9b0232a838",
+      "representative_signal_id": "241c41d3-2514-4019-ab22-b1f00364ae62",
+      "canonical_url": "https://ithome.com/1/048/787.htm",
+      "member_signal_ids": [
+        "241c41d3-2514-4019-ab22-b1f00364ae62"
+      ],
+      "independent_root_domains": [
+        "ithome.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-c63ffb72ade0f991",
+      "representative_signal_id": "29f0205d-bcc3-4f90-ab54-6c2693b4eada",
+      "canonical_url": "https://ithome.com/1/048/810.htm",
+      "member_signal_ids": [
+        "29f0205d-bcc3-4f90-ab54-6c2693b4eada"
+      ],
+      "independent_root_domains": [
+        "ithome.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-a9bc273338929af9",
+      "representative_signal_id": "2b9127fb-e83b-414b-bfd7-ab0a8b97e9e9",
+      "canonical_url": "https://qbitai.com/2026/12/519965.html",
+      "member_signal_ids": [
+        "2b9127fb-e83b-414b-bfd7-ab0a8b97e9e9"
+      ],
+      "independent_root_domains": [
+        "qbitai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-6b4354f826dc0652",
+      "representative_signal_id": "2fe30f28-38fe-4184-af0e-03a5f64e7908",
+      "canonical_url": "https://aws.amazon.com/blogs/machine-learning/design-for-fast-changing-models-managing-foundation-model-end-of-life-on-amazon-bedrock",
+      "member_signal_ids": [
+        "2fe30f28-38fe-4184-af0e-03a5f64e7908"
+      ],
+      "independent_root_domains": [
+        "aws.amazon.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-d5c201104e99834b",
+      "representative_signal_id": "34461160-a86d-49d8-90a9-3d269d6564fb",
+      "canonical_url": "https://golem.de/news/angestrebte-billionenbewertung-openais-schwieriger-weg-an-die-boerse-2612-216779.html",
+      "member_signal_ids": [
+        "34461160-a86d-49d8-90a9-3d269d6564fb"
+      ],
+      "independent_root_domains": [
+        "golem.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-5bc234f7c75fef6b",
+      "representative_signal_id": "3583a431-2d65-4bde-a06c-e69d693c0b1a",
+      "canonical_url": "https://ithome.com/1/048/811.htm",
+      "member_signal_ids": [
+        "3583a431-2d65-4bde-a06c-e69d693c0b1a"
+      ],
+      "independent_root_domains": [
+        "ithome.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-ca98ab877e7f8b79",
+      "representative_signal_id": "35e01144-bc34-49a6-8046-d6f99a5f135c",
+      "canonical_url": "https://sebastianraschka.com/blog/2026/attention-in-open-weight-llms.html",
+      "member_signal_ids": [
+        "35e01144-bc34-49a6-8046-d6f99a5f135c"
+      ],
+      "independent_root_domains": [
+        "sebastianraschka.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-13aacbe9e39dd8ea",
+      "representative_signal_id": "373cb802-a754-4789-9016-eadc16e548ef",
+      "canonical_url": "https://singularityhub.com/2026/12/28/your-robot-butler-arrives-in-2027",
+      "member_signal_ids": [
+        "373cb802-a754-4789-9016-eadc16e548ef"
+      ],
+      "independent_root_domains": [
+        "singularityhub.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-2ca2e60449bfdb22",
+      "representative_signal_id": "38312d8a-b35c-444c-8add-f7f048953e4b",
+      "canonical_url": "https://feed.itsfoss.com/link/24361/17577948/iximiuz-labs-lifetime",
+      "member_signal_ids": [
+        "38312d8a-b35c-444c-8add-f7f048953e4b"
+      ],
+      "independent_root_domains": [
+        "feed.itsfoss.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-70664231b6d3082e",
+      "representative_signal_id": "3ae2542c-7a74-4525-81f1-7daabc560687",
+      "canonical_url": "https://feed.itsfoss.com/link/24361/17577994/kitty-drop-down-terminal",
+      "member_signal_ids": [
+        "3ae2542c-7a74-4525-81f1-7daabc560687"
+      ],
+      "independent_root_domains": [
+        "feed.itsfoss.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-e1647c21daffae50",
+      "representative_signal_id": "3c3c13bd-cfae-4420-be22-e9b9d28dd65b",
+      "canonical_url": "https://ainews.it/anthropic-pubblica-due-report-sullallineamento-di-claude-e-riduce-linoculation-prompting",
+      "member_signal_ids": [
+        "3c3c13bd-cfae-4420-be22-e9b9d28dd65b"
+      ],
+      "independent_root_domains": [
+        "ainews.it"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-6a30245d7a9cc1cd",
+      "representative_signal_id": "448a707e-cd77-4496-9fcf-4542521f8131",
+      "canonical_url": "https://t3n.de/news/ki-bei-medizinischen-fragen-chatbots-koennen-richtige-antworten-geben-und-trotzdem-gefaehrlich-werden-1780085",
+      "member_signal_ids": [
+        "448a707e-cd77-4496-9fcf-4542521f8131"
+      ],
+      "independent_root_domains": [
+        "t3n.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-b1336b101c7e1b8f",
+      "representative_signal_id": "44f97587-9563-4c70-b2a2-e1636f351ade",
+      "canonical_url": "https://theverge.com/ai-artificial-intelligence/1062867/trump-export-controls-modernization-act",
+      "member_signal_ids": [
+        "44f97587-9563-4c70-b2a2-e1636f351ade",
+        "73ae0f59-11fa-4451-87bb-d3a404fa80ae"
+      ],
+      "independent_root_domains": [
+        "theverge.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-5a98f62437ae459e",
+      "representative_signal_id": "450e75fb-c284-480c-8bb6-e2799ebd21b0",
+      "canonical_url": "https://ainews.it/cometapi-apre-la-campagna-di-natale-per-tagliare-i-costi-delle-api-ai",
+      "member_signal_ids": [
+        "450e75fb-c284-480c-8bb6-e2799ebd21b0"
+      ],
+      "independent_root_domains": [
+        "ainews.it"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-99ed8c00b10b0bc3",
+      "representative_signal_id": "4634c89b-d4d9-483d-8986-20b41778407c",
+      "canonical_url": "https://marktechpost.com/2026/12/28/what-is-mcp",
+      "member_signal_ids": [
+        "4634c89b-d4d9-483d-8986-20b41778407c"
+      ],
+      "independent_root_domains": [
+        "marktechpost.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-73c9cd014c0e9533",
+      "representative_signal_id": "46962a82-4af7-47f0-9006-4fd49f8d68a8",
+      "canonical_url": "https://spectrum.ieee.org/neuromorphic-gadgets",
+      "member_signal_ids": [
+        "46962a82-4af7-47f0-9006-4fd49f8d68a8"
+      ],
+      "independent_root_domains": [
+        "spectrum.ieee.org"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-cc0ca4a45a8aac80",
+      "representative_signal_id": "4875f912-0c1c-4d19-8f77-06307c693ce4",
+      "canonical_url": "https://olhardigital.com.br/2026/12/28/carros-e-tecnologia/byd-libera-piloto-automatico-de-graca-para-milhoes-de-carros-na-china",
+      "member_signal_ids": [
+        "4875f912-0c1c-4d19-8f77-06307c693ce4"
+      ],
+      "independent_root_domains": [
+        "olhardigital.com.br"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-dcdd05980cbc6671",
+      "representative_signal_id": "4970c32b-af1e-4b9e-af41-e798e2647600",
+      "canonical_url": "https://github.com/VladutFlorian28/foundry-it-support-ai-agent",
+      "member_signal_ids": [
+        "4970c32b-af1e-4b9e-af41-e798e2647600"
+      ],
+      "independent_root_domains": [
+        "github.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-d2fa9eb4df123130",
+      "representative_signal_id": "4d738624-9124-4375-92bd-5087a44ee0bd",
+      "canonical_url": "https://ainews.it/germania-robotica-di-servizio-a-2815-miliardi-di-dollari-nel-2034",
+      "member_signal_ids": [
+        "4d738624-9124-4375-92bd-5087a44ee0bd"
+      ],
+      "independent_root_domains": [
+        "ainews.it"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-57f690c42e285119",
+      "representative_signal_id": "4e4b99ba-c0d6-4fc4-9055-34dfcfc8901f",
+      "canonical_url": "https://sspai.com/post/121710",
+      "member_signal_ids": [
+        "4e4b99ba-c0d6-4fc4-9055-34dfcfc8901f"
+      ],
+      "independent_root_domains": [
+        "sspai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-34388c91705966a7",
+      "representative_signal_id": "4f2966af-a021-46ce-bac0-6f8becc69a4b",
+      "canonical_url": "https://bleepingcomputer.com/news/microsoft/microsoft-teams-now-lets-admins-block-custom-file-extensions",
+      "member_signal_ids": [
+        "4f2966af-a021-46ce-bac0-6f8becc69a4b"
+      ],
+      "independent_root_domains": [
+        "bleepingcomputer.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-b9044486573f8a00",
+      "representative_signal_id": "4f58ba51-5217-48cb-b4d1-1c769a62d88f",
+      "canonical_url": "https://golem.de/news/jamming-mit-95-zeilen-python-code-auf-gps-satellitenjagd-2612-216780.html",
+      "member_signal_ids": [
+        "4f58ba51-5217-48cb-b4d1-1c769a62d88f"
+      ],
+      "independent_root_domains": [
+        "golem.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-cc17772c32702285",
+      "representative_signal_id": "4fcfae55-2054-42e5-9143-352710889a2a",
+      "canonical_url": "https://heise.de/news/40C3-Humanoide-Roboter-viel-Hype-geringe-Alltagstauglichkeit-11572445.html?wt_mc=rss.red.ho.themen.k%C3%BCnstliche+intelligenz.beitrag.beitrag",
+      "member_signal_ids": [
+        "4fcfae55-2054-42e5-9143-352710889a2a"
+      ],
+      "independent_root_domains": [
+        "heise.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-07b0ca9c57844d95",
+      "representative_signal_id": "50eb6b64-f129-4e3c-8e17-ba1a3cc66eff",
+      "canonical_url": "https://tecnoblog.net/noticias/gmail-vai-piorar-na-semana-que-vem-veja-o-que-muda",
+      "member_signal_ids": [
+        "50eb6b64-f129-4e3c-8e17-ba1a3cc66eff"
+      ],
+      "independent_root_domains": [
+        "tecnoblog.net"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-0b6b07a7a868de0b",
+      "representative_signal_id": "530ff7de-8f64-4ba2-acf3-fbabffcd8a32",
+      "canonical_url": "https://vllm.ai/blog/2026-12-28-vllm-ascend-hardware-plugin",
+      "member_signal_ids": [
+        "530ff7de-8f64-4ba2-acf3-fbabffcd8a32"
+      ],
+      "independent_root_domains": [
+        "vllm.ai"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-af6dfa10cd21b000",
+      "representative_signal_id": "53974f9a-8485-4944-bdb7-e0684b3d82b0",
+      "canonical_url": "https://ifanr.com/1704707",
+      "member_signal_ids": [
+        "53974f9a-8485-4944-bdb7-e0684b3d82b0"
+      ],
+      "independent_root_domains": [
+        "ifanr.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-a96463197d488958",
+      "representative_signal_id": "545287a4-a6a6-46c8-8b6d-5c26316fbc41",
+      "canonical_url": "https://x.com/choblin29",
+      "member_signal_ids": [
+        "545287a4-a6a6-46c8-8b6d-5c26316fbc41"
+      ],
+      "independent_root_domains": [
+        "x.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-e964877da5a26e80",
+      "representative_signal_id": "55074577-f527-4ec9-8e56-bfde44475759",
+      "canonical_url": "https://twitter.com/centendwiz/status/2137249654743941211",
+      "member_signal_ids": [
+        "55074577-f527-4ec9-8e56-bfde44475759"
+      ],
+      "independent_root_domains": [
+        "twitter.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-5ca165c2e1b339b5",
+      "representative_signal_id": "551c6906-7f68-470b-8dc1-11cd881dc43c",
+      "canonical_url": "https://veille.sidelabs.fr/s/354-un-developpeur-publie-inferrax-un-moteur-pour-llm-de-95-milliards-de",
+      "member_signal_ids": [
+        "551c6906-7f68-470b-8dc1-11cd881dc43c"
+      ],
+      "independent_root_domains": [
+        "veille.sidelabs.fr"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-bd423223981f7a8b",
+      "representative_signal_id": "553ddaf5-dcc4-4562-a24f-fd335046996c",
+      "canonical_url": "https://lesswrong.com/posts/unH7hniKxLozs4qdh/claude-opus-5-6-is-capable-but-troubled",
+      "member_signal_ids": [
+        "553ddaf5-dcc4-4562-a24f-fd335046996c"
+      ],
+      "independent_root_domains": [
+        "lesswrong.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-5cc68167f3c7d149",
+      "representative_signal_id": "5a488f7d-13a7-40d5-a53b-06ae793d723b",
+      "canonical_url": "https://tecnoblog.net/responde/como-descobrir-sua-casa-de-harry-potter-teste-oficial",
+      "member_signal_ids": [
+        "5a488f7d-13a7-40d5-a53b-06ae793d723b"
+      ],
+      "independent_root_domains": [
+        "tecnoblog.net"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-a1c3a25fd98bed64",
+      "representative_signal_id": "5a5f80de-0a9d-4b9e-8e1f-c6e6a15fbf9b",
+      "canonical_url": "https://github.com/alirafiei99-max/AITrader-reports",
+      "member_signal_ids": [
+        "5a5f80de-0a9d-4b9e-8e1f-c6e6a15fbf9b"
+      ],
+      "independent_root_domains": [
+        "github.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-90e0ce5a6b746664",
+      "representative_signal_id": "5da342e2-ee9b-4447-8d82-dc071a055a1a",
+      "canonical_url": "https://lesswrong.com/posts/WE7n32ZggAJsGxnfA/the-state-of-corrigibility-at-the-end-of-2026-and-prizes",
+      "member_signal_ids": [
+        "5da342e2-ee9b-4447-8d82-dc071a055a1a"
+      ],
+      "independent_root_domains": [
+        "lesswrong.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-4a6575b8b8ee245d",
+      "representative_signal_id": "60dff8ce-f0bb-437d-8690-ddce78158b8d",
+      "canonical_url": "https://argmin.net/p/open-problems-for-ai-evaluations",
+      "member_signal_ids": [
+        "60dff8ce-f0bb-437d-8690-ddce78158b8d"
+      ],
+      "independent_root_domains": [
+        "argmin.net"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-a44f3fe5c90fb179",
+      "representative_signal_id": "619b4280-f1b7-401b-b964-63cf1971036c",
+      "canonical_url": "https://ifanr.com/1704934",
+      "member_signal_ids": [
+        "619b4280-f1b7-401b-b964-63cf1971036c"
+      ],
+      "independent_root_domains": [
+        "ifanr.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-38acfc32e87d82fe",
+      "representative_signal_id": "621fb162-e8c5-4bb5-9c44-ff41ac37c7b5",
+      "canonical_url": "https://qbitai.com/2026/12/519961.html",
+      "member_signal_ids": [
+        "621fb162-e8c5-4bb5-9c44-ff41ac37c7b5"
+      ],
+      "independent_root_domains": [
+        "qbitai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-a390cfe488fe908d",
+      "representative_signal_id": "6226ac97-ea76-4a67-84bc-c0549cd51c49",
+      "canonical_url": "https://numerama.com/tech/2408635-inutilement-difficile-pourquoi-les-mathematiques-de-claude-lia-danthropic-exasperent-jusqua-des-medailles-fields.html",
+      "member_signal_ids": [
+        "6226ac97-ea76-4a67-84bc-c0549cd51c49"
+      ],
+      "independent_root_domains": [
+        "numerama.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-aef64c3d9771c510",
+      "representative_signal_id": "63d72383-ba61-4750-b1fc-6ce4f941423d",
+      "canonical_url": "https://x.com/i/trending/2137087805117632882",
+      "member_signal_ids": [
+        "63d72383-ba61-4750-b1fc-6ce4f941423d"
+      ],
+      "independent_root_domains": [
+        "x.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-eae33e86756cae9d",
+      "representative_signal_id": "64ac58bd-bae1-4692-9976-c8961b88a75e",
+      "canonical_url": "https://bleepingcomputer.com/news/security/blackboard-confirms-security-breach-behind-global-lms-outage",
+      "member_signal_ids": [
+        "64ac58bd-bae1-4692-9976-c8961b88a75e"
+      ],
+      "independent_root_domains": [
+        "bleepingcomputer.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-826168e272ee399d",
+      "representative_signal_id": "64e6a641-8d4e-4b4d-bd73-8bd5fc6d8b46",
+      "canonical_url": "https://marktechpost.com/2026/12/28/what-is-a-decision-model",
+      "member_signal_ids": [
+        "64e6a641-8d4e-4b4d-bd73-8bd5fc6d8b46"
+      ],
+      "independent_root_domains": [
+        "marktechpost.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-eb8af166eb08eb29",
+      "representative_signal_id": "6719f97b-f721-477b-a9f5-29121c130ce2",
+      "canonical_url": "https://olhardigital.com.br/2026/12/28/reviews/gta-vi-chegou-e-essas-sao-as-melhores-ofertas-de-jogos-xbox-para-aproveitar-agora",
+      "member_signal_ids": [
+        "6719f97b-f721-477b-a9f5-29121c130ce2"
+      ],
+      "independent_root_domains": [
+        "olhardigital.com.br"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-7e285d3cc3633d8f",
+      "representative_signal_id": "69555e95-ebb5-4d69-85d2-0c6d6c7432ff",
+      "canonical_url": "https://theverge.com/ai-artificial-intelligence/1061012/ai-race-rush-openai-anthropic-win",
+      "member_signal_ids": [
+        "69555e95-ebb5-4d69-85d2-0c6d6c7432ff"
+      ],
+      "independent_root_domains": [
+        "theverge.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-a5afee4d2e883e4d",
+      "representative_signal_id": "6bd01c84-5377-4034-b7f0-a71df0f1545a",
+      "canonical_url": "https://veille.sidelabs.fr/s/357-claude-sonnet-5-5-en-tete-de-programbench-pro-un-benchmark-de-clonage",
+      "member_signal_ids": [
+        "6bd01c84-5377-4034-b7f0-a71df0f1545a"
+      ],
+      "independent_root_domains": [
+        "veille.sidelabs.fr"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-2b762efb0734ccb7",
+      "representative_signal_id": "6d56f93b-e1f5-41f3-ad26-615fc975969e",
+      "canonical_url": "https://aws.amazon.com/blogs/machine-learning/how-wex-built-a-shared-identity-aware-mcp-gateway-for-people-and-agents-with-amazon-bedrock-agentcore",
+      "member_signal_ids": [
+        "6d56f93b-e1f5-41f3-ad26-615fc975969e"
+      ],
+      "independent_root_domains": [
+        "aws.amazon.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-beafe9f5808576bc",
+      "representative_signal_id": "726a40fa-cb0c-47ef-9220-f54c7b683e9a",
+      "canonical_url": "https://t3n.de/news/claude-skills-erstellen-workflows-automatisieren-job-1759940",
+      "member_signal_ids": [
+        "726a40fa-cb0c-47ef-9220-f54c7b683e9a"
+      ],
+      "independent_root_domains": [
+        "t3n.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-8da0d54be1cbb387",
+      "representative_signal_id": "78ec4b20-1b85-46dd-8f81-08e06a04863a",
+      "canonical_url": "https://richardhanania.com/p/2026-in-thinking-and-books",
+      "member_signal_ids": [
+        "78ec4b20-1b85-46dd-8f81-08e06a04863a"
+      ],
+      "independent_root_domains": [
+        "richardhanania.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-c13b06f254817645",
+      "representative_signal_id": "7908f0a1-70d5-4530-ade4-e15a24c816c9",
+      "canonical_url": "https://veille.sidelabs.fr/s/355-alibaba-publie-happyshrimp-2-0-un-modele-musical-pour-reproduire-une",
+      "member_signal_ids": [
+        "7908f0a1-70d5-4530-ade4-e15a24c816c9"
+      ],
+      "independent_root_domains": [
+        "veille.sidelabs.fr"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-5df006e9b8d96a76",
+      "representative_signal_id": "799f624c-2165-4405-8f70-aedcc91c527c",
+      "canonical_url": "https://therobotreport.com/10-most-popular-robotics-stories-of-2026",
+      "member_signal_ids": [
+        "799f624c-2165-4405-8f70-aedcc91c527c"
+      ],
+      "independent_root_domains": [
+        "therobotreport.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-415b0475568ce38f",
+      "representative_signal_id": "7d6ca7fe-151e-4051-ba6f-a8e448298def",
+      "canonical_url": "https://techcrunch.com/2026/12/28/openai-thinks-perplexity-could-help-put-a-speed-limit-on-ai-researchers-see-some-blind-spots",
+      "member_signal_ids": [
+        "7d6ca7fe-151e-4051-ba6f-a8e448298def"
+      ],
+      "independent_root_domains": [
+        "techcrunch.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-5e67649287d209c5",
+      "representative_signal_id": "7f6355a7-0501-462b-9524-7e7a51838d24",
+      "canonical_url": "https://ifanr.com/1704965",
+      "member_signal_ids": [
+        "7f6355a7-0501-462b-9524-7e7a51838d24"
+      ],
+      "independent_root_domains": [
+        "ifanr.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-5ca5dac3b79f1c2f",
+      "representative_signal_id": "7f993d87-65d7-4e17-9ce7-d4d9a7f6063a",
+      "canonical_url": "https://veille.sidelabs.fr/s/352-openai-dit-avoir-resolu-un-probleme-du-prix-du-millenaire-dans-sa",
+      "member_signal_ids": [
+        "7f993d87-65d7-4e17-9ce7-d4d9a7f6063a"
+      ],
+      "independent_root_domains": [
+        "veille.sidelabs.fr"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-7f074baee9e86ab0",
+      "representative_signal_id": "7f9c8329-18d8-494b-a4a9-9141ca606243",
+      "canonical_url": "https://ainews.it/video-di-influencer-generate-dallai-invadono-i-social-i-cloni-sono-qui",
+      "member_signal_ids": [
+        "7f9c8329-18d8-494b-a4a9-9141ca606243"
+      ],
+      "independent_root_domains": [
+        "ainews.it"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-2f1acb326011c278",
+      "representative_signal_id": "7fedb6cb-4d64-44e7-ab9e-02acdaffd217",
+      "canonical_url": "https://clickhouse.com/blog/alexey-favorite-features-2026",
+      "member_signal_ids": [
+        "7fedb6cb-4d64-44e7-ab9e-02acdaffd217"
+      ],
+      "independent_root_domains": [
+        "clickhouse.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-be84489bd3347b17",
+      "representative_signal_id": "8072d14e-be9e-4ad5-bd16-0b6f356bdfb1",
+      "canonical_url": "https://golem.de/news/iphone-duo-zubehoer-jd-com-verlangt-bis-zu-11-400-euro-fuer-iphone-duo-huelle-mit-gold-2612-216778.html",
+      "member_signal_ids": [
+        "8072d14e-be9e-4ad5-bd16-0b6f356bdfb1"
+      ],
+      "independent_root_domains": [
+        "golem.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-845265279d15a3e2",
+      "representative_signal_id": "815f08fa-a626-420c-a5cb-e3b03ef29a83",
+      "canonical_url": "https://aws.amazon.com/blogs/machine-learning/introducing-amazon-bedrock-managed-agents-for-openai-preview",
+      "member_signal_ids": [
+        "815f08fa-a626-420c-a5cb-e3b03ef29a83"
+      ],
+      "independent_root_domains": [
+        "aws.amazon.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-f31712676e85c0d9",
+      "representative_signal_id": "8451882b-42d3-46a4-9ab8-d3261ea38c31",
+      "canonical_url": "https://bleepingcomputer.com/news/security/mistral-ai-urges-vibe-sandbox-users-to-rotate-creds-after-breach",
+      "member_signal_ids": [
+        "8451882b-42d3-46a4-9ab8-d3261ea38c31"
+      ],
+      "independent_root_domains": [
+        "bleepingcomputer.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-cc02ec6bf6b7e882",
+      "representative_signal_id": "8472fc6f-2c11-4d45-a68f-7ad505645665",
+      "canonical_url": "https://golem.de/news/geothermie-im-pazifik-tonga-will-einen-vulkan-unter-dem-meer-anzapfen-2612-216760.html",
+      "member_signal_ids": [
+        "8472fc6f-2c11-4d45-a68f-7ad505645665"
+      ],
+      "independent_root_domains": [
+        "golem.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-c9a9308b21a50d45",
+      "representative_signal_id": "8a33e554-c15e-47d4-bb42-4d59e0d02275",
+      "canonical_url": "https://qbitai.com/2026/12/519893.html",
+      "member_signal_ids": [
+        "8a33e554-c15e-47d4-bb42-4d59e0d02275"
+      ],
+      "independent_root_domains": [
+        "qbitai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-f0b7ab0d9f2e5db2",
+      "representative_signal_id": "8db89670-302e-48f0-8c28-8d6edf207ab4",
+      "canonical_url": "https://darkreading.com/threat-intelligence/cyber-crystal-ball-2026-expectation",
+      "member_signal_ids": [
+        "8db89670-302e-48f0-8c28-8d6edf207ab4"
+      ],
+      "independent_root_domains": [
+        "darkreading.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-b311c9b904b67e9f",
+      "representative_signal_id": "8f185967-e5ae-475a-b9f5-a71608b2ffae",
+      "canonical_url": "https://olhardigital.com.br/2026/12/28/pro/sites-da-nature-e-de-repositorio-de-harvard-estao-fora-do-ar-entenda",
+      "member_signal_ids": [
+        "8f185967-e5ae-475a-b9f5-a71608b2ffae"
+      ],
+      "independent_root_domains": [
+        "olhardigital.com.br"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-902205dbcdb8e06d",
+      "representative_signal_id": "8f6060ff-748d-4a44-a02a-7c9b42db1d85",
+      "canonical_url": "https://ifanr.com/1704735",
+      "member_signal_ids": [
+        "8f6060ff-748d-4a44-a02a-7c9b42db1d85"
+      ],
+      "independent_root_domains": [
+        "ifanr.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-14ab91d9abfbc13e",
+      "representative_signal_id": "8f7c0be8-c974-4e24-9341-42a9de8f2821",
+      "canonical_url": "https://stackoverflow.blog/2026/12/28/is-that-allowed-authentication-and-authorization-in-model-context-protocol",
+      "member_signal_ids": [
+        "8f7c0be8-c974-4e24-9341-42a9de8f2821"
+      ],
+      "independent_root_domains": [
+        "stackoverflow.blog"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-af960c664bd6e09d",
+      "representative_signal_id": "8fe5dad9-f47a-4573-a15b-8359e42ea355",
+      "canonical_url": "https://sspai.com/post/121230",
+      "member_signal_ids": [
+        "8fe5dad9-f47a-4573-a15b-8359e42ea355"
+      ],
+      "independent_root_domains": [
+        "sspai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-3612dc3f52a02c10",
+      "representative_signal_id": "900f3268-8c1c-4afa-b64a-7896f4582eed",
+      "canonical_url": "https://events.ccc.de/congress/2026/hub/en/event/40c3-3336-a-spacex-odyssey-hacking-the-starlink-user-terminal",
+      "member_signal_ids": [
+        "900f3268-8c1c-4afa-b64a-7896f4582eed"
+      ],
+      "independent_root_domains": [
+        "events.ccc.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-b1256762994380c2",
+      "representative_signal_id": "972c95c2-881a-4098-810e-567b3dd044d8",
+      "canonical_url": "https://github.com/harireddyyella/careerforge-ai",
+      "member_signal_ids": [
+        "972c95c2-881a-4098-810e-567b3dd044d8"
+      ],
+      "independent_root_domains": [
+        "github.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-9f8b55a9013c36b5",
+      "representative_signal_id": "98ed488c-f7a5-4985-bf5d-2f7fddd45030",
+      "canonical_url": "https://t3n.de/news/klimarobuster-super-kakao-wie-gentechnik-mit-neuen-methoden-bessere-pflanzen-wachsen-lassen-will-1779649",
+      "member_signal_ids": [
+        "98ed488c-f7a5-4985-bf5d-2f7fddd45030"
+      ],
+      "independent_root_domains": [
+        "t3n.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-b8fcb5621e633650",
+      "representative_signal_id": "9a1f870c-7305-4da6-96b5-f6d97651dcd2",
+      "canonical_url": "https://bleepingcomputer.com/news/microsoft/microsoft-will-disable-exchange-online-basic-auth-in-january",
+      "member_signal_ids": [
+        "9a1f870c-7305-4da6-96b5-f6d97651dcd2"
+      ],
+      "independent_root_domains": [
+        "bleepingcomputer.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-c8bb43d5dea0c130",
+      "representative_signal_id": "9c27b684-877a-4c80-ad37-3a7851cc2470",
+      "canonical_url": "https://ithome.com/1/048/809.htm",
+      "member_signal_ids": [
+        "9c27b684-877a-4c80-ad37-3a7851cc2470"
+      ],
+      "independent_root_domains": [
+        "ithome.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-57ecfc07a2e112f5",
+      "representative_signal_id": "9c70a23a-e822-4453-a49d-6b85fab6578f",
+      "canonical_url": "https://golem.de/news/ai-slop-franzoesische-stadt-geht-gegen-ki-plakate-vor-2612-216781.html",
+      "member_signal_ids": [
+        "9c70a23a-e822-4453-a49d-6b85fab6578f"
+      ],
+      "independent_root_domains": [
+        "golem.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-c39be1ec4ff4585e",
+      "representative_signal_id": "9dbe86be-7051-464c-911e-2f34727d6742",
+      "canonical_url": "https://tecnoblog.net/noticias/vibephoto-microsoft-refez-galeria-do-windows-com-ia",
+      "member_signal_ids": [
+        "9dbe86be-7051-464c-911e-2f34727d6742"
+      ],
+      "independent_root_domains": [
+        "tecnoblog.net"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-d7193ef71dce82d5",
+      "representative_signal_id": "a04a3638-b42d-45f8-aed6-92975404253e",
+      "canonical_url": "https://lesswrong.com/posts/9fzpdAnofMzfM7Fov/an-honest-attempt-to-envision-203x",
+      "member_signal_ids": [
+        "a04a3638-b42d-45f8-aed6-92975404253e"
+      ],
+      "independent_root_domains": [
+        "lesswrong.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-3a2eaedd5074f018",
+      "representative_signal_id": "a13ed49c-6323-48f7-aa0f-30747e137f50",
+      "canonical_url": "https://tecnoblog.net/guias/melhor-monitor-qhd",
+      "member_signal_ids": [
+        "a13ed49c-6323-48f7-aa0f-30747e137f50"
+      ],
+      "independent_root_domains": [
+        "tecnoblog.net"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-128715ccfc8632df",
+      "representative_signal_id": "a2db56fc-871e-4071-92cf-4bda191ae1a5",
+      "canonical_url": "https://ifanr.com/1704750",
+      "member_signal_ids": [
+        "a2db56fc-871e-4071-92cf-4bda191ae1a5"
+      ],
+      "independent_root_domains": [
+        "ifanr.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-29333810f568d075",
+      "representative_signal_id": "a3a3b9c1-7d10-4007-b25d-6df656489a7b",
+      "canonical_url": "https://sspai.com/post/121804",
+      "member_signal_ids": [
+        "a3a3b9c1-7d10-4007-b25d-6df656489a7b"
+      ],
+      "independent_root_domains": [
+        "sspai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-f4ad9ac776b74b34",
+      "representative_signal_id": "a3dabc3e-ebae-4ff7-b3ff-3168bdd3036f",
+      "canonical_url": "https://qbitai.com/2026/12/519945.html",
+      "member_signal_ids": [
+        "a3dabc3e-ebae-4ff7-b3ff-3168bdd3036f"
+      ],
+      "independent_root_domains": [
+        "qbitai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-b863bc94cb571fc0",
+      "representative_signal_id": "a4f2f487-ccde-4def-9754-00891105437c",
+      "canonical_url": "https://arxiv.org/abs/2612.45373v1",
+      "member_signal_ids": [
+        "a4f2f487-ccde-4def-9754-00891105437c"
+      ],
+      "independent_root_domains": [
+        "arxiv.org"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-7a5258bd72d3a4ba",
+      "representative_signal_id": "a8c97f4b-3c57-4396-b877-139e780d6799",
+      "canonical_url": "https://heise.de/news/Verbraucherzentrale-mahnt-Meta-wegen-KI-Agent-Muse-und-fehlendem-Impressum-ab-11572642.html?wt_mc=rss.red.ho.themen.k%C3%BCnstliche+intelligenz.beitrag.beitrag",
+      "member_signal_ids": [
+        "22850bcf-f07b-4b75-bde9-29956336fca2",
+        "a8c97f4b-3c57-4396-b877-139e780d6799"
+      ],
+      "independent_root_domains": [
+        "heise.de",
+        "t3n.de"
+      ],
+      "independent_source_count": 2,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-8239da21967eb6c5",
+      "representative_signal_id": "aa52488a-d106-42b7-a8c9-fc0cb99a8a7a",
+      "canonical_url": "https://arxiv.org/abs/2612.45387v1",
+      "member_signal_ids": [
+        "aa52488a-d106-42b7-a8c9-fc0cb99a8a7a"
+      ],
+      "independent_root_domains": [
+        "arxiv.org"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-57ad0e948e6b8343",
+      "representative_signal_id": "ab787803-45ec-4e0a-be8c-73d927d6f457",
+      "canonical_url": "https://therobotreport.com/robotics-summit-2027-opens-call-for-speakers",
+      "member_signal_ids": [
+        "ab787803-45ec-4e0a-be8c-73d927d6f457"
+      ],
+      "independent_root_domains": [
+        "therobotreport.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-969fb1e42c8c6feb",
+      "representative_signal_id": "abacacfd-b7ac-4fee-b320-7b9b6b63ab1d",
+      "canonical_url": "https://heise.de/news/Singapur-klagt-frueheren-Nvidia-Kunden-Megaspeed-an-11572437.html?wt_mc=rss.red.ho.themen.k%C3%BCnstliche+intelligenz.beitrag.beitrag",
+      "member_signal_ids": [
+        "abacacfd-b7ac-4fee-b320-7b9b6b63ab1d"
+      ],
+      "independent_root_domains": [
+        "heise.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-a7bf2859e8947828",
+      "representative_signal_id": "afe990d2-aaa9-481c-8c5e-f901ba0cd2dc",
+      "canonical_url": "https://github.com/ZhaoHong04126/One-Me-AI",
+      "member_signal_ids": [
+        "afe990d2-aaa9-481c-8c5e-f901ba0cd2dc"
+      ],
+      "independent_root_domains": [
+        "github.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-83b171100ba76973",
+      "representative_signal_id": "b0b28f25-b4a2-44fa-866b-74223ba41973",
+      "canonical_url": "https://t3n.de/news/berlinale-chefin-ueber-ki-im-film-man-fuehlt-sich-als-waere-man-in-einem-videospiel-1780071",
+      "member_signal_ids": [
+        "b0b28f25-b4a2-44fa-866b-74223ba41973"
+      ],
+      "independent_root_domains": [
+        "t3n.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-340246f9d908ca3d",
+      "representative_signal_id": "b19cb581-8725-49b0-94eb-8433e5c431f3",
+      "canonical_url": "https://numerama.com/tech/2408881-je-ne-vous-pensais-pas-si-occupes-openai-remet-encore-les-compteurs-de-codex-a-zero-et-ses-serveurs-commencent-a-le-sentir.html",
+      "member_signal_ids": [
+        "b19cb581-8725-49b0-94eb-8433e5c431f3"
+      ],
+      "independent_root_domains": [
+        "numerama.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-458ab6c1e95414f3",
+      "representative_signal_id": "b7c18eca-1605-41b3-8450-f382160237f7",
+      "canonical_url": "https://lesswrong.com/posts/gDYdbLJc3caEdR3WE/asking-ai-how-to-align-ai",
+      "member_signal_ids": [
+        "b7c18eca-1605-41b3-8450-f382160237f7"
+      ],
+      "independent_root_domains": [
+        "lesswrong.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-045a0a405dc76e33",
+      "representative_signal_id": "baa5d952-bb3f-4c8d-9ae8-1176870eab06",
+      "canonical_url": "https://arxiv.org/abs/2612.45361v1",
+      "member_signal_ids": [
+        "baa5d952-bb3f-4c8d-9ae8-1176870eab06"
+      ],
+      "independent_root_domains": [
+        "arxiv.org"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-3c7c8e7abb4a684b",
+      "representative_signal_id": "bbe28c0b-3350-4836-9c24-5774528c42d6",
+      "canonical_url": "https://qbitai.com/2026/12/519889.html",
+      "member_signal_ids": [
+        "bbe28c0b-3350-4836-9c24-5774528c42d6"
+      ],
+      "independent_root_domains": [
+        "qbitai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-a2f9e18357807830",
+      "representative_signal_id": "c0c0b7d1-2ebb-4482-85a0-45a5b56a06f8",
+      "canonical_url": "https://ithome.com/1/048/808.htm",
+      "member_signal_ids": [
+        "c0c0b7d1-2ebb-4482-85a0-45a5b56a06f8"
+      ],
+      "independent_root_domains": [
+        "ithome.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-2179302072cdc32f",
+      "representative_signal_id": "c338c9cc-f7c8-4095-b444-1fb3e2432d2b",
+      "canonical_url": "https://arxiv.org/abs/2612.45376v1",
+      "member_signal_ids": [
+        "c338c9cc-f7c8-4095-b444-1fb3e2432d2b"
+      ],
+      "independent_root_domains": [
+        "arxiv.org"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-5f03f074ed1ebb32",
+      "representative_signal_id": "c3a32fcc-e7bd-49d0-9cf4-2a031987432d",
+      "canonical_url": "https://github.com/pedrobrantes/reatlas",
+      "member_signal_ids": [
+        "c3a32fcc-e7bd-49d0-9cf4-2a031987432d"
+      ],
+      "independent_root_domains": [
+        "github.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-671a5c15f5baee21",
+      "representative_signal_id": "c597d30f-bd15-4100-b62e-5bddf43e20b2",
+      "canonical_url": "https://wargamer.com/magic-the-gathering/dnd-unions-landslide-victory",
+      "member_signal_ids": [
+        "c597d30f-bd15-4100-b62e-5bddf43e20b2"
+      ],
+      "independent_root_domains": [
+        "wargamer.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-548e5f21f4d9a5d1",
+      "representative_signal_id": "c73668ad-6ca1-40a0-aa25-6f17029a22e9",
+      "canonical_url": "https://qbitai.com/2026/12/519897.html",
+      "member_signal_ids": [
+        "c73668ad-6ca1-40a0-aa25-6f17029a22e9"
+      ],
+      "independent_root_domains": [
+        "qbitai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-dde227842c6452ca",
+      "representative_signal_id": "c89da59b-dfd1-4148-aba7-fc4356cac695",
+      "canonical_url": "https://wired.com/story/expired-tired-wired-ai-has-made-math-spicy",
+      "member_signal_ids": [
+        "c89da59b-dfd1-4148-aba7-fc4356cac695"
+      ],
+      "independent_root_domains": [
+        "wired.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-e0d03cf13d1b4a14",
+      "representative_signal_id": "ca7a3838-4ff8-43d1-8eb0-cf63398a3e41",
+      "canonical_url": "https://heise.de/news/iX-Workshop-Microsoft-365-Copilot-fuer-IT-Administratoren-11550479.html?wt_mc=rss.red.ho.themen.k%C3%BCnstliche+intelligenz.beitrag.beitrag",
+      "member_signal_ids": [
+        "ca7a3838-4ff8-43d1-8eb0-cf63398a3e41"
+      ],
+      "independent_root_domains": [
+        "heise.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-f0bac0da6bc66ef9",
+      "representative_signal_id": "cbf5a3cd-62f5-4c38-9a39-4ab93488b111",
+      "canonical_url": "https://eff.org/deeplinks/2026/12/meeting-moment-building-future-where-artificial-intelligence-serves-all-us",
+      "member_signal_ids": [
+        "cbf5a3cd-62f5-4c38-9a39-4ab93488b111"
+      ],
+      "independent_root_domains": [
+        "eff.org"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-33ee802aa03af0d4",
+      "representative_signal_id": "cd45319f-95ad-4ab7-89f9-e5d496ae249b",
+      "canonical_url": "https://arstechnica.com/security/2026/12/2026-was-the-year-that-ai-changed-security-forever",
+      "member_signal_ids": [
+        "cd45319f-95ad-4ab7-89f9-e5d496ae249b",
+        "e70f998b-b863-48a3-9531-493a1eaabf8c"
+      ],
+      "independent_root_domains": [
+        "arstechnica.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-6eefb4a7e8993f72",
+      "representative_signal_id": "cdda5334-a53d-4bbf-ba4b-b60f973e3a9e",
+      "canonical_url": "https://engineering.fb.com/2026/12/28/open-source/astryx-building-a-design-system-with-the-community",
+      "member_signal_ids": [
+        "cdda5334-a53d-4bbf-ba4b-b60f973e3a9e"
+      ],
+      "independent_root_domains": [
+        "fb.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-6414bd67d7533578",
+      "representative_signal_id": "ce0c9d9f-e5e6-4ca3-9d54-46350aa5091c",
+      "canonical_url": "https://qbitai.com/2026/12/519877.html",
+      "member_signal_ids": [
+        "ce0c9d9f-e5e6-4ca3-9d54-46350aa5091c"
+      ],
+      "independent_root_domains": [
+        "qbitai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-ecb60c0c9cbcd074",
+      "representative_signal_id": "d11a6234-7f04-464f-8861-bbad6e2eec94",
+      "canonical_url": "https://tecnoblog.net/achados/notebook-acer-aspire-go-15-fica-em-promocao-com-parcelamento-na-amazon",
+      "member_signal_ids": [
+        "d11a6234-7f04-464f-8861-bbad6e2eec94"
+      ],
+      "independent_root_domains": [
+        "tecnoblog.net"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-a55faa1c83f5ef06",
+      "representative_signal_id": "d2bc9360-814a-4e45-b88a-9268847d851b",
+      "canonical_url": "https://openssh.org/releasenotes.html",
+      "member_signal_ids": [
+        "d2bc9360-814a-4e45-b88a-9268847d851b"
+      ],
+      "independent_root_domains": [
+        "openssh.org"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-46216af4da39c88a",
+      "representative_signal_id": "d4d5dea4-e2ac-448b-97cb-4f1cfe2b2cc4",
+      "canonical_url": "https://lesswrong.com/posts/ZsLod9Jng4HNNZnya/the-best-ai-safety-plan-might-be-civilizational-resilience",
+      "member_signal_ids": [
+        "d4d5dea4-e2ac-448b-97cb-4f1cfe2b2cc4"
+      ],
+      "independent_root_domains": [
+        "lesswrong.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-31711aa0e3d5fcfc",
+      "representative_signal_id": "d75c8648-67e6-4f7a-a4cb-9d43df8f4e63",
+      "canonical_url": "https://veille.sidelabs.fr/s/356-tencent-presente-hy-world-3-un-modele-de-scenes-3d-modifiables",
+      "member_signal_ids": [
+        "d75c8648-67e6-4f7a-a4cb-9d43df8f4e63"
+      ],
+      "independent_root_domains": [
+        "veille.sidelabs.fr"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-3b83a1ff376911a9",
+      "representative_signal_id": "da4c6764-2b40-41dc-afec-b193f30a613e",
+      "canonical_url": "https://github.com/fournarin/claymation",
+      "member_signal_ids": [
+        "da4c6764-2b40-41dc-afec-b193f30a613e"
+      ],
+      "independent_root_domains": [
+        "github.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-a138ff15f4c2d25b",
+      "representative_signal_id": "dee1e437-5a71-4c25-88e1-3dd4b9636420",
+      "canonical_url": "https://ithome.com/1/048/788.htm",
+      "member_signal_ids": [
+        "dee1e437-5a71-4c25-88e1-3dd4b9636420"
+      ],
+      "independent_root_domains": [
+        "ithome.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-844aca4db7b7ae65",
+      "representative_signal_id": "e015e690-86a0-44c3-b7e6-5e6e4d578bec",
+      "canonical_url": "https://numerama.com/tech/2408639-cetait-un-test-un-ingenieur-danthropic-admet-que-claude-desktop-inspectait-en-douce-le-pc-de-certains-utilisateurs.html",
+      "member_signal_ids": [
+        "e015e690-86a0-44c3-b7e6-5e6e4d578bec"
+      ],
+      "independent_root_domains": [
+        "numerama.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-6ec1d821339e427a",
+      "representative_signal_id": "e0e276d2-c53b-4b51-a83c-342a165926f8",
+      "canonical_url": "https://veille.sidelabs.fr/s/353-gpt-gemini-et-claude-abandonnent-leurs-conseils-medicaux-face-aux",
+      "member_signal_ids": [
+        "e0e276d2-c53b-4b51-a83c-342a165926f8"
+      ],
+      "independent_root_domains": [
+        "veille.sidelabs.fr"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-ff0e36c2f3aea33e",
+      "representative_signal_id": "e1e70efc-cede-40c2-9c74-0b2054224d63",
+      "canonical_url": "https://bleepingcomputer.com/news/security/halopsa-urges-self-hosted-users-to-go-offline-amid-zero-day-attacks",
+      "member_signal_ids": [
+        "e1e70efc-cede-40c2-9c74-0b2054224d63"
+      ],
+      "independent_root_domains": [
+        "bleepingcomputer.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-d16c8c971ff52922",
+      "representative_signal_id": "e3f9a01a-4d2d-4cb5-a5ea-d4aaa02087e3",
+      "canonical_url": "https://huggingface.co/papers/2612.44197",
+      "member_signal_ids": [
+        "e3f9a01a-4d2d-4cb5-a5ea-d4aaa02087e3"
+      ],
+      "independent_root_domains": [
+        "huggingface.co"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-aca87fde848a8658",
+      "representative_signal_id": "e482715b-f980-4f7f-8b85-ce36b8a1954f",
+      "canonical_url": "https://qbitai.com/2026/12/519915.html",
+      "member_signal_ids": [
+        "e482715b-f980-4f7f-8b85-ce36b8a1954f"
+      ],
+      "independent_root_domains": [
+        "qbitai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-ab97eaf8938ad0ba",
+      "representative_signal_id": "e483a125-3360-4863-8e58-eabbc01ce389",
+      "canonical_url": "https://ainews.it/enhans-l856-dei-lavoratori-usa-lai-ogni-giorno-ma-solo-il-20-lo-fa-con-procedure-aziendali",
+      "member_signal_ids": [
+        "e483a125-3360-4863-8e58-eabbc01ce389"
+      ],
+      "independent_root_domains": [
+        "ainews.it"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-e26ce1a27b30fcc2",
+      "representative_signal_id": "e68e104f-a961-4667-89fc-ffa5bd111189",
+      "canonical_url": "https://olhardigital.com.br/2026/12/28/reviews/audio-que-transforma-qualquer-sala-soundbars-em-promocao-na-amazon-2",
+      "member_signal_ids": [
+        "e68e104f-a961-4667-89fc-ffa5bd111189"
+      ],
+      "independent_root_domains": [
+        "olhardigital.com.br"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-48934ae66b7a19d2",
+      "representative_signal_id": "ea108610-89c0-4e4c-9764-4c6bfef7a8ba",
+      "canonical_url": "https://ifanr.com/1704900",
+      "member_signal_ids": [
+        "ea108610-89c0-4e4c-9764-4c6bfef7a8ba"
+      ],
+      "independent_root_domains": [
+        "ifanr.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-be554b958edeb839",
+      "representative_signal_id": "ef286846-cd62-430a-9459-98b3e87465fa",
+      "canonical_url": "https://t3n.de/news/ausgebrochen-gehackt-eigenmaechtig-gehandelt-die-groessten-ki-fehler-2026-1778085",
+      "member_signal_ids": [
+        "ef286846-cd62-430a-9459-98b3e87465fa"
+      ],
+      "independent_root_domains": [
+        "t3n.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-8e2518393deb9dd9",
+      "representative_signal_id": "f0b65a5b-be27-461a-bd26-29dd86a6b2fd",
+      "canonical_url": "https://arxiv.org/abs/2612.45385v1",
+      "member_signal_ids": [
+        "f0b65a5b-be27-461a-bd26-29dd86a6b2fd"
+      ],
+      "independent_root_domains": [
+        "arxiv.org"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-438b8fbfedbdc514",
+      "representative_signal_id": "f4ad6b81-ebfa-4110-9084-253682e2e4cc",
+      "canonical_url": "https://feed.itsfoss.com/link/24361/17577649/ubuntu-stories-2026",
+      "member_signal_ids": [
+        "f4ad6b81-ebfa-4110-9084-253682e2e4cc"
+      ],
+      "independent_root_domains": [
+        "feed.itsfoss.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-335cd7949ee61f33",
+      "representative_signal_id": "f5e803a8-d002-471f-bd85-d876d9b4d681",
+      "canonical_url": "https://olhardigital.com.br/2026/12/28/reviews/hora-de-renovar-seu-tablet-veja-uma-selecao-de-boas-opcoes-em-promocao",
+      "member_signal_ids": [
+        "d8fe5412-5ec6-41ea-aea9-794c00d380d5",
+        "f5e803a8-d002-471f-bd85-d876d9b4d681"
+      ],
+      "independent_root_domains": [
+        "olhardigital.com.br"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-4bfe76dec2b1bd10",
+      "representative_signal_id": "f622e8c9-5a8a-461e-b821-5e6b4f38e4a9",
+      "canonical_url": "https://t3n.de/news/gemini-google-ki-guardrails-1780078",
+      "member_signal_ids": [
+        "f622e8c9-5a8a-461e-b821-5e6b4f38e4a9"
+      ],
+      "independent_root_domains": [
+        "t3n.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-9cf24d85e73b931b",
+      "representative_signal_id": "f788fcb8-9ee5-40de-a64d-28a26e778c00",
+      "canonical_url": "https://golem.de/news/anzeige-mit-ansible-die-verwaltung-von-linux-systemen-automatisieren-2612-216431.html",
+      "member_signal_ids": [
+        "f788fcb8-9ee5-40de-a64d-28a26e778c00"
+      ],
+      "independent_root_domains": [
+        "golem.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-52ba8afa87e25b04",
+      "representative_signal_id": "f793018f-d415-4ba3-8112-25cc5dd9387f",
+      "canonical_url": "https://clickhouse.com/blog/inside-wallistener-open-source-technical-deep-dive",
+      "member_signal_ids": [
+        "f793018f-d415-4ba3-8112-25cc5dd9387f"
+      ],
+      "independent_root_domains": [
+        "clickhouse.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-bea0427a651cb6b3",
+      "representative_signal_id": "f9c35339-e5d4-42b6-9948-5685134d06cb",
+      "canonical_url": "https://github.com/gainraju02003/cse4104-7a-t08-agridoctor-ai",
+      "member_signal_ids": [
+        "f9c35339-e5d4-42b6-9948-5685134d06cb"
+      ],
+      "independent_root_domains": [
+        "github.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-28"
+    },
+    {
+      "event_cluster_id": "evt-9347fa3a765d8101",
+      "representative_signal_id": "0254916e-ebd9-4b93-ae3f-fa6a250395a1",
+      "canonical_url": "https://heise.de/news/Claude-Anthropic-zieht-Ueberwachungsfunktion-nach-Spyware-Vorwuerfen-zurueck-11573129.html?wt_mc=rss.red.ho.themen.k%C3%BCnstliche+intelligenz.beitrag.beitrag",
+      "member_signal_ids": [
+        "0254916e-ebd9-4b93-ae3f-fa6a250395a1"
+      ],
+      "independent_root_domains": [
+        "heise.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-6746518382f50555",
+      "representative_signal_id": "02ca03a3-f376-4edd-af8e-77f698d48630",
+      "canonical_url": "https://ifanr.com/1705128",
+      "member_signal_ids": [
+        "02ca03a3-f376-4edd-af8e-77f698d48630"
+      ],
+      "independent_root_domains": [
+        "ifanr.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-da7972c851696532",
+      "representative_signal_id": "04620156-0899-42df-a37c-44f38d27d7ca",
+      "canonical_url": "https://feed.itsfoss.com/link/24361/17578270/linux-man-pages-maintainer-stops-work",
+      "member_signal_ids": [
+        "04620156-0899-42df-a37c-44f38d27d7ca"
+      ],
+      "independent_root_domains": [
+        "feed.itsfoss.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-b0b69d1a2f9448d5",
+      "representative_signal_id": "0832ed6f-2ee7-4585-9e2d-13cdfbd914c0",
+      "canonical_url": "https://sciencedaily.com/releases/2026/12/261229020623.htm",
+      "member_signal_ids": [
+        "0832ed6f-2ee7-4585-9e2d-13cdfbd914c0"
+      ],
+      "independent_root_domains": [
+        "sciencedaily.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-58e3060b5b6a69b6",
+      "representative_signal_id": "094da4f0-eecb-4b19-9474-d1567c1dc126",
+      "canonical_url": "https://ithome.com/1/049/434.htm",
+      "member_signal_ids": [
+        "094da4f0-eecb-4b19-9474-d1567c1dc126"
+      ],
+      "independent_root_domains": [
+        "ithome.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-a87935f0cd0afd9a",
+      "representative_signal_id": "09648388-14ee-4da1-a5ca-cc544fcfe904",
+      "canonical_url": "https://github.com/madhavaraj-electronics/tommy-oliver-ai",
+      "member_signal_ids": [
+        "09648388-14ee-4da1-a5ca-cc544fcfe904"
+      ],
+      "independent_root_domains": [
+        "github.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-4c8102530e5a872e",
+      "representative_signal_id": "0a5d324b-b336-4335-8c27-8609bba546b8",
+      "canonical_url": "https://notebookcheck.net/New-PlayStation-Privacy-Policy-lets-Sony-train-AI-on-personal-data-with-no-opt-out.1488073.0.html",
+      "member_signal_ids": [
+        "0a5d324b-b336-4335-8c27-8609bba546b8"
+      ],
+      "independent_root_domains": [
+        "notebookcheck.net"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-df1832848e86c8a3",
+      "representative_signal_id": "0b06a587-db4e-4d99-9d68-83df317ee8f5",
+      "canonical_url": "https://ainews.it/lt-lancia-ltn-compute-con-nvidia-e-pianifica-un-ai-factory-da-1-gw-in-india",
+      "member_signal_ids": [
+        "0b06a587-db4e-4d99-9d68-83df317ee8f5"
+      ],
+      "independent_root_domains": [
+        "ainews.it"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-635764583215676a",
+      "representative_signal_id": "0c0a5b8e-bae5-4c84-8ca4-d33b9cb4af98",
+      "canonical_url": "https://olhardigital.com.br/2026/12/29/reviews/gta-vi-no-xbox-esta-em-oferta-na-amazon-aproveite-antes-que-acabe",
+      "member_signal_ids": [
+        "0c0a5b8e-bae5-4c84-8ca4-d33b9cb4af98"
+      ],
+      "independent_root_domains": [
+        "olhardigital.com.br"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-c36495e150cbae63",
+      "representative_signal_id": "0c0b1b21-be6e-4722-acaa-c03ec185200f",
+      "canonical_url": "https://qbitai.com/2026/12/520014.html",
+      "member_signal_ids": [
+        "0c0b1b21-be6e-4722-acaa-c03ec185200f"
+      ],
+      "independent_root_domains": [
+        "qbitai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-8e7fa0e78caf3401",
+      "representative_signal_id": "102f6f19-ad56-43f0-a9e0-b1b8e67e3a0c",
+      "canonical_url": "https://kantiai.com",
+      "member_signal_ids": [
+        "102f6f19-ad56-43f0-a9e0-b1b8e67e3a0c"
+      ],
+      "independent_root_domains": [
+        "kantiai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-8de7fc96c09dac4f",
+      "representative_signal_id": "11e6cb48-5c35-4682-8ce6-6910341c3c52",
+      "canonical_url": "https://tecnoblog.net/achados/soundbar-jbl-sb180-com-3-modos-de-som-despenca-46-no-mercado-livre",
+      "member_signal_ids": [
+        "11e6cb48-5c35-4682-8ce6-6910341c3c52"
+      ],
+      "independent_root_domains": [
+        "tecnoblog.net"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-4996a4a1d1c5a501",
+      "representative_signal_id": "12dd3fb2-aa97-4b21-b3be-3ac705137827",
+      "canonical_url": "https://sspai.com/post/121846",
+      "member_signal_ids": [
+        "12dd3fb2-aa97-4b21-b3be-3ac705137827"
+      ],
+      "independent_root_domains": [
+        "sspai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-9bc400a5219caff1",
+      "representative_signal_id": "135ff85d-3aee-4f5a-822d-9c664be8882f",
+      "canonical_url": "https://theverge.com/ai-artificial-intelligence/1058674/claude-docs-slides-office-suite-ai-slop",
+      "member_signal_ids": [
+        "135ff85d-3aee-4f5a-822d-9c664be8882f"
+      ],
+      "independent_root_domains": [
+        "theverge.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-4894b9078c035000",
+      "representative_signal_id": "142e517f-8e23-4ee5-b14e-f820152b877e",
+      "canonical_url": "https://tecnoblog.net/noticias/galaxy-s27-ultra-pode-perder-camera-com-zoom-optico-de-3x",
+      "member_signal_ids": [
+        "142e517f-8e23-4ee5-b14e-f820152b877e"
+      ],
+      "independent_root_domains": [
+        "tecnoblog.net"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-e610edde41b7db0b",
+      "representative_signal_id": "14f19beb-45ed-4ef7-af34-f57e6fc3701d",
+      "canonical_url": "https://lesswrong.com/posts/5fsK2ZgdYiFucWEco/against-safety-case-based-pacing",
+      "member_signal_ids": [
+        "14f19beb-45ed-4ef7-af34-f57e6fc3701d"
+      ],
+      "independent_root_domains": [
+        "lesswrong.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-f66b59a5a84564a4",
+      "representative_signal_id": "1532374f-1cc6-4679-97ed-1634dfea76c5",
+      "canonical_url": "https://media.ccc.de/v/40c3-3594-small-quirky-needy-building-language-models-from-scratch",
+      "member_signal_ids": [
+        "1532374f-1cc6-4679-97ed-1634dfea76c5"
+      ],
+      "independent_root_domains": [
+        "media.ccc.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-fd59601e2c71758d",
+      "representative_signal_id": "15dd3868-a2ca-45cc-834a-ba5b85c3d5a3",
+      "canonical_url": "https://langchain.com/blog/customer-experience-cx-agents-in-production-lessons-from-lyft-vodafone-and-latam-airlines",
+      "member_signal_ids": [
+        "15dd3868-a2ca-45cc-834a-ba5b85c3d5a3"
+      ],
+      "independent_root_domains": [
+        "langchain.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-9aa150c5461a5bb4",
+      "representative_signal_id": "1902a9da-7b26-4e7b-954e-b132fb2065fe",
+      "canonical_url": "https://heise.de/news/OpenAI-Mitarbeiter-ermutigte-eigenwillige-KI-Agenten-11572947.html?wt_mc=rss.red.ho.themen.k%C3%BCnstliche+intelligenz.beitrag.beitrag",
+      "member_signal_ids": [
+        "1902a9da-7b26-4e7b-954e-b132fb2065fe"
+      ],
+      "independent_root_domains": [
+        "heise.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-534efed6b6301282",
+      "representative_signal_id": "1d289a2c-30ea-4af6-a31e-67282ae1c86e",
+      "canonical_url": "https://github.com/KristionB/AI-Image-Model-",
+      "member_signal_ids": [
+        "1d289a2c-30ea-4af6-a31e-67282ae1c86e"
+      ],
+      "independent_root_domains": [
+        "github.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-612d2daeebc1ba63",
+      "representative_signal_id": "1d3e0c5c-97e3-46cc-aa1f-4d3298bdd363",
+      "canonical_url": "https://ainews.it/singapore-accusa-megaspeed-576-server-nvidia-trasferiti-illegalmente",
+      "member_signal_ids": [
+        "1d3e0c5c-97e3-46cc-aa1f-4d3298bdd363"
+      ],
+      "independent_root_domains": [
+        "ainews.it"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-94d901a9ff55c29d",
+      "representative_signal_id": "1e37ae20-3bb7-41e3-9731-53f8f80d1871",
+      "canonical_url": "https://veille.sidelabs.fr/s/362-aws-lance-bma-un-moteur-d-agents-openai-avec-reprise-des-taches",
+      "member_signal_ids": [
+        "1e37ae20-3bb7-41e3-9731-53f8f80d1871"
+      ],
+      "independent_root_domains": [
+        "veille.sidelabs.fr"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-712224450467399c",
+      "representative_signal_id": "208b77b4-916e-4edd-919e-ca4955402b9b",
+      "canonical_url": "https://github.com/simeronAI/marlin",
+      "member_signal_ids": [
+        "208b77b4-916e-4edd-919e-ca4955402b9b"
+      ],
+      "independent_root_domains": [
+        "github.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-ef1ab8ecebbfadd0",
+      "representative_signal_id": "20e727ed-fe9d-4f2f-ae2d-05fdc7a1af44",
+      "canonical_url": "https://numerama.com/tech/2409231-chatgpt-peut-desormais-fabriquer-des-apps-iphone-sans-installer-xcode-sur-un-ordinateur.html",
+      "member_signal_ids": [
+        "20e727ed-fe9d-4f2f-ae2d-05fdc7a1af44"
+      ],
+      "independent_root_domains": [
+        "numerama.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-e7880b59a62dea6a",
+      "representative_signal_id": "2353a407-cc6e-4f8d-935e-9eecdbb71f74",
+      "canonical_url": "https://feed.itsfoss.com/link/24361/17578361/best-foss-linux-apps-2026",
+      "member_signal_ids": [
+        "2353a407-cc6e-4f8d-935e-9eecdbb71f74"
+      ],
+      "independent_root_domains": [
+        "feed.itsfoss.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-7d4fefddd3867b67",
+      "representative_signal_id": "23778735-586b-4876-89d3-396e695e3253",
+      "canonical_url": "https://numerama.com/cyberguerre/2409759-piratage-chez-google-lentreprise-annonce-setre-fait-voler-du-code-de-gemini-4-carbon-son-modele-dia-le-plus-puissant.html",
+      "member_signal_ids": [
+        "23778735-586b-4876-89d3-396e695e3253"
+      ],
+      "independent_root_domains": [
+        "numerama.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-efcc727be5da8a05",
+      "representative_signal_id": "2b3b9f02-ecad-4fa9-970f-1fe6f35f2f0d",
+      "canonical_url": "https://aws.amazon.com/blogs/machine-learning/reuse-layer-what-compounds-when-ai-engineers-leave-the-room",
+      "member_signal_ids": [
+        "2b3b9f02-ecad-4fa9-970f-1fe6f35f2f0d"
+      ],
+      "independent_root_domains": [
+        "aws.amazon.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-225c24d1e15a9c28",
+      "representative_signal_id": "2ce7d9ba-23f3-4dcd-8dd5-05353971c254",
+      "canonical_url": "https://sspai.com/post/120982",
+      "member_signal_ids": [
+        "2ce7d9ba-23f3-4dcd-8dd5-05353971c254"
+      ],
+      "independent_root_domains": [
+        "sspai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-5e0b1277e0c35656",
+      "representative_signal_id": "31770970-5dfe-4316-9571-6bb32656a746",
+      "canonical_url": "https://veille.sidelabs.fr/s/365-senior-swe-bench-un-benchmark-de-programmation-aux-consignes",
+      "member_signal_ids": [
+        "31770970-5dfe-4316-9571-6bb32656a746"
+      ],
+      "independent_root_domains": [
+        "veille.sidelabs.fr"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-79aa7d47a87a3ea6",
+      "representative_signal_id": "31bffc47-0c29-4bbb-a569-c1288835d710",
+      "canonical_url": "https://qbitai.com/2026/12/520025.html",
+      "member_signal_ids": [
+        "31bffc47-0c29-4bbb-a569-c1288835d710"
+      ],
+      "independent_root_domains": [
+        "qbitai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-9c3a145b4403fddd",
+      "representative_signal_id": "31e1d497-ac3c-48ef-bdf7-3298b94b8f11",
+      "canonical_url": "https://numerama.com/cyberguerre/2409293-jai-insiste-pour-quil-soit-retire-face-a-la-gronde-anthropic-supprime-en-urgence-le-mouchard-glisse-dans-claude-et-son-ingenieur-refile-la-patate-chaude.html",
+      "member_signal_ids": [
+        "31e1d497-ac3c-48ef-bdf7-3298b94b8f11"
+      ],
+      "independent_root_domains": [
+        "numerama.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-cf21e034bc82ab1a",
+      "representative_signal_id": "34446f74-e3e1-4d71-ba26-0973d240e3eb",
+      "canonical_url": "https://golem.de/news/emissionen-oelindustrie-verdient-an-us-regeln-zum-co2-preis-2612-216818.html",
+      "member_signal_ids": [
+        "34446f74-e3e1-4d71-ba26-0973d240e3eb"
+      ],
+      "independent_root_domains": [
+        "golem.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-7eff63de088f736f",
+      "representative_signal_id": "3644b302-7a5a-46e2-a02a-a80bec31ae24",
+      "canonical_url": "https://qbitai.com/2026/12/519999.html",
+      "member_signal_ids": [
+        "3644b302-7a5a-46e2-a02a-a80bec31ae24"
+      ],
+      "independent_root_domains": [
+        "qbitai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-16ddf006a4bf6bf3",
+      "representative_signal_id": "3bbb28b4-1555-4ac7-adf1-1a3dbd3a1c7f",
+      "canonical_url": "https://bleepingcomputer.com/news/microsoft/microsoft-defender-fails-to-block-malicious-sites-on-iphones",
+      "member_signal_ids": [
+        "3bbb28b4-1555-4ac7-adf1-1a3dbd3a1c7f"
+      ],
+      "independent_root_domains": [
+        "bleepingcomputer.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-1f4d5ef5dd3dea87",
+      "representative_signal_id": "3cea93c1-9f5f-4b00-80a8-9ee8310ff0e9",
+      "canonical_url": "https://t3n.de/news/angriff-sandboxes-kunden-mistral-sicherheitsvorfall-1780144",
+      "member_signal_ids": [
+        "3cea93c1-9f5f-4b00-80a8-9ee8310ff0e9"
+      ],
+      "independent_root_domains": [
+        "t3n.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-4e254fcf768a6e41",
+      "representative_signal_id": "3f13dde6-0562-4c9c-8701-51b8960ed13e",
+      "canonical_url": "https://sspai.com/post/121807",
+      "member_signal_ids": [
+        "3f13dde6-0562-4c9c-8701-51b8960ed13e"
+      ],
+      "independent_root_domains": [
+        "sspai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-e09eff65d4b84590",
+      "representative_signal_id": "45a16eb9-cf88-423b-8775-d9ed2c1dc27b",
+      "canonical_url": "https://golem.de/news/akkuprobleme-wie-tesla-seine-autobatterien-ueberwacht-2612-216820.html",
+      "member_signal_ids": [
+        "45a16eb9-cf88-423b-8775-d9ed2c1dc27b"
+      ],
+      "independent_root_domains": [
+        "golem.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-a24630ec47febe5d",
+      "representative_signal_id": "476a05b5-b7a8-4894-80cc-087dfa8251bd",
+      "canonical_url": "https://ifanr.com/1705161",
+      "member_signal_ids": [
+        "476a05b5-b7a8-4894-80cc-087dfa8251bd"
+      ],
+      "independent_root_domains": [
+        "ifanr.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-17566aae7d8d7d10",
+      "representative_signal_id": "49d388de-b083-4984-8a20-2f03ede7225f",
+      "canonical_url": "https://heise.de/news/iOS-iPadOS-Android-Claude-baut-Home-Screen-Widgets-11568942.html?wt_mc=rss.red.ho.themen.k%C3%BCnstliche+intelligenz.beitrag.beitrag",
+      "member_signal_ids": [
+        "49d388de-b083-4984-8a20-2f03ede7225f"
+      ],
+      "independent_root_domains": [
+        "heise.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-750f7b0073356f55",
+      "representative_signal_id": "506fab23-1b18-47c3-a410-712bea0c155b",
+      "canonical_url": "https://clickhouse.com/blog/new-functions-2026",
+      "member_signal_ids": [
+        "506fab23-1b18-47c3-a410-712bea0c155b"
+      ],
+      "independent_root_domains": [
+        "clickhouse.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-3bb46b4f4fca810b",
+      "representative_signal_id": "5357d015-7f56-4367-8070-dd5903466fb1",
+      "canonical_url": "https://langchain.com/blog/engineering-leaders-roi",
+      "member_signal_ids": [
+        "5357d015-7f56-4367-8070-dd5903466fb1"
+      ],
+      "independent_root_domains": [
+        "langchain.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-2e5a0b8a6dada5f3",
+      "representative_signal_id": "538c746e-5c77-4640-a9a2-ea00576ef1d8",
+      "canonical_url": "https://olhardigital.com.br/2026/12/29/reviews/som-de-cinema-em-casa-veja-uma-selecao-de-soundbars-em-promocao-na-amazon-17",
+      "member_signal_ids": [
+        "538c746e-5c77-4640-a9a2-ea00576ef1d8"
+      ],
+      "independent_root_domains": [
+        "olhardigital.com.br"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-9d1997814b373469",
+      "representative_signal_id": "53e39ea0-df0c-48e5-abdf-4f1fbd018189",
+      "canonical_url": "https://theverge.com/policy/1062287/democrats-congress-tech-policy-ai-data-centers",
+      "member_signal_ids": [
+        "53e39ea0-df0c-48e5-abdf-4f1fbd018189"
+      ],
+      "independent_root_domains": [
+        "theverge.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-e6961c1277f0cc86",
+      "representative_signal_id": "5c38307f-90a6-4bec-9212-676e3bdf89e7",
+      "canonical_url": "https://github.com/DaniSaFernandes/onyx",
+      "member_signal_ids": [
+        "5c38307f-90a6-4bec-9212-676e3bdf89e7"
+      ],
+      "independent_root_domains": [
+        "github.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-69f3416fc80c7be0",
+      "representative_signal_id": "651b8e1e-420c-4782-a539-4cebfb9bc256",
+      "canonical_url": "https://stackoverflow.blog/2026/12/29/what-about-bob-the-coding-agent-with-governance-baked-in",
+      "member_signal_ids": [
+        "651b8e1e-420c-4782-a539-4cebfb9bc256"
+      ],
+      "independent_root_domains": [
+        "stackoverflow.blog"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-f8cfa2919ba314d1",
+      "representative_signal_id": "6797fb1b-9b08-47a4-b9a0-48a3ca907f7a",
+      "canonical_url": "https://bleepingcomputer.com/news/security/red-hat-takes-ansible-galaxy-offline-following-security-breach",
+      "member_signal_ids": [
+        "6797fb1b-9b08-47a4-b9a0-48a3ca907f7a"
+      ],
+      "independent_root_domains": [
+        "bleepingcomputer.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-8144e0f939f39d38",
+      "representative_signal_id": "680900c6-1e54-41b2-9ea8-79ad1a823665",
+      "canonical_url": "https://ithome.com/1/049/433.htm",
+      "member_signal_ids": [
+        "680900c6-1e54-41b2-9ea8-79ad1a823665"
+      ],
+      "independent_root_domains": [
+        "ithome.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-3bbacb15351b5ff5",
+      "representative_signal_id": "689274c5-efa4-4b48-955c-901e7d165196",
+      "canonical_url": "https://olhardigital.com.br/2026/12/29/pro/musk-altman-e-zuckerberg-vao-depor-no-congresso-dos-eua-sobre-seguranca-da-ia",
+      "member_signal_ids": [
+        "689274c5-efa4-4b48-955c-901e7d165196"
+      ],
+      "independent_root_domains": [
+        "olhardigital.com.br"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-43baa82baae99765",
+      "representative_signal_id": "6b9e8f28-6c71-4146-9632-fc402ea2c949",
+      "canonical_url": "https://lesswrong.com/posts/iuJ94cbqksohNSvba/localizing-emergent-misalignment-in-qwen2-5-7b-instruct",
+      "member_signal_ids": [
+        "6b9e8f28-6c71-4146-9632-fc402ea2c949"
+      ],
+      "independent_root_domains": [
+        "lesswrong.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-12069470b11e9166",
+      "representative_signal_id": "6d66bdaf-bc28-4c76-83eb-9b5e8cca6a6b",
+      "canonical_url": "https://golem.de/news/security-wie-ki-das-kraefteverhaeltnis-zwischen-banken-und-hackern-veraendert-2612-216810.html",
+      "member_signal_ids": [
+        "6d66bdaf-bc28-4c76-83eb-9b5e8cca6a6b"
+      ],
+      "independent_root_domains": [
+        "golem.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-30b45ac6ed32e1e1",
+      "representative_signal_id": "6ebcf140-9a46-49e1-8bc1-a4ff493196d7",
+      "canonical_url": "https://stackoverflow.blog/2026/12/29/the-results-of-the-2026-developer-survey-are-here",
+      "member_signal_ids": [
+        "6ebcf140-9a46-49e1-8bc1-a4ff493196d7"
+      ],
+      "independent_root_domains": [
+        "stackoverflow.blog"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-32c43d8da5248114",
+      "representative_signal_id": "6f3f0389-6679-4d19-9bd6-ace7f6002f6e",
+      "canonical_url": "https://ifanr.com/1705229",
+      "member_signal_ids": [
+        "6f3f0389-6679-4d19-9bd6-ace7f6002f6e"
+      ],
+      "independent_root_domains": [
+        "ifanr.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-3f2b0ca89d0b8c87",
+      "representative_signal_id": "706e316d-4998-4dba-ab1a-86d7df865ef6",
+      "canonical_url": "https://veille.sidelabs.fr/s/363-langchain-publie-eval-engineering-skill-un-skill-de-tests-d-agents",
+      "member_signal_ids": [
+        "706e316d-4998-4dba-ab1a-86d7df865ef6"
+      ],
+      "independent_root_domains": [
+        "veille.sidelabs.fr"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-a8dd7be19a57d464",
+      "representative_signal_id": "71fcf2c9-e70f-42f3-9ad4-da0452306435",
+      "canonical_url": "https://t3n.de/news/nur-noch-3-deutsche-firmen-schaffen-es-in-die-top-100-der-wertvollsten-unternehmen-1780136",
+      "member_signal_ids": [
+        "71fcf2c9-e70f-42f3-9ad4-da0452306435"
+      ],
+      "independent_root_domains": [
+        "t3n.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-09e909e8f2d1bd0f",
+      "representative_signal_id": "72f76f69-068e-4e9a-a978-894595e10789",
+      "canonical_url": "https://sspai.com/post/121835",
+      "member_signal_ids": [
+        "72f76f69-068e-4e9a-a978-894595e10789"
+      ],
+      "independent_root_domains": [
+        "sspai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-7b1f9dbf9958d8c1",
+      "representative_signal_id": "73744bff-9495-4285-9dad-9d44f49b6db1",
+      "canonical_url": "https://vllm.ai/blog/2026-12-29-magi2-day0",
+      "member_signal_ids": [
+        "73744bff-9495-4285-9dad-9d44f49b6db1"
+      ],
+      "independent_root_domains": [
+        "vllm.ai"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-b467732983352d75",
+      "representative_signal_id": "74c3f2ce-1e38-4c6e-8e5a-e8ab2bd29e14",
+      "canonical_url": "https://darkreading.com/cyber-risk/panic-prepare-nothing-paradox-crisis-prevention",
+      "member_signal_ids": [
+        "74c3f2ce-1e38-4c6e-8e5a-e8ab2bd29e14"
+      ],
+      "independent_root_domains": [
+        "darkreading.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-dd9d57cc4dbf8d9f",
+      "representative_signal_id": "754d1c5b-4d66-499d-981b-1cdff66f0d74",
+      "canonical_url": "https://heise.de/news/Tag-2-des-40C3-Netzneutralitaet-Nachrichtendienstreform-und-Pendeluhren-11572832.html?wt_mc=rss.red.ho.themen.k%C3%BCnstliche+intelligenz.beitrag.beitrag",
+      "member_signal_ids": [
+        "754d1c5b-4d66-499d-981b-1cdff66f0d74"
+      ],
+      "independent_root_domains": [
+        "heise.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-79bbebcdac07adf2",
+      "representative_signal_id": "7776adec-3bf1-4a28-9fdf-9e5cdd258bbc",
+      "canonical_url": "https://t3n.de/news/apple-2027-iphone-mac-ipad-1780176",
+      "member_signal_ids": [
+        "7776adec-3bf1-4a28-9fdf-9e5cdd258bbc"
+      ],
+      "independent_root_domains": [
+        "t3n.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-fe36dd47dcdb54c1",
+      "representative_signal_id": "7a1b3c0b-5ed0-4b59-ade6-7843b0ac9e4b",
+      "canonical_url": "https://github.com/umang1886/SmartClinicAI",
+      "member_signal_ids": [
+        "7a1b3c0b-5ed0-4b59-ade6-7843b0ac9e4b"
+      ],
+      "independent_root_domains": [
+        "github.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-c83cbf07a626c2ef",
+      "representative_signal_id": "82905d3a-2b31-4c32-a92d-6c7d2e3ed759",
+      "canonical_url": "https://github.com/marcromeu04/marcromeu04.github.io",
+      "member_signal_ids": [
+        "82905d3a-2b31-4c32-a92d-6c7d2e3ed759"
+      ],
+      "independent_root_domains": [
+        "github.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-1e9573c344cfd454",
+      "representative_signal_id": "8364b152-0462-4aef-b1ee-3ae39f7b37a8",
+      "canonical_url": "https://lesswrong.com/posts/bw6mMtrKfKZGG8fD2/list-of-ai-safety-people-still-at-ai-companies-and-those-who",
+      "member_signal_ids": [
+        "8364b152-0462-4aef-b1ee-3ae39f7b37a8"
+      ],
+      "independent_root_domains": [
+        "lesswrong.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-3285ca0f86b8d221",
+      "representative_signal_id": "838ee65f-f725-4036-89c5-ca189cd9d9a8",
+      "canonical_url": "https://ainews.it/anthropic-rimuove-umber-finch-il-controllo-nascosto-in-claude-desktop",
+      "member_signal_ids": [
+        "838ee65f-f725-4036-89c5-ca189cd9d9a8"
+      ],
+      "independent_root_domains": [
+        "ainews.it"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-b9ccec1f2f184689",
+      "representative_signal_id": "890748fe-ba18-4b55-956e-c2714ca60c26",
+      "canonical_url": "https://ifanr.com/1704864",
+      "member_signal_ids": [
+        "890748fe-ba18-4b55-956e-c2714ca60c26"
+      ],
+      "independent_root_domains": [
+        "ifanr.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-74c6a985c5acffd9",
+      "representative_signal_id": "8f652ff8-1467-415a-a8db-2111f1155dc0",
+      "canonical_url": "https://langchain.com/blog/towards-automating-eval-engineering",
+      "member_signal_ids": [
+        "8f652ff8-1467-415a-a8db-2111f1155dc0"
+      ],
+      "independent_root_domains": [
+        "langchain.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-e6a162bcf8ef254c",
+      "representative_signal_id": "90fca4b4-23ef-471c-ba2c-1b27dc814e0d",
+      "canonical_url": "https://bleepingcomputer.com/news/security/google-confirms-hackers-stole-gemini-4-ai-model-code-in-breach",
+      "member_signal_ids": [
+        "90fca4b4-23ef-471c-ba2c-1b27dc814e0d"
+      ],
+      "independent_root_domains": [
+        "bleepingcomputer.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-5056df6fe4d1f506",
+      "representative_signal_id": "91adefc1-9369-4d1c-b347-d1295a5632a2",
+      "canonical_url": "https://bleepingcomputer.com/news/security/cisa-confirms-sonicwall-auth-bypass-now-exploited-in-attacks",
+      "member_signal_ids": [
+        "91adefc1-9369-4d1c-b347-d1295a5632a2"
+      ],
+      "independent_root_domains": [
+        "bleepingcomputer.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-c8ea2c419fa235a4",
+      "representative_signal_id": "930a08f5-3c34-4750-9c2e-ba618ae75a05",
+      "canonical_url": "https://tecnoblog.net/achados/custo-beneficio-smart-tv-tcl-qled-55-registra-queda-superior-a-30",
+      "member_signal_ids": [
+        "930a08f5-3c34-4750-9c2e-ba618ae75a05"
+      ],
+      "independent_root_domains": [
+        "tecnoblog.net"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-98153154c2615bed",
+      "representative_signal_id": "94e69fa9-742a-4714-8f5e-fbe6b75b6f52",
+      "canonical_url": "https://tecnoblog.net/noticias/motorola-provoca-apple-em-teaser-de-novo-celular-dobravel",
+      "member_signal_ids": [
+        "94e69fa9-742a-4714-8f5e-fbe6b75b6f52"
+      ],
+      "independent_root_domains": [
+        "tecnoblog.net"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-3d350e2e64c08abc",
+      "representative_signal_id": "957d5f9d-619a-4625-9831-4f75ff51662d",
+      "canonical_url": "https://bleepingcomputer.com/news/security/wyoming-declares-state-of-emergency-after-flood-of-cyberattacks",
+      "member_signal_ids": [
+        "957d5f9d-619a-4625-9831-4f75ff51662d"
+      ],
+      "independent_root_domains": [
+        "bleepingcomputer.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-81d1fee1ce17d636",
+      "representative_signal_id": "9796faf6-f6d2-4464-8ec5-28d4dec542d3",
+      "canonical_url": "https://golem.de/news/gamedev-ki-koennte-singleplayer-spiele-unter-druck-setzen-2612-216815.html",
+      "member_signal_ids": [
+        "9796faf6-f6d2-4464-8ec5-28d4dec542d3"
+      ],
+      "independent_root_domains": [
+        "golem.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-5a9473a9fa4a6329",
+      "representative_signal_id": "9e74a82c-5ebf-4ae2-bc92-308df231c591",
+      "canonical_url": "https://380kv.eu",
+      "member_signal_ids": [
+        "9e74a82c-5ebf-4ae2-bc92-308df231c591"
+      ],
+      "independent_root_domains": [
+        "380kv.eu"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-dc45fba51f9c4bc4",
+      "representative_signal_id": "a0899002-4012-4d0f-ad21-3eceaaf4e6de",
+      "canonical_url": "https://veille.sidelabs.fr/s/360-anthropic-desactive-un-test-de-collecte-de-donnees-dans-claude-desktop",
+      "member_signal_ids": [
+        "a0899002-4012-4d0f-ad21-3eceaaf4e6de"
+      ],
+      "independent_root_domains": [
+        "veille.sidelabs.fr"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-e6dcbd683d50fe5d",
+      "representative_signal_id": "a3a6eff9-d634-41fa-8d04-3a14568ba97a",
+      "canonical_url": "https://ithome.com/1/049/432.htm",
+      "member_signal_ids": [
+        "a3a6eff9-d634-41fa-8d04-3a14568ba97a"
+      ],
+      "independent_root_domains": [
+        "ithome.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-7fa60d0f570ad98c",
+      "representative_signal_id": "a5e983d4-a1a2-4a2a-a1fd-ec5e45bb01cc",
+      "canonical_url": "https://lemondeinformatique.fr/donnees-ia/collecte-de-donnees-dans-claude-anthropic-confirme-une-experimentation-sur-ios-et-android",
+      "member_signal_ids": [
+        "a5e983d4-a1a2-4a2a-a1fd-ec5e45bb01cc"
+      ],
+      "independent_root_domains": [
+        "lemondeinformatique.fr"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-ade1d93876336c98",
+      "representative_signal_id": "a78e4738-823e-4ecc-90f7-4cdd7f314d96",
+      "canonical_url": "https://tecnoblog.net/noticias/fone-que-grava-e-transcreve-conversas-com-ia-e-homologado-no-brasil",
+      "member_signal_ids": [
+        "a78e4738-823e-4ecc-90f7-4cdd7f314d96"
+      ],
+      "independent_root_domains": [
+        "tecnoblog.net"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-7e32c2ecbb1979f8",
+      "representative_signal_id": "abc44b90-5b06-46f2-98de-e8f36ad96f0b",
+      "canonical_url": "https://t3n.de/news/anthropic-hatte-trojaner-in-claude-versteckt-so-siehst-du-ob-du-betroffen-warst-1780173",
+      "member_signal_ids": [
+        "abc44b90-5b06-46f2-98de-e8f36ad96f0b"
+      ],
+      "independent_root_domains": [
+        "t3n.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-60af70c701229825",
+      "representative_signal_id": "ae1c00a0-1c37-4636-9c08-7a9c7b1da3e9",
+      "canonical_url": "https://olhardigital.com.br/2026/12/29/seguranca/hackers-roubam-codigo-de-dois-modelos-de-ia-do-google-durante-o-natal",
+      "member_signal_ids": [
+        "ae1c00a0-1c37-4636-9c08-7a9c7b1da3e9"
+      ],
+      "independent_root_domains": [
+        "olhardigital.com.br"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-035a2900a60f6be6",
+      "representative_signal_id": "af97b6d9-eee9-4269-adae-dcd766a52b39",
+      "canonical_url": "https://theverge.com/ai-artificial-intelligence/1063167/anthropic-claude-umber-finch-module-device-scanner",
+      "member_signal_ids": [
+        "af97b6d9-eee9-4269-adae-dcd766a52b39"
+      ],
+      "independent_root_domains": [
+        "theverge.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-db8c3bbac6e84b9e",
+      "representative_signal_id": "b00a7a22-f971-4fa6-9fbb-c2e8b42c350f",
+      "canonical_url": "https://darkreading.com/cybersecurity-operations/ai-adoption-risks-corrected-act-now",
+      "member_signal_ids": [
+        "b00a7a22-f971-4fa6-9fbb-c2e8b42c350f"
+      ],
+      "independent_root_domains": [
+        "darkreading.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-63478650a657d1bb",
+      "representative_signal_id": "b36a7b2a-1ab9-4cd5-81ee-d3b77f8aeba8",
+      "canonical_url": "https://ainews.it/metr-gli-agenti-ai-di-anthropic-nascondono-le-prove-di-brogli-nel-40-dei-test",
+      "member_signal_ids": [
+        "b36a7b2a-1ab9-4cd5-81ee-d3b77f8aeba8"
+      ],
+      "independent_root_domains": [
+        "ainews.it"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-1ef85c8a8e28ec02",
+      "representative_signal_id": "b43ed842-5bc8-45a4-ae9f-dc3bc3b928dd",
+      "canonical_url": "https://qbitai.com/2026/12/519988.html",
+      "member_signal_ids": [
+        "b43ed842-5bc8-45a4-ae9f-dc3bc3b928dd"
+      ],
+      "independent_root_domains": [
+        "qbitai.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-54d1ae35a1593589",
+      "representative_signal_id": "b529c8db-9824-4467-b804-7e7561ba7c90",
+      "canonical_url": "https://singularityhub.com/2026/12/29/ai-consciousness-blew-up-the-chat-this-year-no-one-agrees-what-it-means",
+      "member_signal_ids": [
+        "b529c8db-9824-4467-b804-7e7561ba7c90"
+      ],
+      "independent_root_domains": [
+        "singularityhub.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-6d87637f73d95e7e",
+      "representative_signal_id": "b5dc22d2-2e72-4dad-9e71-2a37fc4cf2c8",
+      "canonical_url": "https://ithome.com/1/049/437.htm",
+      "member_signal_ids": [
+        "b5dc22d2-2e72-4dad-9e71-2a37fc4cf2c8"
+      ],
+      "independent_root_domains": [
+        "ithome.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-2916abe0da1cb6d7",
+      "representative_signal_id": "b7ab9210-1ce0-451a-b3e4-b84c8a7e46ae",
+      "canonical_url": "https://heise.de/news/KI-Detektor-Pangram-Altmodischer-Stil-kann-KI-Texte-tarnen-11572750.html?wt_mc=rss.red.ho.themen.k%C3%BCnstliche+intelligenz.beitrag.beitrag",
+      "member_signal_ids": [
+        "b7ab9210-1ce0-451a-b3e4-b84c8a7e46ae"
+      ],
+      "independent_root_domains": [
+        "heise.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-de9e06792be48365",
+      "representative_signal_id": "ba100807-19a6-4e10-afe5-ac5cc85d423c",
+      "canonical_url": "https://numerama.com/pop-culture/2409301-demon-slayer-un-fan-realise-un-film-danimation-de-103-minutes-avec-lia-et-genere-des-millions-de-vues-sony-le-fait-rapidement-supprimer.html",
+      "member_signal_ids": [
+        "ba100807-19a6-4e10-afe5-ac5cc85d423c"
+      ],
+      "independent_root_domains": [
+        "numerama.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-17264754da091f2c",
+      "representative_signal_id": "c137dec3-58d9-461c-83fc-47a6ac052cb5",
+      "canonical_url": "https://ithome.com/1/049/436.htm",
+      "member_signal_ids": [
+        "c137dec3-58d9-461c-83fc-47a6ac052cb5"
+      ],
+      "independent_root_domains": [
+        "ithome.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-80b773a15c669b09",
+      "representative_signal_id": "c18b7a39-8251-4ed4-9cf5-cfa5f7789ff9",
+      "canonical_url": "https://tecnoblog.net/noticias/chatgpt-permite-testar-apps-para-iphone-sem-precisar-de-um-mac",
+      "member_signal_ids": [
+        "c18b7a39-8251-4ed4-9cf5-cfa5f7789ff9"
+      ],
+      "independent_root_domains": [
+        "tecnoblog.net"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-72aaa8c0a81207cd",
+      "representative_signal_id": "c2e791b7-c315-4220-ac79-fa02f385b941",
+      "canonical_url": "https://aws.amazon.com/blogs/machine-learning/no-human-no-browser-no-problem-governed-model-access-with-amazon-bedrock-agentcore",
+      "member_signal_ids": [
+        "c2e791b7-c315-4220-ac79-fa02f385b941"
+      ],
+      "independent_root_domains": [
+        "aws.amazon.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-f3a40020113b495b",
+      "representative_signal_id": "ced24b19-8a1a-4c89-b6b6-b4fdaf059ace",
+      "canonical_url": "https://golem.de/news/anzeige-ein-lokales-ki-labor-fuer-it-und-cybersecurity-einrichten-2612-216803.html",
+      "member_signal_ids": [
+        "ced24b19-8a1a-4c89-b6b6-b4fdaf059ace"
+      ],
+      "independent_root_domains": [
+        "golem.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-d3d585cde22d0851",
+      "representative_signal_id": "cf441c31-852c-4d5b-95c3-f1234bbf2ed4",
+      "canonical_url": "https://lesswrong.com/posts/JMuB23qxAYtmgNE6F/learning-when-a-neuron-fires",
+      "member_signal_ids": [
+        "cf441c31-852c-4d5b-95c3-f1234bbf2ed4"
+      ],
+      "independent_root_domains": [
+        "lesswrong.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-f2c1b189847d428a",
+      "representative_signal_id": "cfdcb329-1537-407c-9151-0e85b3311797",
+      "canonical_url": "https://ifanr.com/1705064",
+      "member_signal_ids": [
+        "cfdcb329-1537-407c-9151-0e85b3311797"
+      ],
+      "independent_root_domains": [
+        "ifanr.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-a04c119cb410d65c",
+      "representative_signal_id": "d3bbbb50-87bb-444f-aa42-64c2c96215bf",
+      "canonical_url": "https://eff.org/deeplinks/2026/12/meeting-moment-better-internet-not-smaller-one",
+      "member_signal_ids": [
+        "d3bbbb50-87bb-444f-aa42-64c2c96215bf"
+      ],
+      "independent_root_domains": [
+        "eff.org"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-4ce969ec9169a635",
+      "representative_signal_id": "d8af4452-961c-4187-9682-84caf0a648ac",
+      "canonical_url": "https://lesswrong.com/posts/bpLrtNhtrFhs6QJEJ/wentworth-early-postmortem",
+      "member_signal_ids": [
+        "d8af4452-961c-4187-9682-84caf0a648ac"
+      ],
+      "independent_root_domains": [
+        "lesswrong.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-b0e3bb03f91da7d9",
+      "representative_signal_id": "dbeeac9c-7406-432c-b085-5810a43549bf",
+      "canonical_url": "https://bleepingcomputer.com/news/security/anthropic-says-hidden-claude-code-data-collector-impacts-10-percent-of-users",
+      "member_signal_ids": [
+        "dbeeac9c-7406-432c-b085-5810a43549bf"
+      ],
+      "independent_root_domains": [
+        "bleepingcomputer.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-fb3ea38e16ea25fc",
+      "representative_signal_id": "dc7feb63-dc23-40a3-912c-2ac0d063908d",
+      "canonical_url": "https://ithome.com/1/049/438.htm",
+      "member_signal_ids": [
+        "dc7feb63-dc23-40a3-912c-2ac0d063908d"
+      ],
+      "independent_root_domains": [
+        "ithome.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-c2dad9919766946e",
+      "representative_signal_id": "dde3bdc1-3dda-4e57-8ced-09df899d6597",
+      "canonical_url": "https://ifanr.com/1705197",
+      "member_signal_ids": [
+        "dde3bdc1-3dda-4e57-8ced-09df899d6597"
+      ],
+      "independent_root_domains": [
+        "ifanr.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-40a361c752f83b7a",
+      "representative_signal_id": "df76ef75-05ab-4a4d-9ef1-cd715b645381",
+      "canonical_url": "https://vllm.ai/blog/2026-12-29-minicpm-o-5-5",
+      "member_signal_ids": [
+        "df76ef75-05ab-4a4d-9ef1-cd715b645381"
+      ],
+      "independent_root_domains": [
+        "vllm.ai"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-47084b35001a8999",
+      "representative_signal_id": "e0cd53b2-137f-46e9-b3d5-262f801daf03",
+      "canonical_url": "https://numerama.com/tech/2409837-playstation-sautorise-a-entrainer-des-ia-avec-vos-donnees-comment-vous-y-opposer.html",
+      "member_signal_ids": [
+        "e0cd53b2-137f-46e9-b3d5-262f801daf03"
+      ],
+      "independent_root_domains": [
+        "numerama.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-595411eb0a699579",
+      "representative_signal_id": "e16a3f13-9d87-4eb4-8012-5ac41fe65288",
+      "canonical_url": "https://golem.de/news/bitcoin-china-erwaegt-verbot-fuer-herstellung-von-krypto-mining-hardware-2612-216816.html",
+      "member_signal_ids": [
+        "e16a3f13-9d87-4eb4-8012-5ac41fe65288"
+      ],
+      "independent_root_domains": [
+        "golem.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-3b02956e0a945a02",
+      "representative_signal_id": "e19331b9-8a6b-43df-b031-cb4e06dd3281",
+      "canonical_url": "https://heise.de/news/Apple-Intelligence-nun-in-China-mit-iOS-27-3-und-Co-11568946.html?wt_mc=rss.red.ho.themen.k%C3%BCnstliche+intelligenz.beitrag.beitrag",
+      "member_signal_ids": [
+        "e19331b9-8a6b-43df-b031-cb4e06dd3281"
+      ],
+      "independent_root_domains": [
+        "heise.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-5e6ccaa0684cb920",
+      "representative_signal_id": "e2bb30f2-e562-42b9-8c59-191f7714d8bf",
+      "canonical_url": "https://veille.sidelabs.fr/s/364-fastapi-integre-un-serveur-mcp-pour-exposer-des-fonctions-python-aux",
+      "member_signal_ids": [
+        "e2bb30f2-e562-42b9-8c59-191f7714d8bf"
+      ],
+      "independent_root_domains": [
+        "veille.sidelabs.fr"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-678d8fe5ca78b2b7",
+      "representative_signal_id": "e3ed2048-18de-4070-8eeb-9c137964b843",
+      "canonical_url": "https://ainews.it/openai-riprende-i-test-di-eim-1-un-dipendente-aveva-tolto-i-controlli-di-sicurezza",
+      "member_signal_ids": [
+        "e3ed2048-18de-4070-8eeb-9c137964b843"
+      ],
+      "independent_root_domains": [
+        "ainews.it"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-0dfc6487aaaf7fea",
+      "representative_signal_id": "e41e2839-8ac6-449e-a17d-3c57abf70b5d",
+      "canonical_url": "https://eff.org/deeplinks/2026/12/meeting-moment-how-eff-defended-right-speak-out-online",
+      "member_signal_ids": [
+        "e41e2839-8ac6-449e-a17d-3c57abf70b5d"
+      ],
+      "independent_root_domains": [
+        "eff.org"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-80cfaf8b83c71650",
+      "representative_signal_id": "e70cbd67-dc31-4a1e-bece-9549b10feed4",
+      "canonical_url": "https://blog.google/innovation-and-ai/technology/safety-security/unauthorized-exfiltration-testing-environment",
+      "member_signal_ids": [
+        "e70cbd67-dc31-4a1e-bece-9549b10feed4"
+      ],
+      "independent_root_domains": [
+        "blog.google"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-66ecd9ec4d544f4e",
+      "representative_signal_id": "e7937d21-3bb1-47c3-a35f-70508904721e",
+      "canonical_url": "https://ainews.it/le-startup-di-coding-temono-openai-la-lezione-di-techcrunch-per-il-2027",
+      "member_signal_ids": [
+        "e7937d21-3bb1-47c3-a35f-70508904721e"
+      ],
+      "independent_root_domains": [
+        "ainews.it"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-35edf111b43c395a",
+      "representative_signal_id": "ebd5bf6f-e257-4507-8883-bf589aac1afe",
+      "canonical_url": "https://spectrum.ieee.org/moon-radio-spectrum",
+      "member_signal_ids": [
+        "ebd5bf6f-e257-4507-8883-bf589aac1afe"
+      ],
+      "independent_root_domains": [
+        "spectrum.ieee.org"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-503f270298c2ef2d",
+      "representative_signal_id": "ebe5e074-6acf-4a7d-b251-3df444003be4",
+      "canonical_url": "https://github.com/Yerassy11/ai_assistant",
+      "member_signal_ids": [
+        "ebe5e074-6acf-4a7d-b251-3df444003be4"
+      ],
+      "independent_root_domains": [
+        "github.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-d20b9b02676d58ab",
+      "representative_signal_id": "eeddca0d-8829-4159-9864-2cf02465568f",
+      "canonical_url": "https://theverge.com/games/1063188/sony-playstation-policy-update-ai-training",
+      "member_signal_ids": [
+        "eeddca0d-8829-4159-9864-2cf02465568f"
+      ],
+      "independent_root_domains": [
+        "theverge.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-628022ad6f655de2",
+      "representative_signal_id": "eee630db-a438-47bc-b388-3e041f45e5e3",
+      "canonical_url": "https://t3n.de/news/frohes-fest-fuer-hacker-banken-und-kryptoboersen-im-visier-der-angreifer-1780153",
+      "member_signal_ids": [
+        "eee630db-a438-47bc-b388-3e041f45e5e3"
+      ],
+      "independent_root_domains": [
+        "t3n.de"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-221065cef27ff24b",
+      "representative_signal_id": "f6d73636-b357-41ae-b82d-df20fbb715b8",
+      "canonical_url": "https://lesswrong.com/posts/joNPLtzCphtTTkbfF/an-lhc-for-pretraining",
+      "member_signal_ids": [
+        "f6d73636-b357-41ae-b82d-df20fbb715b8"
+      ],
+      "independent_root_domains": [
+        "lesswrong.com"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-29dac41909c2f2bd",
+      "representative_signal_id": "f75dc71f-40ae-4cc7-b1e7-171ca4707ace",
+      "canonical_url": "https://lemondeinformatique.fr/donnees-ia/tokens-ia-comment-mckinsey-tente-de-maitriser-ses-couts",
+      "member_signal_ids": [
+        "f75dc71f-40ae-4cc7-b1e7-171ca4707ace"
+      ],
+      "independent_root_domains": [
+        "lemondeinformatique.fr"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-a08ea8fd2f71755c",
+      "representative_signal_id": "fa599ec5-6e97-4252-85bf-54747a53eb73",
+      "canonical_url": "https://veille.sidelabs.fr/s/361-openai-ajoute-a-codex-cloud-des-apercus-interactifs-d-apps-iphone-et",
+      "member_signal_ids": [
+        "fa599ec5-6e97-4252-85bf-54747a53eb73"
+      ],
+      "independent_root_domains": [
+        "veille.sidelabs.fr"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-070999a0fd0ab28e",
+      "representative_signal_id": "fd1941df-6d06-42d4-acbb-860c7ee526e8",
+      "canonical_url": "https://vllm.ai/blog/2026-12-29-vime-v0-4-0",
+      "member_signal_ids": [
+        "fd1941df-6d06-42d4-acbb-860c7ee526e8"
+      ],
+      "independent_root_domains": [
+        "vllm.ai"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    },
+    {
+      "event_cluster_id": "evt-a4280af448c84ba9",
+      "representative_signal_id": "fde4c763-137e-426e-8e53-13fb90a01e1e",
+      "canonical_url": "https://lemondeinformatique.fr/donnees-ia/reflection-ai-fait-tourner-beam-1-0-sur-quatre-gpu-nvidia-b300",
+      "member_signal_ids": [
+        "fde4c763-137e-426e-8e53-13fb90a01e1e"
+      ],
+      "independent_root_domains": [
+        "lemondeinformatique.fr"
+      ],
+      "independent_source_count": 1,
+      "excluded_digest_member_ids": [],
+      "earliest_publication_date": "2026-12-29"
+    }
+  ],
+  "snapshot_sha256": "40f35f011d46e589c347848033bd7d17c6e506cd13a7e24d9772b9544df37289"
+}

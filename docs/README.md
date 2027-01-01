@@ -41,5 +41,11 @@ Current revision: **v1.0.0-rc.1** (frozen engine/schema **0.9.0**). See [Release
 - [Visual System & Accessibility (0.9.6)](visual-system.md) — tokens, contrast, typography, density modes, forced-colors, and PDF Unicode notes
 - [Changelog](../CHANGELOG.md)
 
+## Autonomy Roadmap & Specifications
+- [OASIOS 2.0 Roadmap & Current Status](oasios-2-roadmap.md) — phased roadmap from baseline integrity through independent autonomy evaluation
+- [DVL Local Scheduler Setup](dvl-scheduler-setup.md) — `systemd --user` timers, `cron` fallback, and single-writer ownership
+- [Phase 2 — Research Mandate & Bounded Autonomy](phase-2-mandate-spec.md) — mandate schema, exception categories, decisions ledger, and budgets
+- [Phase 3 — Autonomous Research Initiation](phase-3-initiation-spec.md) — opportunity/study schemas, narrow starter families, and mandate extensions
+
 ## Limitations
 - Consolidated summary: [Methods and Limitations — Section 7](methods-and-limitations.md#7-known-technical-and-reporting-limitations)

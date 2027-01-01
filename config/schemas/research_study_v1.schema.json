@@ -1,0 +1,161 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://oasios.local/schemas/research_study_v1.schema.json",
+  "title": "OASIOS Research Study v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "study_id",
+    "opportunity_id",
+    "family",
+    "protocol_id",
+    "selected_method",
+    "ontology_version",
+    "status",
+    "started_at",
+    "closed_at",
+    "cycle_budget",
+    "cycles_used",
+    "artifact_refs",
+    "closure_reason",
+    "mandate_id",
+    "mandate_version",
+    "mandate_sha256",
+    "previous_sha256",
+    "sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "oasios-research-study-v1"
+    },
+    "study_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._:-]{2,95}$"
+    },
+    "opportunity_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._:-]{2,95}$"
+    },
+    "family": {
+      "type": "string",
+      "enum": [
+        "forecast_error_audit",
+        "evidence_coverage_gap",
+        "custom"
+      ]
+    },
+    "protocol_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "selected_method": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "ontology_version": {
+      "type": "string",
+      "enum": [
+        "1.0",
+        "2.0"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "planned",
+        "running",
+        "continuing",
+        "closed_conclusive",
+        "closed_inconclusive",
+        "halted"
+      ]
+    },
+    "started_at": {
+      "type": "string",
+      "minLength": 20
+    },
+    "closed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 20
+    },
+    "cycle_budget": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 52
+    },
+    "cycles_used": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "artifact_refs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "path",
+          "sha256"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "audit_report",
+              "coverage_report",
+              "score_report",
+              "briefing",
+              "decision_ref"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    "closure_reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 600
+    },
+    "mandate_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+    },
+    "mandate_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "mandate_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "previous_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}

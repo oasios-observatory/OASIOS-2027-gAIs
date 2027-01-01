@@ -1,0 +1,54 @@
+{
+  "schema_version": "dvl-weekly-snapshot-v1",
+  "iso_week": "2026-W52",
+  "week_start": "2026-12-21T00:00:00.000Z",
+  "week_end": "2026-12-27T23:59:59.999Z",
+  "cutoff_at": "2026-12-29T00:00:00.000Z",
+  "frozen_at": "2026-12-30T21:26:56.470Z",
+  "panel_version": "dvl-panel-v1",
+  "panel_sha256": "3d634e690ab8fb65c2ccbbf82036f32a4c4ca7e169fd0bfc51cb45e5c0e2c75c",
+  "classifier_version": "rule-multilabel-v2.1",
+  "dedup_version": "dvl-dedup-v1",
+  "rules_version": "dvl-week-rules-v3",
+  "source_attempt_hashes": [],
+  "eligibility": {
+    "version": "dvl-evidence-v2",
+    "counts": {
+      "unverified_origin": 2236,
+      "illustrative_seed": 14
+    },
+    "governance_sha256": "544867c3edc1cb05e160fe955c467e60efc75908f264e3423baabbd2a5d6bb4b"
+  },
+  "completeness": "incomplete",
+  "core_sources_total": 12,
+  "core_sources_succeeded": 0,
+  "core_success_ratio": 0,
+  "missing_sources": [
+    "alignment_forum",
+    "arxiv_cs_ai",
+    "aws_ml_blog",
+    "bair_blog",
+    "deepmind_blog",
+    "github_frontier",
+    "google_research",
+    "huggingface_blog",
+    "meta_engineering",
+    "microsoft_research",
+    "nvidia_blog",
+    "openai_news"
+  ],
+  "raw_eligible_signal_count": 0,
+  "eligible_event_count": 0,
+  "dedup_ratio": null,
+  "excluded_seed_or_generated_count": 14,
+  "late_arrivals_count": 0,
+  "by_category": {},
+  "by_source_status": {
+    "ok": 0,
+    "error": 0,
+    "skipped": 0
+  },
+  "included_signal_ids": [],
+  "clusters": [],
+  "snapshot_sha256": "a6348e8f0f3b8333e4e64b0d1cdb45c0a4b7154951b16eea5d981c766ed52286"
+}

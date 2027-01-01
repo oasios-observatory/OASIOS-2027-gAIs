@@ -1,0 +1,32 @@
+{
+  "schema_version": "dvl-weekly-snapshot-v1",
+  "iso_week": "2027-W01",
+  "week_start": "2027-01-04T00:00:00.000Z",
+  "week_end": "2027-01-10T23:59:59.999Z",
+  "cutoff_at": "2027-01-12T00:00:00.000Z",
+  "frozen_at": "2026-12-30T10:55:08.831Z",
+  "panel_version": "dvl-panel-v1",
+  "panel_sha256": "3d634e690ab8fb65c2ccbbf82036f32a4c4ca7e169fd0bfc51cb45e5c0e2c75c",
+  "classifier_version": "rule-multilabel-v2.1",
+  "dedup_version": "dvl-dedup-v1",
+  "rules_version": "dvl-week-rules-v1",
+  "completeness": "complete",
+  "core_sources_total": 12,
+  "core_sources_succeeded": 12,
+  "core_success_ratio": 1,
+  "missing_sources": [],
+  "raw_eligible_signal_count": 0,
+  "eligible_event_count": 0,
+  "dedup_ratio": null,
+  "excluded_seed_or_generated_count": 14,
+  "late_arrivals_count": 0,
+  "by_category": {},
+  "by_source_status": {
+    "ok": 95,
+    "error": 3,
+    "skipped": 0
+  },
+  "included_signal_ids": [],
+  "clusters": [],
+  "snapshot_sha256": "b9f0bff6d5b1aa3955569d9cee7ce716aba52fc5a0265533bb3f69002abbee25"
+}
