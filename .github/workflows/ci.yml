@@ -13,16 +13,16 @@ jobs:
       OASIOS_AUTO_SYNC_ON_START: "false"
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node.js (pinned to .nvmrc)
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version-file: ".nvmrc"
           cache: "npm"
 
       - name: Setup Java 21 (for Firestore rules emulator)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: "temurin"
           java-version: "21"
@@ -51,7 +51,7 @@ jobs:
           npm run test:rules
 
       - name: Setup Node 22 for the original RC.1 replay
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "22.22.2"
 
