@@ -1,7 +1,9 @@
 import {generateSpeculativeParameters} from "./parameterEngine.ts";
 import {synthesizeScenarioPayload} from "./scenarioEngine.ts";
 import {fingerprint,outputFingerprint} from "./researchIntegrity.ts";
+import {applyOntologyV2NarrativeFraming} from "./emergenceOntologyV2Engine.ts";
 import {buildScenarioTrajectory,buildUncertaintyQuantification} from "./trajectoryEngine.ts";
+import {buildScenarioTrajectoryV2} from "./trajectoryEngineV2.ts";
 import {buildStructuredWildcards} from "./wildcardShockBuilder.ts";
 import {
   classifyScenarioReproduction,
@@ -101,14 +103,20 @@ export function replay(
     const regenerate = standard && s.model_name==="oasios-deterministic-template-v2" &&
       ["speculative","evidence_based","controlled"].includes(s.generation_method) &&
       data.validation?.raw_first_pass_passed===true;
-    const scenario=regenerate?synthesizeScenarioPayload(parameters,s.parameter_set_id,s.generation_method,s.random_seed):data.scenario;
+    const ontologyV2 = s.emergence_ontology_v2 ?? data.emergence_ontology_v2 ?? null;
+    const rawScenario=regenerate?synthesizeScenarioPayload(parameters,s.parameter_set_id,s.generation_method,s.random_seed):data.scenario;
+    const scenario=regenerate && ontologyV2
+      ? applyOntologyV2NarrativeFraming(rawScenario,ontologyV2,s.generation_method)
+      : rawScenario;
     if(regenerate && s.generation_method==="controlled") scenario.title=data.scenario.title;
     if(fingerprint(scenario)!==fingerprint(data.scenario))issues.push("template narrative differs");
     const uncertainty_quantification=buildUncertaintyQuantification({
       parameters,method:s.generation_method,provenance,
       evidenceSummary:ps.generation_metadata?.evidence_summary as Parameters<typeof buildUncertaintyQuantification>[0]["evidenceSummary"],
     });
-    const trajectory=buildScenarioTrajectory({parameters,uncertainty:uncertainty_quantification,createdAtIso:s.created_at,provenance});
+    const trajectory=ontologyV2
+      ? buildScenarioTrajectoryV2({parameters,ontology:ontologyV2,uncertainty:uncertainty_quantification,createdAtIso:s.created_at,provenance})
+      : buildScenarioTrajectory({parameters,uncertainty:uncertainty_quantification,createdAtIso:s.created_at,provenance});
     const structured_wildcards=buildStructuredWildcards(parameters,scenario.wildcards,s.random_seed);
     const computed={trajectory,uncertainty_quantification,structured_wildcards};
     for(const key of Object.keys(computed) as (keyof typeof computed)[]){

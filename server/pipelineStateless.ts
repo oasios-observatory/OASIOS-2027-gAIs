@@ -398,7 +398,7 @@ export async function executeExperimentStateless(input: {
     };
     parameterSets.push(paramSet);
 
-    const isOntologyV2 = input.ontology_version === "2.0";
+    const isOntologyV2 = input.ontology_version !== "1.0";
     const emergenceOntologyV2 = isOntologyV2
       ? buildEmergenceOntologyV2ForScenario({
           parameters,
@@ -581,7 +581,7 @@ export async function resampleBlockedEvidenceStateless(input: {
       exclude_unverified_sources: input.exclude_unverified_sources ?? true,
       existing_signal_usage: null,
       focal_stratum_mode: "domain_stratified",
-      ontology_version: input.ontology_version ?? "1.0",
+      ontology_version: input.ontology_version ?? "2.0",
       resample_provenance: {
         resampled_from_experiment_id: input.source_experiment_id ?? null,
         attempt_count: attempt,

@@ -480,6 +480,75 @@ export interface ExecutionMetricsResponse {
   };
 }
 
+export interface ResearchDecisionItem {
+  schema_version: string;
+  decision_id: string;
+  recorded_at: string;
+  mandate_id: string | null;
+  mandate_version: number | null;
+  mandate_sha256: string | null;
+  action: string;
+  outcome: "auto_approved" | "blocked" | "escalated" | "halted";
+  exception_category: string | null;
+  reason: string;
+  sha256: string;
+}
+
+export interface MandateStatusResponse {
+  valid: boolean;
+  source_path: string;
+  checked_at: string;
+  exception_category: string | null;
+  errors: string[];
+  mandate_sha256: string | null;
+  mandate: {
+    mandate_id: string;
+    mandate_version: number;
+    status: string;
+    effective_from: string;
+    expires_at: string | null;
+    owner: string;
+    scope: {
+      ontology_versions: string[];
+      panel_version: string;
+      panel_sha256: string;
+      allowed_milestones: string[];
+      allowed_store_paths: string[];
+    };
+    authority: {
+      routine_actions: string[];
+      governance_required_actions: string[];
+      prohibited_actions: string[];
+    };
+    resource_budgets: {
+      max_http_requests_per_cycle: number;
+      max_wall_clock_seconds_per_cycle: number;
+      max_llm_calls_per_cycle: number;
+      max_embedding_calls_per_cycle: number;
+      max_disk_delta_mb_per_week: number;
+    };
+    exception_policy: {
+      max_consecutive_failed_cycles: number;
+    };
+  } | null;
+  panel_match: {
+    checked: boolean;
+    ok: boolean;
+    expected_version: string | null;
+    expected_sha256: string | null;
+    actual_version: string | null;
+    actual_sha256: string | null;
+  };
+  decisions_summary: {
+    total: number;
+    head: string | null;
+    by_outcome: Record<"auto_approved" | "blocked" | "escalated" | "halted", number>;
+    by_exception_category: Record<string, number>;
+    open_governance_exceptions: ResearchDecisionItem[];
+    latest_entry: ResearchDecisionItem | null;
+  };
+}
+
 export function fmtNum(val: number | null | undefined, digits = 3): string {
   if (val === null || val === undefined || !Number.isFinite(val)) return "—";
   return Number.isInteger(val) ? String(val) : val.toFixed(digits);

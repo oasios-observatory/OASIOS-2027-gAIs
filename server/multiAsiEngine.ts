@@ -1400,7 +1400,7 @@ export async function runMultiAsiPipeline(
     ),
   ].join("\n");
 
-  const isOntologyV2 = input.ontology_version === "2.0";
+  const isOntologyV2 = input.ontology_version !== "1.0";
   const emergenceOntologyV2 = isOntologyV2
     ? buildEmergenceOntologyV2ForScenario({
         parameters,

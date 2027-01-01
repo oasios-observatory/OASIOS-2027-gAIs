@@ -14,6 +14,12 @@ import { verifyHypothesisLedger } from "./hypothesisStore.ts";
 import { recomputeTrendReportSha256, type DvlTrendReportV1 } from "./dvlTrends.ts";
 import { verifyDirectionBenchmarkArtifact } from "./directionBenchmarkArtifact.ts";
 import { verifyExecutionLedger } from "./executionMetrics.ts";
+import { verifyDecisionLedger } from "./researchDecisionStore.ts";
+import {
+  computeMandateSha256,
+  validateResearchMandateStructure,
+  type ResearchMandateV1,
+} from "./researchMandate.ts";
 
 export const BACKUP_SCHEMA_VERSION = "oasios-research-backup-v1";
 export const BACKUP_MANIFEST_FILE = "backup-manifest.json";
@@ -77,12 +83,21 @@ export interface DvlBenchmarkVerification {
   report_sha256: string | null;
 }
 
+export interface DvlMandateSnapshotVerification {
+  present: boolean;
+  mandate_id: string | null;
+  mandate_version: number | null;
+  mandate_sha256: string | null;
+}
+
 export interface DvlArtifactsSummary {
   snapshots: DvlSnapshotVerification[];
   forecast_registry: DvlLedgerVerification;
   topic_pool: DvlLedgerVerification;
   hypotheses: DvlLedgerVerification;
   execution_events: DvlLedgerVerification;
+  decisions: DvlLedgerVerification;
+  research_mandate: DvlMandateSnapshotVerification;
   trend_report: DvlTrendVerification;
   trend_scenarios: DvlTrendScenariosVerification;
   direction_benchmark: DvlBenchmarkVerification;
@@ -121,6 +136,8 @@ export interface CreateResearchBackupInput {
   dvlDir?: string;
   backupDir: string;
   createdAt?: string;
+  /** Optional path to active research_mandate_v1.json to snapshot inside dvl/research_mandate_snapshot.json. */
+  mandatePath?: string;
 }
 
 export interface BackupVerificationReport {
@@ -416,6 +433,13 @@ function emptyDvlSummary(): DvlArtifactsSummary {
     topic_pool: { present: false, head: null, entries: 0, records: 0 },
     hypotheses: { present: false, head: null, entries: 0, records: 0 },
     execution_events: { present: false, head: null, entries: 0, records: 0 },
+    decisions: { present: false, head: null, entries: 0, records: 0 },
+    research_mandate: {
+      present: false,
+      mandate_id: null,
+      mandate_version: null,
+      mandate_sha256: null,
+    },
     trend_report: { present: false, trend_sha256: null },
     trend_scenarios: { present: false, scenario_count: 0, source_trend_sha256: null },
     direction_benchmark: {
@@ -490,6 +514,32 @@ function verifyDvlArtifacts(dvlDir: string, relFiles: string[]): DvlArtifactsSum
         head: result.head,
         entries: result.entries,
         records: result.events,
+      };
+      continue;
+    }
+
+    if (rel === "decisions.jsonl") {
+      const result = verifyDecisionLedger(fullPath);
+      summary.decisions = {
+        present: true,
+        head: result.head,
+        entries: result.entries,
+        records: result.decisions,
+      };
+      continue;
+    }
+
+    if (rel === "research_mandate_snapshot.json") {
+      const parsed = readJsonFileStrict(fullPath, rel) as ResearchMandateV1;
+      const check = validateResearchMandateStructure(parsed);
+      if (!check.ok) {
+        throw new Error(`Invalid research mandate snapshot in backup: ${check.errors.join("; ")}`);
+      }
+      summary.research_mandate = {
+        present: true,
+        mandate_id: parsed.mandate_id,
+        mandate_version: parsed.mandate_version,
+        mandate_sha256: computeMandateSha256(parsed),
       };
       continue;
     }
@@ -773,6 +823,7 @@ export function createResearchBackup(input: CreateResearchBackupInput): BackupVe
     }
 
     const dvlFiles: BackupFileEntry[] = [];
+    let finalDvlSummary = dvlSummary;
     if (dvlDir) {
       for (const rel of dvlRelFiles) {
         const src = resolveConfinedPath(dvlDir, rel, `DVL source ${rel}`);
@@ -785,6 +836,38 @@ export function createResearchBackup(input: CreateResearchBackupInput): BackupVe
         });
       }
     }
+
+    if (input.mandatePath && !dvlRelFiles.includes("research_mandate_snapshot.json")) {
+      const resolvedMandate = path.resolve(input.mandatePath);
+      const parsedMandate = readJsonFileStrict(resolvedMandate, "research mandate") as ResearchMandateV1;
+      const mandateCheck = validateResearchMandateStructure(parsedMandate);
+      if (!mandateCheck.ok) {
+        throw new Error(`Active research mandate failed validation during backup: ${mandateCheck.errors.join("; ")}`);
+      }
+      const dst = resolveConfinedPath(
+        stagingDir,
+        `${BACKUP_DVL_DIR_NAME}/research_mandate_snapshot.json`,
+        "staged research mandate snapshot"
+      );
+      const copied = copyRegularFileExclusive(resolvedMandate, dst, "research mandate");
+      dvlFiles.push({
+        relative_path: "research_mandate_snapshot.json",
+        bytes: copied.bytes,
+        sha256: copied.sha256,
+      });
+      dvlFiles.sort((a, b) => a.relative_path.localeCompare(b.relative_path));
+      finalDvlSummary = {
+        ...dvlSummary,
+        research_mandate: {
+          present: true,
+          mandate_id: parsedMandate.mandate_id,
+          mandate_version: parsedMandate.mandate_version,
+          mandate_sha256: computeMandateSha256(parsedMandate),
+        },
+      };
+    }
+
+    const dvlPresent = Boolean(dvlDir) || dvlFiles.length > 0;
 
     const manifestBody: Omit<BackupManifestV1, "manifest_sha256"> = {
       schema_version: BACKUP_SCHEMA_VERSION,
@@ -806,9 +889,9 @@ export function createResearchBackup(input: CreateResearchBackupInput): BackupVe
         source_attempts_count: storeVerification.source_attempts_count,
         counts: storeVerification.counts,
       },
-      dvl_present: Boolean(dvlDir),
+      dvl_present: dvlPresent,
       dvl_files: dvlFiles,
-      dvl_summary: dvlSummary,
+      dvl_summary: finalDvlSummary,
     };
     const manifest: BackupManifestV1 = {
       ...manifestBody,

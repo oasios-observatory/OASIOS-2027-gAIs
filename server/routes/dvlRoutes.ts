@@ -43,6 +43,14 @@ import {
   recordExecutionEventSafe,
   summarizeResearchExecution,
 } from "../executionMetrics.ts";
+import {
+  readDecisionEvents,
+  summarizeDecisionLedger,
+} from "../researchDecisionStore.ts";
+import {
+  DEFAULT_RESEARCH_MANDATE_PATH,
+  inspectMandateStatus,
+} from "../researchMandate.ts";
 import { generateWeeklyHypotheses } from "../hypothesisGenerator.ts";
 import {
   readHypothesisLedger,
@@ -120,6 +128,7 @@ class ServiceUnavailableError extends Error {
 
 export interface DvlRoutesOptions {
   dvlDir?: string;
+  mandatePath?: string;
   researchStore?: Pick<typeof store, "researchInput">;
   v1RegistryPath?: string;
   getSignals?: () => SignalRecord[];
@@ -512,6 +521,8 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
   const topicPoolPath = () => resolveConfinedPath(dvlDir, "topic_pool.jsonl");
   const hypothesisLedgerPath = () => resolveConfinedPath(dvlDir, "hypotheses.jsonl");
   const executionLedgerPath = () => resolveConfinedPath(dvlDir, "execution_events.jsonl");
+  const decisionLedgerPath = () => resolveConfinedPath(dvlDir, "decisions.jsonl");
+  const mandatePath = options.mandatePath ?? DEFAULT_RESEARCH_MANDATE_PATH;
   const trendReportPath = () => resolveConfinedPath(dvlDir, "trends-latest.json");
   const trendScenariosPath = () => resolveConfinedPath(dvlDir, "trend-scenarios-latest.json");
   const benchmarkSummaryPath = () => resolveConfinedPath(dvlDir, "direction_benchmark_summary.json");
@@ -753,6 +764,61 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
           sourceAttempts,
         }),
       );
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.get("/mandate", (_req, res) => {
+    try {
+      const panelInfo = (() => {
+        try {
+          const p = getPanel();
+          return { panel: p.panel, panel_sha256: p.panel_sha256, source_path: "configured" };
+        } catch {
+          return undefined;
+        }
+      })();
+      const status = inspectMandateStatus({
+        mandatePath,
+        panel: panelInfo,
+      });
+      const decisionsSummary = summarizeDecisionLedger(decisionLedgerPath());
+      res.json({
+        ...status,
+        decisions_summary: decisionsSummary,
+      });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.get("/decisions", (req, res) => {
+    try {
+      const read = readDecisionEvents(decisionLedgerPath());
+      const outcomeFilter =
+        typeof req.query.outcome === "string" && req.query.outcome.trim()
+          ? req.query.outcome.trim()
+          : null;
+      const categoryFilter =
+        typeof req.query.exception_category === "string" && req.query.exception_category.trim()
+          ? req.query.exception_category.trim()
+          : null;
+      const limitRaw = req.query.limit !== undefined ? Number(req.query.limit) : 50;
+      const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(200, Math.floor(limitRaw)) : 50;
+
+      const filtered = read.decisions.filter((d) => {
+        if (outcomeFilter && d.outcome !== outcomeFilter) return false;
+        if (categoryFilter && d.exception_category !== categoryFilter) return false;
+        return true;
+      });
+      res.json({
+        valid: true,
+        head: read.head,
+        total: read.entries,
+        returned: Math.min(limit, filtered.length),
+        decisions: filtered.slice(-limit).reverse(),
+      });
     } catch (err) {
       sendError(res, err);
     }

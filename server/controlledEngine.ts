@@ -393,7 +393,7 @@ export async function generateControlledScenarioStateless(
       ? input.temperature
       : null;
 
-  const isOntologyV2 = input.ontology_version === "2.0";
+  const isOntologyV2 = input.ontology_version !== "1.0";
   const emergenceOntologyV2 = isOntologyV2
     ? buildEmergenceOntologyV2ForScenario({
         parameters: effectiveParams,
@@ -683,7 +683,7 @@ export async function interpolateControlledScenariosStateless(
       rule_warnings: pointResolved.ruleWarnings,
     };
 
-    const isOntologyV2 = input.ontology_version === "2.0";
+    const isOntologyV2 = input.ontology_version !== "1.0";
     const emergenceOntologyV2 = isOntologyV2
       ? buildEmergenceOntologyV2ForScenario({
           parameters: pointResolved.effectiveParameters,
@@ -815,7 +815,7 @@ export async function interpolateControlledScenariosStateless(
       steps,
       categorical_switch_at: categoricalSwitchAt,
       apply_auto_repair: applyAutoRepair,
-      ...(input.ontology_version === "2.0" ? { ontology_version: "2.0" as const } : {}),
+      ...(input.ontology_version !== "1.0" ? { ontology_version: "2.0" as const } : {}),
     },
     diagnostic_gate: evaluateDiagnosticGate({
       scope: "batch",

@@ -240,18 +240,32 @@ describe("Phase 5: Ontology 2.0 adoption (2.1)", () => {
     assert.equal(goodResult.errors.length, 0);
   });
 
-  it("keeps v1 default intact and passes v1-vs-v2 switch-over comparison across all four methods", async () => {
-    // Default (omitted ontology_version) remains v1.0 for replay compatibility
+  it("defaults engine calls to v2.0, preserves explicit v1.0 replay, and passes comparison across all four methods", async () => {
+    // Omitted ontology_version now defaults to 2.0 across low-level engines
     const defaultRun = await executeExperimentStateless({
-      name: "Default v1 Replay Check",
+      name: "Default v2 Engine Check",
       generation_method: "speculative",
       count: 1,
       random_seed: 601,
       signals: TEST_SIGNALS,
       use_ollama: false,
     });
-    assert.equal(defaultRun.scenarios[0].emergence_ontology_v2, undefined);
-    assert.equal(defaultRun.scenarios[0].assembled_data.emergence_ontology_v2, undefined);
+    assert.equal(defaultRun.scenarios[0].ontology_version, "2.0");
+    assert.ok(defaultRun.scenarios[0].emergence_ontology_v2);
+    assert.ok(defaultRun.scenarios[0].assembled_data.emergence_ontology_v2);
+
+    // Explicit ontology_version: "1.0" preserves legacy replay compatibility
+    const explicitV1Run = await executeExperimentStateless({
+      name: "Explicit v1 Replay Check",
+      generation_method: "speculative",
+      count: 1,
+      random_seed: 601,
+      signals: TEST_SIGNALS,
+      use_ollama: false,
+      ontology_version: "1.0",
+    });
+    assert.equal(explicitV1Run.scenarios[0].emergence_ontology_v2, undefined);
+    assert.equal(explicitV1Run.scenarios[0].assembled_data.emergence_ontology_v2, undefined);
 
     const report = await runOntologySwitchoverComparison({
       signals: TEST_SIGNALS,
@@ -291,7 +305,7 @@ describe("Phase 5: Ontology 2.0 adoption (2.1)", () => {
     assert.equal(report.ready_to_switch_default, true);
   });
 
-  it("supports Ontology 1.0 default and 2.0 opt-in for controlled generation and interpolation", async () => {
+  it("defaults controlled generation and interpolation to Ontology 2.0 with explicit 1.0 opt-in", async () => {
     const presetA = CONTROLLED_PRESETS[0];
     const presetB = CONTROLLED_PRESETS[1] ?? CONTROLLED_PRESETS[0];
 
@@ -301,6 +315,7 @@ describe("Phase 5: Ontology 2.0 adoption (2.1)", () => {
       parameters: presetA.parameters,
       parameters_locked: true,
       random_seed: 701,
+      ontology_version: "1.0",
     });
     assert.equal(v1Out.scenario.ontology_version, undefined);
     assert.equal(v1Out.scenario.emergence_ontology_v2, undefined);
@@ -311,7 +326,6 @@ describe("Phase 5: Ontology 2.0 adoption (2.1)", () => {
       parameters: presetA.parameters,
       parameters_locked: true,
       random_seed: 701,
-      ontology_version: "2.0",
     });
     assert.equal(v2Out.scenario.ontology_version, "2.0");
     assert.ok(v2Out.scenario.emergence_ontology_v2);

@@ -1,0 +1,89 @@
+{
+  "schema_version": "oasios-research-mandate-v1",
+  "mandate_id": "oasios-core-dvl-v1",
+  "mandate_version": 1,
+  "status": "active",
+  "effective_from": "2027-01-01T00:00:00.000Z",
+  "expires_at": "2027-07-01T00:00:00.000Z",
+  "owner": "OASIOS Project Owner",
+  "notes": "Initial Phase 2 mandate authorizing routine unattended D0/D1 cycles on Ontology 2.0. Applies to automated/scheduled runners; interactive researcher workbench runs remain manual.",
+  "parent_mandate_sha256": null,
+  "scope": {
+    "ontology_versions": ["2.0"],
+    "panel_version": "dvl-panel-v1",
+    "panel_sha256": "3d634e690ab8fb65c2ccbbf82036f32a4c4ca7e169fd0bfc51cb45e5c0e2c75c",
+    "allowed_milestones": ["D0", "D1"],
+    "allowed_store_paths": ["data/processed/oasios_store.sqlite"]
+  },
+  "authority": {
+    "routine_actions": [
+      "d0_daily_sync",
+      "d0_weekly_freeze",
+      "d1_forecast_register",
+      "d1_forecast_resolve",
+      "d1_forecast_score",
+      "weekly_briefing_write"
+    ],
+    "governance_required_actions": [
+      "d2_topic_propose",
+      "d2_topic_approve",
+      "d3_hypothesis_generate",
+      "d3_hypothesis_approve",
+      "d4_trend_analyze",
+      "d5_scenario_generate_validated",
+      "source_panel_modify",
+      "ontology_version_change",
+      "schema_modify",
+      "mandate_modify",
+      "backup_restore"
+    ],
+    "prohibited_actions": [
+      "d5_scenario_generate_what_if"
+    ]
+  },
+  "approved_protocols": [
+    {
+      "protocol_id": "d0-weekly-freeze",
+      "version": "dvl-week-rules-v3",
+      "enabled": true,
+      "config_sha256": null,
+      "parameters": {
+        "freeze_grace_hours": 24
+      }
+    },
+    {
+      "protocol_id": "d1-forecast-runner",
+      "version": "2.0",
+      "enabled": true,
+      "config_sha256": null,
+      "parameters": {
+        "models": ["last_value", "historical_mean", "beta_binomial", "count_model"]
+      }
+    }
+  ],
+  "resource_budgets": {
+    "max_http_requests_per_cycle": 120,
+    "max_wall_clock_seconds_per_cycle": 600,
+    "max_llm_calls_per_cycle": 0,
+    "max_embedding_calls_per_cycle": 0,
+    "max_disk_delta_mb_per_week": 100
+  },
+  "exception_policy": {
+    "halt_on_categories": [
+      "mandate_invalid",
+      "mandate_expired",
+      "integrity_mismatch",
+      "look_ahead_violation",
+      "repeated_failure"
+    ],
+    "escalate_on_categories": [
+      "unauthorized_action",
+      "source_drift",
+      "deadline_missed",
+      "budget_exceeded",
+      "protocol_change",
+      "unvalidated_method"
+    ],
+    "max_consecutive_failed_cycles": 3
+  }
+}

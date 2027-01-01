@@ -1,5 +1,6 @@
 import { evidenceTime } from "./evidenceTime.ts";
 import crypto from "node:crypto";
+import fs from "node:fs";
 import { canonicalJson } from "../src/utils/packageEncoding.ts";
 import {
   appendForecastEventsV2,
@@ -35,7 +36,7 @@ import {
 } from "./weeklySnapshot.ts";
 
 export const CALIBRATION_MIN_RESOLVED = 20;
-export const DVL_ONTOLOGY_VERSION = "0.9.0";
+export const DVL_ONTOLOGY_VERSION = "2.0";
 export const BASELINE_MODEL_IDS: DvlModelId[] = ["last_value", "historical_mean"];
 
 function sha256Hex(value: unknown): string {
@@ -315,9 +316,31 @@ export function registerWeeklyForecasts(input: {
     });
   }
 
+  const existingIds = new Set<string>();
+  const existingTuples = new Set<string>();
+  if (fs.existsSync(input.ledgerPath)) {
+    const existing = readMixedForecastRegistry(input.ledgerPath);
+    for (const forecast of existing.forecasts) {
+      existingIds.add(forecast.identity.id);
+      existingTuples.add(
+        `${forecast.identity.target_date}\0${forecast.identity.domain}\0${forecast.latest.model.name}`
+      );
+    }
+  }
+
   for (const task of tasks) {
     for (const modelId of task.modelIds) {
       if (allowedModels && !allowedModels.has(modelId)) continue;
+      const id = `dvl-${targetBounds.iso_week}-${slugifyDomain(task.domain)}-${modelId}`;
+      const tupleKey = `${targetDate}\0${task.domain}\0${modelId}`;
+      if (existingIds.has(id) || existingTuples.has(tupleKey)) {
+        skipped.push({
+          domain: task.domain,
+          model_id: modelId,
+          reason: "already_registered",
+        });
+        continue;
+      }
       const result = task.run(modelId);
       if (result.status !== "ok" || result.point_estimate === null) {
         skipped.push({
@@ -328,7 +351,6 @@ export function registerWeeklyForecasts(input: {
         continue;
       }
 
-      const id = `dvl-${targetBounds.iso_week}-${slugifyDomain(task.domain)}-${modelId}`;
       const configSha = sha256Hex({
         model_id: modelId,
         model_version: result.model_version,

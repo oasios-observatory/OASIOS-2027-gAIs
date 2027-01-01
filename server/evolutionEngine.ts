@@ -1448,7 +1448,7 @@ export async function runEvolutionPipeline(input: {
     };
     parameterSets.push(paramSet);
 
-    const isOntologyV2 = input.ontology_version === "2.0";
+    const isOntologyV2 = input.ontology_version !== "1.0";
     let emergenceOntologyV2 = null;
     let ontologyV2RejectedCombinations: string[] = [];
     let ontologyV2MutatedFields: string[] = [];

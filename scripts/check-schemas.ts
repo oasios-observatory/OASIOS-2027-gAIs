@@ -3,6 +3,12 @@ import path from "node:path";
 import Ajv from "ajv";
 import { loadSourcePanel, validateSourcePanel } from "../server/sourcePanel.ts";
 import { loadTrendMappingRules } from "../server/trendScenarioRules.ts";
+import {
+  DEFAULT_RESEARCH_MANDATE_PATH,
+  DEFAULT_RESEARCH_MANDATE_SCHEMA_PATH,
+  validateResearchMandateStructure,
+  type ResearchMandateV1,
+} from "../server/researchMandate.ts";
 
 interface JsonSchemaNode {
   $schema?: string;
@@ -431,7 +437,34 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
   }
 
+  // Validate OASIOS research mandate v1 schema & starter active mandate
+  const mandateSchemaPath = path.resolve(ROOT, DEFAULT_RESEARCH_MANDATE_SCHEMA_PATH);
+  const mandateSchema = JSON.parse(fs.readFileSync(mandateSchemaPath, "utf-8")) as JsonSchemaNode;
+  if (mandateSchema.$schema !== "http://json-schema.org/draft-07/schema#") {
+    console.error("research_mandate_v1.schema.json must declare Draft-07 $schema");
+    process.exit(1);
+  }
+  const activeMandatePath = path.resolve(ROOT, DEFAULT_RESEARCH_MANDATE_PATH);
+  const activeMandateRaw = JSON.parse(fs.readFileSync(activeMandatePath, "utf-8")) as ResearchMandateV1;
+  const mandateCheck = validateResearchMandateStructure(activeMandateRaw, mandateSchemaPath);
+  if (!mandateCheck.ok) {
+    console.error("DVL research_mandate_v1 validation FAILED:");
+    for (const err of mandateCheck.errors) {
+      console.error(`  - ${err}`);
+    }
+    process.exit(1);
+  }
+  if (
+    activeMandateRaw.scope.panel_version !== loadedPanel.panel.panel_version ||
+    activeMandateRaw.scope.panel_sha256 !== loadedPanel.panel_sha256
+  ) {
+    console.error(
+      `DVL research_mandate_v1 panel binding mismatch: expected ${loadedPanel.panel.panel_version} (${loadedPanel.panel_sha256}), got ${activeMandateRaw.scope.panel_version} (${activeMandateRaw.scope.panel_sha256})`
+    );
+    process.exit(1);
+  }
+
   console.log(
-    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified; DVL panel ${loadedPanel.panel.panel_version} ${loadedPanel.panel.sources.length} feeds verified; forecast_registry_v2, dvl_topic_pool_v1, dvl_hypothesis_v1, dvl_trend_report_v1 & dvl_trend_mapping_rules_v1 schemas verified).`
+    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified; DVL panel ${loadedPanel.panel.panel_version} ${loadedPanel.panel.sources.length} feeds verified; forecast_registry_v2, dvl_topic_pool_v1, dvl_hypothesis_v1, dvl_trend_report_v1, dvl_trend_mapping_rules_v1 & research_mandate_v1 schemas verified).`
   );
 }

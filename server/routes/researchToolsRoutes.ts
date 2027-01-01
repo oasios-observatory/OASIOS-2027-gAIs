@@ -160,7 +160,7 @@ function getRegistryDefaults() {
   const snapshotSha256 = sha256Hex(store.exportSnapshotBytes());
   const version = readPackageVersion();
   const configSha256 = sha256Hex(
-    JSON.stringify({ engine_version: version, ontology_version: "0.9.0" })
+    JSON.stringify({ engine_version: version, ontology_version: "2.0" })
   );
   return {
     cutoff_at: new Date().toISOString(),
@@ -168,7 +168,7 @@ function getRegistryDefaults() {
     configuration_sha256: configSha256,
     model_name: "oasios-observatory",
     model_version: version,
-    ontology_version: "0.9.0",
+    ontology_version: "2.0",
     source_coverage: `${store.signals.size} signals (${store.feeds.size} feeds configured)`,
   };
 }

@@ -172,7 +172,7 @@ export function generateTrendBasedScenario(input: {
     generation_method: "trend_based" as const,
     variant: input.variant,
     random_seed: input.randomSeed,
-    ontology_version: input.ontologyVersion ?? "1.0",
+    ontology_version: input.ontologyVersion ?? "2.0",
     validation_gate_status: gateStatus,
     empirical_coverage_ratio: 0 as const,
     baseline_parameters_sha256: baselineSha,

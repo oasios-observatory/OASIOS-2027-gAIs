@@ -38,6 +38,7 @@ import {
   type DvlMilestoneTab,
   type DvlStatusResponse,
   type ExecutionMetricsResponse,
+  type MandateStatusResponse,
   type SnapshotSummary,
 } from "./dvl/dvlTypes";
 
@@ -174,6 +175,7 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
   const [bmBy, setBmBy] = useState("");
   const [bmNotes, setBmNotes] = useState("");
   const [execMetrics, setExecMetrics] = useState<ExecutionMetricsResponse | null>(null);
+  const [mandateStatus, setMandateStatus] = useState<MandateStatusResponse | null>(null);
 
   useEffect(() => {
     if (initialMilestone) setTab(normalizeTab(initialMilestone));
@@ -226,12 +228,14 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
     } else if (activeTab === "D5") {
       setD5(await apiJson<D5Response>("/api/dvl/d5/latest"));
     } else if (activeTab === "gates") {
-      const [d5Res, metricsRes] = await Promise.all([
+      const [d5Res, metricsRes, mandateRes] = await Promise.all([
         apiJson<D5Response>("/api/dvl/d5/latest"),
         apiJson<ExecutionMetricsResponse>("/api/dvl/execution-metrics"),
+        apiJson<MandateStatusResponse>("/api/dvl/mandate"),
       ]);
       setD5(d5Res);
       setExecMetrics(metricsRes);
+      setMandateStatus(mandateRes);
     }
   }, []);
 
@@ -1560,6 +1564,114 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
                 </>
               ) : (
                 <p className="text-slate-500">Loading execution metrics…</p>
+              )}
+            </div>
+
+            {/* Active Research Mandate & Exceptions (Phase 2, read-only) */}
+            <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-xs">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h4 className="font-semibold text-slate-900">Active Mandate &amp; Exceptions</h4>
+                  <p className="mt-0.5 text-slate-600">
+                    Read-only view of <span className="font-mono">config/dvl/research_mandate_v1.json</span> and <span className="font-mono">decisions.jsonl</span>. Automated runners fail closed; no manual override controls are exposed.
+                  </p>
+                </div>
+                <span
+                  className={`font-mono text-[11px] font-semibold ${
+                    mandateStatus?.valid ? "text-teal-800" : mandateStatus ? "text-rose-800" : "text-slate-500"
+                  }`}
+                >
+                  {mandateStatus
+                    ? mandateStatus.valid
+                      ? "active & verified"
+                      : mandateStatus.exception_category ?? "invalid"
+                    : "loading"}
+                </span>
+              </div>
+
+              {mandateStatus ? (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="rounded-md border border-slate-200 bg-white p-2.5">
+                      <p className="text-[11px] text-slate-500">Mandate</p>
+                      <p className="mt-0.5 font-mono text-xs font-semibold text-slate-900 truncate">
+                        {mandateStatus.mandate
+                          ? `${mandateStatus.mandate.mandate_id} v${mandateStatus.mandate.mandate_version}`
+                          : "unavailable"}
+                      </p>
+                      <p className="text-[11px] font-mono text-slate-500 truncate">
+                        {mandateStatus.mandate_sha256 ? `${mandateStatus.mandate_sha256.slice(0, 12)}…` : "—"}
+                      </p>
+                    </div>
+                    <div className="rounded-md border border-slate-200 bg-white p-2.5">
+                      <p className="text-[11px] text-slate-500">Scope</p>
+                      <p className="mt-0.5 font-mono text-xs font-semibold text-slate-900">
+                        {mandateStatus.mandate
+                          ? `${mandateStatus.mandate.scope.allowed_milestones.join(", ")} · Ont ${mandateStatus.mandate.scope.ontology_versions.join("/")}`
+                          : "—"}
+                      </p>
+                      <p className="text-[11px] font-mono text-slate-500">
+                        Panel {mandateStatus.panel_match.ok ? "matched" : "drift"}
+                      </p>
+                    </div>
+                    <div className="rounded-md border border-slate-200 bg-white p-2.5">
+                      <p className="text-[11px] text-slate-500">Routine / Gov / Prohibited</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums">
+                        {mandateStatus.mandate
+                          ? `${mandateStatus.mandate.authority.routine_actions.length} / ${mandateStatus.mandate.authority.governance_required_actions.length} / ${mandateStatus.mandate.authority.prohibited_actions.length}`
+                          : "—"}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Halt after {mandateStatus.mandate?.exception_policy.max_consecutive_failed_cycles ?? "—"} failed cycle(s)
+                      </p>
+                    </div>
+                    <div className="rounded-md border border-slate-200 bg-white p-2.5">
+                      <p className="text-[11px] text-slate-500">Decisions Logged</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums">
+                        {mandateStatus.decisions_summary.total}
+                      </p>
+                      <p className="text-[11px] font-mono text-slate-500 tabular-nums">
+                        {mandateStatus.decisions_summary.by_outcome.auto_approved} ok ·{" "}
+                        {mandateStatus.decisions_summary.by_outcome.blocked +
+                          mandateStatus.decisions_summary.by_outcome.escalated +
+                          mandateStatus.decisions_summary.by_outcome.halted}{" "}
+                        gated
+                      </p>
+                    </div>
+                  </div>
+
+                  {mandateStatus.errors.length > 0 && (
+                    <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-900">
+                      {mandateStatus.errors.join(" ")}
+                    </div>
+                  )}
+
+                  {mandateStatus.decisions_summary.open_governance_exceptions.length > 0 ? (
+                    <div className="space-y-1 border-t border-slate-200 pt-2.5">
+                      <p className="text-[11px] font-semibold text-slate-700">Recent Blocked / Escalated / Halted Decisions</p>
+                      <div className="divide-y divide-slate-200 rounded-md border border-slate-200 bg-white">
+                        {mandateStatus.decisions_summary.open_governance_exceptions.slice(0, 5).map((ex) => (
+                          <div key={ex.decision_id} className="px-2.5 py-2 text-[11px]">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-mono font-semibold text-slate-900">
+                                {ex.action} · {ex.outcome}
+                                {ex.exception_category ? ` (${ex.exception_category})` : ""}
+                              </span>
+                              <span className="font-mono text-slate-500">{ex.recorded_at}</span>
+                            </div>
+                            <p className="mt-0.5 text-slate-600">{ex.reason}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="border-t border-slate-200 pt-2 text-[11px] text-slate-500">
+                      No blocked, escalated, or halted mandate decisions recorded.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="text-slate-500">Loading active mandate status…</p>
               )}
             </div>
           </section>

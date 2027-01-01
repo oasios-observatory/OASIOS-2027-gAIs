@@ -1427,7 +1427,7 @@ export class OasiosStore {
           use_ollama: Boolean(options.useOllama),
           model: options.model,
           temperature: options.temperature,
-          ontology_version: options.ontologyVersion ?? "1.0",
+          ontology_version: options.ontologyVersion ?? "2.0",
         });
 
         for (const ps of evoResult.parameterSets) {
@@ -1509,7 +1509,7 @@ export class OasiosStore {
             use_ollama: Boolean(options.useOllama),
             model: options.model,
             temperature: options.temperature,
-            ontology_version: options.ontologyVersion ?? "1.0",
+            ontology_version: options.ontologyVersion ?? "2.0",
           });
           for (const ps of out.parameterSets) {
             this.ingestParameterSet(ps);
@@ -1667,7 +1667,7 @@ export class OasiosStore {
           });
         }
 
-        const isOntologyV2 = options.ontologyVersion === "2.0";
+        const isOntologyV2 = options.ontologyVersion !== "1.0";
         const emergenceOntologyV2 = isOntologyV2
           ? buildEmergenceOntologyV2ForScenario({
               parameters,
@@ -2179,7 +2179,7 @@ export class OasiosStore {
       llmRepromptAttempts: input.llmRepromptAttempts,
       llmRepromptFields: input.llmRepromptFields,
       llmRepromptRejectedFields: input.llmRepromptRejectedFields,
-      ontologyVersion: input.ontologyVersion ?? "1.0",
+      ontologyVersion: input.ontologyVersion ?? "2.0",
       emergenceOntologyV2: input.emergenceOntologyV2 ?? null,
       linkedSignalCount: input.selectedSignals.length,
     });
