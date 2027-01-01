@@ -50,6 +50,8 @@ data/processed/oasios_store.json
 # Private research archives and local backups
 *.sqlite
 *.sqlite-*
+*.sqlite.writer.lock
+*.sqlite.migration.lock
 data/backups/*
 !data/backups/.gitkeep
 .env.*

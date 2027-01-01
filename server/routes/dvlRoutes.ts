@@ -1720,7 +1720,15 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
       const randomSeed = Math.round(
         assertFiniteNumber(body.random_seed ?? 42, "random_seed", 0, 2_147_483_647),
       );
-      const ontologyVersion: "1.0" | "2.0" = body.ontology_version === "1.0" ? "1.0" : "2.0";
+      const rawOntologyVersion = body.ontology_version;
+      let ontologyVersion: "1.0" | "2.0";
+      if (rawOntologyVersion === undefined || rawOntologyVersion === null || rawOntologyVersion === "") {
+        ontologyVersion = "2.0";
+      } else if (rawOntologyVersion === "1.0" || rawOntologyVersion === "2.0") {
+        ontologyVersion = rawOntologyVersion;
+      } else {
+        throw new ClientInputError('Invalid ontology_version. Expected "1.0" or "2.0".');
+      }
       const allowUnvalidatedWhatIf = body.allow_unvalidated_what_if === true;
       const horizonSteps =
         body.horizon_steps !== undefined

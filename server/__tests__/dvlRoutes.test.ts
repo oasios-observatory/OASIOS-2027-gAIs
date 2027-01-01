@@ -303,6 +303,13 @@ test("DVL API routes enforce validation, freeze D0 snapshots, register/resolve/s
     assert.ok(gate.body.blockers.includes("TREND_REPORT_INSUFFICIENT_DATA"));
     assert.ok(gate.body.blockers.includes("DIRECTION_BENCHMARK_UNVALIDATED"));
 
+    const badOntologyD5 = await jsonReq<{ error: string }>(`${srv.baseUrl}/d5/generate`, {
+      method: "POST",
+      body: JSON.stringify({ ontology_version: "3.0", allow_unvalidated_what_if: true }),
+    });
+    assert.equal(badOntologyD5.status, 400);
+    assert.match(badOntologyD5.body.error, /Invalid ontology_version/i);
+
     // 8. Direction benchmark gate rejects self-declared numbers, scores uploaded dataset server-side,
     // detects on-disk tampering, and clears both files cleanly
     const forgedBm = await jsonReq<{ error: string }>(

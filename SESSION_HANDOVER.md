@@ -1,6 +1,6 @@
 # OASIOS session handover
 
-Updated 2026-12-30. Start in the directory containing this file and package.json.
+Updated 2027-01-01. Start in the directory containing this file and package.json.
 
 ## Resume here
 
