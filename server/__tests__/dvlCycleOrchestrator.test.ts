@@ -192,14 +192,19 @@ describe("Stage 2: Unattended D0->D1 cycle orchestrator", () => {
       assert.ok(events.head);
       const decisionVerify = verifyDecisionLedger(path.join(tmpDir, "decisions.jsonl"));
       assert.equal(decisionVerify.valid, true);
-      assert.equal(decisionVerify.entries, 15);
+      // 15 core D0/D1 decisions across 3 weeks plus Phase 3 autonomous study lifecycle decisions
+      assert.ok(decisionVerify.entries >= 15, `expected >= 15 decisions, got ${decisionVerify.entries}`);
 
       // Read-only status reports all weeks with zero open exceptions
       const status = getCycleStatus(tmpDir);
       assert.equal(status.lock_active, false);
       assert.equal(status.total_weeks, 3);
       assert.equal(status.open_exceptions.length, 0);
-      assert.equal(status.decisions_summary.by_outcome.auto_approved, 15);
+      assert.ok(
+        status.decisions_summary.by_outcome.auto_approved >= 15,
+        `expected >= 15 auto_approved decisions, got ${status.decisions_summary.by_outcome.auto_approved}`
+      );
+      assert.equal(w3.phase3?.ran, true);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

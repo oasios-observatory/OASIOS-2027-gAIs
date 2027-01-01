@@ -33,6 +33,10 @@ import {
   type LoadedResearchMandate,
 } from "./researchMandate.ts";
 import {
+  runPhase3InitiationCycle,
+  type Phase3InitiationSummary,
+} from "./researchInitiationCycle.ts";
+import {
   createResourceTracker,
   emptyResourceSnapshot,
 } from "./resourceAccounting.ts";
@@ -564,6 +568,7 @@ export interface RunWeeklyCycleResult {
   state: WeeklyCycleState;
   resumed: boolean;
   stopped_after_step: WeeklyCycleStep | null;
+  phase3?: Phase3InitiationSummary | null;
 }
 
 function countConsecutiveFailedCycles(dvlDir: string, currentIsoWeek: string): number {
@@ -1051,7 +1056,32 @@ export function runWeeklyCycle(opts: RunWeeklyCycleOptions): RunWeeklyCycleResul
       });
     }
 
-    return { state, resumed, stopped_after_step: null };
+    // 6. Optional Phase 3 autonomous research initiation (mandate-gated; skips cleanly if unconfigured)
+    let phase3: Phase3InitiationSummary | null = null;
+    if (activeMandate && targetSnapshot) {
+      try {
+        phase3 = runPhase3InitiationCycle({
+          dvlDir,
+          loadedMandate: activeMandate,
+          decisionLedgerPath: decisionFile,
+          snapshots: [targetSnapshot],
+          now: clock(),
+        });
+      } catch (err) {
+        phase3 = {
+          ran: false,
+          skipped_reason: "error",
+          opportunities_created: 0,
+          opportunities_suppressed: 0,
+          studies_initiated: 0,
+          studies_advanced: 0,
+          studies_closed: 0,
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }
+
+    return { state, resumed, stopped_after_step: null, phase3 };
   });
 }
 
