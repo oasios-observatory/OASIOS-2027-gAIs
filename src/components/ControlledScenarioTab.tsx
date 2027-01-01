@@ -310,6 +310,7 @@ export function ControlledScenarioTab({
   const [experimentName, setExperimentName] = useState("");
   const [titleHint, setTitleHint] = useState("");
   const [randomSeed, setRandomSeed] = useState("4242");
+  const [ontologyVersion, setOntologyVersion] = useState<"1.0" | "2.0">("2.0");
 
   // Optional Ollama selector (single Manual / Preset runs only)
   const [useOllama, setUseOllama] = useState(false);
@@ -546,6 +547,7 @@ export function ControlledScenarioTab({
           temperature: useOllama ? ollamaTemperature : null,
           random_seed: seed,
           persist: !user,
+          ontology_version: ontologyVersion,
         }),
       });
 
@@ -624,6 +626,7 @@ export function ControlledScenarioTab({
           experiment_name: sweepName.trim() || undefined,
           random_seed: seed,
           persist: !user,
+          ontology_version: ontologyVersion,
         }),
       });
 
@@ -804,7 +807,7 @@ export function ControlledScenarioTab({
               onChangeTemperature={setOllamaTemperature}
               accent="indigo"
             />
-            <div className="flex items-center gap-2 text-xs text-slate-600">
+            <div className="flex items-center gap-3 text-xs text-slate-600">
               <label className="inline-flex items-center gap-1.5">
                 <span>Seed:</span>
                 <input
@@ -813,6 +816,18 @@ export function ControlledScenarioTab({
                   onChange={(e) => setRandomSeed(e.target.value)}
                   className="w-24 rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs tabular-nums text-slate-800 focus:border-teal-600 focus:outline-none"
                 />
+              </label>
+              <label className="inline-flex items-center gap-1.5">
+                <span>Ontology:</span>
+                <select
+                  aria-label="Ontology version"
+                  value={ontologyVersion}
+                  onChange={(e) => setOntologyVersion(e.target.value as "1.0" | "2.0")}
+                  className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:border-teal-600 focus:outline-none"
+                >
+                  <option value="1.0">1.0</option>
+                  <option value="2.0">2.0</option>
+                </select>
               </label>
             </div>
           </div>
@@ -1041,15 +1056,28 @@ export function ControlledScenarioTab({
                 </select>
               </label>
 
-              <label className="space-y-1 text-xs">
-                <span className="font-medium text-slate-700">Random Seed</span>
-                <input
-                  type="number"
-                  value={randomSeed}
-                  onChange={(e) => setRandomSeed(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-teal-600 focus:outline-none"
-                />
-              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1 text-xs">
+                  <span className="font-medium text-slate-700">Random Seed</span>
+                  <input
+                    type="number"
+                    value={randomSeed}
+                    onChange={(e) => setRandomSeed(e.target.value)}
+                    className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-teal-600 focus:outline-none"
+                  />
+                </label>
+                <label className="space-y-1 text-xs">
+                  <span className="font-medium text-slate-700">Ontology</span>
+                  <select
+                    value={ontologyVersion}
+                    onChange={(e) => setOntologyVersion(e.target.value as "1.0" | "2.0")}
+                    className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
+                  >
+                    <option value="1.0">1.0</option>
+                    <option value="2.0">2.0</option>
+                  </select>
+                </label>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
@@ -1471,15 +1499,28 @@ export function ControlledScenarioTab({
               />
             </label>
 
-            <label className="space-y-1 text-xs">
-              <span className="font-medium text-slate-700">Base Seed</span>
-              <input
-                type="number"
-                value={sweepSeed}
-                onChange={(e) => setSweepSeed(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-teal-600 focus:outline-none"
-              />
-            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1 text-xs">
+                <span className="font-medium text-slate-700">Base Seed</span>
+                <input
+                  type="number"
+                  value={sweepSeed}
+                  onChange={(e) => setSweepSeed(e.target.value)}
+                  className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-teal-600 focus:outline-none"
+                />
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="font-medium text-slate-700">Ontology</span>
+                <select
+                  value={ontologyVersion}
+                  onChange={(e) => setOntologyVersion(e.target.value as "1.0" | "2.0")}
+                  className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
+                >
+                  <option value="1.0">1.0</option>
+                  <option value="2.0">2.0</option>
+                </select>
+              </label>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">

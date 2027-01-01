@@ -236,6 +236,7 @@ export function ExperimentsTab({
   const [description, setDescription] = useState("");
   const [method, setMethod] = useState<GenerationMethod>("speculative");
   const [seed, setSeed] = useState("300");
+  const [ontologyVersion, setOntologyVersion] = useState<"1.0" | "2.0">("2.0");
   const [runCount, setRunCount] = useState("3");
   const [minRelevance, setMinRelevance] = useState("0.2");
   const [evidenceWeight, setEvidenceWeight] = useState("0.65");
@@ -441,6 +442,7 @@ export function ExperimentsTab({
               use_ollama: useOllama,
               model: ollamaModel,
               temperature: useOllama ? ollamaTemperature : undefined,
+              ontology_version: ontologyVersion,
             }),
           });
           const evoJson = await res.json();
@@ -497,6 +499,7 @@ export function ExperimentsTab({
             evidence_weight: Number(evidenceWeight),
             exclude_unverified_sources: excludeUnverifiedSources,
             existing_signal_usage: computeExistingSignalUsage(),
+            ontology_version: ontologyVersion,
           }),
         });
         const runJson = await res.json();
@@ -548,6 +551,7 @@ export function ExperimentsTab({
             use_ollama: useOllama,
             model: ollamaModel,
             temperature: useOllama ? ollamaTemperature : undefined,
+            ontology_version: ontologyVersion,
           }),
         });
         const evoJson = await res.json();
@@ -599,6 +603,7 @@ export function ExperimentsTab({
           })(),
           evidence_weight: Number(evidenceWeight),
           exclude_unverified_sources: excludeUnverifiedSources,
+          ontology_version: ontologyVersion,
         }),
       });
       const runJson = await runRes.json();
@@ -633,6 +638,13 @@ export function ExperimentsTab({
           const existingParamCount = parameterSets.filter(
             (p) => p.experiment_id === exp.id
           ).length;
+          const existingOnto: "1.0" | "2.0" = scenarios.some(
+            (s) =>
+              s.experiment_id === exp.id &&
+              (s.ontology_version === "2.0" || Boolean(s.emergence_ontology_v2))
+          )
+            ? "2.0"
+            : "1.0";
           const res = await fetch("/api/pipeline/evolve", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -653,6 +665,7 @@ export function ExperimentsTab({
               use_ollama: useOllama,
               model: ollamaModel,
               temperature: useOllama ? ollamaTemperature : undefined,
+              ontology_version: existingOnto,
             }),
           });
           const evoJson = await res.json();
@@ -685,6 +698,13 @@ export function ExperimentsTab({
         const existingParamCount = parameterSets.filter(
           (p) => p.experiment_id === exp.id
         ).length;
+        const existingOnto: "1.0" | "2.0" = scenarios.some(
+          (s) =>
+            s.experiment_id === exp.id &&
+            (s.ontology_version === "2.0" || Boolean(s.emergence_ontology_v2))
+        )
+          ? "2.0"
+          : "1.0";
         const res = await fetch("/api/pipeline/execute-experiment", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -703,6 +723,7 @@ export function ExperimentsTab({
             temperature: useOllama ? ollamaTemperature : undefined,
             exclude_unverified_sources: excludeUnverifiedSources,
             existing_signal_usage: computeExistingSignalUsage(),
+            ontology_version: existingOnto,
           }),
         });
         const json = await res.json();
@@ -729,6 +750,13 @@ export function ExperimentsTab({
         return;
       }
 
+      const existingOnto: "1.0" | "2.0" = scenarios.some(
+        (s) =>
+          s.experiment_id === exp.id &&
+          (s.ontology_version === "2.0" || Boolean(s.emergence_ontology_v2))
+      )
+        ? "2.0"
+        : "1.0";
       const res = await fetch(`/api/experiments/${exp.id}/run`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -738,6 +766,7 @@ export function ExperimentsTab({
           model: ollamaModel,
           temperature: useOllama ? ollamaTemperature : undefined,
           exclude_unverified_sources: excludeUnverifiedSources,
+          ontology_version: existingOnto,
         }),
       });
       const json = await res.json();
@@ -1210,7 +1239,7 @@ export function ExperimentsTab({
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
                 Base Seed
@@ -1221,6 +1250,23 @@ export function ExperimentsTab({
                 onChange={(e) => setSeed(e.target.value)}
                 className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
               />
+            </div>
+            <div>
+              <label
+                htmlFor="experiment-ontology-version"
+                className="mb-1 block text-xs font-medium text-slate-700"
+              >
+                Ontology
+              </label>
+              <select
+                id="experiment-ontology-version"
+                value={ontologyVersion}
+                onChange={(e) => setOntologyVersion(e.target.value as "1.0" | "2.0")}
+                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
+              >
+                <option value="1.0">1.0</option>
+                <option value="2.0">2.0</option>
+              </select>
             </div>
             <div>
               <label

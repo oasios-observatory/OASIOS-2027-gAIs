@@ -12,6 +12,11 @@ import { validateEmergenceOntologyV2Consistency } from "../validationEngine.ts";
 import { runOntologySwitchoverComparison } from "../ontologySwitchover.ts";
 import { executeExperimentStateless } from "../pipelineStateless.ts";
 import { generateSpeculativeParameters } from "../parameterEngine.ts";
+import {
+  generateControlledScenarioStateless,
+  interpolateControlledScenariosStateless,
+} from "../controlledEngine.ts";
+import { CONTROLLED_PRESETS } from "../controlledPresets.ts";
 import { synthesizeScenarioPayload } from "../scenarioEngine.ts";
 import { SeededRandom } from "../prng.ts";
 import type { SignalRecord } from "../types.ts";
@@ -284,5 +289,118 @@ describe("Phase 5: Ontology 2.0 adoption (2.1)", () => {
     assert.equal(report.overall.v1_total, 16);
     assert.equal(report.overall.v2_total, 16);
     assert.equal(report.ready_to_switch_default, true);
+  });
+
+  it("supports Ontology 1.0 default and 2.0 opt-in for controlled generation and interpolation", async () => {
+    const presetA = CONTROLLED_PRESETS[0];
+    const presetB = CONTROLLED_PRESETS[1] ?? CONTROLLED_PRESETS[0];
+
+    const v1Out = await generateControlledScenarioStateless({
+      configuration_mode: "extreme_preset",
+      preset_id: presetA.id,
+      parameters: presetA.parameters,
+      parameters_locked: true,
+      random_seed: 701,
+    });
+    assert.equal(v1Out.scenario.ontology_version, undefined);
+    assert.equal(v1Out.scenario.emergence_ontology_v2, undefined);
+
+    const v2Out = await generateControlledScenarioStateless({
+      configuration_mode: "extreme_preset",
+      preset_id: presetA.id,
+      parameters: presetA.parameters,
+      parameters_locked: true,
+      random_seed: 701,
+      ontology_version: "2.0",
+    });
+    assert.equal(v2Out.scenario.ontology_version, "2.0");
+    assert.ok(v2Out.scenario.emergence_ontology_v2);
+    assert.equal(
+      validateOntologyV2Combination(v2Out.scenario.emergence_ontology_v2!).ok,
+      true
+    );
+    assert.equal(v2Out.experiment.configuration?.ontology_version, "2.0");
+
+    const sweepV2 = await interpolateControlledScenariosStateless({
+      anchor_a_parameters: presetA.parameters,
+      anchor_b_parameters: presetB.parameters,
+      steps: 3,
+      apply_auto_repair: true,
+      random_seed: 702,
+      ontology_version: "2.0",
+    });
+    assert.equal(sweepV2.scenarios.length, 3);
+    for (const sc of sweepV2.scenarios) {
+      assert.equal(sc.ontology_version, "2.0");
+      assert.ok(sc.emergence_ontology_v2);
+    }
+    assert.equal(sweepV2.experiment.configuration?.ontology_version, "2.0");
+  });
+
+  it("defaults HTTP controlled route to Ontology 2.0 while accepting explicit 1.0 and rejecting invalid values", async () => {
+    const express = (await import("express")).default;
+    const { registerExperimentsAndScenariosRoutes } = await import("../routes/experimentsRoutes.ts");
+    const app = express();
+    app.use(express.json());
+    const router = express.Router();
+    registerExperimentsAndScenariosRoutes(router);
+    app.use("/api", router);
+
+    const server = await new Promise<import("node:http").Server>((resolve) => {
+      const s = app.listen(0, "127.0.0.1", () => resolve(s));
+    });
+    try {
+      const addr = server.address() as import("node:net").AddressInfo;
+      const base = `http://127.0.0.1:${addr.port}/api`;
+      const preset = CONTROLLED_PRESETS[0];
+
+      const defRes = await fetch(`${base}/controlled/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          configuration_mode: "extreme_preset",
+          preset_id: preset.id,
+          parameters: preset.parameters,
+          parameters_locked: true,
+          random_seed: 705,
+          persist: false,
+        }),
+      });
+      assert.equal(defRes.status, 201);
+      const defJson = (await defRes.json()) as { scenario: { ontology_version?: string; emergence_ontology_v2?: unknown } };
+      assert.equal(defJson.scenario.ontology_version, "2.0");
+      assert.ok(defJson.scenario.emergence_ontology_v2);
+
+      const v1Res = await fetch(`${base}/controlled/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          configuration_mode: "extreme_preset",
+          preset_id: preset.id,
+          parameters: preset.parameters,
+          parameters_locked: true,
+          random_seed: 705,
+          persist: false,
+          ontology_version: "1.0",
+        }),
+      });
+      assert.equal(v1Res.status, 201);
+      const v1Json = (await v1Res.json()) as { scenario: { ontology_version?: string; emergence_ontology_v2?: unknown } };
+      assert.equal(v1Json.scenario.ontology_version, undefined);
+      assert.equal(v1Json.scenario.emergence_ontology_v2, undefined);
+
+      const badRes = await fetch(`${base}/controlled/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          parameters: preset.parameters,
+          persist: false,
+          ontology_version: "3.0",
+        }),
+      });
+      assert.equal(badRes.status, 400);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });

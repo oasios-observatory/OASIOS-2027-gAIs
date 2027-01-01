@@ -1,4 +1,6 @@
 # OASIOS Observatory
+[Session Handover](SESSION_HANDOVER.md) · [Phase 0–7 Roadmap](docs/oasios-2-roadmap.md) · [Execution & Intervention Metrics (P0-10)](docs/p0-10.md) · [Backup & Recovery Drill (P0-09)](docs/p0-09.md)
+
 [Release Candidate 1.0.0-rc.1 · Feature freeze & acceptance audit report](docs/release-candidate-1.0.0-rc.1.md)
 
 [Milestone 0.9.7 · Reproducibility, reporting, methods & documentation index](docs/README.md) · [Methods & Limitations](docs/methods-and-limitations.md) · [Changelog](CHANGELOG.md)
@@ -39,7 +41,7 @@ OASIOS is an experimental platform designed to explore, generate, evolve, and an
 
 The project investigates how different approaches to parameter generation and evolutionary computation influence the development of possible ASI futures.
 
-OASIOS uses deterministic scenario templates (`oasios-deterministic-template-v2`) with optional locally hosted Large Language Models (Ollama) to generate structured scenario narratives based on predefined parameter sets. Generated scenarios are validated, enriched with temporal trajectories and uncertainty quantification, stored in a local JSON database (with optional cloud sync), and made available for subsequent analysis and visualization.
+OASIOS uses deterministic scenario templates (`oasios-deterministic-template-v2`) with optional locally hosted Large Language Models (Ollama) to generate structured scenario narratives based on predefined parameter sets. Generated scenarios are validated, enriched with temporal trajectories and uncertainty quantification, persisted in the authoritative local SQLite database (`data/processed/oasios_store.sqlite`, with optional cloud sync and explicit migration from legacy JSON), and made available for subsequent analysis and visualization.
 
 The system implements four complementary scenario-generation approaches:
 
@@ -90,7 +92,7 @@ OASIOS aims to support investigations into questions such as:
 
 # 3. Generation Methodology
 
-OASIOS uses a common 10-dimension, 30-parameter ontology (`config/schemas/parameter_schema.json`) and downstream scenario pipeline across all four generation approaches.
+OASIOS uses a frozen `0.9.0` 10-dimension, 30-parameter core ontology (`config/schemas/parameter_schema.json`) wrapped by the additive **Extended Emergence Ontology 2.0** (`config/schemas/emergence_ontology_v2.schema.json`), which is now the **UI and HTTP API default** (adding timeline stance, visibility, observer beliefs, and stated-assumption evidence labels). Ontology `1.0` remains explicitly selectable and is preserved as the low-level engine default for byte-identical historical replay.
 
 ## 3.1 Speculative Generation
 
@@ -210,7 +212,7 @@ SSRF-SAFE LIVE FEEDS (arXiv, HN, RSS/Atom) / MANUAL INGEST
        |
  THEMATIC TREND DETECTION & BENCHMARK EVALUATION
        |
- BOUNDED BAYESIAN LOG-ODDS PARAMETER MAPPING
+ HEURISTIC LOG-ODDS PARAMETER MAPPING (bounded_bayesian_log_odds_v1)
 ```
 
 ## Analytical Concepts
@@ -322,40 +324,52 @@ oasios-observatory/
 │   ├── ollama.json                  # Local Ollama host, model, temperature & timeout
 │   ├── settings.json                # Validation thresholds & diagnostic gates
 │   ├── benchmarks/                  # External signal classifier evaluation fixtures
-│   └── schemas/                     # Draft-07 JSON Schemas (parameter_schema.json, scenario_schema.json)
+│   ├── schemas/                     # Draft-07 JSON Schemas (parameter_schema.json, scenario_schema.json, emergence_ontology_v2.schema.json, DVL v1/v2 schemas)
+│   └── dvl/                         # DVL source panel, connector pins, and trend mapping rules
 │
 ├── docs/
-│   └── EVIDENCE_PATHWAY_DESIGN.md   # Bounded Bayesian log-odds evidence pathway spec
+│   ├── EVIDENCE_PATHWAY_DESIGN.md   # Heuristic log-odds evidence pathway spec (legacy ID bounded_bayesian_log_odds_v1)
+│   ├── oasios-2-roadmap.md          # Phase 0–7 roadmap
+│   ├── dvl-d0-rules.md              # D0–D5 DVL specs (dvl-d0-rules through dvl-d5-trend-scenarios)
+│   ├── p0-07.md … p0-10.md          # Phase 0 verification, eligibility, backup/recovery & execution metrics
+│   └── storage-authority.md         # SQLite authority & sqlite-migration-recovery.md
 │
 ├── prompts/
 │   └── speculative_narrative.txt    # Prompt template used when Ollama inference is enabled
 │
 ├── server/
 │   ├── analysisEngine.ts            # Statistical analysis, 30D Gower n_eff, bootstrap CIs, provenance manifest
+│   ├── backupRecovery.ts            # Fail-closed end-to-end SQLite + DVL backup, verify & isolated restore (P0-09)
 │   ├── diagnosticGate.ts            # Publication gate rules & remediation checks
+│   ├── directionBenchmarkArtifact.ts # Server-side frozen dual-annotated benchmark artifact verifier (P0-07)
+│   ├── dvlEvidenceEligibility.ts    # Shared cross-path evidence eligibility filter (P0-08)
+│   ├── emergenceOntologyV2Engine.ts # Ontology 2.0 generation, validation & stated-assumption wrapper
 │   ├── evolutionEngine.ts           # Rank-normalized NSGA-II evolution & lineage tracking
+│   ├── executionMetrics.ts          # Append-only hash-chained execution & intervention ledger (P0-10)
 │   ├── feedConnectors.ts            # SSRF-guarded live feed ingestion (arXiv, HN, RSS/Atom)
 │   ├── multiAsiEngine.ts            # Multi-ASI ecosystem synthesis (2–12 actors, HHI, interaction graph)
 │   ├── ollamaClient.ts              # Ollama model discovery, config, digest lookup & temperature clamping
-│   ├── parameterEngine.ts           # Speculative & bounded Bayesian evidence parameter synthesis
+│   ├── ontologySwitchover.ts        # Paired multi-seed v1-vs-v2 switchover comparison
+│   ├── parameterEngine.ts           # Speculative & heuristic log-odds evidence parameter synthesis
 │   ├── parameterRules.ts            # Cross-field structural/domain invariants
 │   ├── pipelineShared.ts            # Shared validation & provenance record builder
 │   ├── pipelineStateless.ts         # Stateless execution & report payload assembly (for Firestore mode)
 │   ├── prng.ts                      # Seeded Mulberry32 PRNG
 │   ├── routes.ts                    # Top-level Express /api router registrar
-│   ├── routes/                      # Modular API route handlers (experiments, signals/analysis, pipeline/transfer)
+│   ├── routes/                      # Modular API route handlers (experiments, signals/analysis, pipeline/transfer, researchTools, dvl)
 │   ├── scenarioEngine.ts            # Narrative synthesis, Ollama integration & deterministic templates
 │   ├── signalEngine.ts              # Signal scoring, directionality, cross-feed event clustering & trends
 │   ├── simulationSweepEngine.ts     # Multi-seed Simulation Lab sweeps, Morris sensitivity, 2D heatmaps & manifests
 │   ├── store.ts                     # Stateful store & SQLite persistence (oasios_store.sqlite)
 │   ├── timeSeriesEngine.ts          # Deduplicated time-series, diversity volume, CUSUM bursts & lag correlation
-│   ├── trajectoryEngine.ts          # Temporal scenario trajectories, causal links & uncertainty quantification
+│   ├── trajectoryEngine.ts          # Frozen v1 temporal trajectories, causal links & uncertainty quantification
+│   ├── trajectoryEngineV2.ts        # Ontology 2.0 timeline wrapper (past/present/future) around frozen v1 engine
 │   ├── transferEngine.ts            # Export/import bundle validation & duplicate-checked merge planner
 │   ├── types.ts                     # Canonical backend TypeScript interfaces
 │   ├── validationEngine.ts          # 3-stage validation, semantic/conflict repair & batch checks (18/18 neg. controls)
 │   ├── wildcardEngine.ts            # Structured wildcard normalization & counterfactual branching
 │   ├── wildcardShockBuilder.ts      # Parameter shock synthesis for branched scenarios
-│   └── __tests__/                   # Automated backend, modeling, and security tests
+│   └── __tests__/                   # Automated backend, modeling, DVL, and security tests (65 files)
 │
 ├── src/
 │   ├── App.tsx                      # Six research workspaces with backward-compatible routes
@@ -365,10 +379,13 @@ oasios-observatory/
 │   ├── services/localWorkspaceStore.ts # Default Local-First browser storage (IndexedDB + localStorage fallback)
 │   ├── services/firestoreOasios.ts  # Local-first workspace facade + opt-in Cloud Sync & idempotent Push/Pull
 │   ├── utils/                       # Report analytics, scenario & signal phase-space catalogs, PDF generator & pdfSections/
-│   └── __tests__/                   # Client utility & phase-space unit tests
+│   └── __tests__/                   # Client utility & phase-space unit tests (34 files)
 │
 ├── scripts/
+│   ├── backup-research.ts           # End-to-end SQLite + DVL backup, verify & restore CLI (P0-09)
 │   ├── check-schemas.ts             # Draft-07 schema <-> TypeScript enum parity check
+│   ├── compare-ontology-v1-v2.ts    # Paired multi-seed Ontology 1.0 vs 2.0 switchover CLI
+│   ├── dvl-execution-metrics.ts     # Research execution & intervention summary/verify CLI (P0-10)
 │   ├── install.mjs                  # Cross-platform setup & health check (`npm run setup`)
 │   ├── start-local.mjs              # Local runner (`npm run start:local`)
 │   ├── install-linux.sh             # Linux installer with optional Ollama & systemd setup
@@ -532,7 +549,7 @@ Then check **"Use local Ollama LLM..."** (or **"Attempt local Ollama inference"*
 | 4 | Structured scenario assembly and cross-field parameter invariant checks | Implemented |
 | 5 | 3-stage structural, semantic, and consistency validation with targeted repair | Implemented |
 | 6 | Experiment management, diagnostic publication gates, and provenance snapshots | Implemented |
-| 7 | Signal Intelligence, live SSRF-safe feeds, clustering, and bounded Bayesian priors | Implemented |
+| 7 | Signal Intelligence, live SSRF-safe feeds, clustering, and heuristic log-odds priors (`bounded_bayesian_log_odds_v1`) | Implemented |
 | 8 | NSGA-II genetic evolution with categorical-aware operators and lineage tracking | Implemented |
 | 9 | Multi-ASI interaction synthesis (2–12 actors) and topology visualization | Implemented |
 | 10 | Temporal trajectory modeling, uncertainty quantification, and wildcard branching | Implemented |
@@ -572,9 +589,9 @@ Scenario generation and scenario evaluation are treated as distinct processes, a
 
 # 13. Project Status
 
-**Development Stage:** Active full-stack TypeScript implementation.
+**Development Stage:** Active full-stack TypeScript implementation — revision **v1.0.0-rc.1** (frozen engine/schema **`0.9.0`**), **Phase 0 (`P0-01`–`P0-10`) complete** and ready for Phase 0 exit review before Phase 1.
 
-All five pipelines (`speculative`, `evidence_based` via heuristic log-odds / legacy ID `bounded_bayesian_log_odds_v1`, NSGA-II `genetic` evolution, 2–12 actor `multi_asi` synthesis, and statistically isolated `controlled` exploration with locked parameters, 11 versioned canonical presets, One-Factor Ladder, Paired A/B Diff, and A → B linear interpolation), along with Draft-07 schema parity checks (plus additive opt-in Extended Emergence Ontology 2.0 preserving v1 scenarios untouched), 3-stage semantic/consistency validation with targeted repair, diagnostic publication gates, temporal trajectories, uncertainty quantification, structured wildcard branching, cross-feed event clustering, interactive 30D scenario & 8D signal phase-space visualizations, Simulation Lab & Time-Series Research panels, lazy-loaded tab bundles, PDF/HTML reporting (including Daily Signal Brief PDF export), duplicate-checked database export/import merge, versioned Discovery JSON backup/import, **Local-First** IndexedDB v2 per-record & Discovery persistence (with automatic legacy migration), optional Ollama LLM synthesis, opt-in Firestore Cloud Sync (controls consolidated inside Database & Storage), socket-verified loopback/Host checks with external-bind bearer auth (`OASIOS_API_TOKEN`), `TRUST_PROXY`-gated forwarded-host origin checks, GitHub Actions CI workflow, scheduled collection digest runner with stale-feed/failure reporting, low-confidence/conflict review queue triage, forecast due-for-resolution checks, evidence snapshot comparisons with signal-level attribution, robust-findings survival checks across seed/gain/method axes, a streamlined Signals → Scenarios → Report guided path with progressive disclosure, and Short Brief / Full Dossier epistemic claim ledgers linking facts to sources are implemented and covered by **366 automated tests** (12 suites, 0 `todo`; 18/18 negative controls detected) via `npm test` across 45 backend test files (`server/__tests__/`) and 30 frontend test files (`src/__tests__/`), plus Firestore emulator security-rule tests (`npm run test:rules`).
+All five pipelines (`speculative`, `evidence_based` via heuristic log-odds / legacy ID `bounded_bayesian_log_odds_v1`, NSGA-II `genetic` evolution, 2–12 actor `multi_asi` synthesis, and statistically isolated `controlled` exploration with locked parameters, 11 versioned canonical presets, One-Factor Ladder, Paired A/B Diff, and A → B linear interpolation) run with **Extended Emergence Ontology 2.0 as the UI and HTTP API default** (wrapping the frozen `0.9.0` core with `1.0` explicitly selectable and low-level engine replay preserved). The DVL pipeline (**D0–D5**: weekly snapshots with committed `source_attempts`, numerical forecasts, weak-signal topic pool, pre-window hypotheses, constrained trends, and gated `trend_based` scenarios), **P0-07** server-side direction benchmark artifact verification, **P0-08** shared cross-path evidence eligibility, **P0-09** end-to-end SQLite + DVL backup/verify/restore drills, and **P0-10** hash-chained execution & human-intervention metrics (with the read-only **Open Gates** card in **DVL Workbench**) are implemented and verified alongside Draft-07 schema parity checks, 3-stage semantic/consistency validation with targeted repair, diagnostic publication gates, temporal trajectories, uncertainty quantification, structured wildcard branching, cross-feed event clustering, interactive 30D scenario & 8D signal phase-space visualizations, Simulation Lab & Time-Series Research panels, lazy-loaded tab bundles, PDF/HTML reporting (including Daily Signal Brief PDF export), duplicate-checked database export/import merge, versioned Discovery JSON backup/import, **Local-First** IndexedDB v2 per-record & Discovery persistence (with automatic legacy migration), optional Ollama LLM synthesis, opt-in Firestore Cloud Sync, socket-verified loopback/Host checks with external-bind bearer auth (`OASIOS_API_TOKEN`), `TRUST_PROXY`-gated forwarded-host origin checks, GitHub Actions CI workflow, scheduled collection digest runner, review queue triage, evidence snapshot diffs, robust-findings survival checks, a streamlined Signals → Scenarios → Report guided path, and epistemic claim ledgers. Verified by **521/521 automated tests** (24 suites, 0 failed, 0 skipped, 0 `todo`) via `npm test` across **65 backend test files** (`server/__tests__/`) and **34 frontend test files** (`src/__tests__/`), plus Firestore emulator security-rule tests (`npm run test:rules`).
 
 ---
 
@@ -600,3 +617,15 @@ npm run snapshot -- data/processed/oasios_store.json data/backups/before-upgrade
 ```
 
 Stop writers first for a consistent recovery point. The copy requires hard-link support in the destination directory. Keep independent off-machine backups. See the [0.9.2 technical audit](docs/technical-0.9.2.md) for scope and limitations.
+
+### End-to-end SQLite & DVL backup, verification, and restore (P0-09)
+
+For the authoritative SQLite store (preserving `source_attempts` history) and `data/dvl/` artifacts, stop all writers and confirm no `.writer.lock`, `.migration.lock`, `-wal`, `-shm`, or `-journal` files exist, then run:
+
+```bash
+node --import tsx scripts/backup-research.ts backup --store data/processed/oasios_store.sqlite --dvl data/dvl --out /path/to/backup-YYYYMMDD
+node --import tsx scripts/backup-research.ts verify --backup /path/to/backup-YYYYMMDD
+node --import tsx scripts/backup-research.ts restore --backup /path/to/backup-YYYYMMDD --store /path/to/rehearsal/oasios_store.sqlite --dvl /path/to/rehearsal/dvl
+```
+
+See [docs/p0-09.md](docs/p0-09.md) for the full fail-closed recovery runbook and [docs/p0-10.md](docs/p0-10.md) for execution and human-intervention ledger checks.

@@ -28,6 +28,19 @@ import type {
   ScenarioPayload,
 } from "../types.ts";
 import { validateScenarioWithRepair } from "../validationEngine.ts";
+import type { OntologyVersion } from "../emergenceOntologyV2Engine.ts";
+
+function parseOntologyVersion(
+  raw: unknown
+): { ok: true; value: OntologyVersion } | { ok: false; error: string } {
+  if (raw === undefined || raw === null || raw === "") {
+    return { ok: true, value: "2.0" };
+  }
+  if (raw === "1.0" || raw === "2.0") {
+    return { ok: true, value: raw };
+  }
+  return { ok: false, error: 'Invalid ontology_version. Expected "1.0" or "2.0".' };
+}
 
 export function registerExperimentsAndScenariosRoutes(
   router: express.Router
@@ -230,7 +243,13 @@ export function registerExperimentsAndScenariosRoutes(
       mutation_rate?: number;
       mutation_strength?: number;
       auto_resample?: boolean;
+      ontology_version?: OntologyVersion;
     };
+
+    const parsedOnto = parseOntologyVersion(body?.ontology_version);
+    if (!parsedOnto.ok) {
+      return res.status(400).json({ error: parsedOnto.error });
+    }
 
     const expDefaults = resolveExperimentDefaults();
     const count = Math.max(
@@ -262,6 +281,7 @@ export function registerExperimentsAndScenariosRoutes(
         objective: body?.objective,
         mutation_rate: body?.mutation_rate,
         mutation_strength: body?.mutation_strength,
+        ontologyVersion: parsedOnto.value,
       });
       return res.json({
         ...result,
@@ -295,7 +315,12 @@ export function registerExperimentsAndScenariosRoutes(
       classification?: string | null;
       min_relevance?: number | null;
       exclude_unverified_sources?: boolean | null;
+      ontology_version?: OntologyVersion;
     };
+    const parsedOnto = parseOntologyVersion(body?.ontology_version);
+    if (!parsedOnto.ok) {
+      return res.status(400).json({ error: parsedOnto.error });
+    }
     try {
       const result = await store.resampleBlockedEvidenceBatch(exp.id, {
         count: body?.count,
@@ -306,6 +331,8 @@ export function registerExperimentsAndScenariosRoutes(
         classification: body?.classification ?? null,
         min_relevance: body?.min_relevance ?? null,
         exclude_unverified_sources: body?.exclude_unverified_sources ?? true,
+        ontologyVersion:
+          body?.ontology_version !== undefined ? parsedOnto.value : undefined,
       });
       return res.json({
         ...result,
@@ -570,10 +597,16 @@ export function registerExperimentsAndScenariosRoutes(
       temperature?: number | null;
       random_seed?: number | null;
       persist?: boolean;
+      ontology_version?: OntologyVersion;
     };
 
     if (!body || !body.parameters || typeof body.parameters !== "object") {
       return res.status(400).json({ error: "parameters object is required." });
+    }
+
+    const parsedOnto = parseOntologyVersion(body.ontology_version);
+    if (!parsedOnto.ok) {
+      return res.status(400).json({ error: parsedOnto.error });
     }
 
     try {
@@ -592,6 +625,7 @@ export function registerExperimentsAndScenariosRoutes(
         temperature: body.temperature ?? null,
         random_seed: body.random_seed ?? null,
         signals: [...store.signals.values()],
+        ontology_version: parsedOnto.value,
       });
 
       if (body.persist !== false) {
@@ -634,12 +668,18 @@ export function registerExperimentsAndScenariosRoutes(
       experiment_name?: string;
       random_seed?: number | null;
       persist?: boolean;
+      ontology_version?: OntologyVersion;
     };
 
     if (!body?.anchor_a_parameters || !body?.anchor_b_parameters) {
       return res.status(400).json({
         error: "anchor_a_parameters and anchor_b_parameters are required.",
       });
+    }
+
+    const parsedOnto = parseOntologyVersion(body.ontology_version);
+    if (!parsedOnto.ok) {
+      return res.status(400).json({ error: parsedOnto.error });
     }
 
     try {
@@ -656,6 +696,7 @@ export function registerExperimentsAndScenariosRoutes(
         experiment_name: body.experiment_name,
         random_seed: body.random_seed ?? null,
         signals: [...store.signals.values()],
+        ontology_version: parsedOnto.value,
       });
 
       if (body.persist !== false) {

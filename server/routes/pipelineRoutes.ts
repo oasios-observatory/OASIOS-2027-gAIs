@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import type express from "express";
+import type { OntologyVersion } from "../emergenceOntologyV2Engine.ts";
 import { buildAnalysisSuite } from "../analysisEngine.ts";
 import { appendGateVerdictHistory, evaluateDiagnosticGate } from "../diagnosticGate.ts";
 import {
@@ -56,6 +57,18 @@ import type {
   ValidationRecord,
 } from "../types.ts";
 import { validateScenarioWithRepair } from "../validationEngine.ts";
+
+function parseOntologyVersion(
+  raw: unknown
+): { ok: true; value: OntologyVersion } | { ok: false; error: string } {
+  if (raw === undefined || raw === null || raw === "") {
+    return { ok: true, value: "2.0" };
+  }
+  if (raw === "1.0" || raw === "2.0") {
+    return { ok: true, value: raw };
+  }
+  return { ok: false, error: 'Invalid ontology_version. Expected "1.0" or "2.0".' };
+}
 
 export function registerPipelineAndTransferRoutes(
   router: express.Router
@@ -149,12 +162,17 @@ export function registerPipelineAndTransferRoutes(
       objective?: EvolutionObjective;
       mutation_rate?: number;
       mutation_strength?: number;
+      ontology_version?: OntologyVersion;
       source_governance_overrides?: SourceGovernanceOverride[] | Record<string, SourceGovernanceOverride>;
     };
 
     const method = body?.generation_method ?? "speculative";
     if (!["speculative", "evidence_based", "genetic", "multi_asi", "controlled"].includes(method)) {
       return res.status(400).json({ error: "Invalid generation_method." });
+    }
+    const parsedOnto = parseOntologyVersion(body?.ontology_version);
+    if (!parsedOnto.ok) {
+      return res.status(400).json({ error: parsedOnto.error });
     }
 
     const expDefaults = resolveExperimentDefaults();
@@ -238,6 +256,7 @@ export function registerPipelineAndTransferRoutes(
             objective: body.objective,
             mutation_rate: body.mutation_rate,
             mutation_strength: body.mutation_strength,
+            ontology_version: parsedOnto.value,
           });
           let recovery = null;
           if (
@@ -262,6 +281,7 @@ export function registerPipelineAndTransferRoutes(
               exclude_unverified_sources: body.exclude_unverified_sources ?? true,
               previous_publication_state: execResult.diagnostic_gate.publication_state,
               source_scenarios: execResult.scenarios,
+              ontology_version: parsedOnto.value,
             });
           }
           return { result: execResult, resampledRecovery: recovery };
@@ -297,11 +317,16 @@ export function registerPipelineAndTransferRoutes(
       exclude_unverified_sources?: boolean | null;
       previous_publication_state?: PublicationState | null;
       source_scenarios?: Array<{ assembled_data?: { provenance?: Record<string, unknown> } }>;
+      ontology_version?: OntologyVersion;
     };
     if (!Array.isArray(body?.signals) || body.signals.length === 0) {
       return res.status(400).json({
         error: "signals array is required to perform evidence re-sampling.",
       });
+    }
+    const parsedOnto = parseOntologyVersion(body?.ontology_version);
+    if (!parsedOnto.ok) {
+      return res.status(400).json({ error: parsedOnto.error });
     }
     try {
       const result = await resampleBlockedEvidenceStateless({
@@ -321,6 +346,7 @@ export function registerPipelineAndTransferRoutes(
         exclude_unverified_sources: body.exclude_unverified_sources ?? true,
         previous_publication_state: body.previous_publication_state ?? "blocked",
         source_scenarios: body.source_scenarios,
+        ontology_version: parsedOnto.value,
       });
       return res.json({
         ...result,
@@ -693,7 +719,13 @@ export function registerPipelineAndTransferRoutes(
       use_ollama?: boolean;
       model?: string;
       temperature?: number | null;
+      ontology_version?: OntologyVersion;
     };
+
+    const parsedOnto = parseOntologyVersion(body?.ontology_version);
+    if (!parsedOnto.ok) {
+      return res.status(400).json({ error: parsedOnto.error });
+    }
 
     const parents = Array.isArray(body?.parent_scenarios)
       ? body.parent_scenarios
@@ -732,6 +764,7 @@ export function registerPipelineAndTransferRoutes(
         use_ollama: Boolean(body?.use_ollama),
         model: body?.model,
         temperature: body?.temperature,
+        ontology_version: parsedOnto.value,
       });
       const diagnosticGate = evaluateDiagnosticGate({
         scope: "batch",
@@ -774,7 +807,13 @@ export function registerPipelineAndTransferRoutes(
       use_ollama?: boolean;
       model?: string;
       temperature?: number | null;
+      ontology_version?: OntologyVersion;
     };
+
+    const parsedOnto = parseOntologyVersion(body?.ontology_version);
+    if (!parsedOnto.ok) {
+      return res.status(400).json({ error: parsedOnto.error });
+    }
 
     const allScenarios = [...store.scenarios.values()];
     const breedingMode: BreedingMode =
@@ -821,6 +860,7 @@ export function registerPipelineAndTransferRoutes(
         use_ollama: Boolean(body?.use_ollama),
         model: body?.model,
         temperature: body?.temperature,
+        ontology_version: parsedOnto.value,
       });
 
       const diagnosticGate = evaluateDiagnosticGate({
@@ -879,7 +919,13 @@ export function registerPipelineAndTransferRoutes(
       use_ollama?: boolean;
       model?: string;
       temperature?: number | null;
+      ontology_version?: OntologyVersion;
     };
+
+    const parsedOnto = parseOntologyVersion(body?.ontology_version);
+    if (!parsedOnto.ok) {
+      return res.status(400).json({ error: parsedOnto.error });
+    }
 
     const hasRoster =
       Array.isArray(body?.asi_instances) && body.asi_instances.length >= 2;
@@ -903,6 +949,7 @@ export function registerPipelineAndTransferRoutes(
         use_ollama: Boolean(body?.use_ollama),
         model: body?.model,
         temperature: body?.temperature,
+        ontology_version: parsedOnto.value,
       });
 
       const diagnosticGate = evaluateDiagnosticGate({
@@ -944,7 +991,13 @@ export function registerPipelineAndTransferRoutes(
       use_ollama?: boolean;
       model?: string;
       temperature?: number | null;
+      ontology_version?: OntologyVersion;
     };
+
+    const parsedOnto = parseOntologyVersion(body?.ontology_version);
+    if (!parsedOnto.ok) {
+      return res.status(400).json({ error: parsedOnto.error });
+    }
 
     const sourceScenarios = Array.isArray(body?.source_scenario_ids)
       ? body.source_scenario_ids
@@ -975,6 +1028,7 @@ export function registerPipelineAndTransferRoutes(
         use_ollama: Boolean(body?.use_ollama),
         model: body?.model,
         temperature: body?.temperature,
+        ontology_version: parsedOnto.value,
       });
 
       const diagnosticGate = evaluateDiagnosticGate({

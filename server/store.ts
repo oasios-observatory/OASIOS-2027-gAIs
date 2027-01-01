@@ -96,6 +96,10 @@ import {
   reprocessSignalRecord,
 } from "./signalEngine.ts";
 import { branchScenarioFromWildcard as runWildcardBranch } from "./wildcardEngine.ts";
+import {
+  buildEmergenceOntologyV2ForScenario,
+  type OntologyVersion,
+} from "./emergenceOntologyV2Engine.ts";
 import type {
   DiagnosticGateAssessment,
   EventClusteringSummary,
@@ -1329,6 +1333,7 @@ export class OasiosStore {
       objective?: EvolutionObjective;
       mutation_rate?: number;
       mutation_strength?: number;
+      ontologyVersion?: OntologyVersion;
     } = {}
   ): Promise<{
     experiment: ExperimentRecord;
@@ -1422,6 +1427,7 @@ export class OasiosStore {
           use_ollama: Boolean(options.useOllama),
           model: options.model,
           temperature: options.temperature,
+          ontology_version: options.ontologyVersion ?? "1.0",
         });
 
         for (const ps of evoResult.parameterSets) {
@@ -1503,6 +1509,7 @@ export class OasiosStore {
             use_ollama: Boolean(options.useOllama),
             model: options.model,
             temperature: options.temperature,
+            ontology_version: options.ontologyVersion ?? "1.0",
           });
           for (const ps of out.parameterSets) {
             this.ingestParameterSet(ps);
@@ -1660,6 +1667,17 @@ export class OasiosStore {
           });
         }
 
+        const isOntologyV2 = options.ontologyVersion === "2.0";
+        const emergenceOntologyV2 = isOntologyV2
+          ? buildEmergenceOntologyV2ForScenario({
+              parameters,
+              method: exp.generation_method,
+              seed,
+              createdAtIso: corpusSnapshotAt,
+              sourceRefs: selectedSignals.map((s) => s.id),
+            })
+          : null;
+
         const genOut = await generateNarrativeWithOptionalOllama(
           parameters,
           paramSetId,
@@ -1672,6 +1690,7 @@ export class OasiosStore {
             ...(typeof options.allowTemplateFallback === "boolean"
               ? { allowTemplateFallback: options.allowTemplateFallback }
               : {}),
+            ontologyV2: emergenceOntologyV2,
           }
         );
 
@@ -1698,6 +1717,8 @@ export class OasiosStore {
           llmRepromptAttempts: genOut.llmRepromptAttempts,
           llmRepromptFields: genOut.llmRepromptFields,
           llmRepromptRejectedFields: genOut.llmRepromptRejectedFields,
+          ontologyVersion: isOntologyV2 ? "2.0" : "1.0",
+          emergenceOntologyV2,
         });
         batchPayloads.push(scenario.assembled_data.scenario);
         createdScenarios.push(scenario);
@@ -1743,6 +1764,7 @@ export class OasiosStore {
           model: options.model,
           temperature: options.temperature,
           evidence_weight: options.evidence_weight ?? 0.85,
+          ontologyVersion: options.ontologyVersion,
         });
         resampledRecovery = {
           experiment: rec.experiment,
@@ -1780,6 +1802,7 @@ export class OasiosStore {
       classification?: string | null;
       min_relevance?: number | null;
       exclude_unverified_sources?: boolean | null;
+      ontologyVersion?: OntologyVersion;
     }
   ): Promise<{
     original_experiment: ExperimentRecord;
@@ -1869,6 +1892,13 @@ export class OasiosStore {
         evidence_weight: options?.evidence_weight ?? 0.85,
         exclude_unverified_sources: options?.exclude_unverified_sources ?? true,
         focal_stratum_mode: "domain_stratified",
+        ontologyVersion:
+          options?.ontologyVersion ??
+          (origScenarios.some(
+            (s) => s.ontology_version === "2.0" || Boolean(s.emergence_ontology_v2)
+          )
+            ? "2.0"
+            : "1.0"),
       });
       if (out.diagnostic_gate.publication_state === "cleared" || attempt === maxAttempts) {
         finalExp = out.experiment;
@@ -2125,6 +2155,8 @@ export class OasiosStore {
     llmRepromptAttempts?: number;
     llmRepromptFields?: string[];
     llmRepromptRejectedFields?: string[];
+    ontologyVersion?: OntologyVersion;
+    emergenceOntologyV2?: ReturnType<typeof buildEmergenceOntologyV2ForScenario> | null;
   }): ScenarioRecord {
     const built = buildScenarioRecordWithValidation({
       experimentId: input.experimentId,
@@ -2147,6 +2179,9 @@ export class OasiosStore {
       llmRepromptAttempts: input.llmRepromptAttempts,
       llmRepromptFields: input.llmRepromptFields,
       llmRepromptRejectedFields: input.llmRepromptRejectedFields,
+      ontologyVersion: input.ontologyVersion ?? "1.0",
+      emergenceOntologyV2: input.emergenceOntologyV2 ?? null,
+      linkedSignalCount: input.selectedSignals.length,
     });
 
     this.ingestScenario(built.scenario);

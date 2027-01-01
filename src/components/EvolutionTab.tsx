@@ -266,6 +266,7 @@ export function EvolutionTab({
   const [mutationRate, setMutationRate] = useState("0.35");
   const [mutationStrength, setMutationStrength] = useState("0.22");
   const [randomSeed, setRandomSeed] = useState("420");
+  const [ontologyVersion, setOntologyVersion] = useState<"1.0" | "2.0">("2.0");
   const [useOllama, setUseOllama] = useState(false);
   const [ollamaModel, setOllamaModel] = useState("Gemma3:4b");
   const [ollamaTemperature, setOllamaTemperature] = useState(0.85);
@@ -396,6 +397,7 @@ export function EvolutionTab({
             use_ollama: useOllama,
             model: ollamaModel,
             temperature: useOllama ? ollamaTemperature : undefined,
+            ontology_version: ontologyVersion,
           }),
         });
         const data = await res.json();
@@ -439,6 +441,7 @@ export function EvolutionTab({
           use_ollama: useOllama,
           model: ollamaModel,
           temperature: useOllama ? ollamaTemperature : undefined,
+          ontology_version: ontologyVersion,
         }),
       });
       const data = await res.json();
@@ -615,7 +618,7 @@ export function EvolutionTab({
               Breeding & Mutation Parameters
             </h3>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs font-medium text-slate-700">
                   Evolution Run Name
@@ -637,6 +640,23 @@ export function EvolutionTab({
                   onChange={(e) => setRandomSeed(e.target.value)}
                   className="w-full rounded border border-slate-300 px-3 py-1.5 font-mono text-xs tabular-nums focus:border-teal-600 focus:outline-none"
                 />
+              </div>
+              <div>
+                <label
+                  htmlFor="evolution-ontology-version"
+                  className="mb-1 block text-xs font-medium text-slate-700"
+                >
+                  Ontology
+                </label>
+                <select
+                  id="evolution-ontology-version"
+                  value={ontologyVersion}
+                  onChange={(e) => setOntologyVersion(e.target.value as "1.0" | "2.0")}
+                  className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-teal-600 focus:outline-none"
+                >
+                  <option value="1.0">1.0</option>
+                  <option value="2.0">2.0</option>
+                </select>
               </div>
             </div>
 

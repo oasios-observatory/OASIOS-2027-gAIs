@@ -334,6 +334,7 @@ export function MultiAsiTab({
     "auto"
   );
   const [randomSeed, setRandomSeed] = useState("452");
+  const [ontologyVersion, setOntologyVersion] = useState<"1.0" | "2.0">("2.0");
   const [useOllama, setUseOllama] = useState(false);
   const [ollamaModel, setOllamaModel] = useState("Gemma3:4b");
   const [ollamaTemperature, setOllamaTemperature] = useState(0.85);
@@ -604,6 +605,7 @@ export function MultiAsiTab({
             use_ollama: useOllama,
             model: ollamaModel,
             temperature: useOllama ? ollamaTemperature : undefined,
+            ontology_version: ontologyVersion,
           }),
         });
         const data = (await res.json()) as {
@@ -652,6 +654,7 @@ export function MultiAsiTab({
           use_ollama: useOllama,
           model: ollamaModel,
           temperature: useOllama ? ollamaTemperature : undefined,
+          ontology_version: ontologyVersion,
         }),
       });
       const data = (await res.json()) as {
@@ -756,16 +759,35 @@ export function MultiAsiTab({
             </select>
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">
-              PRNG Seed
-            </label>
-            <input
-              type="number"
-              value={randomSeed}
-              onChange={(e) => setRandomSeed(e.target.value)}
-              className="w-full rounded border border-slate-300 px-3 py-1.5 font-mono text-xs focus:border-violet-500 focus:outline-none"
-            />
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                PRNG Seed
+              </label>
+              <input
+                type="number"
+                value={randomSeed}
+                onChange={(e) => setRandomSeed(e.target.value)}
+                className="w-full rounded border border-slate-300 px-3 py-1.5 font-mono text-xs focus:border-violet-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="multi-asi-ontology-version"
+                className="mb-1 block text-xs font-medium text-slate-700"
+              >
+                Ontology
+              </label>
+              <select
+                id="multi-asi-ontology-version"
+                value={ontologyVersion}
+                onChange={(e) => setOntologyVersion(e.target.value as "1.0" | "2.0")}
+                className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-violet-500 focus:outline-none"
+              >
+                <option value="1.0">1.0</option>
+                <option value="2.0">2.0</option>
+              </select>
+            </div>
           </div>
         </div>
 

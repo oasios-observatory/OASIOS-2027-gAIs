@@ -535,6 +535,7 @@ export async function resampleBlockedEvidenceStateless(input: {
   existing_signal_usage?: Record<string, number> | null;
   previous_publication_state?: PublicationState | null;
   source_scenarios?: Array<{ assembled_data?: { provenance?: Record<string, unknown> } }>;
+  ontology_version?: OntologyVersion;
 }) {
   const gateCfg = resolveDiagnosticGateConfig();
   const expDefaults = resolveExperimentDefaults();
@@ -580,6 +581,7 @@ export async function resampleBlockedEvidenceStateless(input: {
       exclude_unverified_sources: input.exclude_unverified_sources ?? true,
       existing_signal_usage: null,
       focal_stratum_mode: "domain_stratified",
+      ontology_version: input.ontology_version ?? "1.0",
       resample_provenance: {
         resampled_from_experiment_id: input.source_experiment_id ?? null,
         attempt_count: attempt,

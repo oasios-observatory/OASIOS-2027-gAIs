@@ -166,7 +166,7 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
   const [d5, setD5] = useState<D5Response | null>(null);
   const [d5Preset, setD5Preset] = useState("");
   const [d5Seed, setD5Seed] = useState("42");
-  const [d5Ontology, setD5Ontology] = useState<"1.0" | "2.0">("1.0");
+  const [d5Ontology, setD5Ontology] = useState<"1.0" | "2.0">("2.0");
   const [d5WhatIf, setD5WhatIf] = useState(false);
 
   const [bmDatasetJson, setBmDatasetJson] = useState<string>("");

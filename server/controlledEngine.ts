@@ -19,6 +19,10 @@ import {
 } from "./pipelineShared.ts";
 import { generateNarrativeWithOptionalOllama } from "./scenarioEngine.ts";
 import {
+  buildEmergenceOntologyV2ForScenario,
+  type OntologyVersion,
+} from "./emergenceOntologyV2Engine.ts";
+import {
   buildScenarioTrajectory,
   buildUncertaintyQuantification,
 } from "./trajectoryEngine.ts";
@@ -191,6 +195,7 @@ export interface GenerateControlledInput {
   random_seed?: number | null;
   interpolation?: ControlledGenerationMetadata["interpolation"];
   signals?: SignalRecord[];
+  ontology_version?: OntologyVersion;
 }
 
 export interface GenerateControlledOutput {
@@ -388,6 +393,16 @@ export async function generateControlledScenarioStateless(
       ? input.temperature
       : null;
 
+  const isOntologyV2 = input.ontology_version === "2.0";
+  const emergenceOntologyV2 = isOntologyV2
+    ? buildEmergenceOntologyV2ForScenario({
+        parameters: effectiveParams,
+        method: "controlled",
+        seed,
+        createdAtIso: now,
+      })
+    : null;
+
   const gen = await generateNarrativeWithOptionalOllama(
     effectiveParams,
     parameterSetId,
@@ -395,7 +410,7 @@ export async function generateControlledScenarioStateless(
     seed,
     useOllama,
     requestedModel,
-    { temperature }
+    { temperature, ontologyV2: emergenceOntologyV2 }
   );
 
   if (input.title_hint && input.title_hint.trim().length >= 3) {
@@ -426,6 +441,8 @@ export async function generateControlledScenarioStateless(
       controlled: generationMetadata,
     },
     timestamp: now,
+    ontologyVersion: isOntologyV2 ? "2.0" : "1.0",
+    emergenceOntologyV2,
   });
 
   // Strict lock invariant: never persist a mutated parameter vector when parameters_locked is true
@@ -462,6 +479,7 @@ export async function generateControlledScenarioStateless(
       preset_id: input.preset_id ?? null,
       parameters_locked: parametersLocked,
       experimental_role: experimentalRole,
+      ...(isOntologyV2 ? { ontology_version: "2.0" as const } : {}),
     },
     diagnostic_gate: evaluateDiagnosticGate({
       scope: "batch",
@@ -499,6 +517,7 @@ export interface InterpolateControlledInput {
   experiment_name?: string;
   random_seed?: number | null;
   signals?: SignalRecord[];
+  ontology_version?: OntologyVersion;
 }
 
 export interface InterpolationStepPoint {
@@ -664,13 +683,25 @@ export async function interpolateControlledScenariosStateless(
       rule_warnings: pointResolved.ruleWarnings,
     };
 
+    const isOntologyV2 = input.ontology_version === "2.0";
+    const emergenceOntologyV2 = isOntologyV2
+      ? buildEmergenceOntologyV2ForScenario({
+          parameters: pointResolved.effectiveParameters,
+          method: "controlled",
+          seed: stepSeed,
+          createdAtIso: now,
+        })
+      : null;
+
     // Interpolation always runs deterministically by default (no LLM call overhead)
     const gen = await generateNarrativeWithOptionalOllama(
       pointResolved.effectiveParameters,
       parameterSetId,
       "controlled",
       stepSeed,
-      false
+      false,
+      undefined,
+      { ontologyV2: emergenceOntologyV2 }
     );
     gen.payload.title = `${anchorALabel} -> ${anchorBLabel} (t=${t.toFixed(2)})`.slice(
       0,
@@ -697,6 +728,8 @@ export async function interpolateControlledScenariosStateless(
         controlled: generationMetadata,
       },
       timestamp: now,
+      ontologyVersion: isOntologyV2 ? "2.0" : "1.0",
+      emergenceOntologyV2,
     });
 
     const parameterSet: ParameterSetRecord = {
@@ -782,6 +815,7 @@ export async function interpolateControlledScenariosStateless(
       steps,
       categorical_switch_at: categoricalSwitchAt,
       apply_auto_repair: applyAutoRepair,
+      ...(input.ontology_version === "2.0" ? { ontology_version: "2.0" as const } : {}),
     },
     diagnostic_gate: evaluateDiagnosticGate({
       scope: "batch",
