@@ -59,6 +59,14 @@ import {
   readStudyLedger,
 } from "../researchStudyStore.ts";
 import {
+  getLatestInvestigationsFromEntries,
+  readInvestigationLedger,
+} from "../epistemicInvestigationStore.ts";
+import {
+  getLatestExceptionsFromEntries,
+  readExceptionLedger,
+} from "../exceptionRequestStore.ts";
+import {
   DEFAULT_RESEARCH_MANDATE_PATH,
   inspectMandateStatus,
 } from "../researchMandate.ts";
@@ -535,6 +543,8 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
   const decisionLedgerPath = () => resolveConfinedPath(dvlDir, "decisions.jsonl");
   const opportunityLedgerPath = () => resolveConfinedPath(dvlDir, "opportunities.jsonl");
   const studyLedgerPath = () => resolveConfinedPath(dvlDir, "studies.jsonl");
+  const investigationLedgerPath = () => resolveConfinedPath(dvlDir, "investigations.jsonl");
+  const exceptionLedgerPath = () => resolveConfinedPath(dvlDir, "exception_requests.jsonl");
   const mandatePath = options.mandatePath ?? DEFAULT_RESEARCH_MANDATE_PATH;
   const trendReportPath = () => resolveConfinedPath(dvlDir, "trends-latest.json");
   const trendScenariosPath = () => resolveConfinedPath(dvlDir, "trend-scenarios-latest.json");
@@ -895,6 +905,57 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         active_count: getActiveStudiesFromEntries(studyState.studies).length,
         total_studies: latest.length,
         studies: filtered.slice().reverse(),
+      });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.get("/investigations", (req, res) => {
+    try {
+      const invState = readInvestigationLedger(investigationLedgerPath());
+      const statusFilter =
+        typeof req.query.status === "string" && req.query.status.trim()
+          ? req.query.status.trim()
+          : null;
+      const latest = getLatestInvestigationsFromEntries(invState.investigations);
+      const filtered = statusFilter ? latest.filter((i) => i.status === statusFilter) : latest;
+      const counts = {
+        open: latest.filter((i) => i.status === "open").length,
+        resolved_autonomous: latest.filter((i) => i.status === "resolved_autonomous").length,
+        deferred: latest.filter((i) => i.status === "deferred").length,
+        escalated_exception: latest.filter((i) => i.status === "escalated_exception").length,
+      };
+      res.json({
+        valid: true,
+        head: invState.head,
+        entries: invState.entries,
+        total_investigations: latest.length,
+        counts,
+        investigations: filtered.slice().reverse(),
+      });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.get("/exceptions", (req, res) => {
+    try {
+      const excState = readExceptionLedger(exceptionLedgerPath());
+      const statusFilter =
+        typeof req.query.status === "string" && req.query.status.trim()
+          ? req.query.status.trim()
+          : null;
+      const latest = getLatestExceptionsFromEntries(excState.requests);
+      const filtered = statusFilter ? latest.filter((e) => e.status === statusFilter) : latest;
+      const openCount = latest.filter((e) => e.status === "open").length;
+      res.json({
+        valid: true,
+        head: excState.head,
+        entries: excState.entries,
+        open_count: openCount,
+        total_exceptions: latest.length,
+        exceptions: filtered.slice().reverse(),
       });
     } catch (err) {
       sendError(res, err);

@@ -41,6 +41,8 @@ import {
   type MandateStatusResponse,
   type OpportunitiesResponse,
   type StudiesResponse,
+  type InvestigationsResponse,
+  type ExceptionsResponse,
   type SnapshotSummary,
 } from "./dvl/dvlTypes";
 
@@ -181,6 +183,8 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
   const [opportunitiesData, setOpportunitiesData] = useState<OpportunitiesResponse | null>(null);
   const [studiesData, setStudiesData] = useState<StudiesResponse | null>(null);
   const [expandedStudyId, setExpandedStudyId] = useState<string | null>(null);
+  const [investigationsData, setInvestigationsData] = useState<InvestigationsResponse | null>(null);
+  const [exceptionsData, setExceptionsData] = useState<ExceptionsResponse | null>(null);
 
   useEffect(() => {
     if (initialMilestone) setTab(normalizeTab(initialMilestone));
@@ -233,18 +237,22 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
     } else if (activeTab === "D5") {
       setD5(await apiJson<D5Response>("/api/dvl/d5/latest"));
     } else if (activeTab === "gates") {
-      const [d5Res, metricsRes, mandateRes, oppRes, studyRes] = await Promise.all([
+      const [d5Res, metricsRes, mandateRes, oppRes, studyRes, invRes, excRes] = await Promise.all([
         apiJson<D5Response>("/api/dvl/d5/latest"),
         apiJson<ExecutionMetricsResponse>("/api/dvl/execution-metrics"),
         apiJson<MandateStatusResponse>("/api/dvl/mandate"),
         apiJson<OpportunitiesResponse>("/api/dvl/opportunities"),
         apiJson<StudiesResponse>("/api/dvl/studies"),
+        apiJson<InvestigationsResponse>("/api/dvl/investigations"),
+        apiJson<ExceptionsResponse>("/api/dvl/exceptions"),
       ]);
       setD5(d5Res);
       setExecMetrics(metricsRes);
       setMandateStatus(mandateRes);
       setOpportunitiesData(oppRes);
       setStudiesData(studyRes);
+      setInvestigationsData(invRes);
+      setExceptionsData(excRes);
     }
   }, []);
 
@@ -1850,6 +1858,90 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
                 </>
               ) : (
                 <p className="text-slate-500">Loading research agenda and studies…</p>
+              )}
+            </div>
+
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+                  Epistemic Investigations &amp; Exceptions
+                </h4>
+                <span className="text-[11px] text-slate-500">
+                  Read-only audit ledger summary
+                </span>
+              </div>
+              {investigationsData && exceptionsData ? (
+                <>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                      <p className="text-[10px] uppercase tracking-wide text-slate-500">Investigations</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900">
+                        {investigationsData.total_investigations}
+                      </p>
+                      <p className="text-[10px] text-slate-500">
+                        {investigationsData.counts.open} open
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                      <p className="text-[10px] uppercase tracking-wide text-slate-500">Autonomous</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-emerald-700">
+                        {investigationsData.counts.resolved_autonomous}
+                      </p>
+                      <p className="text-[10px] text-slate-500">resolved</p>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                      <p className="text-[10px] uppercase tracking-wide text-slate-500">Deferred</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-amber-700">
+                        {investigationsData.counts.deferred}
+                      </p>
+                      <p className="text-[10px] text-slate-500">low-evidence / pending</p>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                      <p className="text-[10px] uppercase tracking-wide text-slate-500">Exceptions</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-rose-700">
+                        {exceptionsData.open_count}
+                      </p>
+                      <p className="text-[10px] text-slate-500">
+                        {exceptionsData.total_exceptions} total
+                      </p>
+                    </div>
+                  </div>
+                  {exceptionsData.exceptions.filter((e) => e.status === "open").length > 0 ? (
+                    <div className="space-y-1.5 border-t border-slate-200 pt-2">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                        Open Exception Requests
+                      </p>
+                      {exceptionsData.exceptions
+                        .filter((e) => e.status === "open")
+                        .slice(0, 5)
+                        .map((e) => (
+                          <div
+                            key={e.exception_id}
+                            className="rounded-lg border border-rose-200 bg-white px-2.5 py-1.5"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-1">
+                              <span className="font-mono text-[11px] font-semibold text-slate-900">
+                                {e.category}
+                              </span>
+                              <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-rose-700">
+                                {e.severity}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-slate-700">{e.summary}</p>
+                            <p className="mt-0.5 font-mono text-[10px] text-slate-500">
+                              {e.exception_id} · inv {e.investigation_id}
+                            </p>
+                          </div>
+                        ))}
+                    </div>
+                  ) : (
+                    <p className="border-t border-slate-200 pt-2 text-[11px] text-slate-500">
+                      No open exception requests.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="text-slate-500">Loading epistemic investigations and exceptions…</p>
               )}
             </div>
           </section>

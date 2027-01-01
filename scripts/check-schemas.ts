@@ -19,6 +19,16 @@ import {
   RESEARCH_STUDY_SCHEMA_VERSION,
   validateStudyStructure,
 } from "../server/researchStudyStore.ts";
+import {
+  DEFAULT_INVESTIGATION_SCHEMA_PATH,
+  EPISTEMIC_INVESTIGATION_SCHEMA_VERSION,
+  validateInvestigationStructure,
+} from "../server/epistemicInvestigationStore.ts";
+import {
+  DEFAULT_EXCEPTION_SCHEMA_PATH,
+  EXCEPTION_REQUEST_SCHEMA_VERSION,
+  validateExceptionRequestStructure,
+} from "../server/exceptionRequestStore.ts";
 
 interface JsonSchemaNode {
   $schema?: string;
@@ -556,7 +566,85 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.exit(1);
   }
 
+  // Validate OASIOS epistemic investigation v1 & exception request v1 schemas (Phase 4)
+  const invSchemaPath = path.resolve(ROOT, DEFAULT_INVESTIGATION_SCHEMA_PATH);
+  const invSchema = JSON.parse(fs.readFileSync(invSchemaPath, "utf-8")) as JsonSchemaNode;
+  if (invSchema.$schema !== "http://json-schema.org/draft-07/schema#") {
+    console.error("epistemic_investigation_v1.schema.json must declare Draft-07 $schema");
+    process.exit(1);
+  }
+  const sampleInvestigation = {
+    schema_version: EPISTEMIC_INVESTIGATION_SCHEMA_VERSION,
+    investigation_id: "inv:directional-conflict:sample0001",
+    disagreement_kind: "directional_conflict",
+    subject_key: "safety:2027-W01",
+    consequentiality: "ordinary",
+    status: "open",
+    opened_at: "2027-01-01T00:00:00.000Z",
+    updated_at: "2027-01-01T00:00:00.000Z",
+    evidence_refs: [{ kind: "weekly_snapshot", ref: "snapshots/2027-W01.json", sha256: sampleDigest }],
+    competing_explanations: [
+      {
+        explanation_id: "exp_a",
+        label: "Sample explanation",
+        support_score: 0.6,
+        evidence_summary: "Schema smoke check.",
+      },
+    ],
+    model_comparison: null,
+    robustness_rating: "not_applicable",
+    sufficiency_status: "sufficient",
+    disposition_reason: null,
+    linked_exception_id: null,
+    mandate_id: activeMandateRaw.mandate_id,
+    mandate_version: activeMandateRaw.mandate_version,
+    mandate_sha256: sampleDigest,
+    previous_sha256: null,
+    sha256: sampleDigest,
+  };
+  const invCheck = validateInvestigationStructure(sampleInvestigation, invSchemaPath);
+  if (!invCheck.ok) {
+    console.error("DVL epistemic_investigation_v1 validation FAILED:");
+    for (const err of invCheck.errors) console.error(`  - ${err}`);
+    process.exit(1);
+  }
+
+  const excSchemaPath = path.resolve(ROOT, DEFAULT_EXCEPTION_SCHEMA_PATH);
+  const excSchema = JSON.parse(fs.readFileSync(excSchemaPath, "utf-8")) as JsonSchemaNode;
+  if (excSchema.$schema !== "http://json-schema.org/draft-07/schema#") {
+    console.error("exception_request_v1.schema.json must declare Draft-07 $schema");
+    process.exit(1);
+  }
+  const sampleException = {
+    schema_version: EXCEPTION_REQUEST_SCHEMA_VERSION,
+    exception_id: "exc:sample0001",
+    investigation_id: sampleInvestigation.investigation_id,
+    category: "unresolved_contradiction",
+    severity: "medium",
+    summary: "Schema smoke-check sample exception request.",
+    evidence_refs: [{ kind: "weekly_snapshot", ref: "snapshots/2027-W01.json", sha256: sampleDigest }],
+    options: [
+      { option_id: "opt_defer", label: "Defer", tradeoff: "Wait for next weekly snapshot." },
+      { option_id: "opt_review", label: "Review", tradeoff: "Manual adjudication now." },
+    ],
+    status: "open",
+    created_at: "2027-01-01T00:00:00.000Z",
+    resolved_at: null,
+    resolution_note: null,
+    mandate_id: activeMandateRaw.mandate_id,
+    mandate_version: activeMandateRaw.mandate_version,
+    mandate_sha256: sampleDigest,
+    previous_sha256: null,
+    sha256: sampleDigest,
+  };
+  const excCheck = validateExceptionRequestStructure(sampleException, excSchemaPath);
+  if (!excCheck.ok) {
+    console.error("DVL exception_request_v1 validation FAILED:");
+    for (const err of excCheck.errors) console.error(`  - ${err}`);
+    process.exit(1);
+  }
+
   console.log(
-    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified; DVL panel ${loadedPanel.panel.panel_version} ${loadedPanel.panel.sources.length} feeds verified; forecast_registry_v2, dvl_topic_pool_v1, dvl_hypothesis_v1, dvl_trend_report_v1, dvl_trend_mapping_rules_v1, research_mandate_v1, research_opportunity_v1 & research_study_v1 schemas verified).`
+    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified; DVL panel ${loadedPanel.panel.panel_version} ${loadedPanel.panel.sources.length} feeds verified; forecast_registry_v2, dvl_topic_pool_v1, dvl_hypothesis_v1, dvl_trend_report_v1, dvl_trend_mapping_rules_v1, research_mandate_v1, research_opportunity_v1, research_study_v1, epistemic_investigation_v1 & exception_request_v1 schemas verified).`
   );
 }

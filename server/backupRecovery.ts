@@ -17,6 +17,8 @@ import { verifyExecutionLedger } from "./executionMetrics.ts";
 import { verifyDecisionLedger } from "./researchDecisionStore.ts";
 import { verifyOpportunityLedger } from "./researchOpportunityStore.ts";
 import { verifyStudyLedger } from "./researchStudyStore.ts";
+import { verifyInvestigationLedger } from "./epistemicInvestigationStore.ts";
+import { verifyExceptionLedger } from "./exceptionRequestStore.ts";
 import {
   computeMandateSha256,
   validateResearchMandateStructure,
@@ -101,6 +103,8 @@ export interface DvlArtifactsSummary {
   decisions: DvlLedgerVerification;
   opportunities?: DvlLedgerVerification;
   studies?: DvlLedgerVerification;
+  investigations?: DvlLedgerVerification;
+  exception_requests?: DvlLedgerVerification;
   research_mandate: DvlMandateSnapshotVerification;
   trend_report: DvlTrendVerification;
   trend_scenarios: DvlTrendScenariosVerification;
@@ -440,6 +444,8 @@ function emptyDvlSummary(): DvlArtifactsSummary {
     decisions: { present: false, head: null, entries: 0, records: 0 },
     opportunities: { present: false, head: null, entries: 0, records: 0 },
     studies: { present: false, head: null, entries: 0, records: 0 },
+    investigations: { present: false, head: null, entries: 0, records: 0 },
+    exception_requests: { present: false, head: null, entries: 0, records: 0 },
     research_mandate: {
       present: false,
       mandate_id: null,
@@ -553,6 +559,28 @@ function verifyDvlArtifacts(dvlDir: string, relFiles: string[]): DvlArtifactsSum
         head: result.head,
         entries: result.entries,
         records: result.active_count,
+      };
+      continue;
+    }
+
+    if (rel === "investigations.jsonl") {
+      const result = verifyInvestigationLedger(fullPath);
+      summary.investigations = {
+        present: true,
+        head: result.head,
+        entries: result.entries,
+        records: result.open_count,
+      };
+      continue;
+    }
+
+    if (rel === "exception_requests.jsonl") {
+      const result = verifyExceptionLedger(fullPath);
+      summary.exception_requests = {
+        present: true,
+        head: result.head,
+        entries: result.entries,
+        records: result.open_count,
       };
       continue;
     }

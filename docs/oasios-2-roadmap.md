@@ -11,6 +11,7 @@ Recovered 2026-12-30 from section 20 of the owner's non-final architecture propo
 | **Phase 1 — Autonomous observation & forecasting** | Built & rehearsed; awaiting live proof | `server/dvlCycleOrchestrator.ts`, `scripts/dvl-cycle.ts`, idempotent `--if-absent` freeze & duplicate-safe D1 registration complete. Needs live host timers (`docs/dvl-scheduler-setup.md`), 2 real complete weekly cycles, and green hosted CI to close formally. |
 | **Phase 2 — Research mandate & bounded autonomy** | Implemented in workspace | `config/schemas/research_mandate_v1.schema.json`, `config/dvl/research_mandate_v1.json` (bound to `dvl-panel-v1` on Ontology `2.0`), `server/researchMandate.ts`, `previous_sha256`-chained `data/dvl/decisions.jsonl`, resource accounting, read-only CLI/API, and Open Gates card complete. |
 | **Phase 3 — Autonomous research initiation** | Implemented in workspace | All 4 increments from [phase-3-initiation-spec.md](phase-3-initiation-spec.md) complete: Draft-07 schemas in `check-schemas.ts`, `previous_sha256`-chained opportunity/study stores, deterministic detector & agenda prioritizer, mandate extensions (`approved_study_families[]`, `max_active_studies`, `max_cycles_per_study`), bounded study runner wired to `decisions.jsonl` & `backupRecovery.ts`, read-only CLI/API/Open Gates card, and passing acceptance tests (`researchInitiation.test.ts`). Fresh independent review still open. |
+| **Phase 4 — Autonomous epistemic investigation** | Implemented in workspace | All 4 increments from [phase-4-epistemic-spec.md](phase-4-epistemic-spec.md) complete: Draft-07 schemas in `check-schemas.ts`, `previous_sha256`-chained investigation & exception-request stores, contradiction detector, epistemic assessor, runner wired to `backupRecovery.ts`, read-only CLI/API/Open Gates card, and passing acceptance tests (`epistemicInvestigation.test.ts`; full suite 541/541, lint & build green). Fresh independent review still open. |
 
 ## Confirmed through P0-05
 
@@ -146,6 +147,8 @@ Evaluate automated handling against human-reviewed reference cases.
 ### Exit criterion
 
 Ordinary disagreements are investigated without routine escalation, while consequential unresolved cases remain visible.
+
+**Status (2027-01-01):** Implemented in workspace — see [phase-4-epistemic-spec.md](phase-4-epistemic-spec.md) and [SESSION_HANDOVER.md](../SESSION_HANDOVER.md). Verified locally with `npm run lint`, `npm test` (541/541), `npm run build`, `scripts/dvl-epistemic.ts`, and live `GET /api/dvl/investigations` / `GET /api/dvl/exceptions` smoke checks.
 
 ---
 

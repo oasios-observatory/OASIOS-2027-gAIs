@@ -618,6 +618,59 @@ export interface StudiesResponse {
   studies: ResearchStudyItem[];
 }
 
+export interface EpistemicInvestigationItem {
+  investigation_id: string;
+  disagreement_kind: "directional_conflict" | "model_disagreement" | "evidence_insufficiency";
+  subject_key: string;
+  consequentiality: "ordinary" | "consequential";
+  status: "open" | "resolved_autonomous" | "deferred" | "escalated_exception";
+  opened_at: string;
+  updated_at: string;
+  robustness_rating: "robust" | "sensitive" | "insufficient_data" | "not_applicable";
+  sufficiency_status: "sufficient" | "marginal" | "insufficient";
+  disposition_reason: string | null;
+  linked_exception_id: string | null;
+}
+
+export interface InvestigationsResponse {
+  valid: boolean;
+  head: string | null;
+  entries: number;
+  total_investigations: number;
+  counts: {
+    open: number;
+    resolved_autonomous: number;
+    deferred: number;
+    escalated_exception: number;
+  };
+  investigations: EpistemicInvestigationItem[];
+}
+
+export interface ExceptionRequestItem {
+  exception_id: string;
+  investigation_id: string;
+  category:
+    | "unresolved_contradiction"
+    | "material_model_divergence"
+    | "insufficient_high_stakes_evidence"
+    | "mandate_boundary";
+  severity: "low" | "medium" | "high" | "critical";
+  summary: string;
+  status: "open" | "approved_override" | "confirmed_defer" | "rejected" | "resolved";
+  created_at: string;
+  resolved_at: string | null;
+  resolution_note: string | null;
+}
+
+export interface ExceptionsResponse {
+  valid: boolean;
+  head: string | null;
+  entries: number;
+  open_count: number;
+  total_exceptions: number;
+  exceptions: ExceptionRequestItem[];
+}
+
 export function fmtNum(val: number | null | undefined, digits = 3): string {
   if (val === null || val === undefined || !Number.isFinite(val)) return "—";
   return Number.isInteger(val) ? String(val) : val.toFixed(digits);
