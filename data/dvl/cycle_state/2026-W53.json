@@ -1,0 +1,71 @@
+{
+  "schema_version": "dvl-cycle-state-v1",
+  "iso_week": "2026-W53",
+  "target_week": "2027-W02",
+  "started_at": "2027-01-01T22:00:47.721Z",
+  "updated_at": "2027-01-01T22:00:47.721Z",
+  "last_run_id": "sync-2027-01-01T21-59-36-139Z-1745e3",
+  "ontology_version": "2.0",
+  "sync": {
+    "status": "completed",
+    "recorded_at": "2027-01-01T22:00:47.721Z",
+    "mode": "write_store",
+    "run_id": "sync-2027-01-01T21-59-36-139Z-1745e3",
+    "digest_sha256": "df3c1711f550716798c1d4abc7e2e35cfa2435d34996270cc0bf97b040ddce63",
+    "attempts_added": 17,
+    "feeds_succeeded": 100,
+    "feeds_failed": 1,
+    "error": null
+  },
+  "steps": {
+    "freeze": {
+      "status": "pending",
+      "completed_at": null,
+      "summary": null,
+      "error": null
+    },
+    "resolve": {
+      "status": "pending",
+      "completed_at": null,
+      "summary": null,
+      "error": null
+    },
+    "score": {
+      "status": "pending",
+      "completed_at": null,
+      "summary": null,
+      "error": null
+    },
+    "register": {
+      "status": "pending",
+      "completed_at": null,
+      "summary": null,
+      "error": null
+    },
+    "brief": {
+      "status": "pending",
+      "completed_at": null,
+      "summary": null,
+      "error": null
+    }
+  },
+  "artifacts": {
+    "snapshot_path": null,
+    "snapshot_sha256": null,
+    "completeness": null,
+    "ledger_head": null,
+    "resolved_count": 0,
+    "registered_count": 0,
+    "skipped_count": 0,
+    "already_registered_count": 0,
+    "brief_json_path": null,
+    "brief_md_path": null,
+    "brief_sha256": null
+  },
+  "mandate_id": null,
+  "mandate_version": null,
+  "mandate_sha256": null,
+  "writer_conflict_skips": 0,
+  "interventions_required": 0,
+  "last_error": null
+}

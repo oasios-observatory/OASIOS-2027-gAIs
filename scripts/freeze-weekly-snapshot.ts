@@ -31,13 +31,13 @@ function main() {
   if (args.includes("--store") && (!storePath || storePath.startsWith("--"))) {
     throw new Error("--store requires a SQLite or JSON file path.");
   }
-  const outDir = path.resolve(parseFlag(args, "--out") ?? "reports/weekly");
+  const outDir = path.resolve(parseFlag(args, "--out") ?? "data/dvl/snapshots");
   const digestPath = parseFlag(args, "--digest");
   const frozenAt = parseFlag(args, "--frozen-at") ?? new Date().toISOString();
 
   if (Date.parse(frozenAt) > Date.now()) throw Error("Cannot freeze with a future timestamp");
   fs.mkdirSync(outDir, { recursive: true });
-  const targetPath = path.join(outDir, `weekly-${isoWeek.trim()}.json`);
+  const targetPath = path.join(outDir, `${isoWeek.trim()}.json`);
   if (fs.existsSync(targetPath)) {
     if (!ifAbsent) {
       throw new Error(`Frozen snapshot already exists at ${targetPath}; refusing to overwrite.`);
@@ -100,7 +100,7 @@ function main() {
     throw new Error("Snapshot SHA-256 self-verification failed.");
   }
 
-  const finalPath = path.join(outDir, `weekly-${snapshot.iso_week}.json`);
+  const finalPath = path.join(outDir, `${snapshot.iso_week}.json`);
   if (fs.existsSync(finalPath)) {
     throw new Error(`Frozen snapshot already exists at ${finalPath}; refusing to overwrite.`);
   }

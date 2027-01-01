@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import path from "node:path";
 import type { DetectedDisagreement } from "./contradictionDetector.ts";
 import {
   assessDisagreement,
@@ -13,19 +14,20 @@ import {
   appendExceptionRequest,
   type ExceptionRequestEntry,
 } from "./exceptionRequestStore.ts";
-import { appendDecisionEventSafe } from "./researchDecisionStore.ts";
+import { appendDecisionEvent } from "./researchDecisionStore.ts";
+import {
+  authorizeAction,
+  type LoadedResearchMandate,
+} from "./researchMandate.ts";
 import { emptyResourceSnapshot } from "./resourceAccounting.ts";
 
 export interface RunEpistemicInvestigationOptions {
   disagreement: DetectedDisagreement;
   context: DisagreementAssessmentContext;
-  mandate: {
-    mandate_id: string;
-    mandate_version: number;
-    mandate_sha256: string;
-  };
+  mandate: LoadedResearchMandate;
   investigation_ledger_path: string;
   exception_ledger_path: string;
+  /** Defaults to decisions.jsonl beside the investigation ledger. */
   decision_ledger_path?: string;
   now?: Date;
 }
@@ -36,6 +38,8 @@ export interface RunEpistemicInvestigationResult {
   assessment: EpistemicAssessmentResult;
   escalated: boolean;
 }
+
+export class EpistemicAuthorizationError extends Error {}
 
 function buildInvestigationId(kind: string, subjectKey: string): string {
   const hash = crypto
@@ -56,6 +60,37 @@ export function runEpistemicInvestigation(
 ): RunEpistemicInvestigationResult {
   const now = options.now ?? new Date();
   const nowIso = now.toISOString();
+  const { mandate, mandate_sha256 } = options.mandate;
+  const decisionLedger =
+    options.decision_ledger_path ??
+    path.join(path.dirname(options.investigation_ledger_path), "decisions.jsonl");
+  const recordDecision = (
+    outcome: ReturnType<typeof authorizeAction>["outcome"],
+    category: ReturnType<typeof authorizeAction>["exception_category"],
+    reason: string
+  ) =>
+    appendDecisionEvent(
+      decisionLedger,
+      {
+        mandate_id: mandate.mandate_id,
+        mandate_version: mandate.mandate_version,
+        mandate_sha256,
+        action: "epistemic_investigate",
+        outcome,
+        exception_category: category,
+        reason: reason.slice(0, 600),
+        resource_snapshot: emptyResourceSnapshot(),
+      },
+      { now }
+    );
+
+  // Fail closed: nothing is written except the refusal itself.
+  const auth = authorizeAction(options.mandate, "epistemic_investigate", { now });
+  if (!auth.allowed) {
+    recordDecision(auth.outcome, auth.exception_category, auth.reason);
+    throw new EpistemicAuthorizationError(auth.reason);
+  }
+
   const assessment = assessDisagreement(options.disagreement, options.context);
   const investigationId = buildInvestigationId(
     options.disagreement.disagreement_kind,
@@ -80,9 +115,9 @@ export function runEpistemicInvestigation(
       created_at: nowIso,
       resolved_at: null,
       resolution_note: null,
-      mandate_id: options.mandate.mandate_id,
-      mandate_version: options.mandate.mandate_version,
-      mandate_sha256: options.mandate.mandate_sha256,
+      mandate_id: mandate.mandate_id,
+      mandate_version: mandate.mandate_version,
+      mandate_sha256,
     });
   }
 
@@ -101,27 +136,19 @@ export function runEpistemicInvestigation(
     sufficiency_status: assessment.sufficiency_status,
     disposition_reason: assessment.disposition_reason,
     linked_exception_id: exceptionRequest?.exception_id ?? null,
-    mandate_id: options.mandate.mandate_id,
-    mandate_version: options.mandate.mandate_version,
-    mandate_sha256: options.mandate.mandate_sha256,
+    mandate_id: mandate.mandate_id,
+    mandate_version: mandate.mandate_version,
+    mandate_sha256,
   });
 
-  if (options.decision_ledger_path) {
-    appendDecisionEventSafe(
-      options.decision_ledger_path,
-      {
-        mandate_id: options.mandate.mandate_id,
-        mandate_version: options.mandate.mandate_version,
-        mandate_sha256: options.mandate.mandate_sha256,
-        action: "study_continue",
-        outcome: exceptionRequest ? "escalated" : "auto_approved",
-        exception_category: exceptionRequest ? "unauthorized_action" : null,
-        reason: assessment.disposition_reason.slice(0, 600),
-        resource_snapshot: emptyResourceSnapshot(),
-      },
-      { now }
-    );
-  }
+  // The exception category lives on the exception request; the decision cites it.
+  recordDecision(
+    exceptionRequest ? "escalated" : "auto_approved",
+    null,
+    exceptionRequest
+      ? `${exceptionRequest.exception_id} (${exceptionRequest.category}): ${assessment.disposition_reason}`
+      : assessment.disposition_reason
+  );
 
   return {
     investigation,

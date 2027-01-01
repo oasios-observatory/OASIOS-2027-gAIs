@@ -195,11 +195,11 @@ function executionLedgerPath(dvlDir: string): string {
 }
 
 function snapshotFilePath(dvlDir: string, isoWeek: string): string {
-  return path.join(dvlDir, "snapshots", `weekly-${isoWeek}.json`);
+  return path.join(dvlDir, "snapshots", `${isoWeek}.json`);
 }
 
 function forecastLedgerPath(dvlDir: string): string {
-  return path.join(dvlDir, "forecast_registry.jsonl");
+  return path.join(dvlDir, "dvl_forecast_registry.jsonl");
 }
 
 function decisionLedgerPath(dvlDir: string): string {
@@ -383,10 +383,10 @@ function loadAllVerifiedSnapshots(snapshotsDir: string): WeeklySnapshotV1[] {
   if (!fs.existsSync(snapshotsDir)) return [];
   const files = fs
     .readdirSync(snapshotsDir)
-    .filter((f) => /^weekly-\d{4}-W\d{2}\.json$/.test(f))
+    .filter((f) => /^\d{4}-W\d{2}\.json$/.test(f))
     .sort();
   return files.map((file) => {
-    const week = file.slice("weekly-".length, -".json".length);
+    const week = file.slice(0, -".json".length);
     return verifyExistingSnapshot(path.join(snapshotsDir, file), week);
   });
 }
@@ -544,7 +544,7 @@ export interface RunWeeklyCycleOptions {
   storePath?: string;
   categories?: string[];
   models?: DvlModelId[];
-  /** Override ledger path for isolated fixtures; defaults to <dvlDir>/forecast_registry.jsonl. */
+  /** Override ledger path for isolated fixtures; defaults to <dvlDir>/dvl_forecast_registry.jsonl. */
   ledgerPath?: string;
   /** Override execution ledger path for isolated fixtures; defaults to <dvlDir>/execution_events.jsonl. */
   executionLedger?: string;

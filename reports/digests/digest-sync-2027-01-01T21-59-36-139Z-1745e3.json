@@ -1,0 +1,999 @@
+{
+  "schema_version": "oasios-scheduled-digest-v1",
+  "run_id": "sync-2027-01-01T21-59-36-139Z-1745e3",
+  "started_at": "2027-01-01T21:59:36.139Z",
+  "completed_at": "2027-01-01T22:00:46.307Z",
+  "stale_threshold_hours": 48,
+  "totals": {
+    "feeds_attempted": 101,
+    "feeds_succeeded": 100,
+    "feeds_failed": 1,
+    "stale_feed_count": 1,
+    "fetched_unique_signals": 587,
+    "duplicates_dropped_vs_existing": 568,
+    "new_signals_ingested": 19,
+    "eligible_for_parameters": 2,
+    "routed_to_review_queue": 17
+  },
+  "by_classification": {
+    "general_weak_signal": 16,
+    "alignment_and_safety": 1,
+    "ai_capability": 1,
+    "geopolitics_and_security": 1
+  },
+  "failed_sources": [
+    {
+      "feed_id": "custom_73d6f2b4",
+      "feed_name": "CNN en Español – Inteligencia Artificial",
+      "error": "HTTP 403 from feed endpoint",
+      "recorded_at": "2027-01-01T21:59:58.540Z"
+    }
+  ],
+  "stale_feeds": [
+    {
+      "feed_id": "custom_73d6f2b4",
+      "feed_name": "CNN en Español – Inteligencia Artificial",
+      "last_synced_at": "2026-12-25T16:30:25.747Z",
+      "hours_since_sync": 173.5,
+      "reason": "exceeded_stale_threshold"
+    }
+  ],
+  "review_queue_summary": {
+    "queued_count": 17,
+    "by_reason": {
+      "low_confidence": 17,
+      "conflicting_direction": 0,
+      "unverified_source": 0,
+      "unverified_direction": 0,
+      "quarantined_or_rejected": 14
+    }
+  },
+  "new_signal_ids": [
+    "215d150a-133d-4174-aa86-fa138f046324",
+    "471ee056-98d1-4468-b648-a8662a896cc0",
+    "2d8908d1-7bd2-4c87-8771-5b6ef7e8c161",
+    "d04782c9-49b4-41fc-b57c-ab1fa3ac4b10",
+    "1b8c3320-566e-4095-8d4e-a0a36c03d821",
+    "e8fac7d8-66d7-4132-b22c-cfdc3bdfc71a",
+    "16c7a9d1-97c5-4d54-9074-638f73300a81",
+    "494a7825-7600-4967-ad74-07e717fd55f9",
+    "85c10416-8519-4c22-ae34-c04d4d915791",
+    "01da3b7e-a0ef-4333-a13e-dfe383d537b7",
+    "430b77e7-af4e-4526-94e7-cf0831df97a8",
+    "8ff126a0-acca-4f3e-89d8-bdf69cc74a40",
+    "a78b6d6c-7f1f-4e83-99c2-fb6c183f6d9e",
+    "5f863dce-1d40-4c83-a9b2-3abbb60c30fa",
+    "1badbd0c-bee5-402e-9867-e0af81e5161f",
+    "cb3d3b6f-087c-42b8-ad6f-ad6504fd9eec",
+    "344e5b49-922f-4954-a96b-680bc03d01ed",
+    "b4f71c62-6c2f-4d6a-a68a-0ecc0fa902aa",
+    "4e9fd4e6-e596-40ce-9761-6c88de684651"
+  ],
+  "panel_version": "dvl-panel-v1",
+  "research_input": {
+    "mode": "sqlite",
+    "store_id": "a63278d79c68289b212bdbd066e84da539091d23d3e7ca2cd35ff95c99a4fa42",
+    "schema_version": "1",
+    "revision": "0dab9cea74d8176195b9292e7b706ed31ada9e1a165a15de300ab8d5e17b9ecf",
+    "attempts_sha256": "223a5e3e06856c8ab8677bca1457f1cf469046899bbe8eb5794e9757fa2ab3d3",
+    "signals_sha256": "9461ecc83d366d57db0a6d473e6587e0362bcd22d2c03eea838f3ba7d098c969",
+    "feeds_sha256": "062ec773a8e760b1aad0c2947581d4dde050bc608abed73e47e92a61028ab5ac",
+    "governance_sha256": "544867c3edc1cb05e160fe955c467e60efc75908f264e3423baabbd2a5d6bb4b",
+    "saved_at": "2027-01-01T21:10:19.121Z",
+    "selection_version": "committed-v1",
+    "weekly_rules_version": "dvl-week-rules-v3"
+  },
+  "panel_sha256": "3d634e690ab8fb65c2ccbbf82036f32a4c4ca7e169fd0bfc51cb45e5c0e2c75c",
+  "source_statuses": [
+    {
+      "feed_id": "alignment_forum",
+      "feed_name": "AI Alignment Forum RSS",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:36.140Z",
+      "recorded_at": "2027-01-01T21:59:37.604Z"
+    },
+    {
+      "feed_id": "ars_technica",
+      "feed_name": "Ars Technica Tech Lab",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:36.141Z",
+      "recorded_at": "2027-01-01T21:59:36.675Z"
+    },
+    {
+      "feed_id": "arxiv_cs_ai",
+      "feed_name": "arXiv AI & Society Preprints",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:36.141Z",
+      "recorded_at": "2027-01-01T21:59:37.055Z"
+    },
+    {
+      "feed_id": "aws_ml_blog",
+      "feed_name": "AWS Machine Learning Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:36.675Z",
+      "recorded_at": "2027-01-01T21:59:38.590Z"
+    },
+    {
+      "feed_id": "bair_blog",
+      "feed_name": "Berkeley AI Research (BAIR)",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:37.055Z",
+      "recorded_at": "2027-01-01T21:59:40.132Z"
+    },
+    {
+      "feed_id": "custom_0135e78e",
+      "feed_name": "heise online – Künstliche Intelligenz",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:37.604Z",
+      "recorded_at": "2027-01-01T21:59:38.607Z"
+    },
+    {
+      "feed_id": "custom_03cc0d6d",
+      "feed_name": "Ben Recht (arg min)",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:38.590Z",
+      "recorded_at": "2027-01-01T21:59:40.169Z"
+    },
+    {
+      "feed_id": "custom_09b50214",
+      "feed_name": "Turso Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:38.607Z",
+      "recorded_at": "2027-01-01T21:59:39.424Z"
+    },
+    {
+      "feed_id": "custom_0a7cca9c",
+      "feed_name": "少数派 (SSPAI)",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:39.424Z",
+      "recorded_at": "2027-01-01T21:59:41.802Z"
+    },
+    {
+      "feed_id": "custom_0bf62645",
+      "feed_name": "The Millennium Project",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:40.132Z",
+      "recorded_at": "2027-01-01T21:59:42.815Z"
+    },
+    {
+      "feed_id": "custom_13b14e57",
+      "feed_name": "Jay Alammar",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:40.169Z",
+      "recorded_at": "2027-01-01T21:59:40.842Z"
+    },
+    {
+      "feed_id": "custom_14cbc01e",
+      "feed_name": "TendenciasIA",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:40.842Z",
+      "recorded_at": "2027-01-01T21:59:41.219Z"
+    },
+    {
+      "feed_id": "custom_17e23e15",
+      "feed_name": "Actu IA",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:41.219Z",
+      "recorded_at": "2027-01-01T21:59:42.252Z"
+    },
+    {
+      "feed_id": "custom_1c02f628",
+      "feed_name": "Vicki Boykis",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:41.802Z",
+      "recorded_at": "2027-01-01T21:59:42.462Z"
+    },
+    {
+      "feed_id": "custom_23e517c8",
+      "feed_name": "Olhar Digital",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:42.252Z",
+      "recorded_at": "2027-01-01T21:59:43.471Z"
+    },
+    {
+      "feed_id": "custom_2958e414",
+      "feed_name": "ML Safety Newsletter",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:42.462Z",
+      "recorded_at": "2027-01-01T21:59:43.523Z"
+    },
+    {
+      "feed_id": "custom_2f5b8294",
+      "feed_name": "The Robot Report",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:42.815Z",
+      "recorded_at": "2027-01-01T21:59:44.352Z"
+    },
+    {
+      "feed_id": "custom_3071ae21",
+      "feed_name": "vLLM Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:43.471Z",
+      "recorded_at": "2027-01-01T21:59:44.559Z"
+    },
+    {
+      "feed_id": "custom_32f9c293",
+      "feed_name": "Future of Life Institute",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:43.523Z",
+      "recorded_at": "2027-01-01T21:59:45.295Z"
+    },
+    {
+      "feed_id": "custom_408f694b",
+      "feed_name": "METR",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:44.352Z",
+      "recorded_at": "2027-01-01T21:59:49.334Z"
+    },
+    {
+      "feed_id": "custom_42ed09ca",
+      "feed_name": "Meta AI Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:44.559Z",
+      "recorded_at": "2027-01-01T21:59:45.082Z"
+    },
+    {
+      "feed_id": "custom_444563d8",
+      "feed_name": "IT之家 (ITHome)",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:45.082Z",
+      "recorded_at": "2027-01-01T21:59:51.132Z"
+    },
+    {
+      "feed_id": "custom_45efd0a3",
+      "feed_name": "AI Futures Project",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:45.295Z",
+      "recorded_at": "2027-01-01T21:59:48.731Z"
+    },
+    {
+      "feed_id": "custom_5016e8c6",
+      "feed_name": "Pinecone Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:48.731Z",
+      "recorded_at": "2027-01-01T21:59:50.381Z"
+    },
+    {
+      "feed_id": "custom_544d7389",
+      "feed_name": "Golem.de – Künstliche Intelligenz",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:49.334Z",
+      "recorded_at": "2027-01-01T21:59:49.808Z"
+    },
+    {
+      "feed_id": "custom_56768662",
+      "feed_name": "AI Informe",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:49.808Z",
+      "recorded_at": "2027-01-01T21:59:50.734Z"
+    },
+    {
+      "feed_id": "custom_56d2d26c",
+      "feed_name": "Neel Nanda",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:50.381Z",
+      "recorded_at": "2027-01-01T21:59:51.418Z"
+    },
+    {
+      "feed_id": "custom_57281b04",
+      "feed_name": "爱范儿 (Ifanr)",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:50.734Z",
+      "recorded_at": "2027-01-01T21:59:53.339Z"
+    },
+    {
+      "feed_id": "custom_575ff744",
+      "feed_name": "The Verge AI",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:51.132Z",
+      "recorded_at": "2027-01-01T21:59:51.959Z"
+    },
+    {
+      "feed_id": "custom_57ae06e6",
+      "feed_name": "AI Now Institute",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:51.418Z",
+      "recorded_at": "2027-01-01T21:59:53.300Z"
+    },
+    {
+      "feed_id": "custom_5811cf70",
+      "feed_name": "量子位 (QbitAI)",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:51.959Z",
+      "recorded_at": "2027-01-01T21:59:55.712Z"
+    },
+    {
+      "feed_id": "custom_58f5d517",
+      "feed_name": "AI News (ainews.it)",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:53.300Z",
+      "recorded_at": "2027-01-01T21:59:54.486Z"
+    },
+    {
+      "feed_id": "custom_591502cc",
+      "feed_name": "Redwood Research",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:53.339Z",
+      "recorded_at": "2027-01-01T21:59:54.671Z"
+    },
+    {
+      "feed_id": "custom_5a5dfa84",
+      "feed_name": "LangChain Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:54.486Z",
+      "recorded_at": "2027-01-01T21:59:55.842Z"
+    },
+    {
+      "feed_id": "custom_5c4fed7c",
+      "feed_name": "The Geek Labs newsletter",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:54.671Z",
+      "recorded_at": "2027-01-01T21:59:55.181Z"
+    },
+    {
+      "feed_id": "custom_5ce72125",
+      "feed_name": "t3n.de – Künstliche Intelligenz",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:55.181Z",
+      "recorded_at": "2027-01-01T21:59:55.548Z"
+    },
+    {
+      "feed_id": "custom_609ffafb",
+      "feed_name": "Sebastian Raschka",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:55.548Z",
+      "recorded_at": "2027-01-01T21:59:57.309Z"
+    },
+    {
+      "feed_id": "custom_62595edb",
+      "feed_name": "Blog Posts – softScheck",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:55.712Z",
+      "recorded_at": "2027-01-01T21:59:56.329Z"
+    },
+    {
+      "feed_id": "custom_62b743ea",
+      "feed_name": "Hamel Husain",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:55.842Z",
+      "recorded_at": "2027-01-01T21:59:56.503Z"
+    },
+    {
+      "feed_id": "custom_63499ded",
+      "feed_name": "Fly.io Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:56.329Z",
+      "recorded_at": "2027-01-01T21:59:58.070Z"
+    },
+    {
+      "feed_id": "custom_66805ab0",
+      "feed_name": "Mistral AI News",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:56.503Z",
+      "recorded_at": "2027-01-01T21:59:57.034Z"
+    },
+    {
+      "feed_id": "custom_6e7c9320",
+      "feed_name": "ClickHouse Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:57.034Z",
+      "recorded_at": "2027-01-01T21:59:58.174Z"
+    },
+    {
+      "feed_id": "custom_72689827",
+      "feed_name": "IEEE Spectrum",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:57.309Z",
+      "recorded_at": "2027-01-01T21:59:58.555Z"
+    },
+    {
+      "feed_id": "custom_728ab4f5",
+      "feed_name": "Hacker News (official)",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:58.070Z",
+      "recorded_at": "2027-01-01T21:59:59.841Z"
+    },
+    {
+      "feed_id": "custom_73d6f2b4",
+      "feed_name": "CNN en Español – Inteligencia Artificial",
+      "status": "error",
+      "fetched": 0,
+      "error": "HTTP 403 from feed endpoint",
+      "started_at": "2027-01-01T21:59:58.174Z",
+      "recorded_at": "2027-01-01T21:59:58.540Z"
+    },
+    {
+      "feed_id": "custom_79e636f9",
+      "feed_name": "Le Monde Informatique – IA",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:58.540Z",
+      "recorded_at": "2027-01-01T21:59:59.838Z"
+    },
+    {
+      "feed_id": "custom_7a762958",
+      "feed_name": "Tecnoblog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:58.555Z",
+      "recorded_at": "2027-01-01T21:59:59.541Z"
+    },
+    {
+      "feed_id": "custom_7b2f1865",
+      "feed_name": "MarkTechPost",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:59.541Z",
+      "recorded_at": "2027-01-01T22:00:00.801Z"
+    },
+    {
+      "feed_id": "custom_7e0141d3",
+      "feed_name": "Numerama – Intelligence artificielle",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:59.838Z",
+      "recorded_at": "2027-01-01T22:00:00.303Z"
+    },
+    {
+      "feed_id": "custom_7f2a0ff7",
+      "feed_name": "RAND Corporation",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T21:59:59.841Z",
+      "recorded_at": "2027-01-01T22:00:00.374Z"
+    },
+    {
+      "feed_id": "custom_8307510f",
+      "feed_name": "Eugene Yan",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:00.303Z",
+      "recorded_at": "2027-01-01T22:00:00.832Z"
+    },
+    {
+      "feed_id": "custom_844ede58",
+      "feed_name": "The Gradient",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:00.374Z",
+      "recorded_at": "2027-01-01T22:00:05.771Z"
+    },
+    {
+      "feed_id": "custom_8673db84",
+      "feed_name": "Electronic Frontier Foundation (EFF)",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:00.801Z",
+      "recorded_at": "2027-01-01T22:00:01.581Z"
+    },
+    {
+      "feed_id": "custom_8c0a41c1",
+      "feed_name": "Antirez",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:00.832Z",
+      "recorded_at": "2027-01-01T22:00:02.130Z"
+    },
+    {
+      "feed_id": "custom_8d07441e",
+      "feed_name": "AI Safety Radar",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:01.581Z",
+      "recorded_at": "2027-01-01T22:00:02.542Z"
+    },
+    {
+      "feed_id": "custom_8e820e56",
+      "feed_name": "Dark Reading",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:02.130Z",
+      "recorded_at": "2027-01-01T22:00:06.151Z"
+    },
+    {
+      "feed_id": "custom_92905fcb",
+      "feed_name": "ScienceDaily AI",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:02.542Z",
+      "recorded_at": "2027-01-01T22:00:04.194Z"
+    },
+    {
+      "feed_id": "custom_990a5713",
+      "feed_name": "Business Websites With AI",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:04.194Z",
+      "recorded_at": "2027-01-01T22:00:06.354Z"
+    },
+    {
+      "feed_id": "custom_99539e1f",
+      "feed_name": "Osservatorio AI (community aggregator)",
+      "status": "ok",
+      "fetched": 0,
+      "error": null,
+      "started_at": "2027-01-01T22:00:05.771Z",
+      "recorded_at": "2027-01-01T22:00:06.293Z"
+    },
+    {
+      "feed_id": "custom_998905aa",
+      "feed_name": "Richard Hanania's blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:06.151Z",
+      "recorded_at": "2027-01-01T22:00:06.749Z"
+    },
+    {
+      "feed_id": "custom_9ef558e6",
+      "feed_name": "UK AI Security Institute",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:06.293Z",
+      "recorded_at": "2027-01-01T22:00:06.752Z"
+    },
+    {
+      "feed_id": "custom_9fa06365",
+      "feed_name": "LessWrong",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:06.354Z",
+      "recorded_at": "2027-01-01T22:00:07.160Z"
+    },
+    {
+      "feed_id": "custom_a4a8a499",
+      "feed_name": "Andrej Karpathy",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:06.749Z",
+      "recorded_at": "2027-01-01T22:00:07.696Z"
+    },
+    {
+      "feed_id": "custom_a9b3b174",
+      "feed_name": "NIST (AI / IT news)",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:06.752Z",
+      "recorded_at": "2027-01-01T22:00:07.616Z"
+    },
+    {
+      "feed_id": "custom_aea0b604",
+      "feed_name": "Stack Overflow Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:07.160Z",
+      "recorded_at": "2027-01-01T22:00:07.676Z"
+    },
+    {
+      "feed_id": "custom_afb1bc32",
+      "feed_name": "European Commission – Digital Strategy",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:07.616Z",
+      "recorded_at": "2027-01-01T22:00:09.237Z"
+    },
+    {
+      "feed_id": "custom_b6346516",
+      "feed_name": "AI Snake Oil",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:07.676Z",
+      "recorded_at": "2027-01-01T22:00:09.241Z"
+    },
+    {
+      "feed_id": "custom_b934cec2",
+      "feed_name": "ChinAI Newsletter",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:07.696Z",
+      "recorded_at": "2027-01-01T22:00:08.337Z"
+    },
+    {
+      "feed_id": "custom_b953fada",
+      "feed_name": "机器之心 (JiQiZhiXin)",
+      "status": "ok",
+      "fetched": 0,
+      "error": null,
+      "started_at": "2027-01-01T22:00:08.337Z",
+      "recorded_at": "2027-01-01T22:00:11.164Z"
+    },
+    {
+      "feed_id": "custom_bc145b7f",
+      "feed_name": "CNIL",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:09.237Z",
+      "recorded_at": "2027-01-01T22:00:10.134Z"
+    },
+    {
+      "feed_id": "custom_beca675b",
+      "feed_name": "It's FOSS",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:09.241Z",
+      "recorded_at": "2027-01-01T22:00:10.620Z"
+    },
+    {
+      "feed_id": "custom_bfda2b64",
+      "feed_name": "Qwen Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:10.134Z",
+      "recorded_at": "2027-01-01T22:00:10.490Z"
+    },
+    {
+      "feed_id": "custom_c5077b86",
+      "feed_name": "SemiAnalysis",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:10.490Z",
+      "recorded_at": "2027-01-01T22:00:11.475Z"
+    },
+    {
+      "feed_id": "custom_c5af8e7b",
+      "feed_name": "极客公园 (GeekPark)",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:10.620Z",
+      "recorded_at": "2027-01-01T22:00:46.306Z"
+    },
+    {
+      "feed_id": "custom_c6cda215",
+      "feed_name": "BleepingComputer",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:11.164Z",
+      "recorded_at": "2027-01-01T22:00:11.732Z"
+    },
+    {
+      "feed_id": "custom_c6ec2c33",
+      "feed_name": "Together AI Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:11.475Z",
+      "recorded_at": "2027-01-01T22:00:11.849Z"
+    },
+    {
+      "feed_id": "custom_cebedd62",
+      "feed_name": "CSET (Georgetown)",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:11.732Z",
+      "recorded_at": "2027-01-01T22:00:12.183Z"
+    },
+    {
+      "feed_id": "custom_d06e0d60",
+      "feed_name": "Ollama Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:11.849Z",
+      "recorded_at": "2027-01-01T22:00:12.569Z"
+    },
+    {
+      "feed_id": "custom_db8b7975",
+      "feed_name": "Modal Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:12.183Z",
+      "recorded_at": "2027-01-01T22:00:14.089Z"
+    },
+    {
+      "feed_id": "custom_de40248e",
+      "feed_name": "Lilian Weng (Lil’Log)",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:12.569Z",
+      "recorded_at": "2027-01-01T22:00:13.013Z"
+    },
+    {
+      "feed_id": "custom_df1e1c5b",
+      "feed_name": "Apple Machine Learning Research",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:13.013Z",
+      "recorded_at": "2027-01-01T22:00:13.727Z"
+    },
+    {
+      "feed_id": "custom_e1488754",
+      "feed_name": "Singularity Hub",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:13.727Z",
+      "recorded_at": "2027-01-01T22:00:14.209Z"
+    },
+    {
+      "feed_id": "custom_e23b425e",
+      "feed_name": "Ars Technica AI",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:14.089Z",
+      "recorded_at": "2027-01-01T22:00:15.435Z"
+    },
+    {
+      "feed_id": "custom_e63b7b07",
+      "feed_name": "Replicate Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:14.209Z",
+      "recorded_at": "2027-01-01T22:00:15.395Z"
+    },
+    {
+      "feed_id": "custom_e957f507",
+      "feed_name": "Veille IA",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:15.395Z",
+      "recorded_at": "2027-01-01T22:00:16.214Z"
+    },
+    {
+      "feed_id": "custom_f1d4c7b9",
+      "feed_name": "AI Automation",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:15.435Z",
+      "recorded_at": "2027-01-01T22:00:16.834Z"
+    },
+    {
+      "feed_id": "custom_f2859c23",
+      "feed_name": "Planned Obsolescence",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:16.214Z",
+      "recorded_at": "2027-01-01T22:00:17.180Z"
+    },
+    {
+      "feed_id": "custom_f5c0f1ad",
+      "feed_name": "Simon Willison's Weblog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:16.834Z",
+      "recorded_at": "2027-01-01T22:00:17.358Z"
+    },
+    {
+      "feed_id": "custom_fdfdfd73",
+      "feed_name": "Interconnects",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:17.180Z",
+      "recorded_at": "2027-01-01T22:00:18.167Z"
+    },
+    {
+      "feed_id": "deepmind_blog",
+      "feed_name": "Google DeepMind Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:17.358Z",
+      "recorded_at": "2027-01-01T22:00:17.984Z"
+    },
+    {
+      "feed_id": "github_frontier",
+      "feed_name": "GitHub Frontier AI & Safety Repos",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:17.984Z",
+      "recorded_at": "2027-01-01T22:00:18.847Z"
+    },
+    {
+      "feed_id": "google_research",
+      "feed_name": "Google Research Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:18.167Z",
+      "recorded_at": "2027-01-01T22:00:19.348Z"
+    },
+    {
+      "feed_id": "hn_ai_signals",
+      "feed_name": "Hacker News AI & Safety",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:18.847Z",
+      "recorded_at": "2027-01-01T22:00:25.645Z"
+    },
+    {
+      "feed_id": "huggingface_blog",
+      "feed_name": "Hugging Face Community Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:19.348Z",
+      "recorded_at": "2027-01-01T22:00:21.040Z"
+    },
+    {
+      "feed_id": "huggingface_papers",
+      "feed_name": "Hugging Face Daily Papers",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:21.040Z",
+      "recorded_at": "2027-01-01T22:00:22.093Z"
+    },
+    {
+      "feed_id": "import_ai",
+      "feed_name": "Import AI Newsletter",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:22.093Z",
+      "recorded_at": "2027-01-01T22:00:22.766Z"
+    },
+    {
+      "feed_id": "meta_engineering",
+      "feed_name": "Meta Engineering & AI",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:22.766Z",
+      "recorded_at": "2027-01-01T22:00:23.346Z"
+    },
+    {
+      "feed_id": "microsoft_research",
+      "feed_name": "Microsoft Research Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:23.346Z",
+      "recorded_at": "2027-01-01T22:00:24.396Z"
+    },
+    {
+      "feed_id": "mit_tech_review",
+      "feed_name": "MIT Technology Review AI",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:24.396Z",
+      "recorded_at": "2027-01-01T22:00:25.263Z"
+    },
+    {
+      "feed_id": "nvidia_blog",
+      "feed_name": "NVIDIA Technical & AI Blog",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:25.263Z",
+      "recorded_at": "2027-01-01T22:00:26.196Z"
+    },
+    {
+      "feed_id": "openai_news",
+      "feed_name": "OpenAI News & Research",
+      "status": "ok",
+      "fetched": 6,
+      "error": null,
+      "started_at": "2027-01-01T22:00:25.645Z",
+      "recorded_at": "2027-01-01T22:00:26.783Z"
+    }
+  ],
+  "digest_sha256": "df3c1711f550716798c1d4abc7e2e35cfa2435d34996270cc0bf97b040ddce63"
+}

@@ -40,7 +40,7 @@ export function buildWeeklyCoverageReport(
 }
 
 function main() {
-  const dirArg = process.argv[2] ?? "reports/weekly";
+  const dirArg = process.argv[2] ?? "data/dvl/snapshots";
   const resolved = path.resolve(dirArg);
   if (!fs.existsSync(resolved)) {
     console.log(JSON.stringify({ directory: resolved, weeks: [] }, null, 2));
@@ -48,7 +48,7 @@ function main() {
   }
   const files = fs
     .readdirSync(resolved)
-    .filter((f) => /^weekly-\d{4}-W\d{2}\.json$/.test(f))
+    .filter((f) => /^(?:weekly-)?\d{4}-W\d{2}\.json$/.test(f))
     .sort();
   const snapshots = files.map(
     (f) => JSON.parse(fs.readFileSync(path.join(resolved, f), "utf8")) as WeeklySnapshotV1

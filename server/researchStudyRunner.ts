@@ -301,6 +301,13 @@ export function advanceStudyCycle(options: AdvanceStudyOptions): AdvanceStudyRes
         ? "closed_inconclusive"
         : "halted";
 
+    const haltAuth = authorizeAction(toLoadedMandate(options.mandate, options.mandate_sha256, now), "study_close", {
+      now,
+    });
+    if (!haltAuth.allowed) {
+      return refuseStudyClose(options, latestStudy, haltAuth, closeStatus, baseSnapshot, now);
+    }
+
     const decision = appendDecisionEvent(
       options.decision_ledger_path,
       {
@@ -383,6 +390,9 @@ export function advanceStudyCycle(options: AdvanceStudyOptions): AdvanceStudyRes
       studyFamily: latestStudy.family,
       resourceSnapshot: stepSnapshot,
     });
+    if (!closeAuth.allowed) {
+      return refuseStudyClose(options, latestStudy, closeAuth, closeStatus, stepSnapshot, now);
+    }
 
     const decision = appendDecisionEvent(
       options.decision_ledger_path,
@@ -391,8 +401,8 @@ export function advanceStudyCycle(options: AdvanceStudyOptions): AdvanceStudyRes
         mandate_version: options.mandate.mandate_version,
         mandate_sha256: options.mandate_sha256,
         action: "study_close",
-        outcome: closeAuth.allowed ? "auto_approved" : closeAuth.outcome,
-        exception_category: closeAuth.exception_category,
+        outcome: "auto_approved",
+        exception_category: null,
         reason: closeReason,
         resource_snapshot: stepSnapshot,
       },
@@ -485,6 +495,35 @@ export function advanceStudyCycle(options: AdvanceStudyOptions): AdvanceStudyRes
     closed: false,
     outcome_status: "continuing",
   };
+}
+
+/**
+ * The mandate refused study_close: record the refusal and change nothing else.
+ * The study and its opportunity stay open until the mandate allows the closure.
+ */
+function refuseStudyClose(
+  options: AdvanceStudyOptions,
+  study: ResearchStudyEntry,
+  auth: ReturnType<typeof authorizeAction>,
+  proposedStatus: StudyStatus,
+  snapshot: ResourceSnapshot,
+  now: Date
+): AdvanceStudyResult {
+  const decision = appendDecisionEvent(
+    options.decision_ledger_path,
+    {
+      mandate_id: options.mandate.mandate_id,
+      mandate_version: options.mandate.mandate_version,
+      mandate_sha256: options.mandate_sha256,
+      action: "study_close",
+      outcome: auth.outcome,
+      exception_category: auth.exception_category,
+      reason: `Study ${study.study_id} left open (proposed ${proposedStatus}). ${auth.reason}`.slice(0, 600),
+      resource_snapshot: snapshot,
+    },
+    { now }
+  );
+  return { study, decision, opportunity: null, closed: false, outcome_status: study.status };
 }
 
 function closeLinkedOpportunity(

@@ -111,6 +111,9 @@ export function assertSnapshotBinding(
       snapshot.cutoff_at !== bounds.cutoff_at) {
     throw Error(`Snapshot does not match the ISO week and UTC boundaries for ${bounds.iso_week}`);
   }
+  if (!(Date.parse(snapshot.frozen_at) >= Date.parse(bounds.cutoff_at))) {
+    throw Error(`Snapshot for ${bounds.iso_week} was frozen before its cutoff (${bounds.cutoff_at})`);
+  }
   if (snapshot.snapshot_sha256 !== recomputeWeeklySnapshotSha256(snapshot)) {
     throw Error(`Snapshot hash mismatch for ${bounds.iso_week}`);
   }

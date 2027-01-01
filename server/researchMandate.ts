@@ -38,6 +38,7 @@ export const ALL_ACTION_KINDS = [
   "study_initiate",
   "study_continue",
   "study_close",
+  "epistemic_investigate",
 ] as const;
 
 export type ActionKind = (typeof ALL_ACTION_KINDS)[number];

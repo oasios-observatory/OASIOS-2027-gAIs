@@ -18,15 +18,29 @@ import {
   verifyExceptionLedger,
 } from "../exceptionRequestStore.ts";
 import { readDecisionEvents } from "../researchDecisionStore.ts";
+import {
+  DEFAULT_RESEARCH_MANDATE_PATH,
+  type LoadedResearchMandate,
+  type ResearchMandateV1,
+} from "../researchMandate.ts";
 
 const DIGEST_A = "a".repeat(64);
 const DIGEST_B = "b".repeat(64);
 
+const baseMandate = JSON.parse(
+  fs.readFileSync(DEFAULT_RESEARCH_MANDATE_PATH, "utf8")
+) as ResearchMandateV1;
 const MANDATE_REF = {
-  mandate_id: "oasios-test-phase4",
-  mandate_version: 1,
+  mandate: {
+    ...baseMandate,
+    mandate_id: "oasios-test-phase4",
+    authority: {
+      ...baseMandate.authority,
+      routine_actions: [...baseMandate.authority.routine_actions, "epistemic_investigate" as const],
+    },
+  },
   mandate_sha256: DIGEST_A,
-};
+} as unknown as LoadedResearchMandate;
 
 function makeTempDir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));

@@ -174,7 +174,7 @@ describe("Stage 2: Unattended D0->D1 cycle orchestrator", () => {
       assert.ok(w3.state.artifacts.registered_count > 0);
 
       // Independent scoreWeeklyForecasts matches cycle briefing byte-for-byte
-      const ledgerPath = path.join(tmpDir, "forecast_registry.jsonl");
+      const ledgerPath = path.join(tmpDir, "dvl_forecast_registry.jsonl");
       const independentScore = scoreWeeklyForecasts({ ledgerPath });
       const brief = JSON.parse(fs.readFileSync(w3.state.artifacts.brief_json_path!, "utf8"));
       assert.equal(brief.ontology_version, "2.0");
@@ -222,7 +222,7 @@ describe("Stage 2: Unattended D0->D1 cycle orchestrator", () => {
         now: () => new Date(nowIso),
         freezeSnapshotFn: (week, at) => makeWeekSnapshot(week, at, { count: 3 }),
       });
-      const ledgerPath = path.join(tmpDir, "forecast_registry.jsonl");
+      const ledgerPath = path.join(tmpDir, "dvl_forecast_registry.jsonl");
       const countAfterFirst = readMixedForecastRegistry(ledgerPath).entries;
 
       // Clear step checkpoints to simulate a fresh duplicate scheduler invocation
@@ -341,7 +341,7 @@ describe("Stage 2: Unattended D0->D1 cycle orchestrator", () => {
         now: () => new Date("2026-12-29T00:15:00.000Z"),
         freezeSnapshotFn: (week, at) => makeWeekSnapshot(week, at, { count: 1, incomplete: true }),
       });
-      const mixed = readMixedForecastRegistry(path.join(tmpDir, "forecast_registry.jsonl"));
+      const mixed = readMixedForecastRegistry(path.join(tmpDir, "dvl_forecast_registry.jsonl"));
       const targetDate = getIsoUtcWeekBounds("2026-W52").week_end.slice(0, 10);
       const w52Forecasts = mixed.forecasts.filter((f) => f.identity.target_date === targetDate);
       assert.ok(w52Forecasts.length > 0);
@@ -353,7 +353,7 @@ describe("Stage 2: Unattended D0->D1 cycle orchestrator", () => {
       assert.ok(brief.blocked_or_missing.length > 0);
 
       // Tampering with frozen W50 snapshot causes fail-closed hash error on re-run
-      const w50SnapPath = path.join(tmpDir, "snapshots", "weekly-2026-W50.json");
+      const w50SnapPath = path.join(tmpDir, "snapshots", "2026-W50.json");
       const raw = JSON.parse(fs.readFileSync(w50SnapPath, "utf8")) as WeeklySnapshotV1;
       fs.writeFileSync(w50SnapPath, JSON.stringify({ ...raw, eligible_event_count: 999 }));
       fs.rmSync(path.join(tmpDir, "cycle_state", "2026-W50.json"), { force: true });

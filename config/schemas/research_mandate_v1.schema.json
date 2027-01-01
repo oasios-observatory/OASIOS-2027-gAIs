@@ -338,7 +338,8 @@
         "agenda_prioritize",
         "study_initiate",
         "study_continue",
-        "study_close"
+        "study_close",
+        "epistemic_investigate"
       ]
     },
     "ExceptionCategory": {
