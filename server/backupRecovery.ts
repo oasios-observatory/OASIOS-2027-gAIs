@@ -15,6 +15,8 @@ import { recomputeTrendReportSha256, type DvlTrendReportV1 } from "./dvlTrends.t
 import { verifyDirectionBenchmarkArtifact } from "./directionBenchmarkArtifact.ts";
 import { verifyExecutionLedger } from "./executionMetrics.ts";
 import { verifyDecisionLedger } from "./researchDecisionStore.ts";
+import { verifyOpportunityLedger } from "./researchOpportunityStore.ts";
+import { verifyStudyLedger } from "./researchStudyStore.ts";
 import {
   computeMandateSha256,
   validateResearchMandateStructure,
@@ -97,6 +99,8 @@ export interface DvlArtifactsSummary {
   hypotheses: DvlLedgerVerification;
   execution_events: DvlLedgerVerification;
   decisions: DvlLedgerVerification;
+  opportunities?: DvlLedgerVerification;
+  studies?: DvlLedgerVerification;
   research_mandate: DvlMandateSnapshotVerification;
   trend_report: DvlTrendVerification;
   trend_scenarios: DvlTrendScenariosVerification;
@@ -434,6 +438,8 @@ function emptyDvlSummary(): DvlArtifactsSummary {
     hypotheses: { present: false, head: null, entries: 0, records: 0 },
     execution_events: { present: false, head: null, entries: 0, records: 0 },
     decisions: { present: false, head: null, entries: 0, records: 0 },
+    opportunities: { present: false, head: null, entries: 0, records: 0 },
+    studies: { present: false, head: null, entries: 0, records: 0 },
     research_mandate: {
       present: false,
       mandate_id: null,
@@ -525,6 +531,28 @@ function verifyDvlArtifacts(dvlDir: string, relFiles: string[]): DvlArtifactsSum
         head: result.head,
         entries: result.entries,
         records: result.decisions,
+      };
+      continue;
+    }
+
+    if (rel === "opportunities.jsonl") {
+      const result = verifyOpportunityLedger(fullPath);
+      summary.opportunities = {
+        present: true,
+        head: result.head,
+        entries: result.entries,
+        records: result.active_count,
+      };
+      continue;
+    }
+
+    if (rel === "studies.jsonl") {
+      const result = verifyStudyLedger(fullPath);
+      summary.studies = {
+        present: true,
+        head: result.head,
+        entries: result.entries,
+        records: result.active_count,
       };
       continue;
     }

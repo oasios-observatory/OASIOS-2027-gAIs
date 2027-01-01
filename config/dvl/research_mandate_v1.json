@@ -9,11 +9,18 @@
   "notes": "Initial Phase 2 mandate authorizing routine unattended D0/D1 cycles on Ontology 2.0. Applies to automated/scheduled runners; interactive researcher workbench runs remain manual.",
   "parent_mandate_sha256": null,
   "scope": {
-    "ontology_versions": ["2.0"],
+    "ontology_versions": [
+      "2.0"
+    ],
     "panel_version": "dvl-panel-v1",
     "panel_sha256": "3d634e690ab8fb65c2ccbbf82036f32a4c4ca7e169fd0bfc51cb45e5c0e2c75c",
-    "allowed_milestones": ["D0", "D1"],
-    "allowed_store_paths": ["data/processed/oasios_store.sqlite"]
+    "allowed_milestones": [
+      "D0",
+      "D1"
+    ],
+    "allowed_store_paths": [
+      "data/processed/oasios_store.sqlite"
+    ]
   },
   "authority": {
     "routine_actions": [
@@ -22,7 +29,12 @@
       "d1_forecast_register",
       "d1_forecast_resolve",
       "d1_forecast_score",
-      "weekly_briefing_write"
+      "weekly_briefing_write",
+      "opportunity_detect",
+      "agenda_prioritize",
+      "study_initiate",
+      "study_continue",
+      "study_close"
     ],
     "governance_required_actions": [
       "d2_topic_propose",
@@ -57,7 +69,40 @@
       "enabled": true,
       "config_sha256": null,
       "parameters": {
-        "models": ["last_value", "historical_mean", "beta_binomial", "count_model"]
+        "models": [
+          "last_value",
+          "historical_mean",
+          "beta_binomial",
+          "count_model"
+        ]
+      }
+    },
+    {
+      "protocol_id": "protocol-forecast-audit-v1",
+      "version": "1.0",
+      "enabled": true,
+      "config_sha256": null,
+      "parameters": {
+        "family": "forecast_error_audit",
+        "allowed_methods": [
+          "baseline_error_decomposition",
+          "interval_coverage_audit"
+        ],
+        "max_cycles": 4
+      }
+    },
+    {
+      "protocol_id": "protocol-coverage-gap-v1",
+      "version": "1.0",
+      "enabled": true,
+      "config_sha256": null,
+      "parameters": {
+        "family": "evidence_coverage_gap",
+        "allowed_methods": [
+          "source_dropout_audit",
+          "eligibility_loss_audit"
+        ],
+        "max_cycles": 4
       }
     }
   ],
@@ -66,7 +111,9 @@
     "max_wall_clock_seconds_per_cycle": 600,
     "max_llm_calls_per_cycle": 0,
     "max_embedding_calls_per_cycle": 0,
-    "max_disk_delta_mb_per_week": 100
+    "max_disk_delta_mb_per_week": 100,
+    "max_active_studies": 2,
+    "max_cycles_per_study": 4
   },
   "exception_policy": {
     "halt_on_categories": [
@@ -85,5 +132,25 @@
       "unvalidated_method"
     ],
     "max_consecutive_failed_cycles": 3
-  }
+  },
+  "approved_study_families": [
+    {
+      "family": "forecast_error_audit",
+      "protocol_id": "protocol-forecast-audit-v1",
+      "allowed_methods": [
+        "baseline_error_decomposition",
+        "interval_coverage_audit"
+      ],
+      "max_cycles": 4
+    },
+    {
+      "family": "evidence_coverage_gap",
+      "protocol_id": "protocol-coverage-gap-v1",
+      "allowed_methods": [
+        "source_dropout_audit",
+        "eligibility_loss_audit"
+      ],
+      "max_cycles": 4
+    }
+  ]
 }

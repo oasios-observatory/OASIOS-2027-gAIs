@@ -9,6 +9,16 @@ import {
   validateResearchMandateStructure,
   type ResearchMandateV1,
 } from "../server/researchMandate.ts";
+import {
+  DEFAULT_OPPORTUNITY_SCHEMA_PATH,
+  RESEARCH_OPPORTUNITY_SCHEMA_VERSION,
+  validateOpportunityStructure,
+} from "../server/researchOpportunityStore.ts";
+import {
+  DEFAULT_STUDY_SCHEMA_PATH,
+  RESEARCH_STUDY_SCHEMA_VERSION,
+  validateStudyStructure,
+} from "../server/researchStudyStore.ts";
 
 interface JsonSchemaNode {
   $schema?: string;
@@ -464,7 +474,89 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.exit(1);
   }
 
+  // Validate OASIOS research opportunity v1 & research study v1 schemas (Phase 3)
+  const opportunitySchemaPath = path.resolve(ROOT, DEFAULT_OPPORTUNITY_SCHEMA_PATH);
+  const opportunitySchema = JSON.parse(fs.readFileSync(opportunitySchemaPath, "utf-8")) as JsonSchemaNode;
+  if (opportunitySchema.$schema !== "http://json-schema.org/draft-07/schema#") {
+    console.error("research_opportunity_v1.schema.json must declare Draft-07 $schema");
+    process.exit(1);
+  }
+  const sampleDigest = "0".repeat(64);
+  const sampleOpportunity = {
+    schema_version: RESEARCH_OPPORTUNITY_SCHEMA_VERSION,
+    opportunity_id: "opp:forecast-error-audit:sample0001",
+    trigger_key: "forecast_error_audit:sample:last_value:count",
+    family: "forecast_error_audit",
+    detected_at: "2027-01-01T00:00:00.000Z",
+    source_refs: [
+      {
+        kind: "score_report",
+        ref: "briefings/sample-score.json",
+        sha256: sampleDigest,
+      },
+    ],
+    gap_summary: "Schema smoke-check sample opportunity.",
+    priority: {
+      score: 0.25,
+      severity: 0.5,
+      persistence_weeks: 2,
+      evidence_completeness: 1,
+    },
+    status: "open",
+    reason: null,
+    linked_study_id: null,
+    mandate_id: activeMandateRaw.mandate_id,
+    mandate_version: activeMandateRaw.mandate_version,
+    mandate_sha256: sampleDigest,
+    previous_sha256: null,
+    sha256: sampleDigest,
+  };
+  const opportunityCheck = validateOpportunityStructure(sampleOpportunity, opportunitySchemaPath);
+  if (!opportunityCheck.ok) {
+    console.error("DVL research_opportunity_v1 validation FAILED:");
+    for (const err of opportunityCheck.errors) {
+      console.error(`  - ${err}`);
+    }
+    process.exit(1);
+  }
+
+  const studySchemaPath = path.resolve(ROOT, DEFAULT_STUDY_SCHEMA_PATH);
+  const studySchema = JSON.parse(fs.readFileSync(studySchemaPath, "utf-8")) as JsonSchemaNode;
+  if (studySchema.$schema !== "http://json-schema.org/draft-07/schema#") {
+    console.error("research_study_v1.schema.json must declare Draft-07 $schema");
+    process.exit(1);
+  }
+  const sampleStudy = {
+    schema_version: RESEARCH_STUDY_SCHEMA_VERSION,
+    study_id: "study:forecast-error-audit:sample0001",
+    opportunity_id: sampleOpportunity.opportunity_id,
+    family: "forecast_error_audit",
+    protocol_id: "protocol-forecast-audit-v1",
+    selected_method: "baseline_error_decomposition",
+    ontology_version: "2.0",
+    status: "planned",
+    started_at: "2027-01-01T00:00:00.000Z",
+    closed_at: null,
+    cycle_budget: 4,
+    cycles_used: 0,
+    artifact_refs: [],
+    closure_reason: null,
+    mandate_id: activeMandateRaw.mandate_id,
+    mandate_version: activeMandateRaw.mandate_version,
+    mandate_sha256: sampleDigest,
+    previous_sha256: null,
+    sha256: sampleDigest,
+  };
+  const studyCheck = validateStudyStructure(sampleStudy, studySchemaPath);
+  if (!studyCheck.ok) {
+    console.error("DVL research_study_v1 validation FAILED:");
+    for (const err of studyCheck.errors) {
+      console.error(`  - ${err}`);
+    }
+    process.exit(1);
+  }
+
   console.log(
-    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified; DVL panel ${loadedPanel.panel.panel_version} ${loadedPanel.panel.sources.length} feeds verified; forecast_registry_v2, dvl_topic_pool_v1, dvl_hypothesis_v1, dvl_trend_report_v1, dvl_trend_mapping_rules_v1 & research_mandate_v1 schemas verified).`
+    `Schema <-> TypeScript parity OK (${result.parameterEnums} ParameterConfig enums, ${result.scenarioEnums} ScenarioPayload enums verified; DVL panel ${loadedPanel.panel.panel_version} ${loadedPanel.panel.sources.length} feeds verified; forecast_registry_v2, dvl_topic_pool_v1, dvl_hypothesis_v1, dvl_trend_report_v1, dvl_trend_mapping_rules_v1, research_mandate_v1, research_opportunity_v1 & research_study_v1 schemas verified).`
   );
 }

@@ -33,6 +33,11 @@ export const ALL_ACTION_KINDS = [
   "schema_modify",
   "mandate_modify",
   "backup_restore",
+  "opportunity_detect",
+  "agenda_prioritize",
+  "study_initiate",
+  "study_continue",
+  "study_close",
 ] as const;
 
 export type ActionKind = (typeof ALL_ACTION_KINDS)[number];
@@ -66,6 +71,13 @@ export interface MandateProtocolApproval {
   parameters: Record<string, unknown>;
 }
 
+export interface ApprovedStudyFamily {
+  family: "forecast_error_audit" | "evidence_coverage_gap" | "custom";
+  protocol_id: string;
+  allowed_methods: string[];
+  max_cycles?: number;
+}
+
 export interface ResearchMandateV1 {
   schema_version: typeof RESEARCH_MANDATE_SCHEMA_VERSION;
   mandate_id: string;
@@ -89,6 +101,7 @@ export interface ResearchMandateV1 {
     prohibited_actions: ActionKind[];
   };
   approved_protocols: MandateProtocolApproval[];
+  approved_study_families?: ApprovedStudyFamily[];
   resource_budgets: ResourceBudgets;
   exception_policy: {
     halt_on_categories: ExceptionCategory[];
@@ -137,6 +150,11 @@ export interface MandateAuthorizationContext {
   benchmarkValid?: boolean;
   consecutiveFailedCycles?: number;
   resourceSnapshot?: ResourceSnapshot;
+  studyFamily?: string;
+  selectedMethod?: string;
+  activeStudyCount?: number;
+  cyclesUsed?: number;
+  verifiedSourceRefs?: boolean;
 }
 
 export interface MandateAuthorizationResult {
@@ -677,6 +695,77 @@ export function authorizeAction(
     };
   }
 
+  // 6b. Phase 3 study initiation / continuation gates
+  if (action === "study_initiate") {
+    if (context?.verifiedSourceRefs === false) {
+      return {
+        allowed: false,
+        outcome: classifyOutcome(mandate, "unauthorized_action", "blocked"),
+        exception_category: "unauthorized_action",
+        reason: "Study initiation requires verified source_refs.",
+        requires_governance: true,
+      };
+    }
+    const families = mandate.approved_study_families ?? [];
+    const familyMatch = families.find(
+      (f) =>
+        f.family === context?.studyFamily &&
+        (context?.protocolId === undefined || f.protocol_id === context.protocolId)
+    );
+    if (!context?.studyFamily || !familyMatch) {
+      return {
+        allowed: false,
+        outcome: classifyOutcome(mandate, "unauthorized_action", "blocked"),
+        exception_category: "unauthorized_action",
+        reason: `Study family "${context?.studyFamily ?? "unknown"}" is not in approved_study_families under mandate "${mandate.mandate_id}".`,
+        requires_governance: true,
+      };
+    }
+    if (
+      context.selectedMethod &&
+      !familyMatch.allowed_methods.includes(context.selectedMethod)
+    ) {
+      return {
+        allowed: false,
+        outcome: classifyOutcome(mandate, "unvalidated_method", "blocked"),
+        exception_category: "unvalidated_method",
+        reason: `Method "${context.selectedMethod}" is not approved for study family "${familyMatch.family}".`,
+        requires_governance: true,
+      };
+    }
+    const maxActive = mandate.resource_budgets.max_active_studies;
+    if (
+      maxActive !== undefined &&
+      context.activeStudyCount !== undefined &&
+      context.activeStudyCount >= maxActive
+    ) {
+      return {
+        allowed: false,
+        outcome: classifyOutcome(mandate, "budget_exceeded", "blocked"),
+        exception_category: "budget_exceeded",
+        reason: `Active study count (${context.activeStudyCount}) has reached max_active_studies (${maxActive}).`,
+        requires_governance: true,
+      };
+    }
+  }
+
+  if (action === "study_continue") {
+    const maxCycles = mandate.resource_budgets.max_cycles_per_study;
+    if (
+      maxCycles !== undefined &&
+      context?.cyclesUsed !== undefined &&
+      context.cyclesUsed >= maxCycles
+    ) {
+      return {
+        allowed: false,
+        outcome: classifyOutcome(mandate, "budget_exceeded", "blocked"),
+        exception_category: "budget_exceeded",
+        reason: `Study cycles_used (${context.cyclesUsed}) has reached max_cycles_per_study (${maxCycles}).`,
+        requires_governance: true,
+      };
+    }
+  }
+
   // 7. Resource budgets
   if (context?.resourceSnapshot) {
     const budgetCheck = checkResourceBudgets(context.resourceSnapshot, mandate.resource_budgets);
@@ -698,4 +787,17 @@ export function authorizeAction(
     reason: `Authorized routine action "${action}" under mandate "${mandate.mandate_id}" v${mandate.mandate_version}.`,
     requires_governance: false,
   };
+}
+
+export function findApprovedStudyFamily(
+  mandate: ResearchMandateV1,
+  family: string,
+  protocolId?: string
+): ApprovedStudyFamily | null {
+  const families = mandate.approved_study_families ?? [];
+  return (
+    families.find(
+      (f) => f.family === family && (protocolId === undefined || f.protocol_id === protocolId)
+    ) ?? null
+  );
 }

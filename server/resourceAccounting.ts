@@ -15,6 +15,8 @@ export interface ResourceBudgets {
   max_llm_calls_per_cycle: number;
   max_embedding_calls_per_cycle: number;
   max_disk_delta_mb_per_week: number;
+  max_active_studies?: number;
+  max_cycles_per_study?: number;
 }
 
 export interface ResourceBudgetCheckResult {

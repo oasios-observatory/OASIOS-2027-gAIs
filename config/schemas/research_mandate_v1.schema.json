@@ -19,15 +19,54 @@
     "exception_policy"
   ],
   "properties": {
-    "schema_version": { "type": "string", "const": "oasios-research-mandate-v1" },
-    "mandate_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$" },
-    "mandate_version": { "type": "integer", "minimum": 1 },
-    "status": { "type": "string", "enum": ["draft", "active", "superseded", "revoked"] },
-    "effective_from": { "type": "string", "minLength": 20 },
-    "expires_at": { "type": ["string", "null"], "minLength": 20 },
-    "owner": { "type": "string", "minLength": 1, "maxLength": 120 },
-    "notes": { "type": "string", "maxLength": 1000 },
-    "parent_mandate_sha256": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
+    "schema_version": {
+      "type": "string",
+      "const": "oasios-research-mandate-v1"
+    },
+    "mandate_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+    },
+    "mandate_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "active",
+        "superseded",
+        "revoked"
+      ]
+    },
+    "effective_from": {
+      "type": "string",
+      "minLength": 20
+    },
+    "expires_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 20
+    },
+    "owner": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "notes": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "parent_mandate_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$"
+    },
     "scope": {
       "type": "object",
       "additionalProperties": false,
@@ -43,43 +82,78 @@
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": { "type": "string", "enum": ["1.0", "2.0"] }
+          "items": {
+            "type": "string",
+            "enum": [
+              "1.0",
+              "2.0"
+            ]
+          }
         },
-        "panel_version": { "type": "string", "minLength": 1 },
-        "panel_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "panel_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "panel_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
         "allowed_milestones": {
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": { "type": "string", "enum": ["D0", "D1", "D2", "D3", "D4", "D5"] }
+          "items": {
+            "type": "string",
+            "enum": [
+              "D0",
+              "D1",
+              "D2",
+              "D3",
+              "D4",
+              "D5"
+            ]
+          }
         },
         "allowed_store_paths": {
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": { "type": "string", "minLength": 1 }
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     },
     "authority": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["routine_actions", "governance_required_actions", "prohibited_actions"],
+      "required": [
+        "routine_actions",
+        "governance_required_actions",
+        "prohibited_actions"
+      ],
       "properties": {
         "routine_actions": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "$ref": "#/definitions/ActionKind" }
+          "items": {
+            "$ref": "#/definitions/ActionKind"
+          }
         },
         "governance_required_actions": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "$ref": "#/definitions/ActionKind" }
+          "items": {
+            "$ref": "#/definitions/ActionKind"
+          }
         },
         "prohibited_actions": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "$ref": "#/definitions/ActionKind" }
+          "items": {
+            "$ref": "#/definitions/ActionKind"
+          }
         }
       }
     },
@@ -89,13 +163,36 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["protocol_id", "version", "enabled", "parameters"],
+        "required": [
+          "protocol_id",
+          "version",
+          "enabled",
+          "parameters"
+        ],
         "properties": {
-          "protocol_id": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "version": { "type": "string", "minLength": 1, "maxLength": 32 },
-          "enabled": { "type": "boolean" },
-          "config_sha256": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
-          "parameters": { "type": "object" }
+          "protocol_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "config_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "parameters": {
+            "type": "object"
+          }
         }
       }
     },
@@ -110,29 +207,108 @@
         "max_disk_delta_mb_per_week"
       ],
       "properties": {
-        "max_http_requests_per_cycle": { "type": "integer", "minimum": 0 },
-        "max_wall_clock_seconds_per_cycle": { "type": "integer", "minimum": 1 },
-        "max_llm_calls_per_cycle": { "type": "integer", "minimum": 0 },
-        "max_embedding_calls_per_cycle": { "type": "integer", "minimum": 0 },
-        "max_disk_delta_mb_per_week": { "type": "number", "minimum": 0 }
+        "max_http_requests_per_cycle": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_wall_clock_seconds_per_cycle": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_llm_calls_per_cycle": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_embedding_calls_per_cycle": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_disk_delta_mb_per_week": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max_active_studies": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "max_cycles_per_study": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 52
+        }
       }
     },
     "exception_policy": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["halt_on_categories", "escalate_on_categories", "max_consecutive_failed_cycles"],
+      "required": [
+        "halt_on_categories",
+        "escalate_on_categories",
+        "max_consecutive_failed_cycles"
+      ],
       "properties": {
         "halt_on_categories": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "$ref": "#/definitions/ExceptionCategory" }
+          "items": {
+            "$ref": "#/definitions/ExceptionCategory"
+          }
         },
         "escalate_on_categories": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "$ref": "#/definitions/ExceptionCategory" }
+          "items": {
+            "$ref": "#/definitions/ExceptionCategory"
+          }
         },
-        "max_consecutive_failed_cycles": { "type": "integer", "minimum": 1, "maximum": 10 }
+        "max_consecutive_failed_cycles": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      }
+    },
+    "approved_study_families": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "family",
+          "protocol_id",
+          "allowed_methods"
+        ],
+        "properties": {
+          "family": {
+            "type": "string",
+            "enum": [
+              "forecast_error_audit",
+              "evidence_coverage_gap",
+              "custom"
+            ]
+          },
+          "protocol_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "allowed_methods": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "max_cycles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 52
+          }
+        }
       }
     }
   },
@@ -157,7 +333,12 @@
         "ontology_version_change",
         "schema_modify",
         "mandate_modify",
-        "backup_restore"
+        "backup_restore",
+        "opportunity_detect",
+        "agenda_prioritize",
+        "study_initiate",
+        "study_continue",
+        "study_close"
       ]
     },
     "ExceptionCategory": {

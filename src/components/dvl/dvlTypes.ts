@@ -549,6 +549,75 @@ export interface MandateStatusResponse {
   };
 }
 
+export interface ResearchOpportunityItem {
+  opportunity_id: string;
+  trigger_key: string;
+  family: "forecast_error_audit" | "evidence_coverage_gap" | "custom";
+  detected_at: string;
+  gap_summary: string;
+  status: "open" | "queued" | "initiated" | "deferred" | "closed" | "rejected";
+  linked_study_id?: string | null;
+  priority: {
+    score: number;
+    severity: number;
+    persistence_weeks: number;
+    evidence_completeness: number;
+  };
+}
+
+export interface ResearchAgendaItemView {
+  opportunity_id: string;
+  trigger_key: string;
+  family: string;
+  rank: number | null;
+  score: number;
+  disposition: "initiate" | "queued" | "deferred";
+  disposition_reason: string;
+  recommended_method: string | null;
+}
+
+export interface OpportunitiesResponse {
+  valid: boolean;
+  head: string | null;
+  entries: number;
+  active_count: number;
+  total_opportunities: number;
+  opportunities: ResearchOpportunityItem[];
+  agenda: {
+    max_active_studies: number;
+    max_cycles_per_study: number;
+    active_study_count: number;
+    remaining_slots: number;
+    selected_to_initiate: ResearchAgendaItemView[];
+    queued: ResearchAgendaItemView[];
+    deferred: ResearchAgendaItemView[];
+  } | null;
+}
+
+export interface ResearchStudyItem {
+  study_id: string;
+  opportunity_id: string;
+  family: string;
+  protocol_id: string;
+  selected_method: string;
+  ontology_version: "1.0" | "2.0";
+  status: "planned" | "running" | "continuing" | "closed_conclusive" | "closed_inconclusive" | "halted";
+  started_at: string;
+  closed_at: string | null;
+  cycle_budget: number;
+  cycles_used: number;
+  closure_reason: string | null;
+}
+
+export interface StudiesResponse {
+  valid: boolean;
+  head: string | null;
+  entries: number;
+  active_count: number;
+  total_studies: number;
+  studies: ResearchStudyItem[];
+}
+
 export function fmtNum(val: number | null | undefined, digits = 3): string {
   if (val === null || val === undefined || !Number.isFinite(val)) return "—";
   return Number.isInteger(val) ? String(val) : val.toFixed(digits);

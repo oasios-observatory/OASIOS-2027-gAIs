@@ -4,7 +4,7 @@
   "reason": "fewer_than_12_comparable_weeks",
   "measurement_kind": "signal_activity",
   "interpretation_warning": "Measures observed signal activity only, not technological progress or real-world capability change.",
-  "metric": "category:governance_and_policy",
+  "metric": "category:ai_capability",
   "required_weeks": 12,
   "comparable_weeks": 2,
   "reference_versions": {
@@ -315,5 +315,5 @@
     "fd1941df-6d06-42d4-acbb-860c7ee526e8",
     "fde4c763-137e-426e-8e53-13fb90a01e1e"
   ],
-  "trend_sha256": "c7c8c49f1b4d8dfaee961794adf289aedce3f31e955396c1158d9c900b06022b"
+  "trend_sha256": "c8d31486a994f9c59b172a3f423640a56ad1bec8f4738a6ee08a1302a676e37c"
 }

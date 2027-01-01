@@ -47,6 +47,17 @@ import {
   readDecisionEvents,
   summarizeDecisionLedger,
 } from "../researchDecisionStore.ts";
+import { buildResearchAgenda } from "../researchAgenda.ts";
+import {
+  getActiveOpportunitiesFromEntries,
+  getLatestOpportunitiesFromEntries,
+  readOpportunityLedger,
+} from "../researchOpportunityStore.ts";
+import {
+  getActiveStudiesFromEntries,
+  getLatestStudiesFromEntries,
+  readStudyLedger,
+} from "../researchStudyStore.ts";
 import {
   DEFAULT_RESEARCH_MANDATE_PATH,
   inspectMandateStatus,
@@ -522,6 +533,8 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
   const hypothesisLedgerPath = () => resolveConfinedPath(dvlDir, "hypotheses.jsonl");
   const executionLedgerPath = () => resolveConfinedPath(dvlDir, "execution_events.jsonl");
   const decisionLedgerPath = () => resolveConfinedPath(dvlDir, "decisions.jsonl");
+  const opportunityLedgerPath = () => resolveConfinedPath(dvlDir, "opportunities.jsonl");
+  const studyLedgerPath = () => resolveConfinedPath(dvlDir, "studies.jsonl");
   const mandatePath = options.mandatePath ?? DEFAULT_RESEARCH_MANDATE_PATH;
   const trendReportPath = () => resolveConfinedPath(dvlDir, "trends-latest.json");
   const trendScenariosPath = () => resolveConfinedPath(dvlDir, "trend-scenarios-latest.json");
@@ -818,6 +831,70 @@ export function createDvlRouter(options: DvlRoutesOptions = {}): express.Router 
         total: read.entries,
         returned: Math.min(limit, filtered.length),
         decisions: filtered.slice(-limit).reverse(),
+      });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.get("/opportunities", (req, res) => {
+    try {
+      const oppState = readOpportunityLedger(opportunityLedgerPath());
+      const studyState = readStudyLedger(studyLedgerPath());
+      const statusFilter =
+        typeof req.query.status === "string" && req.query.status.trim()
+          ? req.query.status.trim()
+          : null;
+      const latest = getLatestOpportunitiesFromEntries(oppState.opportunities);
+      const filtered = statusFilter ? latest.filter((o) => o.status === statusFilter) : latest;
+      const panelInfo = (() => {
+        try {
+          const p = getPanel();
+          return { panel: p.panel, panel_sha256: p.panel_sha256, source_path: "configured" };
+        } catch {
+          return undefined;
+        }
+      })();
+      const mandateStatus = inspectMandateStatus({ mandatePath, panel: panelInfo });
+      const agenda =
+        mandateStatus.mandate && mandateStatus.mandate_sha256
+          ? buildResearchAgenda({
+              mandate: mandateStatus.mandate,
+              mandate_sha256: mandateStatus.mandate_sha256,
+              opportunities: oppState.opportunities,
+              studies: studyState.studies,
+            })
+          : null;
+      res.json({
+        valid: true,
+        head: oppState.head,
+        entries: oppState.entries,
+        active_count: getActiveOpportunitiesFromEntries(oppState.opportunities).length,
+        total_opportunities: latest.length,
+        opportunities: filtered.slice().reverse(),
+        agenda,
+      });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.get("/studies", (req, res) => {
+    try {
+      const studyState = readStudyLedger(studyLedgerPath());
+      const statusFilter =
+        typeof req.query.status === "string" && req.query.status.trim()
+          ? req.query.status.trim()
+          : null;
+      const latest = getLatestStudiesFromEntries(studyState.studies);
+      const filtered = statusFilter ? latest.filter((s) => s.status === statusFilter) : latest;
+      res.json({
+        valid: true,
+        head: studyState.head,
+        entries: studyState.entries,
+        active_count: getActiveStudiesFromEntries(studyState.studies).length,
+        total_studies: latest.length,
+        studies: filtered.slice().reverse(),
       });
     } catch (err) {
       sendError(res, err);

@@ -39,6 +39,8 @@ import {
   type DvlStatusResponse,
   type ExecutionMetricsResponse,
   type MandateStatusResponse,
+  type OpportunitiesResponse,
+  type StudiesResponse,
   type SnapshotSummary,
 } from "./dvl/dvlTypes";
 
@@ -176,6 +178,9 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
   const [bmNotes, setBmNotes] = useState("");
   const [execMetrics, setExecMetrics] = useState<ExecutionMetricsResponse | null>(null);
   const [mandateStatus, setMandateStatus] = useState<MandateStatusResponse | null>(null);
+  const [opportunitiesData, setOpportunitiesData] = useState<OpportunitiesResponse | null>(null);
+  const [studiesData, setStudiesData] = useState<StudiesResponse | null>(null);
+  const [expandedStudyId, setExpandedStudyId] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialMilestone) setTab(normalizeTab(initialMilestone));
@@ -228,14 +233,18 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
     } else if (activeTab === "D5") {
       setD5(await apiJson<D5Response>("/api/dvl/d5/latest"));
     } else if (activeTab === "gates") {
-      const [d5Res, metricsRes, mandateRes] = await Promise.all([
+      const [d5Res, metricsRes, mandateRes, oppRes, studyRes] = await Promise.all([
         apiJson<D5Response>("/api/dvl/d5/latest"),
         apiJson<ExecutionMetricsResponse>("/api/dvl/execution-metrics"),
         apiJson<MandateStatusResponse>("/api/dvl/mandate"),
+        apiJson<OpportunitiesResponse>("/api/dvl/opportunities"),
+        apiJson<StudiesResponse>("/api/dvl/studies"),
       ]);
       setD5(d5Res);
       setExecMetrics(metricsRes);
       setMandateStatus(mandateRes);
+      setOpportunitiesData(oppRes);
+      setStudiesData(studyRes);
     }
   }, []);
 
@@ -1672,6 +1681,175 @@ export function DvlWorkbenchPanel({ initialMilestone }: { initialMilestone?: str
                 </>
               ) : (
                 <p className="text-slate-500">Loading active mandate status…</p>
+              )}
+            </div>
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h4 className="font-semibold text-slate-900">Research Agenda &amp; Active Studies</h4>
+                  <p className="mt-0.5 text-[11px] text-slate-600">
+                    Read-only view of <span className="font-mono">opportunities.jsonl</span> and <span className="font-mono">studies.jsonl</span> (Phase 3 initiation ledgers).
+                  </p>
+                </div>
+                <span className="font-mono text-[11px] text-slate-600">
+                  {studiesData ? `${studiesData.active_count} active / ${studiesData.total_studies} total` : "—"}
+                </span>
+              </div>
+
+              {opportunitiesData && studiesData ? (
+                <>
+                  <div className="grid gap-2 sm:grid-cols-4">
+                    <div className="rounded-md border border-slate-200 bg-white px-2.5 py-2">
+                      <p className="text-[10px] uppercase tracking-wide text-slate-500">Opportunities</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900">{opportunitiesData.active_count}</p>
+                      <p className="text-[10px] text-slate-500">{opportunitiesData.total_opportunities} total</p>
+                    </div>
+                    <div className="rounded-md border border-slate-200 bg-white px-2.5 py-2">
+                      <p className="text-[10px] uppercase tracking-wide text-slate-500">Active Slots</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900">
+                        {opportunitiesData.agenda
+                          ? `${opportunitiesData.agenda.active_study_count} / ${opportunitiesData.agenda.max_active_studies}`
+                          : `${studiesData.active_count}`}
+                      </p>
+                      <p className="text-[10px] text-slate-500">
+                        {opportunitiesData.agenda ? `${opportunitiesData.agenda.remaining_slots} remaining` : "No active mandate"}
+                      </p>
+                    </div>
+                    <div className="rounded-md border border-slate-200 bg-white px-2.5 py-2">
+                      <p className="text-[10px] uppercase tracking-wide text-slate-500">Queued / Deferred</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900">
+                        {opportunitiesData.agenda
+                          ? `${opportunitiesData.agenda.queued.length} / ${opportunitiesData.agenda.deferred.length}`
+                          : "—"}
+                      </p>
+                      <p className="text-[10px] text-slate-500">Prioritized deterministically</p>
+                    </div>
+                    <div className="rounded-md border border-slate-200 bg-white px-2.5 py-2">
+                      <p className="text-[10px] uppercase tracking-wide text-slate-500">Cycle Cap</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900">
+                        {opportunitiesData.agenda?.max_cycles_per_study ?? "—"}
+                      </p>
+                      <p className="text-[10px] text-slate-500">Cycles per study</p>
+                    </div>
+                  </div>
+
+                  {opportunitiesData.agenda &&
+                  (opportunitiesData.agenda.selected_to_initiate.length > 0 ||
+                    opportunitiesData.agenda.queued.length > 0 ||
+                    opportunitiesData.agenda.deferred.length > 0) ? (
+                    <div className="space-y-1.5 border-t border-slate-200 pt-2.5">
+                      <p className="text-[11px] font-semibold text-slate-700">Ranked Research Agenda</p>
+                      <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
+                        <table className="min-w-full divide-y divide-slate-200 text-[11px]">
+                          <thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500">
+                            <tr>
+                              <th className="px-2.5 py-1.5">#</th>
+                              <th className="px-2.5 py-1.5">Opportunity</th>
+                              <th className="px-2.5 py-1.5">Score</th>
+                              <th className="px-2.5 py-1.5">Disposition</th>
+                              <th className="px-2.5 py-1.5">Method / Reason</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200">
+                            {[
+                              ...opportunitiesData.agenda.selected_to_initiate,
+                              ...opportunitiesData.agenda.queued,
+                              ...opportunitiesData.agenda.deferred,
+                            ]
+                              .slice(0, 12)
+                              .map((item) => (
+                                <tr key={item.opportunity_id}>
+                                  <td className="px-2.5 py-1.5 font-mono text-slate-500">{item.rank ?? "—"}</td>
+                                  <td className="px-2.5 py-1.5">
+                                    <div className="font-mono font-semibold text-slate-900">{item.family}</div>
+                                    <div className="font-mono text-[10px] text-slate-500">{item.trigger_key}</div>
+                                  </td>
+                                  <td className="px-2.5 py-1.5 font-mono text-slate-800">{fmtNum(item.score, 3)}</td>
+                                  <td className="px-2.5 py-1.5">
+                                    <span
+                                      className={`inline-flex rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                                        item.disposition === "initiate"
+                                          ? "bg-teal-50 text-teal-800"
+                                          : item.disposition === "queued"
+                                            ? "bg-amber-50 text-amber-800"
+                                            : "bg-slate-100 text-slate-700"
+                                      }`}
+                                    >
+                                      {item.disposition}
+                                    </span>
+                                  </td>
+                                  <td className="px-2.5 py-1.5 font-mono text-[10px] text-slate-600">
+                                    {item.recommended_method ?? item.disposition_reason}
+                                  </td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="border-t border-slate-200 pt-2 text-[11px] text-slate-500">
+                      No open, queued, or deferred opportunities in the agenda.
+                    </p>
+                  )}
+
+                  {studiesData.studies.length > 0 ? (
+                    <div className="space-y-1 border-t border-slate-200 pt-2.5">
+                      <p className="text-[11px] font-semibold text-slate-700">Recent Studies (click to inspect)</p>
+                      <div className="divide-y divide-slate-200 rounded-md border border-slate-200 bg-white">
+                        {studiesData.studies.slice(0, 8).map((s) => {
+                          const isOpen = expandedStudyId === s.study_id;
+                          const linkedOpp = opportunitiesData.opportunities.find(
+                            (o) => o.opportunity_id === s.opportunity_id
+                          );
+                          return (
+                            <div key={s.study_id} className="text-[11px]">
+                              <button
+                                type="button"
+                                onClick={() => setExpandedStudyId(isOpen ? null : s.study_id)}
+                                className="flex w-full flex-wrap items-center justify-between gap-2 px-2.5 py-2 text-left hover:bg-slate-50"
+                              >
+                                <span className="font-mono font-semibold text-slate-900">
+                                  {isOpen ? "▾" : "▸"} {s.family} · {s.status} ({s.cycles_used}/{s.cycle_budget})
+                                </span>
+                                <span className="font-mono text-slate-500">{s.selected_method}</span>
+                              </button>
+                              {isOpen && (
+                                <div className="border-t border-slate-100 bg-slate-50 px-3 py-2 space-y-1 text-[10px] text-slate-700">
+                                  <div className="flex flex-wrap gap-x-4 gap-y-0.5 font-mono">
+                                    <span>Study: {s.study_id}</span>
+                                    <span>Protocol: {s.protocol_id}</span>
+                                    <span>Ontology: {s.ontology_version}</span>
+                                  </div>
+                                  <div className="flex flex-wrap gap-x-4 gap-y-0.5 font-mono text-slate-500">
+                                    <span>Started: {s.started_at}</span>
+                                    <span>Closed: {s.closed_at ?? "open"}</span>
+                                  </div>
+                                  {linkedOpp && (
+                                    <p className="text-slate-700">
+                                      <span className="font-semibold">Gap:</span> {linkedOpp.gap_summary}
+                                    </p>
+                                  )}
+                                  {s.closure_reason && (
+                                    <p className="text-slate-700">
+                                      <span className="font-semibold">Closure:</span> {s.closure_reason}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="border-t border-slate-200 pt-2 text-[11px] text-slate-500">
+                      No autonomous studies recorded yet.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="text-slate-500">Loading research agenda and studies…</p>
               )}
             </div>
           </section>
