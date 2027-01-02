@@ -33,9 +33,14 @@ import {
   type LoadedResearchMandate,
 } from "./researchMandate.ts";
 import {
+  runPhase4EpistemicCycle,
+  type Phase4EpistemicSummary,
+} from "./epistemicInvestigationRunner.ts";
+import {
   runPhase3InitiationCycle,
   type Phase3InitiationSummary,
 } from "./researchInitiationCycle.ts";
+import type { ForecastFamilyScoreInput } from "./researchOpportunityDetector.ts";
 import {
   createResourceTracker,
   emptyResourceSnapshot,
@@ -102,6 +107,19 @@ export interface WeeklyCycleState {
   mandate_id?: string | null;
   mandate_version?: number | null;
   mandate_sha256?: string | null;
+  phase3?: {
+    completed_at: string;
+    iso_week: string;
+    snapshot_sha256: string;
+    evaluated_study_keys: string[];
+    summary: Phase3InitiationSummary;
+  } | null;
+  phase4?: {
+    completed_at: string;
+    iso_week: string;
+    snapshot_sha256: string;
+    summary: Phase4EpistemicSummary;
+  } | null;
   writer_conflict_skips?: number;
   interventions_required: number;
   last_error: string | null;
@@ -569,6 +587,60 @@ export interface RunWeeklyCycleResult {
   resumed: boolean;
   stopped_after_step: WeeklyCycleStep | null;
   phase3?: Phase3InitiationSummary | null;
+  phase4?: Phase4EpistemicSummary | null;
+}
+
+function collectPriorEvaluatedStudyKeys(dvlDir: string): string[] {
+  const stateDir = path.join(dvlDir, "cycle_state");
+  if (!fs.existsSync(stateDir)) return [];
+  const keys = new Set<string>();
+  const files = fs.readdirSync(stateDir).filter((f) => /^\d{4}-W\d{2}\.json$/.test(f));
+  for (const file of files) {
+    const parsed = readJsonIfExists<WeeklyCycleState>(path.join(stateDir, file));
+    for (const k of parsed?.phase3?.evaluated_study_keys ?? []) {
+      keys.add(k);
+    }
+  }
+  return Array.from(keys);
+}
+
+function buildForecastFamiliesFromScoreReport(
+  report: WeeklyScoreReport | null
+): ForecastFamilyScoreInput[] {
+  if (!report || !report.registry_head || report.models.length === 0) return [];
+  const ref = `dvl_forecast_registry.jsonl@${report.registry_head.slice(0, 12)}`;
+  const baselineLast = report.models.find((m) => m.model_id === "last_value");
+  const baselineHist = report.models.find((m) => m.model_id === "historical_mean");
+  const families: ForecastFamilyScoreInput[] = [];
+  for (const model of report.models) {
+    for (const [metricKey, summary] of Object.entries(model.by_metric)) {
+      if (
+        metricKey !== "probability" &&
+        metricKey !== "count" &&
+        metricKey !== "share" &&
+        metricKey !== "interval"
+      ) {
+        continue;
+      }
+      if (summary.total_scored < 3) continue;
+      const baseline =
+        model.model_id === "last_value" ? baselineHist : baselineLast ?? baselineHist;
+      const baselineMetric = baseline?.by_metric[metricKey];
+      families.push({
+        family_id: "dvl_weekly",
+        model_id: model.model_id,
+        metric_type: metricKey,
+        summary,
+        baseline_mae: baselineMetric?.mean_mae ?? null,
+        baseline_brier: baselineMetric?.mean_brier ?? null,
+        baseline_name:
+          baseline?.model_id === "historical_mean" ? "historical_mean" : "last_value",
+        report_ref: ref,
+        report_sha256: report.registry_head,
+      });
+    }
+  }
+  return families;
 }
 
 function countConsecutiveFailedCycles(dvlDir: string, currentIsoWeek: string): number {
@@ -1056,32 +1128,127 @@ export function runWeeklyCycle(opts: RunWeeklyCycleOptions): RunWeeklyCycleResul
       });
     }
 
-    // 6. Optional Phase 3 autonomous research initiation (mandate-gated; skips cleanly if unconfigured)
+    // 6. Bounded, checkpointed Phase 3 autonomous research initiation (mandate-gated)
+    const effectiveScoreReport =
+      scoreReport ??
+      (fs.existsSync(ledgerFile) ? scoreWeeklyForecasts({ ledgerPath: ledgerFile }) : emptyScoreReport());
+
     let phase3: Phase3InitiationSummary | null = null;
     if (activeMandate && targetSnapshot) {
-      try {
-        phase3 = runPhase3InitiationCycle({
-          dvlDir,
-          loadedMandate: activeMandate,
-          decisionLedgerPath: decisionFile,
-          snapshots: [targetSnapshot],
-          now: clock(),
-        });
-      } catch (err) {
+      if (
+        state.phase3 &&
+        state.phase3.iso_week === isoWeek &&
+        state.phase3.snapshot_sha256 === targetSnapshot.snapshot_sha256 &&
+        state.phase3.summary.error === null
+      ) {
         phase3 = {
+          ...state.phase3.summary,
           ran: false,
-          skipped_reason: "error",
-          opportunities_created: 0,
-          opportunities_suppressed: 0,
-          studies_initiated: 0,
-          studies_advanced: 0,
-          studies_closed: 0,
-          error: err instanceof Error ? err.message : String(err),
+          skipped_reason: "already_checkpointed",
         };
+      } else {
+        try {
+          const allSnapshots = loadAllVerifiedSnapshots(path.join(dvlDir, "snapshots"))
+            .filter((s) => s.iso_week <= isoWeek)
+            .sort((a, b) => a.iso_week.localeCompare(b.iso_week));
+          const snapshotsForPhase3 =
+            allSnapshots.length > 0 && allSnapshots.at(-1)?.iso_week === isoWeek
+              ? allSnapshots
+              : [...allSnapshots.filter((s) => s.iso_week !== isoWeek), targetSnapshot];
+          const priorKeys = collectPriorEvaluatedStudyKeys(dvlDir);
+          const forecastFamilies = buildForecastFamiliesFromScoreReport(effectiveScoreReport);
+
+          phase3 = runPhase3InitiationCycle({
+            dvlDir,
+            loadedMandate: activeMandate,
+            decisionLedgerPath: decisionFile,
+            snapshots: snapshotsForPhase3,
+            forecastFamilies,
+            isoWeek,
+            alreadyEvaluatedStudyKeys: priorKeys,
+            now: clock(),
+          });
+          if (phase3.error === null) {
+            state.phase3 = {
+              completed_at: clock().toISOString(),
+              iso_week: isoWeek,
+              snapshot_sha256: targetSnapshot.snapshot_sha256,
+              evaluated_study_keys: Array.from(
+                new Set([...(phase3.evaluated_study_keys ?? [])])
+              ),
+              summary: phase3,
+            };
+            persistState();
+          }
+        } catch (err) {
+          phase3 = {
+            ran: false,
+            skipped_reason: "error",
+            opportunities_created: 0,
+            opportunities_suppressed: 0,
+            studies_initiated: 0,
+            studies_advanced: 0,
+            studies_closed: 0,
+            studies_skipped_checkpointed: 0,
+            studies_skipped_no_evidence: 0,
+            evaluated_study_keys: [],
+            error: err instanceof Error ? err.message : String(err),
+          };
+        }
       }
     }
 
-    return { state, resumed, stopped_after_step: null, phase3 };
+    // 7. Bounded, checkpointed Phase 4 epistemic investigation (mandate-gated)
+    let phase4: Phase4EpistemicSummary | null = null;
+    if (activeMandate && targetSnapshot) {
+      if (
+        state.phase4 &&
+        state.phase4.iso_week === isoWeek &&
+        state.phase4.snapshot_sha256 === targetSnapshot.snapshot_sha256 &&
+        state.phase4.summary.error === null
+      ) {
+        phase4 = {
+          ...state.phase4.summary,
+          ran: false,
+          skipped_reason: "already_checkpointed",
+        };
+      } else {
+        try {
+          phase4 = runPhase4EpistemicCycle({
+            dvlDir,
+            loadedMandate: activeMandate,
+            decisionLedgerPath: decisionFile,
+            snapshot: targetSnapshot,
+            scoreReport: effectiveScoreReport,
+            now: clock(),
+          });
+          if (phase4.error === null) {
+            state.phase4 = {
+              completed_at: clock().toISOString(),
+              iso_week: isoWeek,
+              snapshot_sha256: targetSnapshot.snapshot_sha256,
+              summary: phase4,
+            };
+            persistState();
+          }
+        } catch (err) {
+          phase4 = {
+            ran: false,
+            skipped_reason: "error",
+            disagreements_detected: 0,
+            investigations_created: 0,
+            investigations_skipped_duplicate: 0,
+            resolved_autonomous: 0,
+            deferred: 0,
+            escalated: 0,
+            exception_requests_created: 0,
+            error: err instanceof Error ? err.message : String(err),
+          };
+        }
+      }
+    }
+
+    return { state, resumed, stopped_after_step: null, phase3, phase4 };
   });
 }
 
@@ -1089,6 +1256,11 @@ export function recordDailySyncCheckpoint(input: {
   dvlDir: string;
   now?: Date;
   checkpoint: DailySyncCheckpoint;
+  mandate?: {
+    mandate_id: string | null;
+    mandate_version: number | null;
+    mandate_sha256: string | null;
+  };
   executionLedger?: string;
 }): WeeklyCycleState {
   const now = input.now ?? new Date();
@@ -1100,6 +1272,11 @@ export function recordDailySyncCheckpoint(input: {
     readJsonIfExists<WeeklyCycleState>(stateFile) ??
     createInitialCycleState(isoWeek, input.checkpoint.run_id ?? `sync-${isoWeek}`, now.toISOString());
   state.sync = input.checkpoint;
+  if (input.mandate) {
+    state.mandate_id = input.mandate.mandate_id;
+    state.mandate_version = input.mandate.mandate_version;
+    state.mandate_sha256 = input.mandate.mandate_sha256;
+  }
   state.updated_at = now.toISOString();
   if (input.checkpoint.status === "failed") {
     state.interventions_required += 1;

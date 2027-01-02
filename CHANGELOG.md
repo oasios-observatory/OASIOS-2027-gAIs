@@ -2,12 +2,18 @@
 
 Milestone revisions advance independently of the frozen research engine/schema (`0.9.0` in `package.json`).
 
-## 2027-01-01 — Phase 0 completion, Ontology v2 cutover, Phases 1–2 & Phase 3 start
+## 2027-01-02 — Phases 2–4 stabilization & public asset cleanup
+- **Daily sync fail-closed budgets**: added `evaluatePreFlightHttpBudget` and `DailyBudgetExceededError` (`server/resourceAccounting.ts`, `scripts/dvl-cycle.ts`) so daily sync aborts before fetching on oversized feed plans and before persisting on post-collection budget overruns, recording mandate metadata and `status: "failed"` checkpoints.
+- **Phase 3 checkpointing & evaluators**: keyed study evaluation on `(study_id, iso_week, snapshot_sha256)`, added deterministic `evidence_coverage_gap` and `forecast_error_audit` evaluators, skipped advancement without evidence/evaluators, and checkpointed Phase 3 inside `cycle_state/<week>.json`.
+- **Phase 4 authorization & weekly integration**: enabled `epistemic_investigate` in `config/dvl/research_mandate_v1.json`, added bounded duplicate-suppressed `runPhase4EpistemicCycle` (`server/epistemicInvestigationRunner.ts`), and wired it as a checkpointed Step 7 of `runWeeklyCycle`.
+- **Hygiene & verification**: removed 3 leaked markdown attachments from `public/assets/aistudio/`; local test suite passing (**549/549**).
+
+## 2027-01-01 — Phase 0 completion, Ontology v2 cutover, Phases 1–4
 - **Phase 0 (`P0-06`–`P0-10`) & hygiene**: completed prospective timing/target-window binding, direction benchmark artifact verification, unified cross-path evidence eligibility, fail-closed backup/recovery verification, and hash-chained execution/intervention metrics (`data/dvl/execution_events.jsonl`); removed stale `.writer.lock` and 7 unreferenced `public/assets/aistudio/` files; restored 62 optional platform entries in `package-lock.json` and upgraded `.github/workflows/ci.yml` actions to `@v5`.
 - **Ontology `2.0` default cutover**: switched UI, API, and low-level engine defaults (plus `DVL_ONTOLOGY_VERSION`) to `"2.0"` with strict HTTP `400` validation in `dvlRoutes.ts`, while keeping `package.json` / `ENGINE_COMPAT_VERSION` at `"0.9.0"` for existing Node 22/24 strict robustness replays.
 - **Phase 1 — Autonomous observation & forecasting (awaiting 2 live cycles & CI)**: added idempotent `--if-absent` weekly snapshot freeze, duplicate-safe D1 registration, `server/dvlCycleOrchestrator.ts`, `scripts/dvl-cycle.ts` (`daily`/`weekly`/`status`), automated weekly briefings, and updated `docs/dvl-scheduler-setup.md`.
 - **Phase 2 — Research mandate & bounded autonomy**: added `config/schemas/research_mandate_v1.schema.json`, `config/dvl/research_mandate_v1.json` (bound to `dvl-panel-v1` on Ontology `2.0`), `server/researchMandate.ts`, `previous_sha256`-chained `data/dvl/decisions.jsonl`, `server/resourceAccounting.ts`, read-only CLI/API (`GET /api/dvl/mandate`, `GET /api/dvl/decisions`), backup verification, Open Gates card, and `docs/phase-2-mandate-spec.md`.
-- **Phase 3 — Autonomous research initiation (started)**: added Draft-07 `config/schemas/research_opportunity_v1.schema.json`, `config/schemas/research_study_v1.schema.json`, and `docs/phase-3-initiation-spec.md`.
+- **Phases 3–4 — Research initiation & epistemic investigation**: completed Draft-07 opportunity/study/investigation/exception schemas, hash-chained stores, deterministic detectors/assessor/runners, backup checks, read-only CLIs/APIs, and Open Gates cards.
 
 ## 1.0.0-rc.1 — Feature freeze & release candidate audit (2026-12-25; Phase 0 updated 2026-12-27)
 - Advanced header/docs/export revision label to `v1.0.0-rc.1` (frozen engine/schema remains `0.9.0` in `package.json`).

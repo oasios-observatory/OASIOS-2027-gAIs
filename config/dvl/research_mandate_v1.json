@@ -6,7 +6,7 @@
   "effective_from": "2027-01-01T00:00:00.000Z",
   "expires_at": "2027-07-01T00:00:00.000Z",
   "owner": "OASIOS Project Owner",
-  "notes": "Initial Phase 2 mandate authorizing routine unattended D0/D1 cycles on Ontology 2.0. Applies to automated/scheduled runners; interactive researcher workbench runs remain manual.",
+  "notes": "Research mandate authorizing routine unattended D0/D1 cycles plus bounded Phase 3 study initiation and Phase 4 epistemic investigation on Ontology 2.0. Consequential unresolved disagreements still escalate via exception_requests.jsonl.",
   "parent_mandate_sha256": null,
   "scope": {
     "ontology_versions": [
@@ -34,7 +34,8 @@
       "agenda_prioritize",
       "study_initiate",
       "study_continue",
-      "study_close"
+      "study_close",
+      "epistemic_investigate"
     ],
     "governance_required_actions": [
       "d2_topic_propose",

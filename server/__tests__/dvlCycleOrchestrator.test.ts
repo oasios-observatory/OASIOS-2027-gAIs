@@ -205,6 +205,7 @@ describe("Stage 2: Unattended D0->D1 cycle orchestrator", () => {
         `expected >= 15 auto_approved decisions, got ${status.decisions_summary.by_outcome.auto_approved}`
       );
       assert.equal(w3.phase3?.ran, true);
+      assert.equal(w3.phase4?.ran, true);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
@@ -241,6 +242,21 @@ describe("Stage 2: Unattended D0->D1 cycle orchestrator", () => {
       assert.equal(second.state.artifacts.registered_count, 0);
       assert.equal(second.state.artifacts.already_registered_count, first.state.artifacts.registered_count);
       assert.equal(readMixedForecastRegistry(ledgerPath).entries, countAfterFirst);
+
+      // Same-week retry WITH state file intact checkpoints Phase 3 and Phase 4 without re-running them
+      const third = runWeeklyCycle({
+        dvlDir: tmpDir,
+        isoWeek: "2026-W50",
+        mandatePath,
+        now: () => new Date(nowIso),
+        freezeSnapshotFn: () => {
+          throw new Error("Should verify existing immutable snapshot instead of re-freezing.");
+        },
+      });
+      assert.equal(third.phase3?.ran, false);
+      assert.equal(third.phase3?.skipped_reason, "already_checkpointed");
+      assert.equal(third.phase4?.ran, false);
+      assert.equal(third.phase4?.skipped_reason, "already_checkpointed");
 
       // Overlapping lock holder throws CycleLockError without deleting the existing lock
       const lockFile = path.join(tmpDir, ".cycle.lock");
@@ -399,6 +415,57 @@ describe("Stage 2: Unattended D0->D1 cycle orchestrator", () => {
           );
         });
       }
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("aborts daily sync fail-closed before fetching when enabled feeds exceed mandate HTTP budget", () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "oasios-daily-budget-"));
+    try {
+      const base = JSON.parse(
+        fs.readFileSync(path.resolve(process.cwd(), DEFAULT_RESEARCH_MANDATE_PATH), "utf8")
+      ) as ResearchMandateV1;
+      const tightMandate: ResearchMandateV1 = {
+        ...base,
+        mandate_id: "oasios-test-tight-budget",
+        resource_budgets: {
+          ...base.resource_budgets,
+          max_http_requests_per_cycle: 1,
+        },
+      };
+      const tightPath = path.join(tmpDir, "tight_mandate.json");
+      fs.writeFileSync(tightPath, JSON.stringify(tightMandate, null, 2));
+
+      assert.throws(() => {
+        execFileSync(
+          process.execPath,
+          [
+            "--import",
+            "tsx",
+            "scripts/dvl-cycle.ts",
+            "daily",
+            "--dry-run",
+            "--dvl-dir",
+            tmpDir,
+            "--out",
+            path.join(tmpDir, "digests"),
+            "--mandate",
+            tightPath,
+          ],
+          { stdio: "pipe" }
+        );
+      });
+
+      const decisionVerify = verifyDecisionLedger(path.join(tmpDir, "decisions.jsonl"));
+      assert.equal(decisionVerify.valid, true);
+      const status = getCycleStatus(tmpDir);
+      assert.equal(status.total_weeks, 1);
+      const weekState = status.weeks[0]!;
+      assert.equal(weekState.sync?.status, "failed");
+      assert.equal(weekState.mandate_id, "oasios-test-tight-budget");
+      assert.match(weekState.sync?.error ?? "", /\[budget_exceeded\] Pre-flight budget exceeded/);
+      assert.equal(fs.existsSync(path.join(tmpDir, "digests")), false);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

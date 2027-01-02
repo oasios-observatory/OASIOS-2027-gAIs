@@ -2,16 +2,16 @@
 
 Recovered 2026-12-30 from section 20 of the owner's non-final architecture proposal against `aac7dd9`. The excerpt below preserves the original phase order. The final step numbering remains unknown. The README milestone table uses separate numbering.
 
-## Current status (2027-01-01)
+## Current status (2027-01-02)
 
 | Stage / Phase | Status | Notes |
 | --- | --- | --- |
 | **Phase 0 (`P0-01`–`P0-10`)** | Implemented; external sign-off pending | All Phase 0 audit items implemented (`P0-07` benchmark verification, `P0-08` cross-path eligibility, `P0-09` backup/restore, `P0-10` execution metrics). Hosted Node `24.12.0` / Java 21 CI and fresh independent review remain open. |
 | **Ontology `2.0` cutover** | Implemented in workspace | UI, API, and low-level engine defaults switched to `"2.0"` (`DVL_ONTOLOGY_VERSION = "2.0"`). `package.json` / `ENGINE_COMPAT_VERSION` stay at `"0.9.0"` to preserve existing Node 22/24 strict robustness replays. |
 | **Phase 1 — Autonomous observation & forecasting** | Built & rehearsed; awaiting live proof | `server/dvlCycleOrchestrator.ts`, `scripts/dvl-cycle.ts`, idempotent `--if-absent` freeze & duplicate-safe D1 registration complete. Needs live host timers (`docs/dvl-scheduler-setup.md`), 2 real complete weekly cycles, and green hosted CI to close formally. |
-| **Phase 2 — Research mandate & bounded autonomy** | Implemented in workspace | `config/schemas/research_mandate_v1.schema.json`, `config/dvl/research_mandate_v1.json` (bound to `dvl-panel-v1` on Ontology `2.0`), `server/researchMandate.ts`, `previous_sha256`-chained `data/dvl/decisions.jsonl`, resource accounting, read-only CLI/API, and Open Gates card complete. |
-| **Phase 3 — Autonomous research initiation** | Implemented in workspace | All 4 increments from [phase-3-initiation-spec.md](phase-3-initiation-spec.md) complete: Draft-07 schemas in `check-schemas.ts`, `previous_sha256`-chained opportunity/study stores, deterministic detector & agenda prioritizer, mandate extensions (`approved_study_families[]`, `max_active_studies`, `max_cycles_per_study`), bounded study runner wired to `decisions.jsonl` & `backupRecovery.ts`, read-only CLI/API/Open Gates card, and passing acceptance tests (`researchInitiation.test.ts`). Fresh independent review still open. |
-| **Phase 4 — Autonomous epistemic investigation** | Implemented in workspace | All 4 increments from [phase-4-epistemic-spec.md](phase-4-epistemic-spec.md) complete: Draft-07 schemas in `check-schemas.ts`, `previous_sha256`-chained investigation & exception-request stores, contradiction detector, epistemic assessor, runner wired to `backupRecovery.ts`, read-only CLI/API/Open Gates card, and passing acceptance tests (`epistemicInvestigation.test.ts`; full suite 541/541, lint & build green). Fresh independent review still open. |
+| **Phase 2 — Research mandate & bounded autonomy** | Stabilized in workspace | Mandate engine, `previous_sha256`-chained `decisions.jsonl`, resource accounting, read-only CLI/API, and Open Gates card complete. `scripts/dvl-cycle.ts` now enforces pre-flight HTTP caps and aborts fail-closed before persistence on budget overruns, recording mandate metadata on daily sync checkpoints. |
+| **Phase 3 — Autonomous research initiation** | Stabilized in workspace | All 4 increments complete plus 2027-01-02 stabilization: study evaluation is checkpointed per `(study_id, iso_week, snapshot_sha256)`, uses deterministic `evidence_coverage_gap` and `forecast_error_audit` evaluators backed by verified evidence, and skips advancement when no evaluator/evidence exists. Fresh independent review still open. |
+| **Phase 4 — Autonomous epistemic investigation** | Authorized & integrated in workspace | All 4 increments complete plus 2027-01-02 stabilization: `epistemic_investigate` enabled in `config/dvl/research_mandate_v1.json` (still fails closed when omitted), bounded duplicate-suppressed `runPhase4EpistemicCycle` wired as a checkpointed Step 7 of `runWeeklyCycle`. Full suite **549/549**, lint & build green. Fresh independent review still open. |
 
 ## Confirmed through P0-05
 

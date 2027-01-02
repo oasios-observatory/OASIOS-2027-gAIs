@@ -23,7 +23,11 @@ import {
   authorizeAction,
   loadActiveMandate,
 } from "../server/researchMandate.ts";
-import { createResourceTracker } from "../server/resourceAccounting.ts";
+import {
+  DailyBudgetExceededError,
+  createResourceTracker,
+  evaluatePreFlightHttpBudget,
+} from "../server/resourceAccounting.ts";
 import { runScheduledCollection } from "../server/scheduledCollector.ts";
 import { loadSourcePanel } from "../server/sourcePanel.ts";
 
@@ -169,7 +173,41 @@ async function runDaily(flags: Record<string, string>): Promise<void> {
     }
     const existingHashes = new Set(signals.map((s) => s.content_hash));
 
+    let attemptedRunId: string | null = null;
+    let attemptedDigestSha256: string | null = null;
+    let attemptedFeedsSucceeded: number | null = null;
+    let attemptedFeedsFailed: number | null = null;
+
     try {
+      const enabledFeedsCount = feeds.filter((f) => f.enabled).length;
+      const preBudget = evaluatePreFlightHttpBudget(
+        tracker.snapshot(),
+        enabledFeedsCount,
+        activeMandate.mandate.resource_budgets
+      );
+      if (!preBudget.ok) {
+        const budgetErr = new DailyBudgetExceededError(
+          "pre_flight",
+          preBudget.exceeded,
+          preBudget.snapshot
+        );
+        appendDecisionEventSafe(
+          decisionFile,
+          {
+            mandate_id: activeMandate.mandate.mandate_id,
+            mandate_version: activeMandate.mandate.mandate_version,
+            mandate_sha256: activeMandate.mandate_sha256,
+            action: "d0_daily_sync",
+            outcome: "escalated",
+            exception_category: "budget_exceeded",
+            reason: budgetErr.message,
+            resource_snapshot: preBudget.snapshot,
+          },
+          { executionLedgerPath: execFile }
+        );
+        throw budgetErr;
+      }
+
       const { digest, new_signals, updated_feeds, digest_path } =
         await withSourceGovernanceOverrides(governance, () =>
           runScheduledCollection({
@@ -184,9 +222,19 @@ async function runDaily(flags: Record<string, string>): Promise<void> {
           })
         );
 
+      attemptedRunId = digest.run_id;
+      attemptedDigestSha256 = digest.digest_sha256;
+      attemptedFeedsSucceeded = digest.totals.feeds_succeeded;
+      attemptedFeedsFailed = digest.totals.feeds_failed;
+
       tracker.recordHttpRequests(digest.totals.feeds_succeeded + digest.totals.feeds_failed);
       const postBudget = tracker.checkBudgets(activeMandate.mandate.resource_budgets);
       if (!postBudget.ok) {
+        const budgetErr = new DailyBudgetExceededError(
+          "post_collection",
+          postBudget.exceeded,
+          postBudget.snapshot
+        );
         appendDecisionEventSafe(
           decisionFile,
           {
@@ -196,11 +244,12 @@ async function runDaily(flags: Record<string, string>): Promise<void> {
             action: "d0_daily_sync",
             outcome: "escalated",
             exception_category: "budget_exceeded",
-            reason: `Post-collection budget exceeded: ${postBudget.exceeded.join("; ")}.`,
+            reason: `${budgetErr.message} Persistence aborted (fail-closed).`,
             resource_snapshot: postBudget.snapshot,
           },
           { executionLedgerPath: execFile, sourceRunId: digest.run_id }
         );
+        throw budgetErr;
       }
 
       const persistence = dryRun
@@ -216,6 +265,11 @@ async function runDaily(flags: Record<string, string>): Promise<void> {
       const attemptsAdded = persistence?.attempts_added ?? 0;
       recordDailySyncCheckpoint({
         dvlDir,
+        mandate: {
+          mandate_id: activeMandate.mandate.mandate_id,
+          mandate_version: activeMandate.mandate.mandate_version,
+          mandate_sha256: activeMandate.mandate_sha256,
+        },
         checkpoint: {
           status: "completed",
           recorded_at: new Date().toISOString(),
@@ -247,15 +301,20 @@ async function runDaily(flags: Record<string, string>): Promise<void> {
       const message = err instanceof Error ? err.message : String(err);
       recordDailySyncCheckpoint({
         dvlDir,
+        mandate: {
+          mandate_id: activeMandate.mandate.mandate_id,
+          mandate_version: activeMandate.mandate.mandate_version,
+          mandate_sha256: activeMandate.mandate_sha256,
+        },
         checkpoint: {
           status: "failed",
           recorded_at: new Date().toISOString(),
           mode: dryRun ? "dry_run" : "write_store",
-          run_id: null,
-          digest_sha256: null,
-          attempts_added: null,
-          feeds_succeeded: null,
-          feeds_failed: null,
+          run_id: attemptedRunId,
+          digest_sha256: attemptedDigestSha256,
+          attempts_added: 0,
+          feeds_succeeded: attemptedFeedsSucceeded,
+          feeds_failed: attemptedFeedsFailed,
           error: message,
         },
       });

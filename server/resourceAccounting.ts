@@ -112,6 +112,37 @@ export function checkResourceBudgets(
   };
 }
 
+export class DailyBudgetExceededError extends Error {
+  readonly phase: "pre_flight" | "post_collection";
+  readonly exceeded: string[];
+  readonly snapshot: ResourceSnapshot;
+
+  constructor(
+    phase: "pre_flight" | "post_collection",
+    exceeded: string[],
+    snapshot: ResourceSnapshot
+  ) {
+    const label = phase === "pre_flight" ? "Pre-flight" : "Post-collection";
+    super(`[budget_exceeded] ${label} budget exceeded: ${exceeded.join("; ")}.`);
+    this.name = "DailyBudgetExceededError";
+    this.phase = phase;
+    this.exceeded = exceeded;
+    this.snapshot = snapshot;
+  }
+}
+
+export function evaluatePreFlightHttpBudget(
+  currentSnapshot: ResourceSnapshot,
+  plannedHttpRequests: number,
+  budgets: ResourceBudgets
+): ResourceBudgetCheckResult {
+  const projected: ResourceSnapshot = {
+    ...currentSnapshot,
+    http_requests: currentSnapshot.http_requests + Math.max(0, Math.round(plannedHttpRequests)),
+  };
+  return checkResourceBudgets(projected, budgets);
+}
+
 export function createResourceTracker(options?: {
   trackedDir?: string;
   now?: () => Date;
