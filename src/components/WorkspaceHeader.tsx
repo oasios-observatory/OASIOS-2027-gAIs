@@ -414,65 +414,88 @@ export function WorkspaceHeader({
           </div>
         </div>
       </div>
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
-        <nav
-          aria-label="Workflow views"
-          className="flex min-w-0 items-center gap-1 overflow-x-auto"
-        >
-          <span className="mr-1 hidden shrink-0 items-center gap-1 whitespace-nowrap text-xs text-slate-500 xl:flex">
-            {workspace}
-            <ChevronRight size={13} />
-          </span>
-          {Object.entries(workspaceMenus[workspace]).map(([key, label]) => (
-            <a
-              key={key}
-              href={routeHref(key)}
-              aria-current={view === key ? "page" : undefined}
-              className={
-                "shrink-0 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors " +
-                (view === key
-                  ? "bg-teal-50 text-teal-900"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900")
-              }
-            >
-              {label}
-            </a>
-          ))}
-        </nav>
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label="Interface density"
-            className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 p-0.5 text-xs"
+      <div className="obs-subnav-bar border-b border-[#c7d4e1] bg-[#eef3f8]">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 px-4 py-2 sm:px-6">
+          <nav
+            aria-label="Workflow views"
+            className="flex min-w-0 items-center gap-1.5 overflow-x-auto"
           >
-            {(["comfortable", "compact"] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={density === mode}
-                onClick={() => setDensity(mode)}
+            {(() => {
+              const wsIndex = Object.keys(workspaceMenus).indexOf(workspace);
+              const WorkspaceIcon = icons[wsIndex >= 0 ? wsIndex : 0];
+              return (
+                <>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-1.5 py-1 text-[13px] font-semibold text-[#102a43]">
+                    <WorkspaceIcon
+                      size={14}
+                      aria-hidden="true"
+                      className="text-[#076d70]"
+                    />
+                    {workspace}
+                    <ChevronRight
+                      size={14}
+                      aria-hidden="true"
+                      className="text-[#64748b]"
+                    />
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="mr-1 h-5 w-px shrink-0 bg-[#b8c7d6]"
+                  />
+                </>
+              );
+            })()}
+            {Object.entries(workspaceMenus[workspace]).map(([key, label]) => (
+              <a
+                key={key}
+                href={routeHref(key)}
+                aria-current={view === key ? "page" : undefined}
                 className={
-                  "rounded px-2 py-1 text-xs font-medium capitalize transition cursor-pointer " +
-                  (density === mode
-                    ? "bg-white text-[#102a43] shadow-xs"
-                    : "text-slate-600 hover:text-[#102a43]")
+                  "obs-subnav-tab shrink-0 whitespace-nowrap rounded-md border px-3 py-1.5 text-[13px] transition-colors " +
+                  (view === key
+                    ? "border-[#9fb3c8] border-b-2 border-b-[#076d70] bg-white font-semibold text-[#0c2336] shadow-[0_1px_2px_rgba(16,42,67,0.08)]"
+                    : "border-transparent font-medium text-[#334e68] hover:border-[#cbd5e1] hover:bg-white/80 hover:text-[#102a43]")
                 }
               >
-                {mode}
-              </button>
+                {label}
+              </a>
             ))}
-          </div>
-          {view !== "docs" && (
-            <button
-              type="button"
-              className="flex items-center gap-2 rounded-md px-2 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
-              onClick={openGuide}
-              title={"Documentation for " + docs}
+          </nav>
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label="Interface density"
+              className="inline-flex items-center rounded-md border border-[#9fb3c8] bg-[#dde6ef] p-0.5 text-xs"
             >
-              <BookOpen size={16} aria-hidden="true" />
-              View guide
-            </button>
-          )}
+              {(["comfortable", "compact"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={density === mode}
+                  onClick={() => setDensity(mode)}
+                  className={
+                    "rounded px-2.5 py-1 text-xs capitalize transition-colors cursor-pointer whitespace-nowrap shrink-0 " +
+                    (density === mode
+                      ? "bg-[#102a43] font-semibold text-white shadow-xs"
+                      : "font-medium text-[#334e68] hover:bg-white/60 hover:text-[#102a43]")
+                  }
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+            {view !== "docs" && (
+              <button
+                type="button"
+                className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-2.5 py-1.5 text-xs font-medium text-[#102a43] transition-colors hover:border-[#cbd5e1] hover:bg-white/80 cursor-pointer"
+                onClick={openGuide}
+                title={"Documentation for " + docs}
+              >
+                <BookOpen size={15} aria-hidden="true" className="text-[#076d70]" />
+                View guide
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </header>

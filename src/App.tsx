@@ -738,24 +738,24 @@ export function App() {
         )}
 
         {view !== "overview" && (
-          <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-600">
+          <div className="obs-context-strip no-print mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#c7d4e1] bg-white px-3.5 py-2 text-xs text-[#334e68] shadow-[0_1px_2px_rgba(16,42,67,0.04)]">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               {prevContext && prevContext.view !== view && (
                 <a
                   href={prevContext.hash}
-                  className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-700 hover:bg-slate-100 shrink-0"
+                  className="inline-flex items-center gap-1 rounded border border-[#b8c7d6] bg-[#eef3f8] px-2 py-0.5 font-semibold text-[#102a43] transition-colors hover:bg-[#e1eaf3] shrink-0"
                 >
-                  <ArrowLeft size={12} />
+                  <ArrowLeft size={12} aria-hidden="true" />
                   Back to {prevContext.label}
                 </a>
               )}
-              <span className="inline-flex items-center gap-1 text-slate-500">
-                {currentDest.workspace}
-                <ChevronRight size={12} />
-                <strong className="text-[#102a43]">{currentDest.label}</strong>
+              <span className="inline-flex items-center gap-1 text-[#475569]">
+                <span className="font-medium text-[#334e68]">{currentDest.workspace}</span>
+                <ChevronRight size={13} aria-hidden="true" className="text-[#076d70]" />
+                <strong className="font-semibold text-[#0c2336]">{currentDest.label}</strong>
               </span>
               <span className="hidden md:inline text-slate-400">·</span>
-              <span className="hidden md:inline truncate max-w-md">
+              <span className="hidden md:inline truncate max-w-md text-[#475569]">
                 {shortPurposeForView(view)}
               </span>
               {unsavedCount > 0 && (
@@ -767,10 +767,10 @@ export function App() {
             {nextAction.to !== view && (
               <a
                 href={routeHref(nextAction.to, nextAction.query ?? "")}
-                className="inline-flex items-center gap-1 font-medium text-teal-800 hover:underline shrink-0"
+                className="inline-flex items-center gap-1 font-semibold text-[#076d70] hover:underline shrink-0"
               >
                 Next: {nextAction.label}
-                <ArrowRight size={12} />
+                <ArrowRight size={12} aria-hidden="true" />
               </a>
             )}
           </div>
